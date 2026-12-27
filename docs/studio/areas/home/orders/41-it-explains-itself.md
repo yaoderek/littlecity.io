@@ -33,3 +33,4 @@ A mend that changes how something is played, not only how clear it is: do not bu
 13. The guide's hand covers the name of the Buildings tab.
 14. The second house empties her hand without a word: the next click on the ground does nothing.
 15. After Esc at the helm, out at sea: nothing says how to take the helm again until the pointer finds the ship.
+16. "R turn" by the pointer lies over what the piece in hand would earn, and over why it does not go there.

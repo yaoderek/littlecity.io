@@ -34,7 +34,7 @@ import { blockIcon } from '../block-icon';
 import { cardBandIn } from '../bounds';
 import { COIN } from '../count';
 import { noBlocksText, outOfBlocks, shortText } from '../short';
-import { goldText, rateNumber, rateText, SPECIAL } from '../words';
+import { goldText, kindName, rateNumber, rateText, SPECIAL } from '../words';
 import { contentOf } from '@/empire/lights/shared/content';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { holds } from '@/life/lights/boxes';
@@ -287,7 +287,7 @@ export function createWorksUi(o: {
     const html = pays + named + dear;
     if (!n || !html) return hide(tip);
     // (Home 30: its name first. On a phone it stands over the tile already.)
-    put(tip, (named || trayEl.closest('.lc-touch') ? '' : `<b>${trayItem(n.dataset.item as ItemId, true).label}</b>`) + html, false);
+    put(tip, (named || trayEl.closest('.lc-touch') ? '' : `<b>${n.dataset.item === 'stall' || n.dataset.item === 'windmill' ? kindName(n.dataset.item) : trayItem(n.dataset.item as ItemId, true).label}</b>`) + html, false);
     const a = n.getBoundingClientRect(), b = trayEl.getBoundingClientRect();
     if (a.right < b.left + 8 || a.left > b.right - 8) return hide(tip);
     const w = tip.offsetWidth;
@@ -398,7 +398,8 @@ export function createWorksUi(o: {
         if (!html) return hide(tag);
         put(tag, html, false);
       }
-      const to = `translate(${(pointer.x + 16).toFixed(0)}px, ${(pointer.y + 18).toFixed(0)}px)`;
+      const room = (root.parentElement?.clientWidth ?? Infinity) - tag.offsetWidth - 8;
+      const to = `translate(${Math.max(8, Math.min(pointer.x + 16, room)).toFixed(0)}px, ${(pointer.y + 18).toFixed(0)}px)`;
       if (tag.style.transform !== to) tag.style.transform = to;
     },
     painting(item, x = 0, y = 0) {
