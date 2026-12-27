@@ -920,6 +920,11 @@ void main(){
     // (Sea 03e: ... but for such a hill from the water, which is the bank and nothing else: its hint was the
     // same stepped outline, a shade off the cloud.)
     rel = mix(rel, 1.0, tall);
+#ifdef PERSP
+    // (Look 09: and where nothing is drawn there is nothing to hint at. The far sea's haze and the night's sky over it told two
+    // shades, a ruled line across the page at the horizon.)
+    rel = mix(rel, 1.0, bg);
+#endif
     vec3 under = mc * mix(0.95, 1.035, rel);
     float low = 1.0 - smoothstep(0.02, 0.3, upM);
     // (Lights, art-1 fix 3: a token flying to the interface, written fully self-lit by the surface shader, is
