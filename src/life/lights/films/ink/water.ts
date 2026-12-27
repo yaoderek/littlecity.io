@@ -91,7 +91,7 @@ export class Water {
 
   /** The great wave, its white claws, and the drops that hang about its lip. */
   wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
-    const prof = profile(w.curl), two = Math.floor(t * 12) / 12, e = w.eye, white = w.white ?? 1;
+    const prof = profile(w.curl), two = t, e = w.eye, white = w.white ?? 1;
     const told0 = {
       uProf: prof, uFoot: w.foot ?? -1e3, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
@@ -174,7 +174,7 @@ export class Water {
   }
   /** White water flung up from a point: gobs of it, thrown and falling. */
   spray(at: V3, way: V3, s: number, n: number, size: number, seed: number, shade = hue('#6f8fc4'), ink = 1): void {
-    const d = new Float32Array(n * 12), k = Math.floor(s * 12) / 12 + 0.04;
+    const d = new Float32Array(n * 12), k = s + 0.02;
     for (let i = 0; i < n; i++) {
       const sp = 0.4 + 1.1 * hash(i, seed), x = (hash(i, seed + 1) - 0.5) * 1.4, y = 0.5 + 0.9 * hash(i, seed + 2), z = (hash(i, seed + 3) - 0.5) * 1.4;
       const v: V3 = [(way[0] + x) * sp, (way[1] + y) * sp, (way[2] + z) * sp], l = Math.hypot(...way) || 1;

@@ -995,12 +995,12 @@ void main(){
     al = max(1.0 - thin, max(held, ink));
   }
   c = mix(c, uInk.rgb, ink * uInk.w);
-  // Rain, drawn: long strokes on a slant, new ones every drawing.
+  // Rain, drawn: long strokes on a slant, that fall.
   if (uRain.x > 0.0) for (int k = 0; k < 2; k++) {
     float fk = float(k), z = uRain.w * (1.0 + fk * 1.1);
     vec2 p = vec2(uv.x * uAspect, uv.y); p.x += p.y * uRain.y;
-    float x = p.x * z * 34.0, i = floor(x), r = h1(i + floor(uTwo * 12.0) * 17.0 + fk * 311.0);
-    float y = fract(p.y * (0.55 + 0.3 * r) + r * 9.0);
+    float x = p.x * z * 34.0, i = floor(x), r = h1(i + fk * 311.0);
+    float y = fract(p.y * (0.55 + 0.3 * r) + r * 9.0 + uT * (2.6 + 1.6 * r));
     float len = 0.1 + 0.32 * r * r, w = (0.05 + 0.07 * h1(i + 3.0)) * sin(clamp(y / len, 0.0, 1.0) * 3.1416);
     float l = step(y, len) * step(1.0 - uRain.x * 0.62, h1(r * 91.0)) * smoothstep(w + 0.03, w, abs(fract(x) - 0.5));
     c = mix(c, uRainC, l * (0.62 - 0.25 * fk));

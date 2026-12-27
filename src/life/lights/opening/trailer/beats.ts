@@ -17,12 +17,12 @@ export const FILM = {
   /** The game's picture is drawn again under the film's, before any of it is seen. */
   under: AT.top - 1.1,
   /** She touches the sand; her hull is the game's own; the last of what is drawn is gone. */
-  touch: AT.falls + 2.7,
-  hers: AT.falls + 3.55,
-  sand: AT.falls + 4.6,
+  touch: AT.falls + 2.5,
+  hers: AT.falls + 3.8,
+  sand: AT.falls + 6.1,
   /** The eye comes down to the town from here. */
-  down: AT.falls + 6.9,
-  length: AT.falls + 9.6,
+  down: AT.falls + 8.3,
+  length: AT.falls + 11,
   noSkip: 1,
 } as const;
 /** The beach's clock: before the wash; when it has left her where she lies; once the eye comes down. */
@@ -36,10 +36,10 @@ export function shore(t: number): number {
 }
 
 /** The two climb out of her from here, each so long after the other; and leave her side for the fire. */
-export const OUT = { from: FILM.hers + 0.25, each: 0.3, long: 0.6 } as const;
-export const LEAVE = FILM.sand + 2.2;
+export const OUT = { from: FILM.hers + 0.3, each: 0.5, long: 0.7 } as const;
+export const LEAVE = FILM.hers + 1.9;
 /** The title is written from… to…; all of it is gone by. */
-export const TITLE = { from: FILM.sand + 0.1, to: FILM.sand + 1.35, go: FILM.sand + 2.9, gone: FILM.sand + 3.7 } as const;
+export const TITLE = { from: AT.falls + 4.9, to: AT.falls + 6.2, go: FILM.down + 0.1, gone: FILM.down + 0.9 } as const;
 
 /** Reduced motion: the night, and no storm: it goes softly over (`paper` seconds) to the beach (from `on`). Where the film stands `s` seconds in; `white`: how far it has gone over. */
 export const CALM = { hold: AT.wind - 0.1, out: AT.wind + 0.1, paper: 1.6, on: FILM.sand - 0.2 } as const;

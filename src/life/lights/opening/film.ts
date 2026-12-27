@@ -26,6 +26,7 @@ import { type StormFilm, stormFilm } from './storm.system';
 import { FilmSound } from '../films/sound';
 import { soundRoom } from '../sound/sound.show';
 import { CALM, calmly, FILM, LEAVE, OUT, shore, SKIP, skipped } from './trailer/beats';
+import { resting } from './trailer/landing';
 import { Morning } from './trailer/morning';
 import { SCORE } from './trailer/score';
 import { Trailer } from './trailer/trailer';
@@ -342,7 +343,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     const trial = may && unlit(t) && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
     if (beach?.beach) {
       storm?.at(shore(trial ?? b), true);
-      storm?.tell({ eye: soft ? null : (film?.view(trial ?? t) ?? null), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });
+      storm?.tell({ eye: soft || !storm.shore ? null : (film?.view(trial ?? t) ?? ((trial ?? t) >= FILM.sand ? resting(storm.shore, mirrored, trial ?? t) : null)), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });
       if (!ashore && t >= LEAVE) {
         ashore = true;
         storm?.leave();

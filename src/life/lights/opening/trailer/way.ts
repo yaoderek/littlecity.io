@@ -5,11 +5,11 @@
 // toward the dead lamp, so the tower and the storm that opens over it keep their place behind her.
 
 import { bent, type Bent, curve, standing } from '../../films/ink/arm';
-import { add, clamp, cross, lerp, mix3, pose, smooth, sub, unit, type V3, wander } from '../../films/ink/maths';
+import { add, clamp, cross, hash, lerp, mix3, pose, smooth, sub, unit, type V3, wander } from '../../films/ink/maths';
 import { lies, type Seas } from '../../films/ink/sea';
 import { back, onWall, overAt, profile, type Wall, wallAt } from '../../films/ink/water';
 import { boatM, type BoatPose, ofBoat } from './crew';
-import { flow, flows, type Points, type Stop } from './flow';
+import { flow, flows, over, type Points, type Stop } from './flow';
 
 /**
  * Seconds of the film. The night: her lantern, the great lamp up, its three passes close together, it falters, it is out. The storm: the sail
@@ -18,9 +18,9 @@ import { flow, flows, type Points, type Stop } from './flow';
  * the great wave, is carried up it, looks over its lip; goes down inside it as it falls; and it is round her, broken.
  */
 export const AT = {
-  lantern: 0.5, lit: [1, 1.6], pass: [2, 3.1, 4.2], falter: 4.8, out: 5.35,
-  wind: 5.5, sail: 6.9, bow: 8.4, bolt: 9.4, speck: 10.4, under: 11.7, eye: 14.1, arm: 15.1, blow: 16.1,
-  coil: 16.55, grip: 17.2, hang: 19, draw: 19.75, thrown: 20.3, lands: 21.15, top: 23.7, over: 24.2, falls: 25.3, broke: 26.2,
+  lantern: 0.1, lit: [0.75, 1.35], pass: [1.7, 2.8, 3.9], falter: 4.5, out: 5.05,
+  wind: 5.3, sail: 6.9, bow: 8.4, bolt: 9.4, speck: 10.4, under: 11.7, eye: 14.1, arm: 15.1, blow: 16.1,
+  coil: 16.55, grip: 17.2, hang: 19, draw: 19.75, thrown: 20.3, lands: 21.15, top: 23.7, over: 24.2, falls: 25.3, broke: 26.5,
 } as const;
 
 /** A number through points, its corners rounded: it never rests at one (./flow.ts). */
@@ -82,7 +82,7 @@ export function tide(t: number): Wall | null {
   if (t < AT.arm + 0.2 || t >= AT.broke + 0.3) return null;
   const [ax, az] = ANCHOR.wall, fall = clamp((t - AT.falls) / (AT.broke - AT.falls)), down = smooth(0.04, 0.72, fall);
   return {
-    at: [ax + 12, -2, az + through(TIDE, t)[0]!], yaw: 0,
+    at: [ax + 12, -2 - 9 * smooth(0.35, 1, fall), az + through(TIDE, t)[0]!], yaw: 0,
     tall: track([[AT.arm + 0.5, 1], [AT.blow, 30], [AT.hang, 84], [AT.lands, 78], [AT.top - 0.4, 56], [AT.over + 0.2, 42], [AT.falls, 11]], t) * (1 - 0.9 * down), long: 340, fall: 1, ragged: { k: track([[AT.hang, 0.5], [AT.lands, 0.6], [AT.top - 0.4, 1], [AT.falls, 1]], t), bend: 95, run: t * 1.5 },
     curl: track([[AT.blow, 0.2], [AT.hang, 0.5], [AT.lands + 0.4, 0.5], [AT.top - 0.9, 0.16], [AT.over - 0.2, 0.2], [AT.falls - 0.1, 1.1], [AT.falls, 1.12]], t) + 0.3 * fall, seed: 0.9, foam: 0.62, foot: track([[AT.top - 0.5, -5], [AT.top, 0.4], [AT.over, 2.4], [AT.falls - 0.2, 1.8], [AT.falls + 0.2, -3]], t), over: smooth(AT.top - 1.2, AT.top - 0.3, t),
   };
@@ -165,7 +165,7 @@ export function boat(t: number, rock = 0, s: Seas = seas(t, rock), w: Wall | nul
   let { y, pitch } = l;
   if (w) {
     const f = onWall(w, profile(w.curl), cx, cz), k = smooth(2, 20, w.tall);
-    y = lerp(y, Math.max(y, f.y), k);
+    y = lerp(y, over(y, f.y, 0.5), k);
     // (Her heading lies across the wave: it heels her more than it tips her.)
     pitch = pitch - f.pitch * 0.25 * k;
   }
@@ -230,6 +230,12 @@ const HURL: readonly (readonly [number, Line])[] = [
   [AT.lands + 0.3, [[18, -12, -14], [15, -8, -18], [10, -10, -24], [2, -14, -30], [-5, -20, -34]]],
 ];
 const hurlStops: readonly Stop[] = HURL.map(([t, l]) => ({ t, v: l.flat() }));
+/** A pose of the five at `t`, each in its own time: the root goes first, what strikes strikes on the beat, the tip comes over after it. */
+const LATER = [-0.08, -0.055, -0.025, 0, 0.035] as const;
+function lashed(p: readonly Stop[], t: number, s: number): number[] {
+  const q = LATER.map((l) => flows(p, t - l, s));
+  return p[0]!.v.map((_, c) => q[Math.floor(c / 3)]![c]!);
+}
 const blowStops: readonly Stop[] = BLOW.map(([t, l]) => ({ t, v: l.flat() }));
 
 /** How the arm that has her lies about her hull: how many turns, how loose; a point of it, `a` round from her far rail, in her own frame. */
@@ -250,10 +256,14 @@ export const CLOSE: readonly (readonly [number, number, number, number, number, 
 export const SLAPS: readonly (readonly [number, number, number, number])[] = [[AT.grip + 0.75, -13, -12, 1], [AT.hang + 0.4, 15, -13, -1]];
 /** All of its arms at `t`. `her`: where she is. */
 export function limbs(t: number, her: BoatPose): Bent[] {
-  const out: Bent[] = [], ring = track([[AT.pass[0], 0], [AT.pass[1] - 0.2, 0.42], [AT.pass[1] + 0.3, 0.55], [AT.pass[2] - 0.1, 0.96], [AT.wind + 0.3, 1.02], [AT.sail + 0.5, -0.05]], t);
-  if (ring > 0 && t < AT.sail + 0.7) RING.forEach(([x, z, h, look, yaw], i) => out.push(standing(look, [x, -h * (1 - ring) * 0.9 - h * 0.03 * ring, z], yaw, h, ring, 0.07 * Math.sin(t * 1.5 - i * 1.3) + 0.25 * (1 - ring), 100 * i)));
+  const out: Bent[] = [], risen = (q: number): number => track([[AT.pass[0], 0], [AT.pass[1] - 0.2, 0.42], [AT.pass[1] + 0.3, 0.55], [AT.pass[2] - 0.15, 1.04], [AT.pass[2] + 0.4, 0.98], [AT.wind + 0.3, 1.02], [AT.sail + 0.5, -0.05]], q);
+  // (Each comes in its own time, and bends as what has weight does: its root goes, and its tip comes after.)
+  if (t > AT.pass[0] - 0.4 && t < AT.sail + 0.9) RING.forEach(([x, z, h, look, yaw], i) => {
+    const q = t - 0.16 * hash(i, 41), up = risen(q);
+    if (up > 0) out.push(standing(look, [x, -h * (1 - up) * 0.9 - h * 0.03 * up, z], yaw, h, up, (u) => 0.12 * Math.sin((t - 0.6 * u) * (1.3 + 0.5 * hash(i, 42)) - i * 1.3) + 0.25 * (1 - risen(q - 0.3 * u)), 100 * i, risen(q - 0.22)));
+  });
   const far = track([[AT.bow, 0], [AT.bolt - 0.1, 0.9], [AT.bolt + 0.6, 1], [AT.speck + 0.9, 0]], t), [fx, fz] = ANCHOR.bolt;
-  if (far > 0) FAR.forEach(([x, z, h, look, yaw], i) => out.push(standing(look, [fx + x, -h * (1.1 - 0.98 * far), fz + z], yaw, h, far, 0.08 * Math.sin(t * 2.2 + i), 100 * i)));
+  if (far > 0) FAR.forEach(([x, z, h, look, yaw], i) => out.push(standing(look, [fx + x, -h * (1.1 - 0.98 * far), fz + z], yaw, h, far, (u) => 0.16 * Math.sin((t - 0.5 * u) * 2.2 + i), 100 * i)));
   const [cx, cz] = course(t), by = her.at[1] * (1 - smooth(AT.grip - 0.1, AT.grip + 0.1, t)), here = (p: V3): V3 => [cx + p[0], p[1] + by, cz + p[2]];
   if (t > AT.arm && t < AT.lands + 0.1) {
     const w = wall(t), prof = w && profile(w.curl), gone = smooth(AT.thrown + 0.1, AT.lands + 0.1, t);
@@ -261,18 +271,18 @@ export function limbs(t: number, her: BoatPose): Bent[] {
       const up = smooth(from, from + 0.9, t) * (1 - gone), s = t * pace;
       if (up <= 0) return;
       const foot = w && prof ? Math.max(0, onWall(w, prof, cx + x, cz + z).y) * (1 - gone) : 0;
-      out.push(standing(look, [cx + x, foot - h * (1 - up) * 1.05, cz + z], yaw + 0.35 * Math.sin(s * 0.6 + i), h * (1 + 0.06 * Math.sin(s * 0.8 + i * 2)), 0.62 + 0.38 * up + 0.16 * Math.sin(s + i * 1.9), 0.34 * Math.sin(s * 1.1 + i * 2.3), 500 + 100 * i));
+      out.push(standing(look, [cx + x, foot - h * (1 - up) * 1.05, cz + z], yaw + 0.35 * Math.sin(s * 0.6 + i), h * (1 + 0.06 * Math.sin(s * 0.8 + i * 2)), 0.62 + 0.38 * up + 0.16 * Math.sin(s + i * 1.9), (u) => 0.42 * Math.sin((s - 0.9 * u) * 1.1 + i * 2.3) + 0.12 * Math.sin((s - 1.3 * u) * 2.3 + i), 500 + 100 * i, 0.62 + 0.38 * up + 0.2 * Math.sin(s - 0.7 + i * 1.9)));
     });
     const back = smooth(AT.grip - 0.12, AT.grip + 0.3, t);
     if (back < 1) CLOSE.forEach(([x, z, h, look, yaw, from], i) => {
       // (Up past where it stands, and back to it.)
       const q = t, k = clamp((q - from) / 0.34), up = (k < 1 ? k * (2 - k) : 1) * (1 - back), s = q * 3.1 + i * 1.7;
-      if (up > 0) out.push(standing(look, [cx + x, by - h * (0.4 + 0.7 * (1 - up)), cz + z], yaw + 0.3 * Math.sin(s * 0.7), h * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, (q - from) / 0.7))), 0.5 + 0.5 * up, 0.42 * Math.sin(s), 2100 + 100 * i));
+      if (up > 0) out.push(standing(look, [cx + x, by - h * (0.4 + 0.7 * (1 - up)), cz + z], yaw + 0.3 * Math.sin(s * 0.7), h * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, (q - from) / 0.7))), 0.5 + 0.5 * up, (u) => 0.46 * Math.sin(s - 1.1 * u), 2100 + 100 * i));
     });
     for (const [i, [at, x, z, hand]] of SLAPS.entries()) {
       const u = t - at + AT.blow;
       if (u < AT.arm - 0.55 || u > AT.blow + 1.6) continue;
-      const v = flows(blowStops, u, 0.045), p: V3[] = [[cx + x + hand * 18, -60, cz + z - 13]];
+      const v = lashed(blowStops, u, 0.045), p: V3[] = [[cx + x + hand * 18, -60, cz + z - 13]];
       for (let j = 0; j < v.length; j += 3) p.push([cx + x + hand * v[j]!, v[j + 1]!, cz + z + v[j + 2]!]);
       out.push(bent(curve(p), 100, 4.4, (_, a) => sub([cx + x, 0, cz + z + 2], a), 1300 + 100 * i));
     }
@@ -281,7 +291,7 @@ export function limbs(t: number, her: BoatPose): Bent[] {
   const struck = smooth(AT.blow + 0.05, AT.blow + 0.6, t);
   let blow: Bent | null = null;
   if (t > AT.arm - 0.55 && struck < 1) {
-    const v = flows(blowStops, t, 0.045), was = flows(blowStops, t - 0.04, 0.045), p: V3[] = [here(ROOT)];
+    const v = lashed(blowStops, t, 0.045), was = lashed(blowStops, t - 0.04, 0.045), p: V3[] = [here(ROOT)];
     for (let i = 0; i < v.length; i += 3) p.push(here([v[i]!, v[i + 1]!, v[i + 2]!]));
     const e = v.length - 3, k = 0.75 * smooth(AT.blow - 0.22, AT.blow - 0.1, t) * (1 - smooth(AT.blow, AT.blow + 0.06, t));
     blow = bent(curve(p), 100, 5.2, (_, a) => sub([cx, by, cz + 2], a), 400, k > 0 ? [(v[e]! - was[e]!) * k, (v[e + 1]! - was[e + 1]!) * k, (v[e + 2]! - was[e + 2]!) * k] : undefined);
@@ -314,7 +324,7 @@ export function limbs(t: number, her: BoatPose): Bent[] {
       out.push({ spine: mixAt(blow.spine, held.spine), under: mixAt(blow.under, held.under), ink: 400 });
     } else if (whip <= 0) out.push(held);
     else {
-      const v = flows(hurlStops, t, 0.06), p: V3[] = [here(ROOT)];
+      const v = lashed(hurlStops, t, 0.06), p: V3[] = [here(ROOT)];
       for (let i = 0; i < v.length; i += 3) p.push(here([v[i]!, v[i + 1]!, v[i + 2]!]));
       const swung = bent(curve(p), 80, 3.4, (_, a) => sub(her.at, a), 400, undefined, 0.22), mixAt = (a: Float32Array, b: Float32Array): Float32Array => a.map((x, i) => lerp(x, b[i]!, whip));
       out.push({ spine: mixAt(held.spine, swung.spine), under: mixAt(held.under, swung.under), ink: 400 });

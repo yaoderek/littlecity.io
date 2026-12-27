@@ -6,7 +6,7 @@ import { seaTold } from '../../films/ink/sea';
 import { ball } from '../../films/ink/shapes';
 import type { InkStage, Look, Many, Page, Thing } from '../../films/ink/stage';
 import { Strokes } from '../../films/ink/strokes';
-import { Water } from '../../films/ink/water';
+import { profile, wallAt, Water } from '../../films/ink/water';
 import { Puffs } from './clouds';
 import { boatM, drawBoat, lampOf, ofBoat, type BoatPose } from './crew';
 import { BOLT, EMBER, LAMP, STORM } from './looks';
@@ -62,7 +62,7 @@ function blown(t: number, x: number, y: number, aspect: number): Page['impact'] 
 }
 
 /** Sheets of water before the eye, each thrown by what leads out of one thing and into the next: the bow's; the eye going down to the water; behind the arm that crosses as she is drawn back; the lip's own as they go through it. When, how long either side, the way it goes, how near, how much of it. */
-const SHEETS: readonly (readonly [number, number, number, number, number, number])[] = [[AT.top - 0.1, 0.42, -0.8, -0.6, 3, 0.28]];
+const SHEETS: readonly (readonly [number, number, number, number, number, number])[] = [];
 /** Where the sea boils about its arms (from her). */
 const BOILS: readonly (readonly [number, number])[] = [[13, -6], [-9, -10], [24, -9], [-17, -8], [4, -4]];
 const SUN = unit(TOP), BEHIND = unit([-0.25, 0.62, -0.74]), BEFORE = unit([-0.42, 0.6, 0.68]);
@@ -132,11 +132,11 @@ export class World {
     const struckNow = t >= AT.blow && t < AT.lands + 0.21 ? blown(t, 0, 0, ink.aspect) : null, off = beamOff(t), on = burns(t), face = Math.exp(-((off / (HALF * 1.25)) ** 2)) * on, near = Math.exp(-((off / (HALF * 3)) ** 2)) * on;
     const m = smooth(AT.out - 0.25, AT.sail - 0.2, t), fl = struck(t), front = smooth(AT.eye - 0.9, AT.eye + 0.1, t);
     const caught = smooth(AT.lantern, AT.lantern + 0.5, t) * (t < AT.lantern + 0.25 && hash(Math.floor(t * 12), 9) > 0.6 ? 0.4 : 1);
-    const dark = hue('#04070f'), lit = hue('#2c6f78'), S = STORM.look, tint = 0.3;
+    const dark = hue('#0a1626'), lit = hue('#2c6f78'), S = STORM.look, tint = 0.3;
     const reach = lerp(3.8, 7.5, smooth(4, 12, far)) + 8 * smooth(40, 85, far) - 0.6 * smooth(AT.lands, AT.lands + 0.3, t) * smooth(AT.broke + 0.4, AT.falls, t);
     const look: Look = {
-      sun: unit(mix3(mix3(SUN, BEHIND, m), BEFORE, front)), lit: mix3(mix3(mix3([0.11, 0.14, 0.24], S.lit, m), [1.5, 1.5, 1.7], fl), [1.04, 1.02, 0.97], day), shade: mix3(mix3(mix3([0.055, 0.07, 0.14], [0.1, 0.1, 0.17], face), S.shade, m), [0.5, 0.63, 0.86], day), deep: mix3([0.03, 0.04, 0.09], S.deep, m), rim: mix3(hue('#22304a'), S.rim, m), rimK: [lerp(0.5, 0.9, m), lerp(0.74, 0.7, m), 0],
-      airA: mix3(mix3(dark, mix3(lit, PALE, 0.22), face), hue('#141d38'), m), airB: mix3(mix3(hue('#03050b'), hue('#123a4c'), face), hue('#0a1122'), m), airC: mix3(mix3(dark, hue('#3b7f84'), face), hue('#141e3a'), m),
+      sun: unit(mix3(mix3(SUN, BEHIND, m), BEFORE, front)), lit: mix3(mix3(mix3([0.2, 0.26, 0.4], S.lit, m), [1.5, 1.5, 1.7], fl), [1.04, 1.02, 0.97], day), shade: mix3(mix3(mix3([0.09, 0.12, 0.21], [0.1, 0.1, 0.17], face), S.shade, m), [0.5, 0.63, 0.86], day), deep: mix3([0.03, 0.04, 0.09], S.deep, m), rim: mix3(hue('#22304a'), S.rim, m), rimK: [lerp(0.5, 0.9, m), lerp(0.74, 0.7, m), 0],
+      airA: mix3(mix3(dark, mix3(lit, PALE, 0.22), face), hue('#141d38'), m), airB: mix3(mix3(hue('#0b1a2c'), hue('#123a4c'), face), hue('#0a1122'), m), airC: mix3(mix3(dark, hue('#3b7f84'), face), hue('#141e3a'), m),
       airFrom: lerp(lerp(46, 60, m), 190, front), airOver: lerp(lerp(300, 190, face), 420, m), airLow: lerp(0.55, 0.3, m),
       ember: { at: lamp, reach: reach * caught * (1 - 0.45 * day) * (1 - 0.7 * handed) + 0.01, colour: [1.3, 0.77, 0.36] },
       beam: on > 0 ? { at: TOP, yaw: TO_HER + off, half: HALF, colour: [1.35, 1.2, 0.86], k: on } : null,
@@ -149,7 +149,8 @@ export class World {
     // (Behind the wave, and from right overhead, the tower is not seen.)
     if ((!w || w.tall < 30) && t < AT.arm) ink.things(this.tower, { glow: PALE, glowK: 0.9 * on, ink: 0 });
     draw();
-    if (!run || t < FILM.hers + 0.3) drawBoat(ink, props, b, T, { glowK: caught });
+    // (Once she is the game's own hull she is still drawn, and not shown: what is drawn behind her stays behind her.)
+    drawBoat(ink, props, b, T, { glowK: caught });
     if (w) this.water.wall(w, T, smooth(AT.eye - 0.4, AT.eye + 0.2, t));
     if (g) this.water.wall(g, T, 1, false, true);
     if (run?.surge) {
@@ -162,17 +163,19 @@ export class World {
         if (on > 0) for (const side of [-1, 1]) this.water.spray(ofBoat(bow, [0.5 * side, 0.1, 1.2]), [0.55 * side, 0.1, -0.25], f * 0.42, 20, 0.12 * on * (1 - f * 0.6), 60 + (n % 7) * 5 + i + side, mix3(hue('#9fb4dc'), hue('#c4dbf5'), day), 0);
       }
       const hit = t - FILM.touch + 0.1;
+      const slap = t - FILM.hers + 0.3;
+      if (slap > 0 && slap < 1) for (let i = 0; i < 4; i++) this.water.spray(ofBoat(bow, [(i % 2 ? 0.7 : -0.7), 0.1, -1.3 + 0.85 * i]), [i % 2 ? 0.3 : -0.3, 0.75, 0.1], slap * 0.7, 40, 0.13, 120 + i, hue('#c4dbf5'), 0.6);
       if (hit > 0 && hit < 1.1) for (const side of [-1, 1]) this.water.spray(ofBoat(bow, [0.6 * side, 0, 0.5]), [0.8 * side, 0.05, 0.2], hit * 0.62, 44, 0.1, 90 + side, hue('#c4dbf5'), 0);
     }
     const under = beast(t), wet = smooth(AT.sail - 0.4, AT.sail + 0.6, t) * smooth(8, 16, far) * (1 - smooth(AT.grip + 0.1, AT.grip + 0.6, t)) * 0.8;
-    const N = [hue('#02040a'), hue('#050a16'), mix3(hue('#0b1626'), hue('#34777c'), near), hue('#cfe0e0')];
+    const N = [hue('#050c1a'), hue('#0b1b31'), mix3(hue('#1f3f5c'), hue('#34777c'), near), hue('#cfe0e0')];
     ink.sea({ uSeaC: mixAll(N, STORM.sea.uSeaC, m), uSeaK: [on, lerp(0, track([[AT.speck, 1], [AT.under, 0.55], [AT.lands, 0.55], [AT.top, 1]], t), m) * smooth(AT.wind + 0.4, AT.wind + 0.9, t), lerp(0.5, 0.85, m), lerp(0.2, 0.5, m)], uGlint: PALE, ...seaTold(sea), uHull: [b.at[0], b.at[2], b.yaw, wet], uBeast: under, uBeastC: hue('#02040c') });
     if ((!w || w.tall < 30) && t < AT.arm) ink.puffs(this.mist, { uCloudLit: mix3(mix3(hue('#0b1322'), hue('#b9c3a8'), near), hue('#22305a'), m), uCloudMid: mix3(mix3(hue('#080e1b'), hue('#6f8a8a'), near), hue('#17213f'), m), uCloudShade: mix3(mix3(hue('#060a14'), hue('#36505c'), near), hue('#0e152b'), m), uCloudDeep: hue('#04070f'), uCloudK: [60, 200, 1, 0], uDrift: [t * 2, 0, 0] });
-    this.sprays(t, b);
+    this.sprays(t, b, day);
     // One sky: the storm's cloud opens at the dead lamp, and turns about it to the end.
     const d: V3 = [TOP[0] - eye.eye[0], TOP[1] - eye.eye[1], TOP[2] - eye.eye[2]], az = Math.atan2(d[0], -d[2]), rise = d[1] / Math.hypot(...d);
     const flash = Math.max(fl * 0.6, track([[AT.wind, 0], [AT.sail, 0.35], [AT.bolt, 0.3], [AT.speck, 0.1], [AT.under, 0.1], [AT.eye, 0.5], [AT.arm, 0.75], [AT.blow, 0.6], [AT.hang, 0.4], [AT.thrown, 0.7], [AT.lands + 1, 0.4], [AT.top, 0.6], [AT.broke, 0.4]], t));
-    const night = [mix3(hue('#0a1220'), hue('#4c9090'), face), mix3(hue('#070d1a'), hue('#256873'), face), mix3(hue('#050914'), hue('#123f52'), face), mix3(hue('#04070f'), hue('#0a2236'), face), hue('#03050b')];
+    const night = [mix3(hue('#1a3550'), hue('#4c9090'), face), mix3(hue('#10243c'), hue('#256873'), face), mix3(hue('#091528'), hue('#123f52'), face), mix3(hue('#04070f'), hue('#0a2236'), face), hue('#03050b')];
     // (Not once all of the storm's has opened: nothing of it is seen.)
     if (!run || run.clear.sky < 1 || run.clear.far < 5000) ink.sky({
       ...STORM.sky, uSky: mixAll(night, STORM.sky.uSky, m), uSkyAt: [0.07, 0.22, 0.5, 1], uStars: [...mix3(hue('#8fa3b8'), hue('#3f8088'), face), 0.16], uStorm: [smooth(AT.out - 0.15, AT.sail + 0.4, t), az, rise, flash], uFarSea: mix3(hue('#060b16'), STORM.sky.uFarSea, m),
@@ -204,8 +207,8 @@ export class World {
       rain: { k: track([[AT.wind, 0], [AT.sail, 0.8], [AT.bow, 0.8], [AT.bolt, 0.7], [AT.speck, 0.5], [AT.under, 0.3], [AT.eye, 0.5], [AT.blow, 0.8], [AT.hang, 0.45], [AT.lands, 0.7], [AT.top, 0.5], [AT.falls + 0.6, 0.35], [AT.falls + 1.3, 0]], t), slant: 0.42, size: 0.95 },
       speed: { k: Math.max(0, track([[AT.sail - 0.05, 0], [AT.sail + 0.1, 0.5], [AT.sail + 0.8, 0], [AT.bow - 0.2, 0], [AT.bow, 0.45], [AT.bow + 0.7, 0], [AT.blow - 0.2, 0], [AT.blow, 0.9], [AT.blow + 0.45, 0], [AT.thrown - 0.15, 0], [AT.thrown + 0.05, 0.8], [AT.lands, 0.5], [AT.lands + 0.7, 0.25], [AT.top - 0.4, 0.1], [AT.over, 0], [AT.over + 0.5, 0.35], [AT.falls + 0.4, 0]], t)), x: 0, y: 0.1, near: 0.85 },
       impact: struckNow ? blown(t, this.light.x, this.light.y, ink.aspect) : null,
-      fade: { k: 1 - smooth(0.1, 0.8, t), colour: hue('#010208') },
-      open: run && t >= FILM.under ? { ...run.clear, her: 1 - smooth(FILM.hers, FILM.hers + 0.3, t) } : land ? { ...land, her: 1 } : null,
+      fade: { k: 1 - smooth(0, 0.5, t), colour: hue('#010208') },
+      open: run && t >= FILM.under ? { ...run.clear, her: 1 - smooth(FILM.hers, FILM.hers + 0.08, t) } : land ? { ...land, her: 1 } : null,
     };
   }
 
@@ -214,17 +217,25 @@ export class World {
     this.light = { x: (vp[0]! * p[0] + vp[4]! * p[1] + vp[8]! * p[2] + vp[12]!) / q, y: (vp[1]! * p[0] + vp[5]! * p[1] + vp[9]! * p[2] + vp[13]!) / q, far };
   }
   /** Water she throws and sheds: off her bow as it leaves the sea; torn up with her as she is taken; along her side as the wave carries her. What the blow breaks off her is flung with it. */
-  private sprays(t: number, b: BoatPose): void {
+  private sprays(t: number, b: BoatPose, day: number): void {
     const at = (from: number, long: number, p: () => V3, way: V3, n: number, size: number, seed: number): void => {
       if (t > from && t < from + long) this.water.spray(p(), way, (t - from) * 0.8, n, size, seed);
     };
-    const m = boatM(b), two = Math.floor(t * 12) / 12;
+    const m = boatM(b), two = t;
     at(AT.bow - 0.3, 1.1, () => ofBoat(m, [0, -1.2, -1.4]), [-0.3, 0.5, 0.3], 160, 0.12, 3);
     const z = boat(AT.lands);
     at(AT.lands + 0.12, 0.9, () => [z.at[0] + 1, z.at[1] - 0.6, z.at[2] + 0.4], [0.9, 0.7, 0.5], 170, 0.2, 47);
     if (t > AT.lands + 0.2 && t < AT.falls + 0.2) for (let i = 0; i < 3; i++) {
       const k = (t - AT.lands) / 0.36 + i / 3, n = Math.floor(k), f = k - n;
       this.water.spray(ofBoat(m, [0.35, -0.1, 1.5]), [-0.5, 0.25, 0.75], f * 0.4, 18, 0.1 * (1 - f * 0.6), 60 + (n % 7) * 5 + i);
+    }
+    // White water torn off the lip as she comes to it, by the wind that is behind her: it leaves the wave where it is thinnest, and is gone over the land.
+    if (t > AT.top - 0.9 && t < AT.falls - 0.1) {
+      const g = tide(t)!, p = profile(g.curl);
+      for (let i = 0; i < 9; i++) {
+        const k = (t - AT.top + 0.9) / 0.62 + i * 0.383, n = Math.floor(k), off = 5 + 26 * hash(i, n + 3), at0 = wallAt(g, p, (b.at[0] - g.at[0] + (hash(i, n) > 0.5 ? off : -off)) / g.long, 1), on = smooth(AT.top - 0.9, AT.top - 0.4, t) * smooth(AT.falls - 0.1, AT.falls - 0.6, t);
+        this.water.spray([at0[0], at0[1] + 0.4, at0[2]], [0.25, 0.35, 1.5], (k - n) * 0.62, 22, 0.24 * on * Math.sin(Math.PI * (k - n)) ** 0.5, 210 + i + (n % 5) * 11, mix3(hue('#6f8fc4'), hue('#c4dbf5'), day));
+      }
     }
     // The sea boils where its arms stand in it; and leaps where one strikes it.
     if (t > AT.coil && t < AT.lands) {

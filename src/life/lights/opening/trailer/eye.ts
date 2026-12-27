@@ -7,28 +7,28 @@
 import { add, clamp, cross, dot, lensOf, lerp, mix3, pose, smooth, sub, unit, type Eye, type V3 } from '../../films/ink/maths';
 import { seaAt } from '../../films/ink/sea';
 import { onWall, overAt, profile } from '../../films/ink/water';
-import { FILM, shore as beachAt } from './beats';
+import { FILM } from './beats';
 import type { BoatPose } from './crew';
 import { flow, flows, over, type Points, type Stop } from './flow';
-import { drawn, onSurge, run, type Laid, type Shore } from './landing';
+import { drawn, onSurge, resting, run, type Laid, type Shore } from './landing';
 import { AT, boat, faceUp, lived, seas, tide, turned, wall } from './way';
 
 const DEG = Math.PI / 180;
 /** When; the way round her (degrees: 0 she is before the storm, -180 before the land), how far, how high over her; where she stands on the page; the lens; the lean. */
 const KEYS: readonly Stop[] = ([
   // The night: it comes slowly down to her over the water, as the beam finds one thing after another.
-  [0, 11, 47, 5.2, 0, -0.46, 50, 0], [AT.pass[0], 9, 39, 4.3, 0.03, -0.5, 52, 0], [AT.pass[1], 7, 31, 3.7, 0.05, -0.5, 57, -1], [AT.pass[2], 5, 25, 3.5, 0.03, -0.5, 62, -2], [AT.out, 2, 19, 3.1, -0.02, -0.48, 64, -4],
+  [0, 26, 37, 4.4, -0.1, -0.44, 50, 0], [AT.pass[0], 21.5, 33, 4, -0.06, -0.48, 53, 0], [AT.pass[1], 17.5, 28.5, 3.6, 0, -0.5, 57, -1], [AT.pass[2], 13.5, 24, 3.4, 0.03, -0.5, 62, -2], [AT.out, 9.5, 19, 3.1, -0.02, -0.48, 64, -4],
   // The wind has it, and it is at her side; up the great swell with her; and as she leaves its top it is flung on, up, and sees how small she is.
-  [AT.sail - 0.6, -1, 11.5, 2, -0.06, -0.4, 64, -7], [AT.sail, -5, 6.9, 1.2, -0.08, -0.32, 65, -11], [AT.sail + 0.8, -9, 6.4, 2.2, -0.05, -0.22, 67, -4], [AT.bow, -14, 7.2, 3, 0.02, -0.12, 70, 5], [AT.bow + 0.6, -17, 10, 6, 0.04, -0.22, 71, 6],
-  [AT.bolt, -20, 16, 12, 0.04, -0.4, 70, 4], [AT.speck, -23, 21, 30, 0, -0.24, 62, 0], [AT.under - 0.3, -25, 17, 38, -0.02, -0.12, 57, 5],
+  [AT.sail - 0.6, 6.5, 11.5, 2, -0.06, -0.4, 64, -7], [AT.sail, 3.5, 6.9, 1.2, -0.08, -0.32, 65, -11], [AT.sail + 0.8, 0.5, 6.4, 2.2, -0.05, -0.22, 67, -4], [AT.bow, -2.5, 7.2, 3, 0.02, -0.12, 70, 5], [AT.bow + 0.6, -5, 10, 6, 0.04, -0.22, 71, 6],
+  [AT.bolt, -6.5, 16, 12, 0.04, -0.4, 70, 4], [AT.speck, -9.5, 21, 30, 0, -0.24, 62, 0], [AT.under - 0.3, -15, 17, 38, -0.04, -0.12, 57, 5],
   // What passes under her leads it down again to the water, and before the eye.
-  [AT.under + 0.9, -27, 16, 31, -0.05, -0.26, 57, 7], [AT.eye - 0.7, -28, 16, 12, -0.1, -0.46, 60, 2], [AT.eye, -29, 15, 3.6, -0.14, -0.5, 62, -3], [AT.arm, -30, 12.6, 1.7, -0.14, -0.5, 66, -3], [AT.blow - 0.35, -31, 10, 1.2, -0.12, -0.44, 74, 2],
-  [AT.blow, -32, 8.6, 1.2, -0.08, -0.34, 74, -1], [AT.blow + 0.5, -33, 6.6, 1.3, -0.03, -0.24, 69, 3], [AT.grip, -34, 6, 0.6, 0, -0.18, 65, -2],
+  [AT.under + 0.9, -20, 16, 31, -0.09, -0.26, 57, 7], [AT.eye - 0.7, -22.5, 16, 12, -0.13, -0.46, 60, 2], [AT.eye, -24, 15, 3.6, -0.15, -0.5, 62, -3], [AT.arm, -27, 12.6, 1.7, -0.16, -0.46, 66, -3], [AT.blow - 0.35, -29, 10, 1.2, -0.16, -0.44, 74, 2],
+  [AT.blow, -30.5, 8.6, 1.2, -0.155, -0.34, 74, -1], [AT.blow + 0.5, -32.5, 6.6, 1.3, -0.14, -0.24, 69, 3], [AT.grip, -35, 6, 0.6, -0.125, -0.13, 65, -2],
   // Up with her; the hush, in which it still comes nearer; back; and away.
-  [AT.grip + 0.8, -35, 8.4, -2.4, 0.02, -0.12, 63, -4], [AT.hang, -37, 9.6, -2.8, 0, -0.12, 58, 3], [AT.draw, -39, 8.2, -2.4, -0.02, -0.1, 55, 6], [AT.thrown, -42, 8, -1.8, 0, -0.04, 63, -7], [AT.thrown + 0.4, -45, 8, -1.2, 0, 0, 68, -13],
+  [AT.grip + 0.8, -37.5, 8.4, -2.4, -0.1, -0.12, 63, -4], [AT.hang, -41, 9.6, -2.8, -0.09, -0.12, 58, 3], [AT.draw, -44.5, 8.2, -2.4, -0.08, -0.1, 55, 6], [AT.thrown, -47, 8, -1.8, -0.05, -0.04, 63, -7], [AT.thrown + 0.4, -49, 8, -1.2, -0.02, 0, 68, -13],
   // Up the wave at her rail; over its top, and round behind her; down with it, and in.
-  [AT.lands, -48, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -55, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -59, 7.2, 2.6, 0, -0.22, 74, -14], [AT.top - 0.25, -68, 8.2, 5.6, 0, -0.28, 77, -9], [AT.top + 0.2, -97, 8.6, 7.4, 0, -0.34, 78, -4], [AT.over + 0.2, -126, 8.8, 6, 0, -0.34, 77, 0], [AT.falls, -148, 8, 4.2, 0, -0.32, 72, 2],
-  [AT.falls + 1.2, -160, 8.4, 3.8, 0, -0.3, 65, 0], [FILM.touch, -167, 8.8, 3.6, 0, -0.26, 58, 0], [FILM.sand, -172, 9, 3.6, 0, -0.24, 54, 0],
+  [AT.lands, -51.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -56, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -61, 7.2, 2.6, 0, -0.22, 74, -14], [AT.top - 0.25, -68, 8.2, 5.6, 0, -0.28, 77, -9], [AT.top + 0.2, -97, 8.6, 7.4, 0, -0.34, 78, -4], [AT.over + 0.2, -126, 8.8, 6, 0, -0.34, 77, 0], [AT.falls, -139, 8, 4.2, 0, -0.32, 72, 2],
+  [AT.falls + 1.2, -141, 8.4, 4.3, 0, -0.4, 65, 0], [FILM.touch, -131, 8.8, 3.6, 0, -0.24, 58, 0], [FILM.sand, -172, 9, 3.6, 0, -0.24, 54, 0],
 ] as const).map(([t, round, far, ...v]) => ({ t, v: [round, Math.log(far), ...v] }));
 
 /** Over how long her way is evened (seconds): the seams between what the sea, the arm and the wave do with her. */
@@ -53,6 +53,18 @@ function facing(from: V3, p: V3, sx: number, sy: number, fov: number, roll: numb
 const ringing = (t: number, k: number): number => STRIKES.reduce((v, [at, hard], i) => (t <= at || t > at + 1.6 ? v : v + hard * Math.exp(-(t - at) * 5.5) * Math.sin((t - at) * (38 + 7 * k) + (k ? i * 2.1 : 0)) * smooth(0, 0.03, t - at)), 0);
 /** The heave of the sea that has us: slow, and never the same. */
 const heave = (t: number, k: number): number => 0.6 * Math.sin(t * 2.3 + k * 2) + 0.4 * Math.sin(t * 3.9 + k * 5);
+
+/** How high the great wave stands under a place about now (its lip comes and goes over a place all at once: the mean of a moment does not). */
+function crest(t: number, e: V3): number {
+  let y = 0, k = 0;
+  for (let i = -4; i <= 4; i++) {
+    const g = tide(t + i * 0.05), h = g ? overAt(g, e[0], e[2]) : -1e3, m = Math.exp(-0.5 * (i / 2) ** 2);
+    if (h < -100) continue;
+    y += m * h;
+    k += m;
+  }
+  return k ? y / k : -20;
+}
 
 export class Way {
   private readonly kept = new Map<number, { at: V3; fwd: V3; up: V3 }>();
@@ -94,7 +106,7 @@ export class Way {
     // The game's own view of her on the beach, told the same way: it comes to that.
     let beach: V3 | null = null;
     if (shore && laid && home > 0) {
-      const g = shore.eye(beachAt(t)), y = g.yaw * DEG, q = g.pitch * DEG, e = drawn(laid, ...(g.eye as [number, number, number])), d = sub(e, p), a = Math.atan2(d[0], d[2]) / DEG;
+      const g = resting(shore, laid.flip, t), y = g.yaw * DEG, q = g.pitch * DEG, e = drawn(laid, ...(g.eye as [number, number, number])), d = sub(e, p), a = Math.atan2(d[0], d[2]) / DEG;
       beach = unit(sub(drawn(laid, g.eye[0] - Math.sin(y) * Math.cos(q), g.eye[1] + Math.sin(q), g.eye[2] - Math.cos(y) * Math.cos(q)), e));
       [round, far, high, roll] = [lerp(round, a > 30 ? a - 360 : a, home), lerp(far, Math.log(Math.hypot(d[0], d[2])), home), lerp(high, d[1], home), roll * own];
       fov = lerp(fov, aspect < 1.15 ? (2 * Math.atan(Math.tan((g.fov * DEG) / 2) / Math.min(1.7, Math.sqrt(1.15 / aspect) * 1.06))) / DEG : g.fov, home);
@@ -109,12 +121,12 @@ export class Way {
     }
     // Never under the water: the sea's, the foot of the wave, the top of the great one, what is left of it.
     let y = e[1];
-    const w = wall(t), g = tide(t), T = lived(t) + this.rock;
+    const w = wall(t), g = tide(t);
     let sea = 0;
-    for (let i = -2; i <= 2; i++) sea += seaAt(seas(t + i * 0.07, this.rock), T + i * 0.07, e[0], e[2]) / 5;
-    if (own > 0 && t < AT.falls + 0.6) y = lerp(y, over(y, sea + 0.75, 0.7), own * (1 - smooth(AT.falls, AT.falls + 0.6, t)));
+    for (let i = -4; i <= 4; i++) sea += seaAt(seas(t + i * 0.08, this.rock), lived(t + i * 0.08) + this.rock, e[0], e[2]) / 9;
+    if (own > 0 && t < AT.falls + 0.6) y = lerp(y, over(y, sea + 1, 1.6), own * (1 - smooth(AT.falls, AT.falls + 0.6, t)));
     if (w && t < AT.thrown) y = over(y, Math.max(0, onWall(w, profile(w.curl), e[0], e[2]).y) * smooth(2, 20, w.tall) + 0.6, 0.7);
-    if (g && t > AT.top - 0.7 && t < AT.falls + 0.3) y = lerp(y, over(y, overAt(g, e[0], e[2]) + 3.2, 1.6), smooth(AT.top - 0.7, AT.top - 0.15, t) * (1 - smooth(AT.falls - 0.2, AT.falls + 0.3, t)));
+    if (g && t > AT.top - 0.7 && t < AT.falls + 0.3) y = lerp(y, over(y, crest(t, e) + 3.2, 1.6), smooth(AT.top - 0.7, AT.top - 0.15, t) * (1 - smooth(AT.falls - 0.2, AT.falls + 0.3, t)));
     if (t > AT.falls && own > 0) { const s = run(t, shore, laid, this.rock).surge; if (s) y = lerp(y, over(y, onSurge(s, e[0], e[2]) + 0.9, 0.8), own * smooth(AT.falls, AT.falls + 0.4, t)); }
     e = [e[0], y, e[2]];
     const mine = facing(e, p, sx, sy, fov, roll, aspect), f = beach ? unit(mix3(mine, beach, home)) : mine, side = unit(cross(f, [0, 1, 0]));
