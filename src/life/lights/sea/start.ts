@@ -895,6 +895,8 @@ export function startSea(host: SeaHost): Sea {
     // Sea Wall beside the Iron City) never cuts a first look round short.)
     wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
     drawn: () => !onPage('lc-loading'),
+    // (Sea 55) The Sirens on their rocks: heads and wings and all in the picture.
+    tall: (x: number, z: number) => contentOf(empire, sirensRules)?.tall(x, z) ?? 0,
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {
       const seen = wondersSeen(host.state.seaWondersSeen);

@@ -34,7 +34,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { lureFree, lureOut, lureOver } from '@/empire/lights/shared/lures';
 import { directionOf, headingOf, type Afloat } from '@/empire/voyage/sailing';
 import { slotBox, SLOTS } from '@/world/big/chart';
-import { hullLeft, hurtShip } from '../../fighting/duel/duel.rules';
+import { hullLeft } from '../../fighting/duel/duel.rules';
 import { strengthOf } from '../../fighting/foes/muster';
 import { gripShip } from '../../fighting/kraken/held';
 import { claimBattle, claimDangers } from '../../fighting/mate/danger';
@@ -94,6 +94,10 @@ export const SIRENS = {
   breath: 2,
   chokes: [1.5, 5, 18] as readonly [number, number, number],
   choked: 3.2,
+  // ── the helm's eye ──
+  /** Degrees lower it stands so that all of them is in the picture: all of it within the first, none past the second (columns). */
+  tall: 17,
+  looks: [66, 108] as readonly [number, number],
   // ── the acts ──
   rest: [2.4, 1.9, 1.1] as readonly [number, number, number],
   sign: 1.9,
@@ -102,6 +106,8 @@ export const SIRENS = {
   far: 48,
   /** Hull a blow takes: a share of it, hers; a ship of her fleet's loses half a hit at a time, and is never sunk. */
   blow: 5,
+  /** Till she has beaten them once, all but the last one's take this much of that: a first meeting teaches before it kills. */
+  gently: 0.34,
   stopped: 5,
   loose: 6.5,
   // ── her rocks ──
@@ -198,6 +204,8 @@ export interface Sirens {
   readonly turn: number;
   readonly sunk: number;
   rock(i: number): 0 | 1 | 2 | 3;
+  /** How many degrees lower the helm's eye stands at (x, z), to have all of them in the picture; 0: none there. */
+  tall(x: number, z: number): number;
   /** They sit there and sing (else the rocks are quiet). */
   readonly sings: boolean;
   readonly now: Readonly<SirensNow> | null;
@@ -273,7 +281,7 @@ export default defineRules<Bag, Sirens>({
     /** A blow of a voice on a ship: hers a share of her hull; one of her fleet's half a hit, and never her last. */
     const blow = (o: Ship, share: number = SIRENS.blow): void => {
       const h = hullLeft(ctx, o.craft), of = h?.of ?? 4;
-      if (o.helm) hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.round(of / share)));
+      if (o.helm) nibble(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.round(of / share)) * (bag.won > 0 || now?.phase === 'alone' ? 1 : SIRENS.gently));
       else if (!h || h.of - h.hits > 1) nibble(ctx, o.craft, 0.5);
     };
     const throwTo = (o: Ship, x: number, z: number, spin: number): void => {
@@ -799,6 +807,12 @@ export default defineRules<Bag, Sirens>({
           return sunk();
         },
         rock,
+        tall(x, z) {
+          const a = at(), [all, none] = SIRENS.looks;
+          if (!a || quiet() || (!now && !sings)) return 0;
+          const u = clamp01((none - Math.hypot(x - a.x, z - a.z)) / (none - all));
+          return SIRENS.tall * u * u * (3 - 2 * u) * (1 - sunk());
+        },
         get sings() {
           return sings;
         },

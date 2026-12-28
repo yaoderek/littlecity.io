@@ -94,6 +94,8 @@ export interface HelmTarget {
   chase?(): number | null;
   /** (Sea 44) In a race: how low the eye must keep to pass under what spans the water between it (`ex`, `ez`) and her, and how much so (0 to 1), and the share of its way off it may stand and be clear of rock; null: open sky. */
   roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number; near: number } | null;
+  /** (Sea 55) Something tall stands near her: how many degrees lower the eye stands for it, looking so much higher (its `TALL` ease is the helm's); 0: nothing. */
+  tall?(x: number, z: number): number;
   /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
   shake?(dt: number): readonly [number, number] | null;
   /**
@@ -239,6 +241,12 @@ export const NEAR_AIM = 0.88;
 
 export const FRAME = { elev: 52, rise: 2, far: 1.35, low: 0.5, clear: 2 } as const;
 
+/**
+ * (Sea 55) The eye's rest beside something tall (`HelmTarget.tall`): `ease` a second it goes over to it, twice eased so it neither
+ * starts nor stops at once. Only the rest moves: the mouse's tilt is laid over it and reaches just as far up and down as ever.
+ */
+export const TALL = { ease: 1.3 } as const;
+
 /** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
 export const CARRY_SECONDS = 1.0;
 
@@ -249,6 +257,10 @@ export const CARRY_SECONDS = 1.0;
  * helm's own rate); it ends by itself after `hold` seconds.
  */
 export const WONDER = { reach: 90, ease: 1.1, room: 1.25, rise: 0.62, aim: 0.42, spin: 7, hold: 10 } as const;
+
+/** The eye's swing for the mouse's tilt from a rest lowered by `low`: the same ends (TILT) as from the plain rest, and no dead stretch between. */
+export const tiltFrom = (low: number, tilt: number): number =>
+  tilt >= 0 ? low + (Math.min(TILT.up, tilt) * (TILT.up - low)) / TILT.up : low + (tilt * (TILT.down + low)) / TILT.down;
 
 /** The mouse steers only once dragged this far with its button held (CSS pixels). */
 const DRAG = 8;
@@ -350,6 +362,9 @@ export function helmJob(): HelmJob {
   /** (Fighting 10d) With a mouse: the view's way on the water (degrees, as a heading) and its tilt. */
   let mouseYaw = 0;
   let tilt = 0;
+  /** (Sea 55) Degrees the eye's rest is lowered now for something tall, and what that is on its way to. */
+  let lowered = 0;
+  let lowering = 0;
   let lastEye: EyePose | null = null;
   /** (Sea 27) The craft at the helm (her kind and ship), and the carry across from the eye on the last one when it changes. */
   let craftKey = '';
@@ -425,6 +440,7 @@ export function helmJob(): HelmJob {
       if (!v.helm) return false;
       ({ size, half } = helmSize(v.craft.kind));
       craftKey = `${v.craft.kind}:${v.craft.ship ?? ''}`;
+      lowered = lowering = tg.tall?.(v.boat.x, v.boat.z) ?? 0;
       carry = null;
       away = false;
       offs = [v.on('helm', () => (tookBack = 3))];
@@ -546,9 +562,12 @@ export function helmJob(): HelmJob {
       // Round her: the chase line turned by the player's look, its height and distance theirs within limits.
       const mouse = !target.touch && !!target.mouseLook;
       const D = Math.hypot(back, up) * zoom * size * ((mouse ? FRAME.far : 1) * (1 - race) + RACE_EYE.far * (1 + RACE_EYE.back * quick) * race);
-      const own = ((Math.atan2(up, back) * 180) / Math.PI + (size - 1) * BIG.rise) * (1 - race) + RACE_EYE.elev * race;
+      const tall = Math.min(1, dt * TALL.ease);
+      lowering += ((target.tall?.(boat.x, boat.z) ?? 0) - lowering) * tall;
+      lowered += (lowering - lowered) * tall;
+      const own = ((Math.atan2(up, back) * 180) / Math.PI + (size - 1) * BIG.rise - lowered) * (1 - race) + RACE_EYE.elev * race;
       // (Sea 27) With a mouse the eye stands at FRAME's height round her.
-      if (ml) userElev = (FRAME.elev + (size - 1) * FRAME.rise - Math.min(TILT.up, tilt)) * (1 - race) + RACE_EYE.elev * race - own;
+      if (ml) userElev = (FRAME.elev + (size - 1) * FRAME.rise - tiltFrom(lowered, tilt)) * (1 - race) + RACE_EYE.elev * race - own;
       const elev = Math.max(LOOK.minElev, Math.min(LOOK.maxElev, own + userElev));
       userElev = elev - own;
       const yr = ((camYaw + userYaw) * Math.PI) / 180;
