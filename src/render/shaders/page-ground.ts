@@ -48,6 +48,9 @@ vec3 seaByDepth(vec3 c, vec2 xz){
   return mix(mild, other, min(1.0, abs(w)));
 }`;
 
+/** (Look 11) The Empire's water where a hull, a pier or a rock stands in it (the Free game's: ./surface.ts). */
+export const WATER_SHADE = 'vec3(0.6, 0.71, 0.86)';
+
 /** The grounding's pictures and measures. */
 export const GROUND_UNIFORMS = /* glsl */ `
 // Grounding (shaders/ground.ts): the town's heights seen from above, and the shade baked from them.
@@ -413,7 +416,7 @@ vec3 openWater(bool plain){
     c = greySea(c);
     if (uWet.y > 0.0) c = rainOnWater(c);
   }
-  return c * mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(vec3(0.0, 1.0, 0.0)) * uGround);
+  return c * mix(vec3(1.0), ${WATER_SHADE}, grounding(vec3(0.0, 1.0, 0.0)) * uGround);
 }
 
 /** Open grass at vW: surface.ts's, lying flat and clear of sand, storm and snow. \`tone\` its colour in the light, id its ink. */

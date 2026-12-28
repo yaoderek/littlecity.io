@@ -589,7 +589,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSlope: { value: 1.25 },
     uCast: { value: 0.5 },
     uFine: { value: 1 },
-    uSeaLook: { value: 1 },
+    uSeaLook: { value: new THREE.Vector2(1, 0) },
     // Seasons and weather (shaders/season.ts, ./season.ts)
     uSeasonOn: { value: 0 },
     uBulbCss: { value: 1 },
@@ -4470,7 +4470,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       su.uSlope.value = grade.slope;
       su.uCast.value = grade.cast;
       // (Platform 36) The fine pencil comes and goes over a second: a level changed is not seen as a pop.
-      su.uSeaLook.value = (globalThis as { __sea?: number }).__sea ?? given()?.sea ?? 1;
+      su.uSeaLook.value.set((globalThis as { __sea?: number }).__sea ?? given()?.sea ?? 1, grade.stars);
       const fine = given()?.marks ?? 1, was = su.uFine.value;
       su.uFine.value = was === fine || !shownYet ? fine : was + Math.sign(fine - was) * Math.min(Math.abs(fine - was), Math.max(0, dt));
       if (seaDepthOn) {

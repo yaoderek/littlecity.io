@@ -26,7 +26,7 @@ import { STORM_FRAGMENT, STORM_SHARED, STORM_UNDER, STORM_VERTEX_MAIN } from './
 import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
 import { MIST_GLSL } from '../mist';
 import { bakedNoise, HASH_CELLS } from './baked-noise';
-import { GRASS_LOOK, GROUND_MARKS, GROUND_UNIFORMS, PAGE_GRASS, PAGE_LAWN, PAGE_SEA, SEA_BY_DEPTH, SEA_WILD, TONE } from './page-ground';
+import { GRASS_LOOK, GROUND_MARKS, GROUND_UNIFORMS, PAGE_GRASS, PAGE_LAWN, PAGE_SEA, SEA_BY_DEPTH, SEA_WILD, TONE, WATER_SHADE } from './page-ground';
 
 export const NOISE = /* glsl */ `
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -891,7 +891,11 @@ ${STORM_UNDER}
     if (uSeasonOn > 0.5) c = seasonWater(c, sd, riv, pat == 11 && vW.y > uSeaY + 0.05, pen);
 #endif
     // Things standing in the water (a dock, a hull) darken it a little where they meet it.
+#ifdef SEA_DEPTH
+    c *= mix(vec3(1.0), ${WATER_SHADE}, grounding(n) * uGround * smoothstep(0.15, 0.4, sd));
+#else
     c *= mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(n) * uGround * smoothstep(0.15, 0.4, sd));
+#endif
     col = c;
   } else {
     col = shade(base, s);

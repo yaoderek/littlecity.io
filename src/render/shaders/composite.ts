@@ -704,6 +704,7 @@ void main(){
   g *= mix(uShadeTint, uTint, smoothstep(-0.15, 0.35, facing));
   g = mix(vec3(dot(g, LUM)), g, uSat) + uLift;
 #ifdef LIGHT_MIST
+  vec3 unlit = g;
   // Home 05b: a flame lights what is round it (warmlight.ts has the same arithmetic as warmAt(); change
   // both together). At the world point under the pixel, by how near the flame is and how the surface faces
   // it, the thing's own colours come back out of the night, warmed: amber by the flame, rose where the
@@ -767,9 +768,9 @@ void main(){
   // sea's ink at the sea's level, and nothing that lies on it.
   float seaK = 0.0;
 #if defined(PAGE_LOOK) && defined(CLOUDED)
-  if (uSeaLook >= 0.0 && !whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
+  if (uSeaLook.x >= 0.0 && !whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
     seaK = 1.0;
-    g = seaLook(col, g, rayM, clamp(uGlow, 0.0, 1.0));
+    g = seaLook(col, g, g - unlit, rayM);
   }
 #endif
   if (uGlow > 0.01 && uHalo > 0.0) {
@@ -971,6 +972,8 @@ void main(){
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
     fogged = (1.0 - lit) * c.cover * low * (1.0 - step(OWN_LIGHT, glow));
     fogged *= 1.0 - wonder;
+    // (Look 11: over the deeper sea even that thin veil stood as a grey band across the water she has sailed.)
+    fogged *= 1.0 - 0.85 * seaK * seen;
     // (Look 09: nor is what gives its own light under the thin veil of water once sailed: that greyed a coin's upper half, down to
     // a level line at the sea's own height. In whole cloud it lies as before.)
     fogged *= 1.0 - seen * smoothstep(0.05, 0.3, glow);
