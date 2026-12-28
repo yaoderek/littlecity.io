@@ -78,6 +78,10 @@ export interface FoeClaim {
   town?: string;
   /** (Fighting 24) No hull to run against: a ship sails over it (the serpent's body, which slips down under her keel). Left out: it stops a ship. */
   passes?: boolean;
+  /** (Wonders 01) A great thing hung up at its `muzzle` height, so many columns round: her aim anywhere on it is on it, and what bursts against it strikes it. Left out: a gun's size. */
+  bulk?: number;
+  /** (Wonders 01) Her fleet leaves it be till she has struck it or picked it (T). Left out: they fire on it by themselves. */
+  waits?: boolean;
   /** (Fighting 45) The guarded place it is a gun of: a ship newly come under its guns is warned first (the duel's `arrivals`). Left out: none. */
   place?: string;
 }
@@ -117,7 +121,7 @@ export interface FoeHome {
   r: number;
 }
 
-type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer' | 'town' | 'passes' | 'place'>;
+type Plain = Omit<FoeClaim, 'armed' | 'boards' | 'moves' | 'home' | 'speed' | 'long' | 'beam' | 'muzzle' | 'prefer' | 'town' | 'passes' | 'bulk' | 'waits' | 'place'>;
 
 /** A foe as the Empire lists it: its claim, its owner's name, its radius and heading filled in; an armed foe's arms, moves, home and speed too. */
 export interface Foe extends Required<Plain> {
@@ -136,6 +140,9 @@ export interface Foe extends Required<Plain> {
   town?: string;
   /** (Fighting 24) A ship sails over it (see FoeClaim.passes). */
   passes?: boolean;
+  /** (Wonders 01) See FoeClaim.bulk, FoeClaim.waits. */
+  bulk?: number;
+  waits?: boolean;
   /** (Fighting 45) The guarded place it is a gun of (see FoeClaim.place). */
   place?: string;
 }
@@ -320,6 +327,8 @@ function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => 
   if (typeof f.prefer === 'string') foe.prefer = f.prefer;
   if (typeof f.town === 'string') foe.town = f.town;
   if (f.passes === true) foe.passes = true;
+  if (told(f.bulk) && f.bulk > 0) foe.bulk = f.bulk;
+  if (f.waits === true) foe.waits = true;
   if (typeof f.place === 'string') foe.place = f.place;
   const arms = armsOf(f);
   if (arms) {
@@ -351,7 +360,7 @@ interface Made {
   foe: Foe;
   owner: string;
   id: unknown; x: unknown; z: unknown; r: unknown; hits: unknown; taken: unknown; afloat: unknown; heading: unknown;
-  long: unknown; beam: unknown; passes: unknown; place: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
+  long: unknown; beam: unknown; passes: unknown; bulk: unknown; waits: unknown; place: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
   armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown; drilled: unknown; turns: unknown;
   home: unknown; hx: unknown; hz: unknown; hr: unknown;
 }
@@ -362,7 +371,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
   return {
     foe, owner,
     id: f.id, x: f.x, z: f.z, r: f.r, hits: f.hits, taken: f.taken, afloat: f.afloat, heading: f.heading,
-    long: f.long, beam: f.beam, passes: f.passes, place: f.place, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
+    long: f.long, beam: f.beam, passes: f.passes, bulk: f.bulk, waits: f.waits, place: f.place, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
     armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power, drilled: a?.drilled, turns: a?.turns,
     home: f.home, hx: h?.x, hz: h?.z, hr: h?.r,
   };
@@ -371,7 +380,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
 /** The claim says just what it said when `m` was made (no object made to ask). */
 function same(m: Made, f: FoeClaim, owner: string): boolean {
   if (m.owner !== owner || m.id !== f.id || m.x !== f.x || m.z !== f.z || m.r !== f.r || m.hits !== f.hits || m.taken !== f.taken) return false;
-  if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.passes !== f.passes || m.place !== f.place || m.muzzle !== f.muzzle) return false;
+  if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.passes !== f.passes || m.bulk !== f.bulk || m.waits !== f.waits || m.place !== f.place || m.muzzle !== f.muzzle) return false;
   if (m.prefer !== f.prefer || m.boards !== f.boards || m.moves !== f.moves || m.speed !== f.speed || m.armed !== f.armed || m.home !== f.home) return false;
   const a = f.armed && typeof f.armed === 'object' ? f.armed : null;
   if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power || m.drilled !== a.drilled || m.turns !== a.turns)) return false;

@@ -110,7 +110,15 @@ export default defineRules<ConquestBag, Conquest>({
             }
             continue;
           }
-          if (!slot.guarded) continue;
+          // (Wonders 02) One nothing holds is hers as she lights it.
+          if (!slot.guarded) {
+            if (!ctx.lighthouseLit(`wonder-${slot.id}`)) fought.add(slot.id);
+            else {
+              win(slot.id, fought.has(slot.id));
+              changed = true;
+            }
+            continue;
+          }
           const found = gunsFound(ctx, slot.id);
           const standing = found ? gunsStanding(ctx, slot.id) : 0;
           if (standing > 0) fought.add(slot.id);

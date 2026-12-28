@@ -63,7 +63,7 @@ import { TOWER_WATCH, towerSite, towersOn } from '@/world/big/towers';
 import { ruinStage } from '@/world/damage';
 import { cellsOfKind } from '@/world/standing';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
-import { ironBoxes, IRON_GUNS } from '../iron-city/iron-guns';
+import { ironBoxes, IRON_GUNS, isIronBox } from '../iron-city/iron-guns';
 import { arrivalsOf } from '../duel/arrivals';
 import { fightOf } from '../wonder-fights/fights';
 
@@ -304,7 +304,7 @@ export default defineRules<WonderGunsBag, WonderGuns>({
     const headings = new Map<string, number>();
     /** (Platform 17b) Bumped when a heading changes: the foes' claims are made again only then (or when guns fall). */
     let turned = 0;
-    let claimed: { up: readonly WonderGun[]; turned: number; list: FoeClaim[] } | null = null;
+    let claimed: { up: readonly WonderGun[]; won: boolean; turned: number; list: FoeClaim[] } | null = null;
     /** (World 11) Lookout guns a ship of hers is near now (see the header): the only ones of them claimed. */
     let awake = new Set<string>();
     const sleeps = (g: WonderGun): boolean => g.sight !== WGUN.sight && !awake.has(g.id);
@@ -387,11 +387,14 @@ export default defineRules<WonderGunsBag, WonderGuns>({
       // claims were made again each time (a sixth of what the sea's frames threw away).
       () => {
         const up = standingNow();
-        if (claimed && claimed.up === up && claimed.turned === turned) return claimed.list;
+        // (Fighting 47) The Iron City won, what is left of its rings falls silent.
+        const won = ctx.lighthouseLit('wonder-iron-city');
+        if (claimed && claimed.up === up && claimed.turned === turned && claimed.won === won) return claimed.list;
         claimed = {
           up,
+          won,
           turned,
-          list: up.filter((g) => !sleeps(g)).map(
+          list: up.filter((g) => !sleeps(g) && !(won && isIronBox(g.wonder))).map(
             (g): FoeClaim => ({
               id: g.id,
               x: g.x,

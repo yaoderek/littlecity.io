@@ -152,7 +152,7 @@ export default defineFilm({
           const [x, , z] = pointOf(f, [line[0], 0, line[1] + left]);
           [q.x, q.z, q.way] = [x, z, SHIPS.brig.pace * Math.min(1, left / 1.4)];
         }
-        ships.step(all, 0, dt, signals);
+        ships.step(all, dt, signals);
       },
       close: () => ships.release(),
     };

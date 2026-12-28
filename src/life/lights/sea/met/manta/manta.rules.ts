@@ -12,7 +12,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import { joinDeck } from '../deck/deck.rules';
 import { inRound, sailsTo, swim, Teller, type Swimmer, type Told } from '../kit/acts';
-import { bagOf, BEAST, clamp01, coin, fightNear, grow, harbour, helmCraft, nibble, Way, wet, whole, wildWater } from '../kit/beast';
+import { bagOf, BEAST, clamp01, coin, fightNear, grow, Hail, harbour, helmCraft, nibble, Way, wet, whole, wildWater } from '../kit/beast';
 
 export const MANTA = {
   /** Its glide with her, the seconds it stays, how wide it wheels. */
@@ -69,6 +69,7 @@ export default defineRules<{ met: number; beaten: number }, Manta>({
   read: (v) => ({ met: whole(bagOf(v).met), beaten: whole(bagOf(v).beaten) }),
   install({ ctx, bag, seed }) {
     const teller = new Teller<MantaTold['what']>(ctx), way = new Way();
+    const hail = new Hail();
     let now: MantaNow | null = null, claims: FoeClaim[] = [];
     const go = (k: MantaNow, p: MantaPhase): void => {
       k.phase = p;
@@ -98,6 +99,8 @@ export default defineRules<{ met: number; beaten: number }, Manta>({
     });
     joinDeck(ctx, {
       name: 'manta',
+      tall: 1,
+      wide: 2,
       // (A sight, till she makes a fight of it.)
       get fight() {
         return now?.angry === true;
@@ -106,13 +109,13 @@ export default defineRules<{ met: number; beaten: number }, Manta>({
         if (her.kind === 'dinghy' || !wildWater(ctx, at.x, at.z, her, BEAST.near) || !wet(ctx, her.x, her.z, 9) || !wet(ctx, at.x, at.z, 5)) return false;
         return prepared === true || !fightNear(ctx, her);
       },
-      begin(_at, her) {
+      begin(at, her) {
         bag.met++;
-        const strong = grow(ctx, her), [fx, fz] = directionOf(her.heading), side: 1 | -1 = rand(seed, 'manta', bag.met, 'side') < 0.5 ? -1 : 1;
-        let x = her.x - fx * 11 - fz * side * 5, z = her.z - fz * 11 + fx * side * 5;
-        if (!wet(ctx, x, z, 1)) [x, z] = [her.x - fz * side * 7, her.z + fx * side * 7];
-        now = { n: bag.met, t: 0, x, z, yaw: Math.atan2(fx, fz), v: MANTA.glide, phase: 'glide', pt: 0, hits: Math.round(MANTA.hits[0] + (MANTA.hits[1] - MANTA.hits[0]) * clamp01(strong)), taken: 0, angry: false, strong, side, wide: false, rest: 7, mark: null };
-        teller.tell('up', x, z, { first: bag.met === 1 });
+        const strong = grow(ctx, her), side: 1 | -1 = rand(seed, 'manta', bag.met, 'side') < 0.5 ? -1 : 1;
+        // (Sea 52: where the deck laid it, out of her sight; it glides up to her.)
+        const { x, z } = at;
+        now = { n: bag.met, t: 0, x, z, yaw: Math.atan2(her.x - x, her.z - z), v: MANTA.glide, phase: 'glide', pt: 0, hits: Math.round(MANTA.hits[0] + (MANTA.hits[1] - MANTA.hits[0]) * clamp01(strong)), taken: 0, angry: false, strong, side, wide: false, rest: 7, mark: null };
+        hail.begin();
         reclaim();
       },
       step(dt, her) {
@@ -122,6 +125,7 @@ export default defineRules<{ met: number; beaten: number }, Manta>({
         k.pt += dt;
         k.rest -= dt;
         const craft = helmCraft(ctx, her), [fx, fz] = directionOf(her.heading), d = Math.hypot(k.x - her.x, k.z - her.z);
+        if (hail.now(ctx, dt, her, k.x, k.z, 1)) teller.tell('up', k.x, k.z, { first: bag.met === 1 });
         if (k.phase !== 'dead' && k.phase !== 'leave' && k.phase !== 'leap' && (d > MANTA.lost || k.t > (k.angry ? MANTA.most : MANTA.stays) || harbour(ctx, her.x, her.z, her) || goneOf(ctx, craft) || (!k.angry && fightNear(ctx, her)))) {
           k.mark = null;
           go(k, 'leave');
@@ -200,6 +204,11 @@ export default defineRules<{ met: number; beaten: number }, Manta>({
       cut() {
         now = null;
         reclaim();
+      },
+      off() {
+        if (!now || now.phase === 'dead' || now.phase === 'leave') return;
+        now.mark = null;
+        go(now, 'leave');
       },
       always(dt, her) {
         way.step(dt, her);

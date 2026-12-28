@@ -15,8 +15,9 @@
 //   the words     her first sight of the city (the helm's caption, and its hint on the passing line), the boom going,
 //                 the treasury, the iron plate and her new ship when the Iron Light is lit. (Its conquest is the conquest's own.)
 
-import { CELL_H, key } from '@/core/grid';
+import { CELL_H, key, keyX, keyZ } from '@/core/grid';
 import type { World } from '@/core/world';
+import type { ShapePlan } from '@/resolve/plan';
 import type { EyePose } from '@/render/api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -33,6 +34,7 @@ import { passLine } from '../../tag/passing';
 import { addTodos } from '../../todo';
 import { appView } from '../../view';
 import { lookingFrom } from '../sight';
+import { rewardOf } from '../wonder-task/wonder-task.show';
 import lines from './iron-city.lines';
 import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
 import sieges from '../siege/siege.rules';
@@ -44,12 +46,15 @@ const BOOM_GAP = 0.28, BOOM_POWER = 1.5;
 const SMOKE = 1.3, SMOKE_NEAR = 160;
 /** Seconds the hand points at the gate. */
 const HAND = 14;
+/** The city within its lagoon lies within this of its middle (columns). */
+const HILL = 38;
 /** Seconds a said line stays. */
 const SAY = 6;
 
 interface State {
   stage: LifeStage;
   world: World | null;
+  shape: ShapePlan | null;
   seenTold: WeakSet<SiegeTold>;
   /** The boom's timbers still to blow, and seconds to the next. */
   blowing: { x: number; z: number }[];
@@ -201,6 +206,19 @@ export function soFar(api: Siege): string {
   return lines.line('iron-city.so-far', { g: gate[1] - gate[0], go: gate[1], s: fleet[1] - fleet[0], so: fleet[1], i: inner[1] - inner[0], io: inner[1] });
 }
 
+/**
+ * Whether the city stands on the page: worked out (a far district may come after the page opened: its land alone counts as
+ * whole till then), and drawn in full round its middle; asked, it is built (and kept) as near things are.
+ */
+function built(st: State, c: { x: number; z: number }): boolean {
+  const view = appView() as { aheadAt?(x: number, z: number, reach?: number): void; aheadWhole?(): boolean } | undefined;
+  if (!view?.aheadAt || !st.shape) return true;
+  view.aheadAt(c.x, c.z, HILL);
+  let there = false;
+  for (const s of st.shape.structures.values()) if ((there = s.cells.some((k) => Math.hypot(keyX(k) - c.x, keyZ(k) - c.z) < 8))) break;
+  return there && (view.aheadWhole?.() ?? true);
+}
+
 /** The Missions' row: the siege's first step not done. (`first`: Wonders 02's, above every other row while she is in its waters.) */
 function row(api: Siege, b: { x: number; z: number } | null, near: boolean, siege: boolean): { id: string; text: string; picture: 'cannon' | 'goldblock'; at: { x: number; z: number }; hint: string; lead: boolean; siege: boolean; first: boolean }[] {
   const c = api.city;
@@ -234,14 +252,16 @@ export default defineSystem<State>({
   id: 'lights.fighting.iron-city',
   order: 45,
   create(ctx) {
-    const st: State = { stage: ctx.stage, world: null, seenTold: new WeakSet(), blowing: [], blowIn: 0, smoke: [], puffs: 0, hand: null, handDone: false, untodo: null, later: [] };
+    const st: State = { stage: ctx.stage, world: null, shape: null, seenTold: new WeakSet(), blowing: [], blowIn: 0, smoke: [], puffs: 0, hand: null, handDone: false, untodo: null, later: [] };
     st.untodo = addTodos(ctx.stage, () => {
       const e = empireOf(st.stage);
       const api = e ? contentOf(e, siege) : null;
       if (!api?.city) return [];
       const b = lookingFrom(st.stage);
       const near = !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20;
-      return row(api, b, near, contentOf(e!, sieges)?.now?.place === 'iron-city');
+      // (Wonders 02) What its light gives, and in place of the plain row of the next light.
+      const gives = api.step() === 'take' ? undefined : rewardOf('wonder-iron-city');
+      return row(api, b, near, contentOf(e!, sieges)?.now?.place === 'iron-city').map((r) => ({ ...r, instead: 'next-light-21', ...(gives ? { gives } : {}) }));
     });
     return st;
   },
@@ -266,12 +286,14 @@ export default defineSystem<State>({
         };
       };
     }
+    api.stands = () => built(st, api.city!);
     sayTold(st, api);
     blowBoom(st, api, dt);
     smoke(st, api, dt, signals.wind);
     drawHand(st, api, dt);
   },
   sync(st, next) {
+    st.shape = next.shape;
     st.world = next.shape.world;
   },
   dispose(st) {

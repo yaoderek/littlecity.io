@@ -28,6 +28,7 @@ import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from 
 import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
+import births from '@/life/lights/births/births.rules';
 import deck from '@/life/lights/sea/met/deck/deck.rules';
 import dolphinRules, { DOLPHINS, type PodNow } from '@/life/lights/sea/met/dolphins/dolphins.rules';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -149,6 +150,8 @@ interface Pod {
   side: number;
   /** The rules' count of it. */
   met: number;
+  /** Where it comes from: columns ahead of her and to starboard. */
+  from: { a: number; l: number };
   /** Seconds from when it began to go (null: not yet). */
   going: number | null;
   /** The first pod ever: greeted, and a Missions row while it stays. */
@@ -343,7 +346,7 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
     const R = POD.ring + b.beam / 2 + i * 0.55;
     d.round += ((pod.side * POD.pace * (d.arc && d.arc !== 'roll' ? 1.35 : 1)) / R) * dt * pod.still;
     const ringA = Math.cos(d.round) * R, ringL = Math.sin(d.round) * R;
-    const fromA = -4 - i * 1.2, fromL = pod.side * (POD.from + i * 1.5);
+    const fromA = pod.from.a - i * 1.2, fromL = pod.from.l + pod.side * i * 1.5;
     // (Going, they race off ahead of her and away to one side.)
     const awayA = 15 + i * 2, awayL = -pod.side * (5 + i * 1.5);
     const k = pod.going === null ? come : 1;
@@ -405,9 +408,18 @@ function drawPod(st: State, w: Waters, b: { x: number; z: number; yaw: number; s
   }
 }
 
-function startPod(st: State, p: Readonly<PodNow>, b: { x: number; z: number }): void {
+function startPod(st: State, p: Readonly<PodNow>, b: { x: number; z: number; yaw: number }): void {
   const n = Math.min(st.dolphins.length, p.count);
-  st.pod = { t: 0, n, side: p.side, met: p.n, going: null, greet: false, still: 0 };
+  // (Sea 52) In from her side, from as near as her eye does not reach: beside her, or further astern.
+  const [fx, fz] = forward(b.yaw), eyes = contentOf(empireOf(st.stage)!, births);
+  let from = { a: -30, l: p.side * POD.from };
+  for (const a of [-4, -10, -16, -23]) {
+    const l = [p.side, -p.side].map((s) => s * POD.from).find((q) => !eyes?.inSight(b.x + fx * a + fz * q, b.z + fz * a - fx * q, 0.8, 2));
+    if (l === undefined) continue;
+    from = { a, l };
+    break;
+  }
+  st.pod = { from, t: 0, n, side: p.side, met: p.n, going: null, greet: false, still: 0 };
   for (let i = 0; i < st.dolphins.length; i++) {
     const d = st.dolphins[i]!;
     d.arc = null;

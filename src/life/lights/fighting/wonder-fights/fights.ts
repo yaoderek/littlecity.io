@@ -19,6 +19,15 @@ import { WONDER_N } from '@/world/big/lighthouses';
 import { hullLeft, hurtShip } from '../duel/duel.rules';
 import { sailOn, type Sailing } from '../serpent/dodge';
 
+/** Something to shoot: `y` over its top (world units), `r` how big it is (columns). */
+export interface Mark {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  r?: number;
+}
+
 export interface WonderFight {
   /** The chart's slot (`colossus`). */
   slot: string;
@@ -30,7 +39,16 @@ export interface WonderFight {
   /** Columns a second its water carries her ship at the helm now; left out: it never does. */
   push?(): Readonly<{ x: number; z: number }>;
   /** What to shoot now (../under-fire lists them). `y`: over its top. */
-  targets?(): readonly { id: string; x: number; y: number; z: number }[];
+  targets?(): readonly Mark[];
+  /** (Wonders 02) What still stands to be beaten, marked while she is in its waters, asleep or awake (../wonder-task); left out: `targets`. */
+  marks?(): readonly Mark[];
+  /** (Wonders 02) What to do, in a few words (in the player's language), and how much of it is done: its row in the Missions. */
+  says?(): string;
+  /** (Wonders 02) How, under it: what helps now. */
+  hint?(): string;
+  count?(): { n: number; of: number };
+  /** (Wonders 02) Seconds from `won` to its light coming on by itself: its own end is seen first. Left out: TASK.after. */
+  lightsAfter?: number;
   /** Great waves running out over its water now: her ships are drawn riding them (./swell.ts). */
   crests?(): readonly Crest[];
 }

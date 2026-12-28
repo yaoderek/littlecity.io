@@ -26,7 +26,7 @@ export function wallAt(d: number): number {
 const SEA = { back: '#6a9fc6', lip: '#8dbbd9', deep: '#2f6390', face: '#447cab', low: '#5a92bd', foam: PALETTE.foam } as const;
 
 /** Half as long as it is, 1 along X; heights along Y and Z; it runs toward +Z. */
-function wallMesh(look: number): MeshData {
+export function wallMesh(look: number): MeshData {
   return cached(`storm-wall-3-${look}`, () => {
     const b = new MeshBuilder({ ink: 'storm-wall' }), n = 220;
     b.setPattern(PATTERN.none).setInk('wall');
@@ -64,6 +64,17 @@ function wallMesh(look: number): MeshData {
   });
 }
 
+/** What a wall `H` tall, standing `high` now, does to a ship `d` heights before its crest: it lifts her, and pitches and rolls her as she lies across its way. */
+export function rideWall(d: number, H: number, high: number, wx: number, wz: number, yaw: number, out: { heave: number; pitch: number; roll: number }): void {
+  // (Her hull lies over some of it, not on a point.)
+  const y = (e: number): number => wallAt(d + e) * high, slope = (y(0.16) - y(-0.16)) / (0.32 * H), lean = Math.max(-0.42, Math.min(0.42, Math.atan(slope) * 0.6));
+  // (As low as the water on its lower side: she is in it, never over it.)
+  out.heave += (y(0) + 2 * y(0.12)) / 3 - 0.12 * Math.min(1, y(0));
+  const along = Math.sin(yaw) * wx + Math.cos(yaw) * wz, across = Math.cos(yaw) * wx - Math.sin(yaw) * wz;
+  out.pitch -= lean * along;
+  out.roll += lean * across;
+}
+
 export const WALL = {
   /** Seconds into the film: it begins to stand, its crest is under her, it is gone. */
   stands: 4.0,
@@ -93,14 +104,8 @@ export class WallOfWater {
     this.drops = new Many(stage, dropMesh(), DROPS);
     liftedBy(stage, (x, z, yaw, out) => {
       if (this.high <= 0.01) return;
-      const { way: w, tall: H } = this, d = ((x - this.her.x) * w.x + (z - this.her.z) * w.z - this.crest) / H;
-      // (Her hull lies over some of it, not on a point.)
-      const y = (e: number): number => wallAt(d + e) * this.high, slope = (y(0.16) - y(-0.16)) / (0.32 * H), lean = Math.max(-0.42, Math.min(0.42, Math.atan(slope) * 0.6));
-      // (As low as the water on its lower side: she is in it, never over it.)
-      out.heave += (y(0) + 2 * y(0.12)) / 3 - 0.12 * Math.min(1, y(0));
-      const along = Math.sin(yaw) * w.x + Math.cos(yaw) * w.z, across = Math.cos(yaw) * w.x - Math.sin(yaw) * w.z;
-      out.pitch -= lean * along;
-      out.roll += lean * across;
+      const { way: w, tall: H } = this;
+      rideWall(((x - this.her.x) * w.x + (z - this.her.z) * w.z - this.crest) / H, H, this.high, w.x, w.z, yaw, out);
     });
   }
 

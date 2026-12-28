@@ -20,6 +20,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { Drawn, STEP } from '@/life/lights/drawn';
 import { empireOf } from '@/life/lights/empire';
 import { lighthouseName, nameOf } from '@/life/lights/lighthouses/chain';
+import { filmOf } from '@/life/lights/lighthouses/lighting.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { appView, mapK } from '@/life/lights/view';
 import { momentOf } from '@/life/lights/sound/hooks';
@@ -241,7 +242,8 @@ export default defineSystem<State>({
     if (!e || !c) return clearWash(st);
     for (const f of c.fresh) {
       const k = `${f.id}@${f.at}`;
-      if (st.said.has(k)) continue;
+      // (Wonders 02) Lit and conquered at once: the light's own film first, its name on it.
+      if (st.said.has(k) || filmOf(st.stage)) continue;
       st.said.add(k);
       // (Fighting 25: a wonder with a fight of its own says its own end.)
       const title = contentOf(e, wonderFights)?.has(f.id) ? null : titleOf(e, f.id);

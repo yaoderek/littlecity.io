@@ -104,6 +104,8 @@ import { clearWay, layRescue, type RescueRocks } from './rescue/lay';
 import rescueRules from './rescue/rescue.rules';
 import { heldWords, lighthouseName } from '../lighthouses/chain';
 import chainLines from '../lighthouses/chain.lines';
+import { lampOf } from '../lighthouses/towers.show';
+import { slotOfLight } from '@/empire/lights/lighthouses/around';
 import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
@@ -1492,7 +1494,7 @@ export function startSea(host: SeaHost): Sea {
     void takeHelm();
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
-    const at = voyage.reached;
+    const at = voyage.light;
     const why = voyage.relight();
     if (why === null) {
       // Boat and lamp held in view together, about 500 pixels apart.
@@ -1505,7 +1507,7 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     no(b);
-    const id = voyage.reached?.id;
+    const id = (voyage.light ?? voyage.reached)?.id;
     const held = why === 'held' && id ? heldWords(empire, id) : null;
     if (held) sayLack(held);
   });
@@ -2154,7 +2156,8 @@ export function startSea(host: SeaHost): Sea {
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
   // Lit: kept at once (the moment itself is ../lighthouses/lighting.show.ts).
-  const offLit = voyage.on('lit', () => keepNow());
+  // (Wonders 02: and one that lit itself, once the rules' tick is over.)
+  const offLit = empire.on('relit', () => queueMicrotask(keepNow));
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -2420,8 +2423,8 @@ export function startSea(host: SeaHost): Sea {
       fill(relightB, chainLines.line('chain.light'));
       // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
       // With the light off the screen it stands over her, as before (never lost).
-      const lit = relight ? voyage.reached : null;
-      const lamp = lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 7.6, z: lit.z + 0.5 } : null;
+      const lit = relight ? voyage.light : null, high = lit && slotOfLight(lit.id) ? lampOf(view.stage, lit.id) : null;
+      const lamp = high ?? (lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 7.6, z: lit.z + 0.5 } : null);
       const lampOn = lamp ? view.worldToScreen([lamp.x, lamp.y, lamp.z]) : null;
       const cv = canvasBox(view.canvas);
       const shown = lampOn && lampOn[0] > 0 && lampOn[0] < cv.width && lampOn[1] > 0 && lampOn[1] < cv.height;
@@ -2488,10 +2491,11 @@ export function startSea(host: SeaHost): Sea {
       }
       turnback.step(!flies && atHelm && voyage.helm ? voyage : null);
       const hidden: boolean[] = [];
-      const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
+      const bare = !!cur?.target.bare;
+      const pts = cur && eye ? (bare ? [] : ringPoints(cur, eye, hidden)) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y);
+        const d = bare ? '' : ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y);
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
@@ -2504,7 +2508,7 @@ export function startSea(host: SeaHost): Sea {
         if (!touch) setWord(cur.act.word(actWorld, cur.target), can);
         const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
         // (Home 41: a lamp high behind the view: the word is over her, never gone.)
-        const sp = eyeToScreen(top, eye) ?? eyeToScreen({ x: b.x, y: SEA_Y + 2.4, z: b.z }, eye);
+        const sp = (bare ? null : eyeToScreen(top, eye)) ?? eyeToScreen({ x: b.x, y: SEA_Y + 2.4, z: b.z }, eye);
         // (Kept on the screen: under the top's bar, inside the sides. Look 04: a phone's word is its button's.)
         if (sp && !touch) {
           if (wordB.el.hidden) {

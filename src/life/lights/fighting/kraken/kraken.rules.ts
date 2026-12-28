@@ -84,6 +84,7 @@ import { spearsOn, takeSpear } from '@/empire/lights/sea/gear';
 import { keyX, keyZ } from '@/core/grid';
 import { unarmed } from '../../sea/rescue/early';
 import { seaWildAt } from '../../sea/hostile/rough-sea/rough-sea.rules';
+import { inSight } from '@/empire/lights/shared/births';
 
 export const KRAKEN = {
   /** Never on her first sail out: her helm taken this many times at least. */
@@ -114,6 +115,8 @@ export const KRAKEN = {
   face: 1.7,
   /** Seconds: the water churns before the first arm; one arm after another; an arm rising. */
   churn: 1.2,
+  /** (Fighting 48) Where she is looking the sea boils and darkens round her this long first, from nothing, going with her. */
+  omen: 2.8,
   stagger: 0.45,
   rise: 1.5,
   /** Seconds an arm rears over its spot, comes down on it, lies there, and lifts again. */
@@ -315,6 +318,8 @@ export interface KrakenNow {
   ending: 'won' | 'fled' | null;
   endAt: number;
   /** Attacks made, counted. */
+  /** (Fighting 48) Seconds of the sea boiling before any of it stirs (0: over, or none). */
+  omen?: number;
   attacks: number;
   /** The attack gathering or striking now, if any; the last made. */
   attack: Attack | null;
@@ -923,6 +928,27 @@ export default defineRules<KrakenBag, Kraken>({
         const f = Math.min(1, dt / 0.25);
         if (Math.hypot(vx, vz) < 20) [way.x, way.z] = [way.x + (vx - way.x) * f, way.z + (vz - way.z) * f];
       }
+      if (k.omen) {
+        // (The boiling goes with her; as it ends, where they rise is laid round where she is now.)
+        for (const q of [k.head, ...k.arms]) [q.x, q.z] = [q.x + her.x - was.x, q.z + her.z - was.z];
+        const over = k.t >= k.omen;
+        if (over) {
+          k.omen = 0;
+          setHead(k.head, 'surface');
+          k.head.pt = -KRAKEN.churn * 0.6;
+          const l = layOut(her, k.arms.filter((a) => !a.fresh).length, bag.met);
+          if (l) {
+            [k.head.x, k.head.z] = [l.head.x, l.head.z];
+            k.arms.forEach((a, i) => ([a.x, a.z] = a.fresh ? [l.head.x, l.head.z] : l.arms[i] ? [l.arms[i]!.x, l.arms[i]!.z] : [a.x, a.z]));
+          }
+          for (const q of [k.head, ...k.arms]) q.yaw = Math.atan2(her.x - q.x, her.z - q.z);
+        }
+        [was.x, was.z, was.seen] = [her.x, her.z, true];
+        if (over) return true;
+        // (Home again before it rose: it never does.)
+        if (safe(her.x, her.z, her)) end();
+        return now !== null;
+      }
       [was.x, was.z, was.seen] = [her.x, her.z, true];
       const all = ships(her);
       for (const o of all) if (!fought.has(o.key) && k.arms.some((a) => a.phase !== 'gone' && Math.hypot(a.x - o.x, a.z - o.z) < KRAKEN.reach * k.size + 4)) fought.set(o.key, o);
@@ -1510,6 +1536,10 @@ export default defineRules<KrakenBag, Kraken>({
           speared: false,
         };
         now = k;
+        if (!bag.prep && inSight(ctx, lay.head.x, lay.head.z)) {
+          k.omen = KRAKEN.omen;
+          k.head.phase = 'under';
+        }
         [was.x, was.z, was.seen] = [her.x, her.z, true];
         way.x = way.z = 0;
         set.x = set.z = lastSet.x = lastSet.z = 0;

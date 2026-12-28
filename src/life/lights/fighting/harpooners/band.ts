@@ -4,12 +4,12 @@
 //
 // Read once, as the hunt begins (../kraken/fair.ts `fleetStrength`):
 //
-//   1 to 2       one light hunter: her first boat meets a fight she can win hurt, or outrun
-//   3 to 8       one big ship with two harpoons: the second is thrown while she answers the first
-//   9 and more   three ships: a flagship that lances two ships at once, and two hunters
+//   1 to 4       one light hunter: her first boat, or a cog, meets a fight she can win hurt, or outrun
+//   5 to 10      one big ship with two harpoons: the second is thrown while she answers the first
+//   11 and more  three ships: a flagship that lances two ships at once, and two hunters
 //
 // Each takes hits by the guns that meet it (`gunsOn`, all her ships'), so it stands about as long against six guns as
-// against one: long enough that standing still loses, short enough that a good captain wins.
+// against one: long enough that standing still loses, short enough that a good captain wins (Fighting 47: about two minutes).
 
 import { HARPOONER_LOOK, HARPOONER_PLAN, rigOf } from '@/parts/actors/ships/rig';
 
@@ -34,15 +34,15 @@ export const KINDS: Readonly<Record<PirateKind, {
   turn: number;
   haul: number;
 }>> = {
-  hunter: { scale: 0.74, lances: 1, both: false, one: 8, more: 2.6, most: 72, winch: 4, rope: 1, turn: 44, haul: 1 },
-  big: { scale: 0.95, lances: 2, both: false, one: 9, more: 7.5, most: 110, winch: 3.6, rope: 1.5, turn: 36, haul: 1.05 },
-  flagship: { scale: 1.16, lances: 2, both: true, one: 12, more: 3.3, most: 200, winch: 4, rope: 2, turn: 30, haul: 1.1 },
+  hunter: { scale: 0.74, lances: 1, both: false, one: 12, more: 2.8, most: 170, winch: 4, rope: 1, turn: 44, haul: 1 },
+  big: { scale: 0.95, lances: 2, both: false, one: 16, more: 11, most: 200, winch: 3.6, rope: 1.5, turn: 36, haul: 1.05 },
+  flagship: { scale: 1.16, lances: 2, both: true, one: 30, more: 7, most: 560, winch: 4, rope: 2, turn: 30, haul: 1.1 },
 };
 
 /** The band that hunts a fleet of this strength. */
 export function bandFor(strength: number): readonly PirateKind[] {
-  if (strength <= 2) return ['hunter'];
-  if (strength <= 8) return ['big'];
+  if (strength <= 4) return ['hunter'];
+  if (strength <= 10) return ['big'];
   return ['flagship', 'hunter', 'hunter'];
 }
 
@@ -50,6 +50,13 @@ export function bandFor(strength: number): readonly PirateKind[] {
 export const hitsOf = (kind: PirateKind, guns: number): number => {
   const k = KINDS[kind];
   return Math.round(Math.min(k.most, k.one + k.more * Math.max(0, guns - 1)));
+};
+
+/** What one is worth as it goes down, in hits (PAY.harpooner gold each): (Fighting 47) as before it stood more, so no more gold is made of them. */
+const WORTH: Readonly<Record<PirateKind, readonly [number, number, number]>> = { hunter: [8, 2.6, 72], big: [9, 7.5, 110], flagship: [12, 3.3, 200] };
+export const worthOf = (kind: PirateKind, guns: number): number => {
+  const [one, more, most] = WORTH[kind];
+  return Math.round(Math.min(most, one + more * Math.max(0, guns - 1)));
 };
 
 /** (27b, Derek: "a ship no bigger than hers") How long each is, at the least, against the longest ship it hunts. */

@@ -16,6 +16,7 @@
 // and the id pointed to, or null).
 
 import { rand } from '@/core/rand';
+import { mayGo } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { joinDeck, type Her } from '../deck/deck.rules';
@@ -31,6 +32,8 @@ export const CAST = {
   /** The raft is gone this many columns astern; or this far off however it lies. */
   astern: 30,
   lost: 45,
+  /** How high it stands (columns). */
+  tall: 1.1,
 } as const;
 
 interface CastBag {
@@ -75,7 +78,7 @@ export default defineRules<CastBag, Castaways>({
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
-    let raft: Raft | null = null;
+    let raft: Raft | null = null, lost: number = CAST.lost;
     /** Where she was last told to be (the act takes them only within reach). */
     let her: { x: number; z: number; helm: boolean } | null = null;
     const water = (x: number, z: number): boolean => !ctx.isWater || ctx.isWater(Math.floor(x), Math.floor(z));
@@ -100,7 +103,10 @@ export default defineRules<CastBag, Castaways>({
 
     joinDeck(ctx, {
       name: 'castaways',
-      begin(at, _her, dealt) {
+      still: true,
+      tall: CAST.tall,
+      begin(at, h, dealt) {
+        lost = Math.max(CAST.lost, Math.hypot(at.x - h.x, at.z - h.z) + 15);
         raft = { x: at.x, z: at.z, n: rand(seed, 'castaways', dealt, 'n') < 0.5 ? CAST.few : CAST.many };
       },
       step(dt, h: Readonly<Her>) {
@@ -117,7 +123,8 @@ export default defineRules<CastBag, Castaways>({
         const d = Math.hypot(r.x - h.x, r.z - h.z);
         const [fx, fz] = directionOf(h.heading);
         const astern = (r.x - h.x) * fx + (r.z - h.z) * fz < 0;
-        if ((astern && d >= CAST.astern) || d >= CAST.lost) {
+        // (Sea 52: never out of the picture before her eyes.)
+        if (((astern && d >= CAST.astern) || d >= lost || !h.helm) && mayGo(ctx, r.x, r.z, CAST.tall)) {
           raft = null;
           return false;
         }
@@ -126,6 +133,7 @@ export default defineRules<CastBag, Castaways>({
       cut() {
         raft = null;
       },
+      off: () => undefined,
       always(_dt, h) {
         her = { x: h.x, z: h.z, helm: h.helm };
         if (!h.docked || bag.aboard <= 0) return;
