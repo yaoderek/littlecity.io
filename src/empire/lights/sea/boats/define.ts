@@ -46,5 +46,7 @@ export interface BoatDef {
   /** (Fighting 44) Tubes of firework rockets on her deck, her own and free: how many, and the seconds one takes to fill again (src/life/lights/sea/firecracker). */
   /** (Fighting 48) A flight deck: her planes take off from her and land on her (src/life/lights/sky). */
   deck?: true;
+  /** (Fighting 48) Seconds she takes to go down at her last hit (left out: every ship's, the duel's DUEL.down). */
+  down?: number;
   tubes?: { rack: number; every: number };
 }

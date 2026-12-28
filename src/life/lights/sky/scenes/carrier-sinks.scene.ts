@@ -7,7 +7,7 @@ import { carrierAtSea } from './carrier-deck.scene';
 export default defineScene({
   id: 'carrier-sinks',
   name: 'The aircraft carrier goes down',
-  sees: 'At the helm of her aircraft carrier, no other ship with her. Five seconds in it takes its last hit and goes down in three seconds; then the view darkens and she is home.',
+  sees: 'At the helm of her aircraft carrier, no other ship with her. Five seconds in it takes its last hit and goes down in six seconds; then the view darkens and she is home.',
   from: 'launch',
   make: (kit) => carrierAtSea(kit, 'carrier-sinks', []),
   up(lc) {
