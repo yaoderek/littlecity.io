@@ -3,7 +3,8 @@
 // The Angler lies in wait under a light that is not one; the Sirens sing her off her course. Two such in one evening would spoil
 // both: while one lies out, and for LURES.apart seconds of play after it is over, no other is laid.
 //
-//   lureFree(ctx, name)   may `name` be laid now? (Its own last one counts too.)
+//   lureFree(ctx, name)   may `name` be laid now? (Its own last one counts too; not with `{ again: true }`: the Sirens' rocks lie
+//                         always in one place, and she who turned back and returns hears them again.)
 //   lureOut(ctx, name)    it lies out: call each tick it does. A lure that says nothing for LURES.lost seconds is no longer out.
 //   lureOver(ctx, name)   it is over, won, lost or let be.
 //
@@ -29,9 +30,9 @@ const bagOf = (ctx: Ctx): Bag | null => {
 /** Those lying out now, by empire: closed upon, a lure is over. */
 const out = new WeakMap<object, string>();
 
-export function lureFree(ctx: Ctx, name: string): boolean {
+export function lureFree(ctx: Ctx, name: string, how: { again?: boolean } = {}): boolean {
   const b = bagOf(ctx);
-  if (!b) return true;
+  if (!b || (how.again && b.name === name)) return true;
   const since = ctx.s.played - b.at;
   if (out.get(ctx) && since <= LURES.lost) return out.get(ctx) === name;
   return since < 0 || since >= LURES.apart;
