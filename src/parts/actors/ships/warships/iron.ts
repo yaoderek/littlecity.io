@@ -25,6 +25,7 @@ import { drawShipHull, shipShape, type ShipHull, type ShipHullSpec } from '../hu
 import { bowCrest, BUFF, cowl, handRail, hullButts, plateHouse } from '../ironclad';
 import { line, prism, shipsBoat } from '../kit';
 import { WARSHIPS, type WarGun } from './plan';
+import { drawnWhole, drawSome } from './steps';
 
 export type IronKind = 'cruiser' | 'battleship';
 
@@ -187,11 +188,15 @@ function searchlight(b: MeshBuilder, x: number, y: number, z: number, r: number,
   b.with({ color: LAMP.warm, ink: `${ink}-face`, pattern: PATTERN.glow }, () => b.at(compose(translation(x, y + r * 1.9, z + r * 0.8), rotationX(Math.PI / 2)), () => b.lathe([[r * 0.88, 0], [0, 0.01]], { segments: 8 })));
 }
 
-function drawIron(b: MeshBuilder, kind: IronKind): void {
+function* drawIron(b: MeshBuilder, kind: IronKind): Generator<undefined, void> {
   const s = STEELS[kind], liv = livery(EMPIRE_STYLE.iron), plan = WARSHIPS[kind], { mid } = hullOf(s), k = plan.beam / 4.3;
   const colors = { ...liv, deck: RAMPS.wood[5]!, rail: liv.hull };
+  let hull!: ShipHull;
   b.at(translation(0, 0, -mid), () => {
-    const hull = drawShipHull(b, s.spec, colors, { boot: 0.16 * k, wale: s.wale, waleOut: 0.05 * k, flush: true });
+    hull = drawShipHull(b, s.spec, colors, { boot: 0.16 * k, wale: s.wale, waleOut: 0.05 * k, flush: true });
+  });
+  yield;
+  b.at(translation(0, 0, -mid), () => {
     const seam = mixColor(liv.upper, PALETTE.ink, 0.45);
     const butts: number[] = [];
     for (let t = 0.09; t < 0.95; t += 0.071) butts.push(t);
@@ -228,6 +233,7 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
     });
   });
 
+  yield;
   // ── on her bare decks, seen from above: a breakwater across the bow, the cables to it, capstans, hatches ──
   const deckY = (z: number): number => s.spec.rail(Math.min(1, Math.max(0, z / s.spec.length + 0.5)));
   const zw = plan.guns[0]!.at[2] + 1.75 * k + 0.1, bowZ = plan.long * 0.44;
@@ -254,6 +260,7 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
     b.with({ color: liv.hull, ink: `drum-${g.part}` }, () => b.at(translation(g.at[0], 0, g.at[2]), () => b.lathe([[r * 1.06, deckAt(g.at[2]) - 0.1], [r * 1.06, top - 0.07], [r, top - 0.02], [r * 0.5, top - 0.02]], { segments: big ? 16 : 10 })));
   }
 
+  yield;
   // ── the deckhouse, the bridge on it, the funnels, the after tower ──
   const [z0, z1, w, roof] = s.house;
   plateHouse(b, cut((z0 + z1) / 2, (z1 - z0) / 2, w, w * 0.4), cut((z0 + z1) / 2, (z1 - z0) / 2 - 0.05, w - 0.05, w * 0.4), s.spec.rail(0.5) - 0.12, roof, liv.upper, RAMPS.wood[5]!, 'house');
@@ -342,14 +349,13 @@ export function staysMesh(kind: IronKind): MeshData {
   });
 }
 
-/** Her whole but for what moves. */
-export function ironHullMesh(kind: IronKind): MeshData {
-  return cached(`warship-${kind}`, () => {
-    const b = new MeshBuilder({ ink: `warship-${kind}` });
-    drawIron(b, kind);
-    return b.build();
-  });
-}
+const hullStart = (kind: IronKind) => () => {
+  const b = new MeshBuilder({ ink: `warship-${kind}` });
+  return { b, parts: drawIron(b, kind) };
+};
+/** Her whole but for what moves; and a part of it ahead of time (three before the last). */
+export const ironHullMesh = (kind: IronKind): MeshData => drawnWhole(`warship-${kind}`, hullStart(kind));
+export const ironHullSome = (kind: IronKind): void => drawSome(`warship-${kind}`, hullStart(kind));
 
 /** A great turret's house about its axis, its barrels' hinge at y = 0, facing +Z: `k` its size (the battleship's 1). */
 function house(b: MeshBuilder, g: WarGun, k: number, liv: Livery): void {

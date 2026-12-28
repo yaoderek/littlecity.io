@@ -18,6 +18,7 @@ import { drawShipHull, shipShape, sidePanel, wale, type ShipHull, type ShipHullS
 import { drawMast, figurehead, lantern, line, prism, shipsBoat, shrouds } from '../kit';
 import type { Mast, SailDef } from '../rig';
 import { LAMP } from './iron';
+import { drawnWhole, drawSome } from './steps';
 import { WARSHIPS } from './plan';
 
 const ease = (v: number): number => {
@@ -51,68 +52,80 @@ const mastOf = (i: number, z = 0): Mast => {
 const SPRIT = { elev: 0.42, long: 3.3 } as const;
 const spritOf = (hull: ShipHull) => (f: number): Vec3 => [0, 2.5 + Math.sin(SPRIT.elev) * SPRIT.long * f, hull.z(0.95, 2.1) + Math.cos(SPRIT.elev) * SPRIT.long * f];
 
-export function firstrateHullMesh(): MeshData {
-  return cached('warship-firstrate', () => {
-    const b = new MeshBuilder({ ink: 'warship-firstrate' }), liv = livery(EMPIRE_STYLE.red), shape = shipShape(FIRSTRATE);
-    const mid = (shape.z(0, FIRSTRATE.rail(0)) + shape.z(1, FIRSTRATE.rail(1))) / 2, plan = WARSHIPS.firstrate;
-    b.at(translation(0, 0, -mid), () => {
-      const hull = drawShipHull(b, FIRSTRATE, liv, { boot: 0.12, wale: [...WALE], waleOut: 0.05 });
-      seams(b, hull, [0.24, 0.4], liv.hull, 'planks');
-      // Two decks of guns, a cream band down each, a wale between; a third short row under her stern's castle.
-      const rows: [number, number[]][] = [[0.93, []], [1.5, []], [2.25, [0.2, 0.26, 0.31]]];
-      for (let i = 0; i < 9; i++) for (const r of [0, 1]) rows[r]![1].push(hull.t(mid + (i - 4) * plan.guns[0]!.gap - r * 0.3));
-      wale(b, hull, 1.17, 1.23, 0.045, 0.02, 0.965, liv.wale, 'wale1');
-      rows.forEach(([y, ts], r) => {
-        if (r < 2) wale(b, hull, y - 0.17, y + 0.17, 0.022, 0.03, 0.95, liv.band!, `band${r}`);
-        ports(b, hull, ts, y, liv, `ports${r}`, 0.26, 0.23);
-        // Lanterns burn behind the open ports: by night, rows of embers.
-        b.with({ color: LAMP.ember, ink: `ports${r}`, pattern: PATTERN.glow }, () => {
-          for (const t of ts) for (const s of [1, -1]) sidePanel(b, hull, t, y, 0.17, 0.13, s, 0.04);
-        });
-        b.with({ color: '#3b3942', ink: `guns${r}` }, () => {
-          for (const t of ts) for (const s of [1, -1]) {
-            const x = hull.outer(t, y), z = hull.z(t, y);
-            b.at(compose(translation(s * (x - 0.02), y - 0.03, z), rotationZ((-s * Math.PI) / 2)), () => b.lathe([[0.06, 0], [0.06, 0.35], [0, 0.35]], { segments: 6 }));
-          }
-        });
+function* drawFirstrate(b: MeshBuilder): Generator<undefined, void> {
+  const liv = livery(EMPIRE_STYLE.red), shape = shipShape(FIRSTRATE);
+  const mid = (shape.z(0, FIRSTRATE.rail(0)) + shape.z(1, FIRSTRATE.rail(1))) / 2, plan = WARSHIPS.firstrate;
+  let hull!: ShipHull;
+  const here = (part: () => void): void => void b.at(translation(0, 0, -mid), part);
+  here(() => {
+    hull = drawShipHull(b, FIRSTRATE, liv, { boot: 0.12, wale: [...WALE], waleOut: 0.05 });
+    seams(b, hull, [0.24, 0.4], liv.hull, 'planks');
+  });
+  yield;
+  here(() => {
+    // Two decks of guns, a cream band down each, a wale between; a third short row under her stern's castle.
+    const rows: [number, number[]][] = [[0.93, []], [1.5, []], [2.25, [0.2, 0.26, 0.31]]];
+    for (let i = 0; i < 9; i++) for (const r of [0, 1]) rows[r]![1].push(hull.t(mid + (i - 4) * plan.guns[0]!.gap - r * 0.3));
+    wale(b, hull, 1.17, 1.23, 0.045, 0.02, 0.965, liv.wale, 'wale1');
+    rows.forEach(([y, ts], r) => {
+      if (r < 2) wale(b, hull, y - 0.17, y + 0.17, 0.022, 0.03, 0.95, liv.band!, `band${r}`);
+      ports(b, hull, ts, y, liv, `ports${r}`, 0.26, 0.23);
+      // Lanterns burn behind the open ports: by night, rows of embers.
+      b.with({ color: LAMP.ember, ink: `ports${r}`, pattern: PATTERN.glow }, () => {
+        for (const t of ts) for (const s of [1, -1]) sidePanel(b, hull, t, y, 0.17, 0.13, s, 0.04);
       });
-      sheerStrake(b, hull, 0.09, liv.trim);
-      anchors(b, hull, 0.9, 0.9);
-      // Her stern: three galleries of lit windows between cream mouldings, a great lantern at each quarter and one over all.
-      const zs = (y: number): number => hull.z(0, y);
-      for (const [y, n] of [[1.45, 6], [2.05, 6], [2.68, 5]] as const) {
-        const half = hull.outer(0, y) * 0.86, w = (2 * half) / n;
-        b.with({ color: liv.trim, ink: 'gallery' }, () => b.box([-half - 0.08, y - 0.27, zs(y) - 0.09], [half + 0.08, y - 0.2, zs(y) + 0.05]));
-        b.with({ color: LAMP.warm, ink: 'stern-glass', pattern: PATTERN.glow }, () => {
-          for (let i = 0; i < n; i++) {
-            const x = -half + w * (i + 0.5), at = (dx: number, dy: number): Vec3 => [x + dx * w * 0.36, y + dy * 0.17, zs(y + dy * 0.17) - 0.012];
-            flat(b, [at(-1, -1), at(1, -1), at(1, 0.6), at(0, 1), at(-1, 0.6)], [0, 0, -1]);
-          }
-        });
-      }
-      const r0 = FIRSTRATE.rail(0);
-      for (const [x, y, r] of [[1, 0.42, 0.15], [-1, 0.42, 0.15], [0, 0.62, 0.19]] as const) {
-        lantern(b, x * hull.outer(0, r0) * 0.82, r0 + y, zs(r0) - 0.02, r, `lantern${x}`);
-        b.with({ color: PALETTE.metal, ink: `lantern-post${x}` }, () => stick(b, [x * hull.outer(0, r0) * 0.82, r0 - 0.05, zs(r0) - 0.02], [x * hull.outer(0, r0) * 0.82, r0 + y - 0.12, zs(r0) - 0.02], 0.045));
-      }
-      // The rudder; the beak under her bowsprit, and on it a red dragon.
-      b.with({ color: liv.hull, ink: 'rudder' }, () => prism(b, [[zs(-0.5) - 0.42, -0.5], [zs(-0.5), -0.5], [zs(0.9), 0.9], [zs(0.9) - 0.14, 0.9], [zs(0.1) - 0.42, 0.1]], () => 0.06));
-      const zb = hull.z(1, 1.4);
-      b.with({ color: liv.hull, ink: 'beak' }, () => prism(b, [[zb - 0.35, 0.7], [zb + 0.75, 1.75], [zb + 0.8, 1.92], [zb - 0.25, 1.85]], (z) => 0.11 - 0.05 * Math.max(0, (z - zb) / 0.8)));
-      b.at(compose(translation(0, 1.98, zb + 0.72), scaling(2.7)), () => figurehead(b, 2, [0, 0, 0], 'figurehead'));
-      // The bowsprit, a yard under it with its own sail.
-      const bs = spritOf(hull), foot = bs(0), { elev, long } = SPRIT;
-      b.with({ color: liv.spar, ink: 'bowsprit' }, () => b.at(compose(translation(...foot), rotationX(Math.PI / 2 - elev)), () => b.lathe([[0.13, -0.6], [0.06, long], [0, long + 0.03]], { segments: 7 })));
-      const sprit: SailDef = { kind: 'square', mast: 0, at: bs(0.62), head: 1.7, foot: 1.9, drop: 1.05, belly: 0.24, order: 0 } as SailDef;
-      b.at(translation(sprit.at[0], sprit.at[1] - 0.1, sprit.at[2]), () => {
-        b.with({ color: liv.spar, ink: 'sprit-yard' }, () => stick(b, [-0.95, 0, 0], [0.95, 0, 0], 0.06));
-        squareCloth(b, sprit, liv);
+      b.with({ color: '#3b3942', ink: `guns${r}` }, () => {
+        for (const t of ts) for (const s of [1, -1]) {
+          const x = hull.outer(t, y), z = hull.z(t, y);
+          b.at(compose(translation(s * (x - 0.02), y - 0.03, z), rotationZ((-s * Math.PI) / 2)), () => b.lathe([[0.06, 0], [0.06, 0.35], [0, 0.35]], { segments: 6 }));
+        }
       });
-      for (const s of [1, -1]) shipsBoat(b, s * 0.5, 1.62, mid + 2.4, { topsides: liv.trim, strake: liv.cloth, seat: RAMPS.wood[5]! });
     });
-    return b.build();
+    sheerStrake(b, hull, 0.09, liv.trim);
+    anchors(b, hull, 0.9, 0.9);
+  });
+  yield;
+  here(() => {
+    // Her stern: three galleries of lit windows between cream mouldings, a great lantern at each quarter and one over all.
+    const zs = (y: number): number => hull.z(0, y);
+    for (const [y, n] of [[1.45, 6], [2.05, 6], [2.68, 5]] as const) {
+      const half = hull.outer(0, y) * 0.86, w = (2 * half) / n;
+      b.with({ color: liv.trim, ink: 'gallery' }, () => b.box([-half - 0.08, y - 0.27, zs(y) - 0.09], [half + 0.08, y - 0.2, zs(y) + 0.05]));
+      b.with({ color: LAMP.warm, ink: 'stern-glass', pattern: PATTERN.glow }, () => {
+        for (let i = 0; i < n; i++) {
+          const x = -half + w * (i + 0.5), at = (dx: number, dy: number): Vec3 => [x + dx * w * 0.36, y + dy * 0.17, zs(y + dy * 0.17) - 0.012];
+          flat(b, [at(-1, -1), at(1, -1), at(1, 0.6), at(0, 1), at(-1, 0.6)], [0, 0, -1]);
+        }
+      });
+    }
+    const r0 = FIRSTRATE.rail(0);
+    for (const [x, y, r] of [[1, 0.42, 0.15], [-1, 0.42, 0.15], [0, 0.62, 0.19]] as const) {
+      lantern(b, x * hull.outer(0, r0) * 0.82, r0 + y, zs(r0) - 0.02, r, `lantern${x}`);
+      b.with({ color: PALETTE.metal, ink: `lantern-post${x}` }, () => stick(b, [x * hull.outer(0, r0) * 0.82, r0 - 0.05, zs(r0) - 0.02], [x * hull.outer(0, r0) * 0.82, r0 + y - 0.12, zs(r0) - 0.02], 0.045));
+    }
+    // The rudder; the beak under her bowsprit, and on it a red dragon.
+    b.with({ color: liv.hull, ink: 'rudder' }, () => prism(b, [[zs(-0.5) - 0.42, -0.5], [zs(-0.5), -0.5], [zs(0.9), 0.9], [zs(0.9) - 0.14, 0.9], [zs(0.1) - 0.42, 0.1]], () => 0.06));
+    const zb = hull.z(1, 1.4);
+    b.with({ color: liv.hull, ink: 'beak' }, () => prism(b, [[zb - 0.35, 0.7], [zb + 0.75, 1.75], [zb + 0.8, 1.92], [zb - 0.25, 1.85]], (z) => 0.11 - 0.05 * Math.max(0, (z - zb) / 0.8)));
+    b.at(compose(translation(0, 1.98, zb + 0.72), scaling(2.7)), () => figurehead(b, 2, [0, 0, 0], 'figurehead'));
+    // The bowsprit, a yard under it with its own sail.
+    const bs = spritOf(hull), foot = bs(0), { elev, long } = SPRIT;
+    b.with({ color: liv.spar, ink: 'bowsprit' }, () => b.at(compose(translation(...foot), rotationX(Math.PI / 2 - elev)), () => b.lathe([[0.13, -0.6], [0.06, long], [0, long + 0.03]], { segments: 7 })));
+    const sprit: SailDef = { kind: 'square', mast: 0, at: bs(0.62), head: 1.7, foot: 1.9, drop: 1.05, belly: 0.24, order: 0 } as SailDef;
+    b.at(translation(sprit.at[0], sprit.at[1] - 0.1, sprit.at[2]), () => {
+      b.with({ color: liv.spar, ink: 'sprit-yard' }, () => stick(b, [-0.95, 0, 0], [0.95, 0, 0], 0.06));
+      squareCloth(b, sprit, liv);
+    });
+    for (const s of [1, -1]) shipsBoat(b, s * 0.5, 1.62, mid + 2.4, { topsides: liv.trim, strake: liv.cloth, seat: RAMPS.wood[5]! });
   });
 }
+const hullStart = () => {
+  const b = new MeshBuilder({ ink: 'warship-firstrate' });
+  return { b, parts: drawFirstrate(b) };
+};
+export const firstrateHullMesh = (): MeshData => drawnWhole('warship-firstrate', hullStart);
+/** A part of it ahead of time (two before the last). */
+export const firstrateHullSome = (): void => drawSome('warship-firstrate', hullStart);
 
 /** What holds mast `i`, and falls with it: its shrouds, the stay to the mast before it; the foremost's jibs. In her own frame. */
 export function riggingMesh(i: number): MeshData {

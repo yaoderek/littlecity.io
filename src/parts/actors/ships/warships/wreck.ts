@@ -15,9 +15,9 @@ import { livery, type Livery } from '../empire/livery';
 import { EMPIRE_STYLE } from '../empire/style';
 import { drawShipHull, shipShape, type ShipHull, type ShipHullSpec } from '../hull';
 import { BUFF, plateHouse } from '../ironclad';
-import { cut, ironHullMesh, STEELS, type IronKind } from './iron';
+import { cut, ironHullMesh, ironHullSome, STEELS, type IronKind } from './iron';
 import { WARSHIPS, type WarshipKind, type WarshipSide } from './plan';
-import { FIRSTRATE, firstrateHullMesh, MASTS } from './red';
+import { FIRSTRATE, firstrateHullMesh, firstrateHullSome, MASTS } from './red';
 import { DART, GUNBOAT, smallHullMesh } from './small';
 
 const CHAR = '#2a2226', SOOT = '#3a3236', EMBER = '#ff7a35';
@@ -30,6 +30,10 @@ const shaped = (kind: WarshipKind): { hull: ShipHull; mid: number } => {
 };
 export const hullMesh = (kind: WarshipKind, side: WarshipSide): MeshData =>
   kind === 'firstrate' ? firstrateHullMesh() : kind === 'cruiser' || kind === 'battleship' ? ironHullMesh(kind) : smallHullMesh(kind, side);
+
+/** What may be drawn of her hull ahead, a part at a time, so that no frame draws all of it. */
+export const hullSteps = (kind: WarshipKind): (() => void)[] =>
+  kind === 'firstrate' ? [firstrateHullSome, firstrateHullSome] : kind === 'cruiser' || kind === 'battleship' ? [0, 1, 2].map(() => () => ironHullSome(kind)) : [];
 
 /** Where along her each breaks: between the bridge and the funnels, where her magazine was. */
 export const BREAKS = { battleship: -0.12, cruiser: -0.14, gunboat: -0.36 } as const;

@@ -19,7 +19,7 @@ import { barrelsMesh, bridgeMesh, coalMesh, footOf, funnelMesh, staysMesh, turre
 import { muzzleOf, WARSHIPS, type WarshipKind, type WarshipPlan, type WarshipSide } from '@/parts/actors/ships/warships/plan';
 import { mastMesh, riggingMesh } from '@/parts/actors/ships/warships/red';
 import { dabMesh, gunBarrelMesh, gunMesh, sprayMesh } from '@/parts/actors/ships/warships/small';
-import { BREAKS, bridgeStump, coarseMesh, funnelStump, halfMesh, hullMesh, mastStump, turretStump, woundsMesh, type Breaks } from '@/parts/actors/ships/warships/wreck';
+import { BREAKS, bridgeStump, coarseMesh, funnelStump, halfMesh, hullMesh, hullSteps, mastStump, turretStump, woundsMesh, type Breaks } from '@/parts/actors/ships/warships/wreck';
 import { flameMesh } from '@/parts/lights/battle';
 import { joltOf, splashAt, warmHits } from '../blast/hit';
 import { shakeView } from '../blast/shake';
@@ -179,7 +179,7 @@ export class WarshipDrawing {
     // First the coarse ship, at once; then the whole one; then what it may come to.
     this.coarse = spawn(coarseMesh(kind, side));
     this.wave = spawn(sprayMesh());
-    later(() => void (this.hull = spawn(hullMesh(kind, side))));
+    later(...hullSteps(kind), () => void (this.hull = spawn(hullMesh(kind, side))));
     const stumps: (() => void)[] = [];
     for (const g of plan.guns) {
       if (kind === 'dart' || kind === 'firstrate') break;
@@ -245,8 +245,8 @@ export class WarshipDrawing {
   draw(p: WarshipLook, dt: number, signals: Signals): void {
     const t = signals.time.seconds, plan = this.plan, ride = RIDE[p.kind], w = signals.wind(p.x, p.z), going = clamp(p.way / ride.way, 0, 1.4), low = HURT[p.kind];
     // One more of its meshes (all that is left of her, if she is already going down).
-    if (this.made < this.todo.length) do this.todo[this.made++]!();
-    while (this.made < this.todo.length && ((p.sunk && this.sink === 0) || (p.far < 50 && this.made % 2)));
+    const upTo = p.sunk && this.sink === 0 ? this.todo.length : Math.min(this.todo.length, this.made + 1);
+    while (this.made < upTo) this.todo[this.made++]!();
     this.far = p.far > (this.far ? FAR.back : FAR.out) && !p.sunk;
     const coarse = this.made < this.whole || this.far;
 
