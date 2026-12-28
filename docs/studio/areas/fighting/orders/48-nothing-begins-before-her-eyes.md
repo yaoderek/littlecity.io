@@ -16,8 +16,8 @@ Derek, 2026-12-27: things at sea "spawn literally right in front of you … it s
 | Red pair | at their route's first point | at the first point of the route out of sight |
 | Sloops, longships on guard | woke at 120 and 40 columns | put out at 450, while a speck; closer, only out of sight |
 | Hulk | laid in the picture | only out of sight |
-| Squadrons (darts to battleships) | 60 columns off, often ahead of her | 38 to 64 columns, off to one side past the picture, and they steer for her |
-| Harpooners, the merchant they hunt | 62 columns off, often ahead of her | 50 to 74 columns, off to one side, and they make for her; none goes before her eyes |
+| Squadrons (darts to battleships) | 60 columns off, any way round her, so in the picture as often as not | 38 to 64 columns, off to one side past the picture, and they steer for her |
+| Harpooners, the merchant they hunt | 62 columns off, any way round her, so in the picture as often as not | 50 to 74 columns, off to one side, and they make for her; none goes before her eyes |
 | Kraken | up at once where it was dealt | dealt in sight, the water boils from nothing for 2.8 s first, going with her |
 | Serpent | breached ahead of her | comes up out of her sight, 15 to 28 columns off, and swims to her |
 | Wreckage | sank by its clock | stays till she looks away |
