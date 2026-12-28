@@ -393,7 +393,7 @@ export default defineSystem<State>({
           place(p.x + at, p.y + 0.15 + t * 0.7, p.z + at * 0.5, at * 9, s, s * 1.5, s, m);
         });
       }
-      if (o.phase === 'flight' && hurt > 0 && tick(20 + 8 * hurt)) trailPuff(st.stage, p.x + 0.3 * (rand(Math.floor(st.clock * 60), 'sky-hurt') - 0.5), p.y, p.z, 0.13 + 0.17 * hurt, 0.3 + 0.25 * hurt, 0.7 + 0.35 * hurt);
+      if (o.phase === 'flight' && hurt > 0 && tick(38)) trailPuff(st.stage, p.x + 0.3 * (rand(Math.floor(st.clock * 60), 'sky-hurt') - 0.5), p.y, p.z, 0.15 + 0.15 * hurt, 0.3 + 0.25 * hurt, 0.45 + 0.45 * hurt);
       if (o.phase === 'flight' && o.kind !== 'glider' && p.left < 3 && p.left > 0 && tick(5)) puff(st, p.x, p.y + 0.2, p.z, 0.5, 0.9);
       if ((o.phase === 'run' || (o.phase === 'land' && o.t > 1.6 && o.t < 2.4)) && tick(12)) puff(st, p.x, strip!.y + 0.15, p.z, 0.4, 0.8);
     }

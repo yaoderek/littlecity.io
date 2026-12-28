@@ -70,10 +70,11 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       if (!q || (!q.behind && q.x > 0 && q.x < q.w && q.y > 0 && q.y < q.h)) continue;
       let dx = q.x - q.w / 2, dy = q.y - q.h / 2;
       if (q.behind) [dx, dy] = [-dx, Math.abs(dy) + q.h * 0.4];
-      const a = Math.atan2(dy, dx), k = Math.min((q.w / 2 - 46) / Math.max(1e-3, Math.abs(Math.cos(a))), (q.h / 2 - (dy > 0 ? 88 : 46)) / Math.max(1e-3, Math.abs(Math.sin(a)))), near = r.t / r.bursts, e = fears[n++]!;
+      // (On a phone smaller, and clear of the bombs' button at the right.)
+      const low = q.h < 500, side = low && dx > 0 && dy > 0 ? 128 : 46, a = Math.atan2(dy, dx), k = Math.min((q.w / 2 - side) / Math.max(1e-3, Math.abs(Math.cos(a))), (q.h / 2 - (dy > 0 ? 88 : 46)) / Math.max(1e-3, Math.abs(Math.sin(a)))), near = r.t / r.bursts, e = fears[n++]!;
       e.hidden = false;
       e.style.opacity = Math.min(1, r.t * 8).toFixed(2);
-      e.style.transform = `translate(${(q.w / 2 + Math.cos(a) * k - 30).toFixed(0)}px, ${(q.h / 2 + Math.sin(a) * k - 22).toFixed(0)}px) rotate(${((a * 180) / Math.PI + 90).toFixed(0)}deg) scale(${(0.7 + 0.75 * near + 0.12 * Math.sin(r.t * (14 + 22 * near))).toFixed(2)})`;
+      e.style.transform = `translate(${(q.w / 2 + Math.cos(a) * k - 30).toFixed(0)}px, ${(q.h / 2 + Math.sin(a) * k - 22).toFixed(0)}px) rotate(${((a * 180) / Math.PI + 90).toFixed(0)}deg) scale(${((low ? 0.6 : 1) * (0.7 + 0.75 * near + 0.12 * Math.sin(r.t * (14 + 22 * near)))).toFixed(2)})`;
     }
     for (; n < fears.length; n++) hide(fears[n]!, true);
   };
@@ -147,7 +148,9 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       const foot = k < 1 && dy * k > cy * 0.3 ? Math.sign(dx || 1) * Math.max(0, 150 - Math.abs(dx * k)) : 0;
       beside += (foot - beside) * 0.14;
       // (Over it, a pin that stands on it; at the edge its point turns the way to fly.)
-      home.style.transform = `translate(${(cx + dx * k + beside - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
+      // (Never over a phone's bombs, at the right of the foot.)
+      const at = cx + dx * k + beside, most = does.touch && cy + dy * k > q!.h * 0.5 ? q!.w - 150 : q!.w;
+      home.style.transform = `translate(${(Math.min(at, most) - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
       points.style.transform = `rotate(${(k < 1 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0).toFixed(0)}deg)`;
     },
     remove: () => [clock, bombs, home, learn, ...fears].forEach((e) => e.remove()),

@@ -68,3 +68,13 @@ a prize. The jaws' teeth close on her and say get out: chosen.
 
 **Scenes:** `plane-guns` (three frigates), `plane-fortress` (new: the carrier off the Star Fortress).
 
+**Smooth** (this Mac, one browser): with 18 and more bursts in the air (22 set off at once, again and again) no frame over 17 ms at 1440 × 900.
+As a phone (844 × 390 at 2x, emulated) every frame was 17 to 33 ms but for one of 117 to 200 ms at each picture my script took. Not tried on a real
+phone. The game's own flights: desktop 17 ms, the longest 33, once 50 (the blimp over the fortress).
+
+**Seen in the game, over three frigates, held mostly straight:** first hit at 6 to 9 s of the flight, 1 to 2 of its three pieces left at 14 s. The blimp
+crossed the fortress at 26 to 31 up with 2.2 of its 6 left. The planes' script hit the fortress's towers when flown straight at it at 15 up.
+
+**Also mended:** a burst's and a wounded plane's smoke looked like boulders (finer, burning in its folds, torn sooner). On a phone the pin home and
+the edge's red point stood on the bombs' button.
+
