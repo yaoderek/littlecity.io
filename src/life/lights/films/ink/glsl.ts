@@ -604,15 +604,15 @@ vec3 wallAt(float u, float v){
     q.x *= uAgesK.w; tall *= 1.0 - uLet.z * 0.97 * max(smoothstep(uLet.y, uLet.y + 9.0, x), 1.0 - smoothstep(uLet.x - 9.0, uLet.x, x));
     q.x += uLet.w / uWall.x * (0.5 * sin(x * 0.41 + ph * 0.5) + 0.3 * sin(x * 0.93 - ph * 0.8 + 1.7) + 0.2 * sin(x * 1.9 + ph + 0.6)) * (uWallB.w > 0.5 ? 0.0 : 1.0 - v);
   }
-  vec2 heap = vec2(0.0); billow = 1.0;
+  vec2 heap = vec2(0.0); billow = 0.5;
   if (uAges.w > 0.5) {
     // (Broken, it heaves up in billows, that come over its top and tumble down its front. Not under her.)
     float old = ageAt(x), on = smoothstep(0.45, 1.2, old) * smoothstep(1.2, 3.2, length(vec2(x - uAges.x, (v - 0.32) * 12.0))), run = uWallB.w > 0.5 ? 1.0 + v : v, big = clamp(tall, 0.6, 14.0);
     if (on > 0.0) {
       float s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + uT * big * 0.5, l = no3(vec3(x * s, y * s, 0.13)).b, m = no3(vec3(x * s * 2.3, y * s * 2.3 + uT * 0.05, 0.61)).b;
-      billow = mix(1.0, clamp(l * 0.75 + m * 0.6 - 0.02, 0.0, 1.0), on);
+      billow = mix(0.5, clamp(l * 0.75 + m * 0.6 - 0.02, 0.0, 1.0), on);
       float puff = (sqrt(max(0.0, l)) - 0.4) * 0.34 + (sqrt(max(0.0, m)) - 0.4) * 0.15;
-      heap = vec2(0.75, 0.9) * puff * on * big * (uWallB.w > 0.5 ? 1.0 - smoothstep(0.35, 0.8, v) : smoothstep(0.0, 0.08, v)) * mix(1.0, 0.75, smoothstep(2.0, 3.0, old));
+      heap = vec2(0.75, 0.9) * puff * on * big * (uWallB.w > 0.5 ? 1.0 - smoothstep(0.35, 0.8, v) : smoothstep(0.0, 0.24, v)) * mix(1.0, 0.75, smoothstep(2.0, 3.0, old));
     }
   }
   return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u) + vec3(0.0, heap.y, heap.x);
@@ -774,9 +774,9 @@ void main(){
     }
     // (White water's own tones: bright on its billows, blue in the creases between them, and the sea's own blue at the very bottom of those.)
     float sun = dot(n, normalize(uSun * vec3(1.0, 1.0, 0.4) + vec3(-0.35, 0.5, 0.2)));
-    float l = 0.62 * sqrt(max(0.0, vBillow)) + 0.26 * (sun - 0.5) + 0.3 * (no3(vec3(vP.x * 0.2, vP.y * 0.2, vP.z * 0.17 - uTwo * 0.2)).b - 0.42) + 0.16 * (no3(vec3(vP.x * 0.5, vP.y * 0.5, vP.z * 0.42 - uTwo * 0.4)).b - 0.42);
-    vec3 low = uWallC[4] * vec3(0.5, 0.67, 0.9), froth = mix(low, mix(low, uWallC[4], 0.6), cut(l - 0.4, 0.012));
-    froth = mix(froth, uWallC[4], cut(l - 0.5, 0.012)); froth = mix(froth, mix(uWallC[2], uWallC[3], 0.5), (1.0 - cut(l - 0.25, 0.012)) * 0.8);
+    float l = 0.52 * sqrt(max(0.0, vBillow)) + 0.24 * (sun - 0.5) + 0.42 * (no3(vec3(vP.x * 0.2, vP.y * 0.2, vP.z * 0.17 - uTwo * 0.2)).b - 0.46) + 0.3 * (no3(vec3(vP.x * 0.5, vP.y * 0.5, vP.z * 0.42 - uTwo * 0.4)).b - 0.42);
+    vec3 low = uWallC[4] * vec3(0.6, 0.755, 0.94), froth = mix(low, mix(low, uWallC[4], 0.62), cut(l - 0.4, 0.012));
+    froth = mix(froth, uWallC[4], cut(l - 0.5, 0.012)); froth = mix(froth, mix(uWallC[2], uWallC[3], 0.5), (1.0 - cut(l - 0.21, 0.012)) * 0.75);
     float old = clamp(vAge, 0.0, 3.0), shed = smoothstep(0.25, 1.9, old);
     if (vAge < 1.95) for (int k = 0; k < 5; k++) {
       float fk = float(k), at = -(rear ? 1.0 : 1.35) * shed + (rear ? 0.95 - fk * 0.13 : 0.93 - fk * 0.062) + (rear ? 0.12 : 0.05) * (no3(vec3(p.x * 0.013, fk * 0.37, uTwo * 0.02)).r - 0.5), y = (v - at) * H * (rear ? 3.6 : 1.75);

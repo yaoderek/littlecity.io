@@ -160,7 +160,7 @@ export class World {
     if (g && q) {
       const c = b.at, keel = smooth(AT.over, AT.over + 0.4, t) * (1 - smooth(FILM.touch, FILM.touch + 0.5, t)), a = [q, 0] as const;
       this.water.wall({ ...a[0], keel: [c[0], c[2], b.yaw, keel] }, T, 1, true, true);
-      this.water.breaker(q, t, day, eye.eye);
+      this.water.breaker(q, T, day, eye.eye);
       const bow = boatM(b), pale = mix3(hue('#9fb4dc'), hue('#c4dbf5'), day);
       // White water off her bow, to both sides, all the way in; piled on the side it pushes; and up over her as she strikes.
       for (let i = 0; i < 4; i++) {

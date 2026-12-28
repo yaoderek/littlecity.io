@@ -18,7 +18,7 @@ const AGE: Points = [[AT.falls - 0.35, 0], [BREAKS - 0.35, 0.3], [BREAKS, 1], [B
 const TALL: Points = [[AT.over, 38], [AT.falls - 0.4, 23], [AT.falls, 16], [BREAKS - 0.2, 12.5], [BREAKS + 0.4, 9.5], [SANDS - 0.4, 3.6], [SANDS, 1.7], [SANDS + 0.5, 0.95], [SPENT, 0.16], [SPENT + 0.4, 0.02]];
 const LONG: Points = [[BREAKS, 1], [SANDS - 0.4, 1.4], [SANDS, 2], [SPENT, 6]];
 /** How far up its face she is, or on what of its front. */
-const UP: Points = [[AT.over, 0.69], [AT.over + 0.5, 0.6], [AT.falls - 0.2, 0.42], [AT.falls + 0.1, 0.33], [BREAKS - 0.1, 0.27], [BREAKS + 0.35, 0.3], [SANDS, 0.36]];
+const UP: Points = [[AT.over, 0.69], [AT.over + 0.5, 0.6], [AT.falls - 0.2, 0.42], [AT.falls + 0.1, 0.33], [BREAKS - 0.1, 0.27], [BREAKS + 0.35, 0.22], [SANDS, 0.24]];
 /** Her own way in: over the water toward the land, and across it. */
 const WAY: Points = [[AT.top, -36], [AT.over, -30.8], [AT.over + 0.4, -22.8], [AT.over + 0.8, -15.6], [AT.falls, -10.6], [AT.falls + 0.5, -2.6], [BREAKS, 5.4], [BREAKS + 0.45, 13.6], [SANDS - 0.4, 19.4], [SANDS - 0.05, 22.9], [SANDS + 0.3, 23.4], [SANDS + 6, 23.4]];
 const ACROSS: Points = [[AT.over, 54.4], [AT.falls, 56.6], [SANDS, 56.8], [SANDS + 6, 56.8]];
@@ -32,8 +32,11 @@ export function breaking(t: number): Wall | null {
   const kept = has.get(t);
   if (kept) return kept;
   const k = smooth(COMES.from, COMES.whole, t), was = tide(Math.min(t, AT.falls))!, x = say(ACROSS, t), age = say(AGE, t), run = t * 1.5;
-  const ages = [age - 0.55 * smooth(3, 1.8, age), age, Math.min(3, age + 0.8)] as const, old: Section = { face: profile(was.curl), back: back(was.curl) };
-  const at = ([0.55, 1, 0.94] as const).map((h, i) => mixSection(old, sectionAt(ages[i]!, lerp(h, 1, smooth(1.8, 2.8, age))), k)) as unknown as [Section, Section, Section];
+  const ages = [age - 0.55 * smooth(1.75, 1.1, age), age, Math.min(3, age + 0.8)] as const, old: Section = { face: profile(was.curl), back: back(was.curl) };
+  const at = ([0.55, 1, 0.94] as const).map((h, i) => mixSection(old, sectionAt(ages[i]!, lerp(i ? h : lerp(h, 0.36, smooth(0.9, 1.5, age)), 1, smooth(1.9, 2.9, age))), k)) as unknown as [Section, Section, Section];
+  // Toward the eye it comes later: from there its front is seen, not its top.
+  const late = 1.05 * smooth(0.5, 1.4, age) * (1 - smooth(SANDS, SPENT, t));
+  for (const s of [at[0].face, at[0].back]) for (const p of s) p[0]! -= late;
   const day = smooth(AT.top, AT.falls + 0.6, t), white = smooth(1.4, 2.2, age);
   const w: Wall = {
     at: [was.at[0], lerp(was.at[1], -0.15, k), 0], yaw: 0, tall: lerp(was.tall, say(TALL, t), k), long: 340, fall: 1, seed: 0.9, curl: lerp(was.curl, 1, k), foam: 0.62, foot: lerp(was.foot ?? 0, -9, smooth(0.2, 0.6, k)), over: (was.over ?? 0) * (1 - k),
@@ -66,9 +69,9 @@ export interface Sands { up: number; back: number; wet: number; sheet: number; f
 export const LAST = AT.falls + 6.1;
 export function sands(t: number): Sands | null {
   if (t < AT.top - 0.4 || t >= LAST) return null;
-  const s = SANDS, up = say([[s - 0.9, -9], [s - 0.35, -1], [s + 0.15, 2.2], [s + 0.75, 3.3], [s + 1.1, 3.6], [s + 1.5, 3.4], [s + 2.3, 1.9], [s + 3.1, -0.4], [s + 3.6, -1.6]], t);
+  const s = SANDS, up = say([[s - 0.9, -9], [s - 0.35, -1], [s + 0.15, 2.2], [s + 0.75, 2.8], [s + 1.1, 3], [s + 1.5, 2.8], [s + 2.3, 1.9], [s + 3.1, -0.4], [s + 3.6, -1.6]], t);
   return {
-    up, back: 13 * smooth(AT.top - 0.4, AT.over + 0.5, t) * (1 - smooth(s - 0.9, s - 0.2, t)), wet: say([[s - 1, 0.6], [s - 0.35, 0.8], [s + 0.15, 2.4], [s + 0.75, 3.5], [s + 1.1, 3.8], [s + 6, 3.8]], t),
+    up, back: 13 * smooth(AT.top - 0.4, AT.over + 0.5, t) * (1 - smooth(s - 0.9, s - 0.2, t)), wet: say([[s - 1, 0.6], [s - 0.35, 0.8], [s + 0.15, 2.4], [s + 0.75, 2.9], [s + 1.1, 3.1], [s + 6, 3.1]], t),
     sheet: smooth(s - 0.8, s - 0.1, t) * (1 - smooth(LAST - 0.9, LAST - 0.1, t)), foam: smooth(s + 1, s + 1.5, t) * (1 - smooth(s + 1.8, LAST - 0.1, t)), damp: 1 - 0.0 * t, torn: smooth(s - 0.4, s + 0.6, t) * 0.8 + 0.2,
   };
 }

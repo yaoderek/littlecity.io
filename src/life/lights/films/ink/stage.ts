@@ -200,6 +200,8 @@ export class InkStage {
   private readonly progs = new Map<ProgName, Prog>();
   private readonly pending = new Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>();
   private noise: WebGLTexture;
+  /** Its lumps alone, for the sums that must say what a shader says. */
+  private readonly lump: Uint8Array;
   private color!: WebGLTexture;
   private id!: WebGLTexture;
   private depth!: WebGLTexture;
@@ -250,8 +252,9 @@ export class InkStage {
     }
     this.noise = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_3D, this.noise);
-    const N = 48;
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseBytes(N));
+    const N = 48, bytes = noiseBytes(N);
+    this.lump = bytes.filter((_, i) => i % 4 === 2);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
@@ -498,6 +501,13 @@ export class InkStage {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     gl.viewport(0, 0, this.w, this.h);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  }
+
+  /** The lumps of the noise at a place (./glsl.ts no3(...).b). */
+  lumps(x: number, y: number, z: number): number {
+    const N = 48, at = (v: number): [number, number, number] => { const q = (v - Math.floor(v)) * N - 0.5, i = Math.floor(q); return [(i + N) % N, (i + 1) % N, q - i]; };
+    const [x0, x1, fx] = at(x), [y0, y1, fy] = at(y), [z0, z1, fz] = at(z), d = this.lump, row = (j: number, k: number): number => { const o = (k * N + j) * N; return d[o + x0]! * (1 - fx) + d[o + x1]! * fx; };
+    return ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz) + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz) / 255;
   }
 
   begin(eye: Eye, look: Look, t: number): Lens {

@@ -62,6 +62,15 @@ export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number,
   return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * let_ * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
 }
 
+/** How far what has broken is heaved up and out at a place of it (./glsl.ts WALL_SUM `heap`): out, up. */
+function heapAt(ink: InkStage, w: Wall, g: Ages, x: number, v: number, behind: boolean, t: number): [number, number] {
+  const [a, c] = agesAt(g, x), old = lerp(lerp(g.age[1], g.age[0], a), g.age[2], c), on = smooth(0.45, 1.2, old) * smooth(1.2, 3.2, Math.hypot(x - g.x, (v - 0.32) * 12));
+  if (on <= 0) return [0, 0];
+  const big = clamp(w.tall * letBy(g, x), 0.6, 14), run = behind ? 1 + v : v, s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + t * big * 0.5, l = ink.lumps(x * s, y * s, 0.13), m = ink.lumps(x * s * 2.3, y * s * 2.3 + t * 0.05, 0.61);
+  const far = ((Math.sqrt(l) - 0.4) * 0.34 + (Math.sqrt(m) - 0.4) * 0.15) * on * big * (behind ? 1 - smooth(0.35, 0.8, v) : smooth(0, 0.24, v)) * lerp(1, 0.75, smooth(2, 3, old));
+  return [0.75 * far, 0.9 * far];
+}
+
 /** How high the wave stands over a place: its back, and its face from half way up. */
 export function overAt(w: Wall, x: number, z: number): number {
   const u = (x - w.at[0]) / w.long;
@@ -169,37 +178,36 @@ export class Water {
    * torn along its billows, over its top and down its front; and what is flung up where the lip strikes. `from`, `to`: how
    * far each way of her it is made. `day`: the morning on it.
    */
-  breaker(w: Wall, t: number, day: number, eye: V3, from = 18, to = 46): void {
+  breaker(w: Wall, t: number, day: number, eye: V3, from = 15, to = 46): void {
     const g = w.ages;
     if (!g) return;
-    const N = 1700, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 420, drops = new Float32Array(D * 12);
-    const white = mix3(WHITE, hue('#fffaf0'), day), told = { uManyC: white, uManyShade: mix3(hue('#6f8fc4'), hue('#a4c4ea'), day), uManyInk: 0.85 };
+    const N = 2400, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 700, drops = new Float32Array(D * 12);
+    const white = mix3(WHITE, hue('#fffaf0'), day), told = { uManyC: white, uManyShade: mix3(hue('#6f8fc4'), hue('#8db4e6'), day), uManyInk: 0.85 };
+    /** A point of its own skin, heaved as it is. */
+    const skin = (x: number, v: number, behind = false): V3 => { const p = wallAt(w, [], x / w.long, v, behind), h = heapAt(this.ink, w, g, x, v, behind, t); return [p[0], p[1] + h[1], p[2] + h[0]]; };
     const ageAt = (x: number): number => { const [a, c] = agesAt(g, x); return lerp(lerp(g.age[1], g.age[0], a), g.age[2], c); };
     const highAt = (x: number): number => { const [a, c] = agesAt(g, x), top = (s: { back: number[][] }): number => Math.max(...s.back.map((p) => p[1]!)); return w.tall * lerp(lerp(top(g.at[1]), top(g.at[0]), a), top(g.at[2]), c) * letBy(g, x); };
-    const along = (i: number, k: number): number => g.x - from + (from + to) * hash(i, k) ** 1.35;
-    /** A place on it, as it rolls: over its top and down its front (0 to 1), in its own time. */
-    const rolled = (x: number, i: number, turn: number): { p: V3; k: number } => {
-      const k = (t * (0.42 + 0.3 * hash(i, 31)) * turn + hash(i, 32)) % 1, back_ = k < 0.28;
-      return { p: wallAt(w, [], x / w.long, back_ ? 0.26 - 0.9 * k : 1 - (k - 0.28) / 0.72, back_), k };
-    };
+    const along = (i: number, k: number): number => { const h = hash(i, k); return h < 0.72 ? g.x - from + ((from + 14) * h) / 0.72 : g.x + 14 + (to - 14) * ((h - 0.72) / 0.28) ** 1.3; };
     for (let i = 0; i < N; i++) {
-      const x = along(i, 3), age = ageAt(x), high = highAt(x), broken = smooth(0.85, 1.7, age), rank = i % 3;
+      const x = along(i, 3), age = ageAt(x), high = highAt(x), broken = 1.12 * smooth(1.05, 1.7, age) - 0.06, turns = hash(i, 4) - broken, rank = i % 3;
       if (high < 0.15) continue;
       let p: V3, size: number;
-      if (hash(i, 4) < broken) {
-        const r = rolled(x, i + 900, 1.15);
-        [p, size] = [r.p, high * (0.05 + 0.09 * hash(i, 5) ** 2) * Math.sin(Math.PI * Math.min(1, 0.1 + r.k)) ** 0.5];
-        // (Some along its very front; some flung clear of it.)
-        const at = hash(i, 24), flung = age < 2.4 && at > 0.8 ? (t * 1.1 + hash(i, 25)) % 1 : 0;
-        if (at < 0.34) [p, size] = [wallAt(w, [], x / w.long, 0.03 + 0.17 * hash(i, 26)), Math.max(0.5, high * 0.1) * (0.55 + 0.8 * hash(i, 27))];
-        else if (flung > 0) p = [p[0], p[1] + high * (0.25 + 0.6 * hash(i, 28)) * 4 * flung * (1 - flung) * smooth(2.4, 1.6, age), p[2] + high * 0.3 * flung];
+      if (turns < 0) {
+        // It rolls: up over its top, down its front, in its own time; the most of it along its very front, where it tumbles over itself.
+        const at = hash(i, 24), k = (t * (0.5 + 0.3 * hash(i, 31)) + hash(i, 32)) % 1, front = at < 0.52, v = front ? 0.015 + 0.23 * (1 - k) : k < 0.2 ? 0.2 - k : 1 - (0.8 * (k - 0.2)) / 0.8, behind = !front && k < 0.2;
+        p = skin(x, v, behind);
+        size = (front ? Math.max(0.55, high * 0.135) : high * 0.125) * (0.55 + 0.9 * hash(i, 5) ** 1.5) * smooth(0, 0.12, k) * smooth(1, 0.88, k);
+        // (Some are flung clear of it.)
+        const flung = age < 2.4 && at > 0.95 ? (t * 1.1 + hash(i, 25)) % 1 : 0;
+        if (flung > 0) p = [p[0], p[1] + high * (0.25 + 0.6 * hash(i, 28)) * 4 * flung * (1 - flung) * smooth(2.4, 1.6, age), p[2] + high * 0.3 * flung];
       } else {
         // (On its lip: the great ones at its edge, smaller behind; heavier as it falls.)
-        const back_ = rank === 2, v = back_ ? 0.01 + 0.24 * hash(i, 6) ** 1.5 : rank ? 0.955 + 0.03 * hash(i, 6) : 0.99;
-        [p, size] = [wallAt(w, [], x / w.long, v, back_), high * (rank === 0 ? 0.17 : 0.12) * (0.55 + 0.7 * hash(i, 7)) * (0.8 + 0.45 * smooth(0.1, 1, age))];
+        // (Down, its outer side is the front of it all: thick with them from the water to its top.)
+        const down = smooth(0.7, 1, age), back_ = rank === 2 || hash(i, 33) < 0.6 * down, v = back_ ? lerp(0.01 + 0.24 * hash(i, 6) ** 1.5, 0.004 + 0.27 * hash(i, 6), down) : rank ? 0.955 + 0.03 * hash(i, 6) : 0.99;
+        [p, size] = [skin(x, v, back_), high * (rank === 0 ? 0.17 : 0.12) * (0.55 + 0.7 * hash(i, 7)) * (0.8 + 0.45 * smooth(0.1, 1, age))];
       }
       // (None is a great smooth thing right before the eye.)
-      size = Math.min(size, 0.03 + 0.085 * Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]));
+      size = Math.min(size * smooth(0, 0.06, Math.abs(turns)), 0.04 + 0.1 * Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]));
       const roll = (hash(i, 8) - 0.5) * 1.1 + 0.08 * Math.sin(t * 5 + i), yaw = (hash(i, 9) - 0.5) * 1.6 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.6 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       claws[rank]!.set([p[0], p[1], p[2], size, cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr, 0, 1 + (i % 7), 0, 0], count[rank]!++ * 12);
@@ -216,7 +224,7 @@ export class Water {
         continue;
       }
       const p = wallAt(w, [], x / w.long, 0.6), up = high * (0.5 + 1.1 * hash(i, 20)), out = high * (hash(i, 21) - 0.35) * 0.9;
-      drops.set([p[0] + high * 0.35 * (hash(i, 22) - 0.5) * s, p[1] + up * 2.4 * s * (1 - s * 0.95), p[2] + out * s, high * 0.017 * (0.4 + 1.8 * hash(i, 23) ** 3) * (1 - s * 0.7), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
+      drops.set([p[0] + high * 0.35 * (hash(i, 22) - 0.5) * s, p[1] + up * 2.4 * s * (1 - s * 0.95), p[2] + out * s, high * 0.02 * (0.4 + 2.2 * hash(i, 23) ** 3) * (1 - s * 0.7), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
     }
     claws.forEach((d, k) => {
       if (!count[k]) return;

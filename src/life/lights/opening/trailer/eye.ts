@@ -117,7 +117,7 @@ export class Way {
     let e: V3 = add(p, [Math.sin(round * DEG) * r + 0.25 * h * heave(t, 0), high + 0.3 * h * heave(t, 1), Math.cos(round * DEG) * r]);
     // It goes down before her, to stand low by the beach, and lets the wave bring her past it; and comes from there to the game's own place.
     const post = smooth(AT.falls - 0.3, BREAKS - 0.1, t);
-    if (post > 0) e = mix3(e, [47.6, 2.3, 17.4], post);
+    if (post > 0) e = mix3(e, [46.4, 2.4, 21.4], post);
     if (stands) e = mix3(e, stands, home);
     // Out from the wave's face, however it leans.
     const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.top, AT.over, t));
