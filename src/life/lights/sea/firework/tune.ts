@@ -1,31 +1,31 @@
-// How the firework rocket flies (Fighting 41): the missile's own flight and pilot (../missile), with these numbers. A third
-// of its speed and nimbler, it throws its own nose about, and burns out in under six seconds. Pure. Owner: Fighting.
+// How the firework rocket flies (Fighting 41): the missile's own flight and pilot (../missile), with these numbers. Under a
+// third of its speed and nimbler, it throws its own nose about, and burns out in eight seconds. Pure. Owner: Fighting.
 
 import { SEA_Y } from '@/core/grid';
 import { FLIGHT, type Tune } from '../missile/flight';
 
 export const ROCKET: Tune = {
   ...FLIGHT,
-  speed: 20,
-  boost: 29,
+  speed: 14,
+  boost: 20,
   gather: 0.3,
-  kick: { speed: 27, until: 0.9, gather: 0.12 },
+  kick: { speed: 19, until: 1.1, gather: 0.12 },
   surge: 0.25,
   // (Never the speed of sound.)
   boom: { at: 999, again: 998 },
-  turn: 150,
-  lift: 118,
+  turn: 135,
+  lift: 106,
   answer: 0.07,
   mouse: 0.15,
   mouseMost: 210,
   bank: 1.3,
-  fuel: 5.6,
+  fuel: 8,
   thirst: 1.25,
   drop: 60,
-  climb: 0.45,
+  climb: 0.6,
   rise: 74,
   high: 34,
-  wobble: 15,
+  wobble: 12,
 };
 
 /** Where it stands lit on her deck: this share of her length aft of her middle, this far outboard of her side, this high (world units). */
@@ -51,10 +51,10 @@ export const RIDE = {
 } as const;
 
 /** (Fighting 44) From a tube on the Firecracker's deck: out along the tube at once, and over level sooner. */
-export const TUBE_ROCKET: Tune = { ...ROCKET, rise: 48, climb: 0.38, kick: { speed: 31, until: 0.8, gather: 0.1 } };
+export const TUBE_ROCKET: Tune = { ...ROCKET, rise: 48, climb: 0.5, kick: { speed: 22, until: 1, gather: 0.1 } };
 /** How it stands in its tube beside one in the air (it swells as it leaves), and the speed it leaves with. */
 export const TUBED = 0.6;
-export const TUBE_OUT = 15;
+export const TUBE_OUT = 11;
 /** Its pilot's part: no fuse, a glance at the fan and it is gone; the shell is watched only till the next is wanted. The eye takes `far` seconds more a column it has to come back over, `most` at the most. */
 export const TUBE = { ...RIDE, breath: 0.32, hold: 0.32, far: 0.007, most: 0.45, join: 0.4, dip: { back: 4.6, up: 3.2, pitch: -6 }, watch: 2.3, again: 0.12 } as const;
 

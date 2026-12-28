@@ -119,7 +119,8 @@ import { discoveryName } from './names';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
 import { createPlaces, paint, type PlaceId } from '@/life/lights/frame/places';
 import frameLines from '@/life/lights/frame/frame.lines';
-import { canvasBox, holds, shows } from '@/life/lights/boxes';
+import { canvasBox, holds, shows, stillBox } from '@/life/lights/boxes';
+import { bumpHelm, helmTarget } from '@/life/lights/frame/helm-column';
 import { myTurn } from '@/life/standing';
 
 /** A met survivor town answers a click within this many columns of its middle (its clearing is 12). */
@@ -999,10 +1000,12 @@ export function createLightsUi(o: {
         if (!last && now - bumped < 160) return;
         bumped = now;
         count.bump(true);
+        bumpHelm('gold');
       }),
       onBlockCards(view.stage, (p) => {
         if (shownBlocks.landed(p.landed, empire().blocks, performance.now(), p)) {
           lightsTray.bump();
+          bumpHelm('blocks');
           dirty = true;
         }
       }),
@@ -1262,7 +1265,9 @@ export function createLightsUi(o: {
       flyTargets(
         () => onCanvas(count.coinTarget()),
         () => {
-          const r = lightsTray.count.getBoundingClientRect();
+          const helm = helmTarget('blocks');
+          if (helm) return onCanvas(helm);
+          const r = stillBox(lightsTray.count);
           return onCanvas([r.left + r.width / 2, r.top + r.height / 2]);
         },
         () => {

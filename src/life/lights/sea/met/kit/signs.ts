@@ -96,4 +96,33 @@ export class Signs {
     this.arc(x, z, r, 0, TAU * easeOut(clamp01(e * 3)), 18);
     if (e > 0 && e < 1) this.arc(x, z, r + (1 - e) * r * 1.7, t * 0.25, t * 0.25 + TAU, 16, 0.55);
   }
+  /** (Fighting 50) A longish ring about (x, z), `a` half across and `b` half along the way it lies (`yaw`), and one drawing in on it as the time runs out. */
+  ring(x: number, z: number, yaw: number, a: number, b: number, e: number, n = 26): void {
+    const s = Math.sin(yaw), c = Math.cos(yaw), at = (t: number, k: number): [number, number] => {
+      const u = Math.cos(t) * a * k, v = Math.sin(t) * b * k;
+      return [x + u * c + v * s, z - u * s + v * c];
+    };
+    const line = (k: number, dash: number): void => {
+      for (let i = 0; i < n; i++) {
+        const p = at((i / n) * TAU, k), q = at(((i + dash) / n) * TAU, k);
+        this.stroke(p[0], p[1], q[0], q[1], 2.6);
+      }
+    };
+    if (e <= 0.02) return;
+    line(1, 0.72);
+    if (e < 1) line(1 + (1 - e) * 0.9, 0.4);
+  }
+  /** (Fighting 50) The band between `r0` and `r1` out from (x, z), from the way `from` round to `to`: it fills the way the blow will come. */
+  band(x: number, z: number, r0: number, r1: number, from: number, to: number, e: number, gone = 0, n = 12): void {
+    const r = (r0 + r1) / 2, step = (to - from) / n;
+    for (let j = 0; j < n; j++) {
+      const u = j / n;
+      if (u + 1 / n < gone) continue;
+      const a = from + step * j, b = a + step, x0 = x + Math.sin(a) * r, z0 = z + Math.cos(a) * r, x1 = x + Math.sin(b) * r, z1 = z + Math.cos(b) * r;
+      const h = this.washes.next();
+      h?.setMatrix(place(x0, SEA_Y + LIFT.wash, z0, Math.atan2(x1 - x0, z1 - z0), r1 - r0, 1, Math.hypot(x1 - x0, z1 - z0), this.m));
+      h?.setParams(fill(u, e));
+      for (const q of [r0, r1]) this.stroke(x + Math.sin(a) * q, z + Math.cos(a) * q, x + Math.sin(a + step * 0.62) * q, z + Math.cos(a + step * 0.62) * q, 2.2);
+    }
+  }
 }

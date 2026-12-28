@@ -1,4 +1,4 @@
-// `?empire=new&ready=plane-guns` (Fighting 48): her biplane, and three of the Grey Court's frigates in the water off the runway.
+// `?empire=new&ready=plane-guns` (Fighting 48, 49): her biplane, and three of the Grey Court's frigates in the water off the runway.
 import { runwayTown, cardUp } from '@/app/ready/runway-kit';
 import { defineScene } from '@/app/ready/scene';
 import { SIZE_X } from '@/core/grid';
@@ -10,7 +10,7 @@ import { stripsOf } from '../strip';
 export default defineScene({
   id: 'plane-guns',
   name: 'Planes under fire',
-  sees: 'Her biplane on the strip, the card open: Fly (F). Three grey frigates lie in the water near by. Each gun that aims at her shows a red line, thin, then bright in the last half second: turn, and the shot passes. A hit costs a piece; the third brings her down.',
+  sees: 'Her biplane on the strip, the card open: Fly (F). Three grey frigates lie in the water near by. Their deck guns glint and turn to her. A red ring closes ahead of her where the shells will burst: turn or change height, and they burst behind. A burst near costs a little, a hit costs a piece; flying straight brings her down in about fifteen seconds.',
   from: 'shipyard-town',
   make(kit) {
     const look = runwayTown(kit, ['biplane', 'glider', 'blimp'], { gold: 3000, blocks: 120 }), s = stripsOf(kit.st.b.world)[0], h = kit.st.g.terrain.height;

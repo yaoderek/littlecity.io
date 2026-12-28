@@ -14,7 +14,7 @@ import { hullBy, out, type Kit, type P3 } from './draw';
 import { puffs } from './floating-isles/isle.draw';
 import { leaves } from './world-tree/leaf.draw';
 
-const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist'), ARM = itemIndex('krakens-arm'), CREST = itemIndex('serpents-crest');
+const HEART = itemIndex('living-heart'), SKY = itemIndex('sky-anchor'), BRONZE = itemIndex('bronze-fist'), ARM = itemIndex('krakens-arm'), CREST = itemIndex('serpents-crest'), LAMP = itemIndex('anglers-lamp');
 
 /** Sparks struck off her plates: up, out and down. */
 function sparks(k: Kit, x: number, y: number, z: number, n: number): void {
@@ -38,7 +38,7 @@ export class ChangingDraw {
         if (this.at.delete(id)) this.ended(k, id);
         continue;
       }
-      const bronze = c.item === BRONZE, green = itemDrawn(c.item)?.sweep === 'aft', wet = c.item === CREST, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : c.item === ARM ? 'krakens-arm' : wet ? 'serpents-crest' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
+      const bronze = c.item === BRONZE, green = itemDrawn(c.item)?.sweep === 'aft', wet = c.item === CREST, sky = c.item === SKY, id0 = sky ? 'sky-anchor' : c.item === ARM ? 'krakens-arm' : c.item === LAMP ? 'anglers-lamp' : wet ? 'serpents-crest' : 'drowned-bell', was = this.at.get(id) ?? -1, n = Math.floor(c.u * 26), { rig } = h;
       this.at.set(id, n);
       if (was < 0) soundAt(k.stage, bronze ? 'clank' : c.item === HEART ? 'creak' : sky ? 'rope' : 'whale', { x: h.m[12]!, z: h.m[14]! }, { rate: 0.8, gain: 1.6 });
       const z = rig.bow + 0.5 - c.u * (rig.bow - rig.stern + 1), top = Math.max(...rig.masts.map((m) => m.head)), y = 0.1 + c.u * top;

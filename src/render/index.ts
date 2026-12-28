@@ -134,7 +134,7 @@ import { isFilming, seaStorm, stormRows } from './sea-storm';
 const STORM_CUT = 80;
 /** (Home 14) The sea's own ink id (src/gen/terrain: the 'terrain' builder's 'sea'), for the storm's sea in the composite. */
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
-import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
+import { SEA_ROUGHS, seaWild } from './sea-wild';
 import { createMapMarks, marksOfMask, ownMarks, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, treeBone, WONDER_BOXES, wondersNear } from './mist';
 
@@ -563,7 +563,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uSeaBands: { value: new THREE.Vector4(...CHART_WATERS.bands.slice(1, 5)) },
     uSeaBand6: { value: CHART_WATERS.bands[5]! },
     // (Sea 30) A hostile sea: whirlpools and rough water (SEA_DEPTH only; ./sea-wild.ts)
-    uSeaSwirl: { value: Array.from({ length: SEA_SWIRLS }, () => new THREE.Vector4()) },
+    uWhirl: { value: new THREE.Vector4() },
     uSeaRough: { value: Array.from({ length: SEA_ROUGHS }, () => new THREE.Vector4()) },
     // (Sea 41) The storm's rain in sheets, as the water is told of it (./rain-sheets.ts)
     uSheet: { value: new THREE.Vector4() },
@@ -4216,7 +4216,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       su.uTrees.value.set(...sf.trees);
       su.uSnow.value.set(...sf.snow);
       su.uWet.value.set(...sf.wet);
-      const wantBare = sf.on && sf.trees[1] > 0;
+      // (Look 12) And with a whirlpool near, from above: the sea is open over it, and only this dress leaves points out there.
+      const leafless = sf.on && sf.trees[1] > 0, wantBare = leafless || (!lens && seaDepthOn && !!seaWild()?.whirl);
       if (wantBare !== bareOn) {
         bareOn = wantBare;
         // The movers keep their own material (it cuts ships off at the map's edge); no tree is a mover.
@@ -4224,7 +4225,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       // A tree that has dropped its leaves stops sheltering the ground: redraw the grounding picture
       // as the leaves fall (a step at a time: it is the costliest pass).
-      const bare = wantBare ? sf.trees[1] : 0;
+      const bare = leafless ? sf.trees[1] : 0;
       if (Math.abs(bare - groundBare) > 0.02 || (bare === 0) !== (groundBare === 0)) {
         groundBare = bare;
         heightMaterial.uniforms.uBare!.value = bare;
@@ -4476,11 +4477,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (seaDepthOn) {
         // (Sea 30) The whirlpools and rough water the sea has told (./sea-wild.ts): w 0 where none is told.
         const wild = seaWild();
-        su.uSeaSwirl.value.forEach((v, i) => {
-          const p = wild?.swirls[i];
-          if (p) v.set(p.x, p.z, p.r, p.turn);
-          else v.set(0, 0, 0, 0);
-        });
+        su.uWhirl.value.set(wild?.whirl?.x ?? 0, wild?.whirl?.z ?? 0, wild?.whirl?.r ?? 0, 1);
         su.uSeaRough.value.forEach((v, i) => {
           const p = wild?.rough[i];
           if (p) v.set(p.x, p.z, p.r, p.k);

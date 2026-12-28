@@ -1,10 +1,9 @@
-// The whirlpools as they are seen (Sea 30), on ./whirlpool.rules.ts.
+// The whirlpools as they are seen (Sea 30; drawn again, Look 12), on ./whirlpool.rules.ts.
 //
-// The water itself is the sea's own (src/render/shaders/surface.ts `seaWild`, told through ../wild.ts): within its reach
-// the sea darkens and turns, foam arms winding in round a bowl that sinks to a dark eye with white water churning at its
-// lip. Over it, the nearest whirlpool to the view throws spray: fans of white drops riding round with the current
-// (faster near the eye, as the water goes), and now and then a column of white water bursting up off its lip (the big
-// splash, ../../../fighting/blast/hit.ts), which is how one is seen from far across the sea.
+// The nearest one to the view is a hole in the sea: the sea's sheet is open over it (told through ../wild.ts) and its own
+// water stands in it, a funnel with a torn lip whose rim is where the pull begins (./funnel.meshes.ts, painted by
+// src/render/shaders/whirl.ts). Spray and low mist come off the lip; planks, barrels and a broken mast go round and down and
+// are swallowed, and others come over the lip; gulls wheel high over it. Ships lean on its wall (./lean.ts).
 //
 // The first time she sees one its name is said with a warning; while her ship is near one, the Missions at the helm say
 // keep clear, with how (../../../todo.ts); what it does to her ships is said as it happens.
@@ -14,28 +13,37 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { lifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
-import { crownMesh, splash } from '@/life/lights/sea/life/splash';
-import { Fx } from '@/life/lights/sea/acts/gun.show';
+import { SeaGull } from '@/life/lights/sea/life/seabirds';
+import { barrelMesh } from '@/life/lights/sea/rescue/meshes';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
-import { place } from '@/life/motion/pose';
-import { tellWild } from '../wild';
+import { fly, place } from '@/life/motion/pose';
+import { debrisMesh } from '@/parts/lights/landfall';
+import { WHIRL, whirlDrop } from '@/render/whirl';
+import { rough } from '@/life/lights/view';
+import { tellWhirl } from '../wild';
+import { funnelMesh, mastMesh, mistMesh, sprayMesh } from './funnel.meshes';
 import lines from './whirlpool.lines';
-import whirlpool, { eyeOf, POOL, WHIRLPOOLS, type Whirlpool, type Whirlpools, type WhirlpoolTold } from './whirlpool.rules';
+import whirlpool, { type Whirlpool, type Whirlpools, type WhirlpoolTold } from './whirlpool.rules';
 
-/** Spray drawn round the nearest whirlpool within VIEW columns of the view: fans at two rings, a burst every `burst` seconds. */
-export const SHOWN = { view: 140, fans: 6, burst: 0.75, near: 14, say: 4.5 } as const;
+/** Drawn within `view` columns of the view; `turn`: how fast its shape goes round (radians a second); how much there is of each thing. */
+export const SHOWN = { view: 140, turn: 0.42, caught: 15, mist: 17, gulls: 5, near: 14, say: 4.5 } as const;
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 
+interface Drawn {
+  funnel: InstanceHandle;
+  spray: InstanceHandle[];
+  mist: InstanceHandle[];
+  caught: InstanceHandle[];
+  gulls: SeaGull[];
+}
+
 interface State {
   stage: LifeStage;
-  fans: InstanceHandle[];
-  fx: Fx | null;
+  drawn: Drawn | null;
   m: number[];
   t: number;
-  burstIn: number;
-  bursts: number;
   seen: number;
   heard: WeakSet<WhirlpoolTold>;
   untodo: (() => void) | null;
@@ -43,11 +51,50 @@ interface State {
   near: Whirlpool | null;
 }
 
-/** The ring a fan rides (columns from the eye) and its angular speed (radians a second, + as the water goes: anticlockwise from above). */
-function ringOf(p: Whirlpool, k: number): { d: number; w: number } {
-  const d = k === 0 ? eyeOf(p) * 3 : p.r * 0.42;
-  const u = 1 - d / p.r;
-  return { d, w: (POOL.swirl * u ** 0.7) / d };
+function makeDrawn(stage: LifeStage): Drawn {
+  const some = (n: number, mesh: (i: number) => Parameters<LifeStage['spawnMesh']>[0]): InstanceHandle[] => Array.from({ length: n }, (_, i) => stage.spawnMesh(mesh(i), HIDDEN));
+  return {
+    funnel: stage.spawnMesh(funnelMesh(), HIDDEN),
+    spray: some(rough() ? 1 : 3, sprayMesh),
+    mist: some(rough() ? 7 : SHOWN.mist, mistMesh),
+    caught: some(rough() ? 6 : SHOWN.caught, (i) => (i === 4 ? mastMesh() : i % 3 === 1 ? barrelMesh() : debrisMesh('planks'))),
+    gulls: Array.from({ length: rough() ? 2 : SHOWN.gulls }, (_, i) => new SeaGull(stage, 4100 + i, i, SHOWN.gulls)),
+  };
+}
+
+/** The whole of it at `p`, `t` seconds on (null: none near). */
+function draw(st: State, p: Whirlpool | null, dt: number): void {
+  if (!p && !st.drawn) return;
+  const d = (st.drawn ??= makeDrawn(st.stage)), m = st.m, t = st.t;
+  if (!p) {
+    for (const h of [d.funnel, ...d.spray, ...d.mist, ...d.caught]) h.setMatrix(HIDDEN);
+    for (const g of d.gulls) g.hide();
+    return;
+  }
+  // (Anticlockwise from above is a growing yaw, and a shrinking atan2(z, x).)
+  d.funnel.setMatrix(place(p.x, SEA_Y, p.z, SHOWN.turn * t, p.r, p.r, p.r, m));
+  d.spray.forEach((h, i) => {
+    // Each ring of it leaps and falls in its own time, faster round than the lip it comes off.
+    const u = (t * 0.55 + i / d.spray.length) % 1, up = Math.sin(Math.PI * u);
+    h.setMatrix(place(p.x, SEA_Y + p.r * 0.02 - p.r * 0.05 * u, p.z, (SHOWN.turn + 0.16) * t + i * 2.1, p.r * (1.01 - 0.05 * u), p.r * (0.25 + 1.1 * up), p.r * (1.01 - 0.05 * u), m));
+    h.setParams(1);
+  });
+  d.mist.forEach((h, i) => {
+    const a = (i / d.mist.length) * Math.PI * 2 - 0.3 * t, k = p.r * (0.06 + 0.025 * Math.sin(i * 2.7)), breath = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.9);
+    h.setMatrix(place(p.x + Math.cos(a) * p.r * 0.99, SEA_Y + 0.1, p.z + Math.sin(a) * p.r * 0.99, Math.PI / 2 - a + Math.PI / 2, k * 1.5, k * (0.7 + 0.5 * breath), k, m));
+    h.setParams(0.08 + 0.1 * breath);
+  });
+  d.caught.forEach((h, i) => {
+    // Down the water's own path, by the time the water takes: over the lip, round and round, and under.
+    const whole = p.r / (2 * WHIRL.pace), was = (t / whole + i * 0.6180339) % 1, e = Math.sqrt(1 - was) * 0.97 + 0.02;
+    const a = i * 2.39996 + Math.floor(t / whole + i * 0.6180339) * 1.7 + WHIRL.wind * Math.log(e), r = e * p.r;
+    const slope = Math.atan2(whirlDrop(r + 0.3, p.r) - whirlDrop(r - 0.3, p.r), 0.6), size = (i === 4 ? 1.25 : i % 3 === 1 ? 3 : 2.8) * Math.min(1, was * 14, (1 - was) * 9) * (0.6 + p.r / 40);
+    const yaw = Math.PI - a + 0.5 * Math.sin(t * 0.8 + i * 2) + (i % 2 ? 0.4 : -0.3), rock = 0.16 * Math.sin(t * 2.3 + i);
+    // (Its lean: up the wall is outward.)
+    const along = Math.sin(yaw) * Math.cos(a) + Math.cos(yaw) * Math.sin(a), across = Math.cos(yaw) * Math.cos(a) - Math.sin(yaw) * Math.sin(a);
+    h.setMatrix(fly(p.x + Math.cos(a) * r, SEA_Y + whirlDrop(r, p.r) + 0.12, p.z + Math.sin(a) * r, yaw, slope * along + rock, slope * across + rock * 0.7, Math.max(0.001, size), m));
+  });
+  d.gulls.forEach((g, i) => g.wheel(p.x + Math.cos(i * 2.4) * p.r * 0.3, p.z + Math.sin(i * 2.4) * p.r * 0.3, dt, { sits: false, lift: 2.5 + i * 0.9, wide: 1.6 + 0.25 * i }));
 }
 
 const nameOf = (id: string): string => lines.line(`whirlpool.name.${id}` as 'whirlpool.name.maw');
@@ -55,49 +102,19 @@ const nameOf = (id: string): string => lines.line(`whirlpool.name.${id}` as 'whi
 export default defineSystem<State>({
   id: 'lights.sea.whirlpool',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, fans: [], fx: null, m: new Array<number>(16).fill(0), t: 0, burstIn: 0, bursts: 0, seen: -1, heard: new WeakSet(), untodo: null, near: null }),
+  create: (ctx) => ({ stage: ctx.stage, drawn: null, m: new Array<number>(16).fill(0), t: 0, seen: -1, heard: new WeakSet(), untodo: null, near: null }),
   update(st, dt) {
     const empire = empireOf(st.stage);
     const wp: Whirlpools | null = empire ? contentOf(empire, whirlpool) : null;
     if (!wp) return;
     st.t += dt;
-    st.fx ??= new Fx(st.stage);
-    st.fx.step(dt);
-    if (st.fans.length === 0) {
-      for (let i = 0; i < SHOWN.fans; i++) st.fans.push(st.stage.spawnMesh(crownMesh(6), HIDDEN));
-    }
-    // The water: every whirlpool told to the sea's shader (it draws only what is on the screen).
-    tellWild('swirls', WHIRLPOOLS.map((p) => ({ x: p.x, z: p.z, r: p.r, turn: 1 })));
-    // Spray over the nearest one to the view.
     const f = lifeFocus();
     const voyage = seaOf(st.stage)?.voyage ?? null;
     const at = voyage?.helm ? voyage.boat : f;
     const n = at ? wp.nearest(at.x, at.z) : null;
     const p = n && n.d <= SHOWN.view ? n.pool : null;
-    st.fans.forEach((h, i) => {
-      if (!p) return h.setMatrix(HIDDEN);
-      const ring = ringOf(p, 0);
-      const j = i;
-      // (Anticlockwise from above is toward a smaller atan2(z, x): the current's own way, ./whirlpool.rules.ts.)
-      const a = (j / SHOWN.fans) * Math.PI * 2 - ring.w * st.t;
-      const x = p.x + Math.cos(a) * ring.d, z = p.z + Math.sin(a) * ring.d;
-      // White water standing where the current tears over the lip: each crown swells and slumps in a slow breath of
-      // its own as it rides round (Look 03: the sea life's own splash, in place of fans of round drops).
-      const yaw = Math.atan2(Math.sin(a), -Math.cos(a));
-      const breath = 0.5 + 0.5 * Math.sin(st.t * 1.6 + j * 2.1);
-      const s = eyeOf(p) * 0.55;
-      h.setMatrix(place(x, SEA_Y - 0.05, z, yaw + j, s * (1.5 - 0.3 * breath), s * (0.45 + 0.75 * breath), s * (1.5 - 0.3 * breath), st.m));
-    });
-    if (p) {
-      st.burstIn -= dt;
-      if (st.burstIn <= 0) {
-        st.burstIn = SHOWN.burst;
-        const k = st.bursts++;
-        const a = k * 2.39996 - st.t * ringOf(p, 0).w;
-        const d = eyeOf(p) * (2.7 + (k % 3) * 0.4);
-        splash(st.fx, st.stage, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 1.5 + (k % 4) * 0.25);
-      }
-    }
+    tellWhirl(p);
+    draw(st, p, dt);
     // Said: the first sight of each, and what one did to her ships.
     if (st.seen < 0) st.seen = wp.seen.length;
     while (st.seen < wp.seen.length) {
@@ -117,10 +134,13 @@ export default defineSystem<State>({
     st.untodo ??= addTodos(st.stage, () => (st.near ? [{ id: 'whirlpool', text: lines.line('whirlpool.mission'), picture: 'weather-storm', at: { x: st.near.x, z: st.near.z }, hint: lines.line('whirlpool.hint'), lead: true }] : []));
   },
   dispose(st) {
-    for (const h of st.fans) h.release();
-    st.fans = [];
-    st.fx?.release();
+    const d = st.drawn;
+    if (d) {
+      for (const h of [d.funnel, ...d.spray, ...d.mist, ...d.caught]) h.release();
+      for (const g of d.gulls) g.release();
+    }
+    st.drawn = null;
     st.untodo?.();
-    tellWild('swirls', []);
+    tellWhirl(null);
   },
 });

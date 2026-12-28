@@ -8,20 +8,22 @@
 //   the hit      the Free game's nuke (src/life/mischief), not drawn here
 
 import { SEA_Y } from '@/core/grid';
+import { rotationZ } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
-import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
+import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { soonAt } from '@/life/lights/sound/hooks';
 import { filmLaid } from '@/life/lights/films/hold';
 import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
 import { ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
 import { easeOut } from '@/life/motion/ease';
-import { fly, place } from '@/life/motion/pose';
-import { MISSILE_HATCH } from '@/parts/actors/ships/boats/submersible/submersible';
+import { fly, mulInto, place } from '@/life/motion/pose';
 import { Fx } from '../acts/gun.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
-import { boomMesh, flameMesh, lidMesh, missileMesh, skimMesh, tracerMesh, tubeMesh, windMesh } from './art';
+import { boomMesh, skimMesh, tracerMesh, windMesh } from './art';
+import { glintMesh, missileMesh, missileNightMesh } from './body';
+import { flameHardMesh, flameHeartMesh, flameTonguesMesh } from './fire';
 import { FLIGHT, noseOf } from './flight';
 import { missileOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
@@ -31,10 +33,12 @@ const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
 /** The trail: a puff every `every` columns, this many at most, staying this long (seconds) and growing to this; the first `near` go sooner, off the boat. */
 const TRAIL = { every: 0.85, most: 760, life: 24, grow: 1.6, wide: 1.4, near: 22 } as const;
-/** Its flame: how wide and long (columns). */
-const FLAME = { wide: 0.25, long: 1.15 } as const;
-/** Her missile's hatch (columns ahead of her middle, over the water). */
-const HATCH = { z: MISSILE_HATCH.z, y: MISSILE_HATCH.y + 0.06 } as const;
+/** Its flame: how wide and long (columns); how much more of each at a boost, and how fast it comes and goes (a second). */
+const FLAME = { wide: 0.3, long: 1.15, more: [0.12, 0.5], ease: 9 } as const;
+/** Light laid on a thing (./body.ts `faint`). */
+const LAID = -2;
+/** (Look 11) Toward the sun, as the page is lit (src/render `LIGHT`); how strong its glint is by day, at dusk and by night. */
+const SUN = [0.287, 0.82, 0.492] as const, GLINT = { day: 1.5, dusk: 3, night: 0 } as const;
 /** Skimming: the sheets it throws up (columns: long, high, wide), and how soon they rise and fall (a second). */
 const SKIM = { long: 3, high: 0.5, wide: 1.25, ease: 7 } as const;
 const WIND = { n: 30, ahead: 22 } as const;
@@ -46,6 +50,9 @@ const NUKE_MESHES: readonly (() => MeshData)[] = [
   ...[0, 1, 2].flatMap((l) => [0, 1, 2].map((s) => () => smokeMesh(false, l, s))),
   ...[0, 1, 2].flatMap((l) => [() => smokeMesh(true, l), () => dustMesh(l), () => dustWallMesh('spray', l), () => dustWallMesh('dust', l), () => dustWallMesh('mist', l)]),
 ];
+
+/** Its flame's pieces, the sun's glint on its skin, and itself by night, in its own fire's light. */
+const FIRE: readonly (() => MeshData)[] = [flameHeartMesh, () => flameTonguesMesh(0), () => flameTonguesMesh(1), flameHardMesh, glintMesh, missileNightMesh];
 
 interface Puff {
   h: InstanceHandle;
@@ -66,8 +73,9 @@ interface State {
   second: number;
   of: Flown | null;
   body: InstanceHandle | null;
+  /** Its fire and the light on it, in the order of FIRE; how hard it burns now (0 to 1). */
   flames: InstanceHandle[];
-  hatch: { lid: InstanceHandle; tube: InstanceHandle } | null;
+  hard: number;
   tracers: InstanceHandle[];
   wind: { h: InstanceHandle; x: number; y: number; z: number; long: number }[];
   trail: Puff[];
@@ -85,6 +93,7 @@ interface State {
   skim: number;
   close: number;
   m: number[];
+  m2: number[];
 }
 
 /** The water it bursts out of: a tall crown thrown open, a wider and lower one round it, drops falling back. */
@@ -121,6 +130,44 @@ function launchSpray(st: State, x: number, z: number, way: readonly [number, num
   }
 }
 
+/**
+ * (Look 11) Its flame, and the light on it. As long as its fuel lasts, and the last three seconds it coughs; burning harder
+ * it is longer and a little wider, and beaded. The sun's glint keeps to the side the sun is on, so its paint
+ * turns under it as it rolls; by night its own fire lights its tail and the roots of its fins.
+ */
+function burn(st: State, f: Flown['f'], yaw: number, pitch: number, big: number, dt: number, time: Signals['time']): void {
+  const [heart, tongue0, tongue1, hard, glint, night] = st.flames as [InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle];
+  st.hard += ((f.boosting && f.fuel > 0 ? 1 : 0) - st.hard) * Math.min(1, dt * FLAME.ease);
+  const left = f.fuel / FLIGHT.fuel, cough = f.fuel <= 0 ? 0 : f.fuel < 3 && Math.sin(st.clock * 23) * Math.sin(st.clock * 7.3) > 0.25 ? 0.35 : 1, n = noseOf(f), back = 0.76 * SIZE * big, dark = 1 - time.light;
+  const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), wide = FLAME.wide * (0.6 + 0.4 * cough) * (1 + FLAME.more[0] * st.hard) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (1 + FLAME.more[1] * st.hard) * lick;
+  const lay = (h: InstanceHandle, w: number, l: number, turn: number): void => {
+    if (w < 0.01 || l < 0.01) return h.setMatrix(HIDDEN);
+    const m = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, turn, big, st.m);
+    for (let c = 0; c < 3; c++) {
+      m[c] = m[c]! * w;
+      m[4 + c] = m[4 + c]! * w;
+      m[8 + c] = m[8 + c]! * l;
+    }
+    h.setMatrix(m);
+    h.setParams(1, 0.95); // (Fire at any hour: by day it is not greyed as a lamp is.)
+  };
+  const look = Math.floor(st.clock * 15) % 2, whirl = st.clock * 2.6;
+  const beaded = st.hard > 0.4;
+  lay(heart, beaded ? 0 : wide, far, 0);
+  lay(hard, beaded ? wide : 0, far, 0);
+  lay(tongue0, look ? 0 : wide, far * (0.94 + 0.12 * Math.sin(st.clock * 43)), whirl);
+  lay(tongue1, look ? wide : 0, far * (0.94 + 0.12 * Math.sin(st.clock * 37)), -whirl);
+  // On its skin: the glint where the sun is as it stands now, its own fire's light in the dark.
+  const low = 1 - Math.abs(time.light * 2 - 1), m = fly(f.x, f.y, f.z, yaw, pitch, 0, SIZE * big, st.m), x = m[0]! * SUN[0] + m[1]! * SUN[1] + m[2]! * SUN[2], y = m[4]! * SUN[0] + m[5]! * SUN[1] + m[6]! * SUN[2];
+  glint.setMatrix(mulInto(st.m2, m, rotationZ(Math.atan2(y, x) - Math.PI / 2)));
+  glint.setParams(GLINT.night + (GLINT.day - GLINT.night) * time.light + (GLINT.dusk - (GLINT.day + GLINT.night) / 2) * low, 0, LAID);
+  // (By night its own fire lights it: another skin, as bright as the fire burns.)
+  const lit = dark > 0.6 && f.fuel > 0, skin = fly(f.x, f.y, f.z, yaw, pitch, f.bank, SIZE * big, st.m);
+  st.body!.setMatrix(lit ? HIDDEN : skin);
+  night.setMatrix(lit ? skin : HIDDEN);
+  night.setParams(Math.min(0.96, (0.72 + 0.2 * lick) * (0.5 + 0.5 * cough) + 0.08 * st.hard));
+}
+
 /** The sonic boom: collars of vapour that open round it as they slip back past the eye. */
 function boom(st: State, o: Flown): void {
   for (const [i, [wide, life, wait]] of ([[7.5, 0.42, 0], [5, 0.46, 0.06], [9, 0.5, 0.12]] as const).entries())
@@ -134,8 +181,8 @@ function boom(st: State, o: Flown): void {
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, second: 0, of: null, body: null, flames: [], hatch: null, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, booms: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN] }),
-  update(st, dt) {
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, second: 0, of: null, body: null, flames: [], hard: 0, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, booms: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN], m2: [...HIDDEN] }),
+  update(st, dt, signals) {
     const o = missileOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
     st.clock += dt;
@@ -166,17 +213,9 @@ export default defineSystem<State>({
       }
     }
     if (o && st.warm.length < NUKE_MESHES.length) st.warm.push(spawn(NUKE_MESHES[st.warm.length]!));
-    // The hatch on her tower, thrown open in the held breath, and shut as she goes under.
-    if (o && o.phase === 'breath') {
-      const h = (st.hatch ??= { lid: spawn(lidMesh), tube: spawn(tubeMesh) }), yaw = (o.from.heading * Math.PI) / 180 + Math.PI, k = easeOut(Math.min(1, o.t / 0.28));
-      const x = o.from.x + Math.sin(yaw) * HATCH.z, z = o.from.z + Math.cos(yaw) * HATCH.z;
-      h.tube.setMatrix(place(x, SEA_Y + HATCH.y, z, yaw, 1, 1, 1, st.m));
-      h.lid.setMatrix(fly(x - Math.sin(yaw) * 0.27, SEA_Y + HATCH.y + 0.02, z - Math.cos(yaw) * 0.27, yaw, k * 1.9, 0, 1, st.m));
-    } else if (st.hatch && (!o || o.t > 0.25)) {
-      st.hatch.lid.release();
-      st.hatch.tube.release();
-      st.hatch = null;
-    }
+    // (Its body and its fire are worked out in the held breath too, one a frame.)
+    if (o && !st.body) st.body = spawn(missileMesh);
+    else if (o && st.flames.length < FIRE.length) st.flames.push(spawn(FIRE[st.flames.length]!));
     const f = o?.phase === 'flight' ? o.f : null;
     if (f && o) {
       if (!st.burst) {
@@ -188,26 +227,14 @@ export default defineSystem<State>({
         st.sound = missileSound(st.stage);
       }
       const n = noseOf(f), yaw = (f.heading * Math.PI) / 180 + Math.PI, pitch = (f.pitch * Math.PI) / 180;
-      st.body ??= spawn(missileMesh);
-      st.body.setMatrix(fly(f.x, f.y, f.z, yaw, pitch, f.bank, SIZE, st.m));
       if (f.booms > st.booms) {
         st.booms = f.booms;
         boom(st, o);
         st.sound?.boom();
       }
-      // Its flame: as long as its fuel lasts, white at its heart; the last three seconds it coughs.
-      const left = f.fuel / FLIGHT.fuel, cough = f.fuel <= 0 ? 0 : f.fuel < 3 && Math.sin(st.clock * 23) * Math.sin(st.clock * 7.3) > 0.25 ? 0.35 : 1;
-      if (!st.flames.length) st.flames.push(spawn(flameMesh));
-      const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), back = 0.74 * SIZE;
-      const wide = FLAME.wide * (0.6 + 0.4 * cough) * (f.boosting ? 1.2 : 1) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (f.boosting ? 1.5 : 1) * lick;
-      const flame = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m);
-      for (let c = 0; c < 3; c++) {
-        flame[c] = flame[c]! * wide;
-        flame[4 + c] = flame[4 + c]! * wide;
-        flame[8 + c] = flame[8 + c]! * far;
-      }
-      st.flames[0]!.setMatrix(far < 0.01 ? HIDDEN : flame);
-      st.flames[0]!.setParams(1);
+      const left = f.fuel / FLIGHT.fuel;
+      while (st.flames.length < FIRE.length) st.flames.push(spawn(FIRE[st.flames.length]!));
+      burn(st, f, yaw, pitch, o.big ?? 1, dt, signals.time);
       // The trail, a puff every so far along the way flown (behind the eye: it is seen on a turn, and from where the blast is watched).
       const flown = f.way;
       while (st.puffs * TRAIL.every < flown && f.fuel > 0) {
@@ -295,12 +322,13 @@ export default defineSystem<State>({
       st.tracers = [];
       st.body = null;
       st.flames = [];
+      st.hard = 0;
       st.wind = [];
     }
     // The trail stays in the sky: each puff opens behind it, hangs, and thins away at the end.
     // (Platform 37) A film has no place for it: hers by the serpent's head was half hidden behind it.
     let kept = 0;
-    const film = filmLaid();
+    const film = filmLaid(), eye = o?.phase === 'flight' ? o.eye : undefined;
     for (const p of st.trail) {
       const age = film ? Infinity : st.clock - p.born, life = p.turn < TRAIL.near ? 5 : TRAIL.life, thins = p.turn < TRAIL.near ? 3 : 7;
       if (age > life) {
@@ -311,9 +339,11 @@ export default defineSystem<State>({
       st.trail[kept++] = p;
       if (age > TRAIL.grow && age < life - thins) {
         if (p.set) continue;
-        p.set = true;
+        p.set = !eye;
       }
-      const s = p.big * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (life - age) / thins);
+      // (Gathering speed it leaves the eye behind, and a puff would open between them: none hides it.)
+      const by = eye ? Math.max(0, Math.min(1, (Math.hypot(p.x - eye[0], p.y - eye[1], p.z - eye[2]) - 6) / 7)) : 1;
+      const s = p.big * by * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (life - age) / thins);
       p.h.setMatrix(place(p.x, p.y, p.z, p.turn * 1.7, s, s * 0.9, s, st.m));
     }
     st.trail.length = kept;
@@ -324,6 +354,6 @@ export default defineSystem<State>({
   dispose(st) {
     st.sound?.end();
     st.fx.release();
-    for (const h of [st.body, ...st.flames, ...st.sheets, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat(), st.hatch?.lid, st.hatch?.tube]) h?.release();
+    for (const h of [st.body, ...st.flames, ...st.sheets, ...st.tracers, ...st.warm, ...st.wind.map((w) => w.h), ...st.trail.map((p) => p.h), ...st.spare.flat()]) h?.release();
   },
 });

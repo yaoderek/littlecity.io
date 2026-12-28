@@ -55,10 +55,35 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
     skip.blur();
   });
   let step: Step | '' = '', done = -1, pin = 'home';
+  // (Fighting 49) A gun laid on her from where she does not look: a red point on the picture's edge toward it, swelling till it bursts.
+  const fears = Array.from({ length: 4 }, () => {
+    const e = make('lc-sky-fear');
+    e.innerHTML = '<svg viewBox="0 0 60 44" aria-hidden="true"><path d="M30 3 57 35 Q30 25 3 35Z" fill="#ff3b22" stroke="#fff1cf" stroke-width="3.6" stroke-linejoin="round"/><path d="M30 3 57 35 Q30 25 3 35Z" fill="none" stroke="#3a2a33" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+    e.setAttribute('aria-hidden', 'true');
+    return e;
+  });
+  const fear = (on: Aloft | null): void => {
+    let n = 0;
+    if (on?.phase === 'flight') for (const r of on.flak.rounds) {
+      if (r.i || n >= fears.length) continue;
+      const q = screen([r.x, r.y, r.z]);
+      if (!q || (!q.behind && q.x > 0 && q.x < q.w && q.y > 0 && q.y < q.h)) continue;
+      let dx = q.x - q.w / 2, dy = q.y - q.h / 2;
+      if (q.behind) [dx, dy] = [-dx, Math.abs(dy) + q.h * 0.4];
+      // (On a phone smaller, and clear of the bombs' button at the right.)
+      const low = q.h < 500, side = low && dx > 0 && dy > 0 ? 128 : 46, a = Math.atan2(dy, dx), k = Math.min((q.w / 2 - side) / Math.max(1e-3, Math.abs(Math.cos(a))), (q.h / 2 - (dy > 0 ? 88 : 46)) / Math.max(1e-3, Math.abs(Math.sin(a)))), near = r.t / r.bursts, e = fears[n++]!;
+      e.hidden = false;
+      e.style.opacity = Math.min(1, r.t * 8).toFixed(2);
+      e.style.transform = `translate(${(q.w / 2 + Math.cos(a) * k - 30).toFixed(0)}px, ${(q.h / 2 + Math.sin(a) * k - 22).toFixed(0)}px) rotate(${((a * 180) / Math.PI + 90).toFixed(0)}deg) scale(${((low ? 0.6 : 1) * (0.7 + 0.75 * near + 0.12 * Math.sin(r.t * (14 + 22 * near)))).toFixed(2)})`;
+    }
+    for (; n < fears.length; n++) hide(fears[n]!, true);
+  };
+  let beside = 0;
   let said = -1, kind = '', left = -1, lifts = 0;
   const hide = (e: HTMLElement, on: boolean): void => void (e.hidden !== on && (e.hidden = on));
   return {
     step(on) {
+      fear(on);
       const up = !!on && on.phase === 'flight', here = up || (!!on && on.phase === 'run');
       hide(clock, !here);
       hide(bombs, !here);
@@ -119,10 +144,15 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       let dx = q.x - cx, dy = q.y - cy;
       if (q.behind) [dx, dy] = [-dx, Math.abs(dy) + q.h];
       const k = Math.min(1, (cx - edge) / Math.max(1, Math.abs(dx)), (cy - edge - (dy < 0 ? 130 : 52)) / Math.max(1, Math.abs(dy)));
+      // (Behind her, it stands to one side at the picture's foot: in the middle is she herself.)
+      const foot = k < 1 && dy * k > cy * 0.3 ? Math.sign(dx || 1) * Math.max(0, 150 - Math.abs(dx * k)) : 0;
+      beside += (foot - beside) * 0.14;
       // (Over it, a pin that stands on it; at the edge its point turns the way to fly.)
-      home.style.transform = `translate(${(cx + dx * k - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
+      // (Never over a phone's bombs, at the right of the foot.)
+      const across = cx + dx * k + beside, most = does.touch && cy + dy * k > q.h * 0.5 ? q.w - 150 : q.w;
+      home.style.transform = `translate(${(Math.min(across, most) - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
       points.style.transform = `rotate(${(k < 1 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0).toFixed(0)}deg)`;
     },
-    remove: () => [clock, bombs, home, learn].forEach((e) => e.remove()),
+    remove: () => [clock, bombs, home, learn, ...fears].forEach((e) => e.remove()),
   };
 }

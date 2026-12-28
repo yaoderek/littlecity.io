@@ -1,4 +1,4 @@
-// The sea serpent (Fighting 24): dealt only in its warm southern deep, far from home and any lighthouse, to a sound
+// The sea serpent (Fighting 24): dealt only in deep water, far from home and any lighthouse, to a sound
 // ship with a gun and a strong enough fleet, rested, and never near a kraken's time. Its body is one line of joints that
 // follows its head, never stretched, in order; it slips down under a keel. Every attack has its sign (1.5 s and more),
 // is one at a time, and can be sailed out of by the plain answer; a ring's gap is always reached. A plain good player in
@@ -92,9 +92,10 @@ describe('where and when', () => {
     s.run(1);
     return s.k.may(s.her, prepared);
   };
-  test('only in its warm southern deep, never by home', () => {
+  test('in any deep water far from home, the cold north too, never near it', () => {
     expect(may({})).toBe(true);
-    for (const at of [HOME, { x: HOME.x + 60, z: HOME.z }, { x: HOME.x, z: HOME.z + SERPENT.south - 5 }, { x: HOME.x, z: HOME.z - 200 }]) expect(may({ at }, true), JSON.stringify(at)).toBe(false);
+    expect(may({ at: { x: HOME.x + 40, z: HOME.z - 200 } })).toBe(true);
+    for (const at of [HOME, { x: HOME.x + 60, z: HOME.z }, { x: HOME.x, z: HOME.z + SERPENT.home - 5 }]) expect(may({ at }, true), JSON.stringify(at)).toBe(false);
   });
   test('never by a lighthouse, nor to a ship with no gun', () => {
     const s = serpentSea();

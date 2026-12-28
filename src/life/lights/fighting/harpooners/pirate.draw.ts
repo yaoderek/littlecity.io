@@ -77,6 +77,10 @@ export class PirateDrawing {
   x: number;
   z: number;
   readonly dims: ReturnType<typeof hullOfKind>;
+  /** Against the frigate drawn at 1. */
+  get size(): number {
+    return this.k;
+  }
   private readonly k: number;
 
   constructor(private readonly stage: LifeStage, p: PirateLook) {
@@ -162,7 +166,7 @@ export class PirateDrawing {
     joltOf(this.stage, p.x, p.z, t, this.swell);
     // (Hauling, its bow is drawn down a little by the rope.)
     const haul = Math.min(1, p.winds) * 0.03;
-    fly(p.x - sin * this.dims.mid, SEA_Y + this.swell.heave * 0.5 - s * s * 3.4, p.z - cos * this.dims.mid, this.yaw, this.swell.pitch * 0.5 - haul + s * 0.42, this.swell.roll * 0.5 + way * 0.05 - s * 0.5, k, this.m);
+    fly(p.x - sin * this.dims.mid, SEA_Y + this.swell.heave * 0.5 - s * s * 3.4 * Math.max(1, k * 0.85), p.z - cos * this.dims.mid, this.yaw, this.swell.pitch * 0.5 - haul + s * 0.42, this.swell.roll * 0.5 + way * 0.05 - s * 0.5, k, this.m);
     this.body.pose(this.m, Math.atan2(w.dirX, w.dirZ), k);
     this.crown?.setMatrix(this.m);
     billowSails(this.body, this.m, 1, along, w.strength, way, dt, t, 71 + p.i);

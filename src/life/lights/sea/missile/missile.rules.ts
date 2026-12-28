@@ -29,7 +29,7 @@ export const MISSILE = {
 } as const;
 
 /** What is never beaten in one: the monsters and the great fights. */
-const BOSSES: ReadonlySet<string> = new Set(['kraken', 'serpent', 'colossus', 'cathedral', 'floating-isles', 'harpooners', 'warships-battleship']);
+const BOSSES: ReadonlySet<string> = new Set(['kraken', 'serpent', 'angler', 'colossus', 'cathedral', 'floating-isles', 'harpooners', 'warships-battleship']);
 export const isBoss = (f: Pick<Foe, 'owner' | 'id'>): boolean => BOSSES.has(f.owner) || [...BOSSES].some((b) => f.id.startsWith(`${b}-`));
 
 export interface MissileBag {
@@ -46,6 +46,8 @@ export interface MissileState {
 export interface Missile {
   /** At the helm of a submersible: her tube; else null. */
   state(): MissileState | null;
+  /** (Look 11) One is aboard this submersible of hers. */
+  aboard(ship: number): boolean;
   /** It leaves the tube. False: none aboard. */
   launch(): boolean;
   /** Pays for another, aboard at once. False: one is aboard, or not the gold. */
@@ -113,6 +115,7 @@ export default defineRules<MissileBag, Missile>({
         if (!h) return null;
         return { aboard: look(h.key) === undefined, price: MISSILE.price, canPay: s.gold >= MISSILE.price };
       },
+      aboard: (ship) => look(String(ship)) === undefined,
       launch() {
         const h = her();
         if (!h || flying || look(h.key) !== undefined) return false;

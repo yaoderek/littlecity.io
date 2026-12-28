@@ -28,6 +28,7 @@ import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { boatOf, hasDeck, hasTubes } from '@/empire/lights/sea/boats';
 import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
+import specialLines from './boatyard/special.lines';
 import beltRules from './shop/belt/belt.rules';
 import { mountBelt } from './shop/belt/belt.tag';
 import { beltIcon } from './shop/belt/icons';
@@ -86,6 +87,7 @@ import { bombedOn } from '../sky/bombs';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
 import { setDeck, setFlyer } from '../sky/hook';
 import { skyHud } from '../sky/hud';
+import { gunnersOf } from '../sky/gunners';
 import { createPlaneJob } from '../sky/pilot';
 import planesRules, { PLANE_LIST, PLANE_PRICE } from '../sky/planes.rules';
 import { deckOn, newDeck } from '../sky/strip';
@@ -760,7 +762,7 @@ export function startSea(host: SeaHost): Sea {
     world: () => host.world(),
     // (Not the carrier she flies from: over its deck the air is hers.)
     hulls: () => crowd().filter((h) => !plane.on?.strip.deck || h.what !== `ship:${voyage.craft.ship}`).map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
-    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
+    guns: () => gunnersOf(empire.foes()),
     ahead: (x, z, far) => void view.expectAt?.(x, z, far),
     launch: (kind) => contentOf(empire, planesRules)?.launch(kind) ?? false,
     back: (kind, how) => contentOf(empire, planesRules)?.back(kind, how),
@@ -1435,7 +1437,7 @@ export function startSea(host: SeaHost): Sea {
     host.menu.toggle();
     return true;
   };
-  const helmColumn = mountHelmColumn(layer, { empire, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
+  const helmColumn = mountHelmColumn(layer, { empire, stage: view.stage, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
   /** Frames drawn; the seconds the chart has waited and whether it was up; and what was in reach when last asked. */
   let frames = 0, chartOwed = 0, chartUp = false, lastGot: ReturnType<typeof offered> | null = null;
   const chart = mountHelmChart(layer, charted, touch, toggleMap);
@@ -1918,7 +1920,7 @@ export function startSea(host: SeaHost): Sea {
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
     // (Sea 43) A boat with a job of her own: the thumb does it, unless something is offered here and now.
     const own = special.now();
-    if (own && !cur) return { name: own.name === 'lifting' ? 'lift' : own.name, can: own.can };
+    if (own && !cur) return { name: own.name === 'lifting' ? 'lift' : own.name, can: own.can, ...(own.price ? { price: num(own.price) } : {}) };
     // (Fighting 27) Her harpoon, while a foe lies in its reach and nothing else is offered.
     if (!cur) return contentOf(empire, herHarpoonRules)?.near ? { name: 'harpoon', can: true } : null;
     const price = priceOfOffer(cur);
@@ -1931,7 +1933,7 @@ export function startSea(host: SeaHost): Sea {
     return h ? (p ? h.throwAt(p) : h.throwNear()) : false;
   };
   /** (Sea 43) What F does at the helm of a boat with a job of her own: tow, lift, light, dive (./boatyard/special.ts). */
-  const special = mountSpecial(layer, empire, touch);
+  const special = mountSpecial(layer, empire, touch, (n) => passLine(view.stage, { key: 'special-short', text: specialLines.line('special.lift-short', { n: num(n) }), life: 4 }));
   /** (Sea 43) What she has from the Shop to use at the helm: a number key each (./shop/belt). */
   /** (Fighting 36) Her tube empty: another missile, for its price. */
   const missileTag = actTag({ ui: 'sea-missile', how: 'e', act: buyMissile });
@@ -1977,7 +1979,7 @@ export function startSea(host: SeaHost): Sea {
     use() {
       const eye = touch ? null : view.getEyeCamera();
       const g = contentOf(empire, giftRules), did = g?.use(eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null);
-      if (did === 'no' && g?.power()?.item === 'krakens-arm') passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
+      if (did === 'no' && ['krakens-arm', 'anglers-lamp'].includes(g?.power()?.item ?? '')) passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
       return did === 'ok';
     },
   }, {
@@ -2033,7 +2035,7 @@ export function startSea(host: SeaHost): Sea {
     const f = contentOf(empire, fleetRules), c = voyage.craft, d = contentOf(empire, duel), l = contentOf(empire, fleetLesson);
     if (!f || !voyage.helm || racing(empire) || d?.sinking || d?.pass || l?.out) return null;
     const now = c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`;
-    return nextShip(f.ships(), now, voyage.boat, (s) => s.key !== l?.limping && !d?.sinkings.some((k) => k.key === s.key));
+    return nextShip(f.ships(), now, voyage.boat, (s) => s.key !== l?.limping && !d?.sinkings.some((k) => k.key === s.key) && !d?.hull({ kind: s.kind, ship: s.ship === 'first' ? null : s.ship }).sunk);
   };
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (key: string | null = null): boolean => {
@@ -2287,7 +2289,7 @@ export function startSea(host: SeaHost): Sea {
         chart.step(chartOwed, (chartUp = charting && !worldMap.open));
         chartOwed = 0;
       }
-      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open });
+      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open, flies: flies && !isFilming() });
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));

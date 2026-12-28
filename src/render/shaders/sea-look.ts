@@ -64,9 +64,9 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
   vec4 hit = vec4(0.0);
   float s = 0.4;
   bool dark = uGlow > 0.02;
-  int most = dark ? 9 : 6;          // (by night as far up as a lighthouse's lamp)
+  int most = dark ? 8 : 6;          // (by night as far up as a lighthouse's lamp)
   vec2 size = vec2(textureSize(tColor, 0));
-  float side = 0.8 * uBlockPx;
+  float side = 1.3 * uBlockPx;
   for (int i = 0; i < most; i++) {
     vec3 q = P + R * s - uEye;
     float z = dot(q, uForward);
@@ -84,14 +84,14 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
       float behind = z - farOff(px);
       if (behind > 0.0 && behind < reach) hit = vec4(c.rgb, 1.0 - smoothstep(3.0, 11.0, s));
     }
-    // A light is drawn out down the water toward her, in broken bars: near its place in the mirror is near enough. Looked for to one
-    // side as well, the left and the right by turns: a lamp is a few pixels wide, and its light a dash, not a dot.
-    if (dark) for (int k = 0; k < 2; k++) {
-      ivec2 to = k == 0 ? px : ivec2(px.x + int((i & 1) == 0 ? side : -side), px.y);
+    // A light is drawn out down the water toward her, in broken bars: near its place in the mirror is near enough. Looked for to
+    // either side as well: a lamp is a few pixels wide, and its light a dash, not a dot.
+    if (dark) for (int k = -1; k < 2; k++) {
+      ivec2 to = ivec2(px.x + int(float(k) * side), px.y);
       vec4 l = k == 0 ? c : texelFetch(tColor, to, 0);
       if (!lampLit(l)) continue;
       float behind = z - farOff(to);
-      if (behind > -1.0 - s && behind < 2.0 * reach) lamps = max(lamps, smoothstep(0.1, 0.8, l.a) * (k == 0 ? 1.0 : 0.65) * (1.0 - 0.75 * smoothstep(1.0, 28.0, s)));
+      if (behind > -1.0 - s && behind < 2.0 * reach) lamps = max(lamps, smoothstep(0.1, 0.8, l.a) * (k == 0 ? 1.0 : 0.8) * (1.0 - 0.75 * smoothstep(1.0, 28.0, s)));
     }
     s *= dark ? 1.7 : 1.66;
   }
@@ -140,6 +140,12 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   float away = length(ray) * (uSeaY - uEye.y) / ray.y;
   // (Swells live near the eye. Far off, and from high up, they would lie in lines.)
   float near1 = (1.0 - smoothstep(45.0, 150.0, away)) * (1.0 - uFlat), near2 = (1.0 - smoothstep(22.0, 70.0, away)) * (1.0 - uFlat);
+  // (Look 12) Round a whirlpool the water bends down to its rim: no swell crosses that.
+  if (uWhirl.z > 0.0) {
+    float calm = smoothstep(1.15, 2.1, length(p - uWhirl.xy) / uWhirl.z);
+    near1 *= calm;
+    near2 *= calm;
+  }
   if (near1 > 0.0) {
     // Where the pixel's ray meets the swell itself: a crest stands before the water behind it.
     vec2 none = vec2(0.0), back = ray.xz / min(ray.y, -0.22 * length(ray));
@@ -189,7 +195,7 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   laid = vec4(sky * sheen, sheen);
   float off = acos(clamp(dot(normalize(v.xz), way), -1.0, 1.0));
   float wide = mix(0.42, 0.15, smoothstep(0.35, 0.97, low));
-  road = exp(-off * off / (wide * wide)) * smoothstep(0.12, 0.55, low);
+  road = exp(-off * off / (wide * wide)) * smoothstep(0.42, 0.62, low);   // (it ends short of her, where the gun's ring lies)
   laid.rgb += shine * road * (0.06 + 0.16 * smoothstep(0.0, 0.4, toSun)) * (all_ ? 1.0 : 0.6);
 #else
   // (From above there is no road: a little of the light lies where the wind ruffles the water.)
@@ -198,17 +204,25 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   if (!all_) return;
   form.w = 0.45 * toSun + 0.62 * dot(chop, way) + 0.24 - mix(1.0, 0.24, road);
 
-  // ── what stands in it, broken by the swell
+  // ── what stands in it, broken by the swell. (Not from a height: it is too small there to be missed, and dear.)
+#ifndef PERSP
+  float close_ = 1.0 - smoothstep(26.0, 34.0, length(uUp));   // (half the columns the page is high)
+  if (close_ <= 0.0) return;
+#else
+  const float close_ = 1.0;
+#endif
   if (!waterBy()) return;
   vec3 n = normalize(vec3(-wave.x * 0.06 - chop.x * 0.03, 1.0, -wave.y * 0.06 - chop.y * 0.03));
   vec3 r = reflect(normalize(ray), n);
   r.y = max(r.y, 0.05);
   float lamps;
   vec4 m = mirrored(vW, r, lamps);
-  m.a *= 0.38;
-  vec3 its = mix(m.rgb * uTint * vec3(0.86, 0.94, 1.0), m.rgb * vec3(0.22, 0.29, 0.46), night);
+  m.a *= 0.42 * close_;
+  // (Seen in the water a thing is darker than it is, and its colour half the water's.)
+  vec3 its = mix(m.rgb, vec3(dot(m.rgb, vec3(0.3, 0.6, 0.1))), 0.5);
+  its *= mix(mix(vec3(0.42, 0.62, 0.80), vec3(0.16, 0.34, 0.44), dusk), vec3(0.14, 0.22, 0.40), night);
   laid = vec4(its * m.a + laid.rgb * (1.0 - m.a), m.a + laid.a * (1.0 - m.a));
-  float lamp = lamps * uGlow * 0.72;
+  float lamp = lamps * uGlow * 0.72 * close_;
   laid = vec4(vec3(1.0, 0.76, 0.42) * lamp + laid.rgb * (1.0 - lamp), lamp + laid.a * (1.0 - lamp));
 }`;
 
@@ -246,7 +260,9 @@ vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
   sea = net < 0.0 ? sea * (1.0 + 0.24 * net * (1.0 - 0.7 * night)) : sea + (1.0 - sea) * net * 0.26 * (1.0 - 0.6 * max(night, dusk));
   sea = sea * (1.0 - laid.a) + laid.rgb;
   vec3 shine = seaShine(dusk);
-  sea = mix(sea, shine, smoothstep(0.0, 0.08, form.w) * SPARK);
+  // (A glint is pale in its middle and deeper round it: by dusk gold round a bright heart, not one flat tan.)
+  vec3 rim = mix(mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.60, 0.20), dusk), vec3(0.52, 0.70, 0.95), night), heart = mix(mix(vec3(1.0), vec3(1.0, 0.90, 0.58), dusk), vec3(0.88, 0.95, 1.0), night);
+  sea = mix(sea, mix(rim, heart, smoothstep(0.05, 0.22, form.w)) * (1.0 + 0.12 * dusk), smoothstep(0.0, 0.06, form.w) * SPARK);
 #ifdef PERSP
   // The crests: dabs of light, gold by dusk; and a pencil line here and there where one ends in the shade.
   float cap = smoothstep(0.0, 0.05, form.z);

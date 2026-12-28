@@ -992,6 +992,10 @@ void main(){
     // (Look 09: nor is what gives its own light under the thin veil of water once sailed: that greyed a coin's upper half, down to
     // a level line at the sea's own height. In whole cloud it lies as before.)
     fogged *= 1.0 - seen * smoothstep(0.05, 0.3, glow);
+#ifdef PERSP
+    // (Look 11: nor over what flies close before the eye, a missile or a plane: it took the veil of whatever sea it was over.)
+    fogged *= 1.0 - (1.0 - smoothstep(6.0, 10.0, length(wp - uEye))) * smoothstep(uFogY + 1.5, uFogY + 2.5, wp.y);
+#endif
     // (Nor so thick by night on land once seen: its brown over moonlit grass split an island in two along the light's edge.)
     fogged *= 1.0 - 0.6 * night * seen * (1.0 - water);
     // (2026-12-15, Derek: the far wonder fading into its silhouette "reminds me of dune", the near one's lines and

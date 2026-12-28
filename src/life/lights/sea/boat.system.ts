@@ -40,7 +40,7 @@ import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { crewActs } from '../films/hold';
 import { Walker, type Pt } from '../walker';
-import { gloom } from '@/render/gloom';
+import { gloom, lampsOut } from '@/render/gloom';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh, yardMesh } from './meshes';
 import { rigOf } from './rig';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -752,7 +752,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const head = mulInto(st.m3, st.m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
   // (Lit once she is mended.)
-  const oil = show.lit ?? true;
+  const oil = (show.lit ?? true) && lampsOut() < 0.5;
   (oil ? st.lantern : st.lanternDark)!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
   (oil ? st.lanternDark : st.lantern)!.setMatrix(HIDDEN);
   const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength) + Math.sin(seconds * 3.1) * 0.05;
@@ -835,7 +835,7 @@ function deckLight(seconds: number, dark: number, show: SeaShow | null): void {
     return;
   }
   const mast = mastheadOf(v.craft.kind), [long] = drawnHullOf(v.craft.kind);
-  deckLit = { x: v.boat.x, y: SEA_Y + (mast === null ? 1.5 : mast * 0.45), z: v.boat.z, reach: long / 2 + DECK.past, strength: DECK.strong * u * u * (3 - 2 * u) * flicker(seconds, 1) };
+  deckLit = { x: v.boat.x, y: SEA_Y + (mast === null ? 1.5 : mast * 0.45), z: v.boat.z, reach: long / 2 + DECK.past, strength: DECK.strong * u * u * (3 - 2 * u) * flicker(seconds, 1) * (1 - lampsOut()) };
   useWarmLight(1, deckLit);
 }
 
@@ -878,7 +878,7 @@ function drawFollowing(st: State, dt: number, seconds: number, w: { dirX: number
   drawCanvas(st, m, brace, grow, set, st.follows, seconds);
   const head = mulInto(st.m3, m, place(0, RIG.headY, RIG.mastZ, 0, 1, 1, 1, st.m2));
   const hx = head[12]!, hy = head[13]!, hz = head[14]!;
-  const oil = st.show?.lit ?? true;
+  const oil = (st.show?.lit ?? true) && lampsOut() < 0.5;
   (oil ? st.lantern : st.lanternDark)!.setMatrix(place(hx, hy + 0.02, hz, yaw, 1, 1, 1, st.m2));
   const windYaw = Math.atan2(w.dirX, w.dirZ) + Math.sin(seconds * 7.3) * 0.12 * Math.min(1, w.strength);
   st.pennant!.setMatrix(place(hx, hy + 0.12, hz, windYaw, 1, 1, 0.6 + 0.5 * Math.min(1.2, w.strength), st.m2));

@@ -249,11 +249,13 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       if (last) draw(...last);
     }, LEAVES);
     if (why || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Its reward flies to what she has.
+    // (Home 43) A thing it gave flies to what she has. Gold and Blocks fly from where they were earned (../gold.system.ts).
+    if (!m.reward.some((q) => 'item' in q)) return;
     requestAnimationFrame(() => {
       const from = words.querySelector<HTMLElement>('.lc-mission-reward')!, to = [...document.querySelectorAll<HTMLElement>(COUNTS)].find((n) => n.getClientRects().length > 0), a = from.getBoundingClientRect(), b = to?.getBoundingClientRect();
       if (!b || !a.width) return;
       const fly = from.cloneNode(true) as HTMLElement;
+      m.reward.forEach((q, i) => 'item' in q || ((fly.children[i] as HTMLElement).style.visibility = 'hidden'));
       fly.className += ' lc-mission-flies';
       fly.style.cssText = `left:${a.left}px;top:${a.top}px`;
       document.body.append(fly);

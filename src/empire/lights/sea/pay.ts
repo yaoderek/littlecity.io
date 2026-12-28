@@ -117,6 +117,9 @@ export const PAY = {
     kraken: { pieces: 3, gold: [60, 180, 500, 1300, 3000] as ByStage, blocks: 4 },
     krakenFirst: { pieces: 4, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
     serpent: { pieces: 3, gold: [70, 200, 600, 1500, 3500] as ByStage, blocks: 4 },
+    /** (Fighting 50) The Angler: what its bait promises ("a light nobody has claimed") is what it pays, beaten. */
+    angler: { pieces: 4, gold: [100, 300, 800, 2100, 4800] as ByStage, blocks: 6 },
+    anglerFirst: { pieces: 6, gold: [110, 330, 950, 2500, 5600] as ByStage, blocks: 8 },
     serpentFirst: { pieces: 5, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
   },
 

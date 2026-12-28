@@ -17,6 +17,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { LifeStage } from '@/life/api';
 import kraken from '@/life/lights/fighting/kraken/kraken.rules';
 import harpooners from '@/life/lights/fighting/harpooners/harpooners.rules';
+import angler from '@/life/lights/fighting/angler/angler.rules';
 import serpent from '@/life/lights/fighting/serpent/serpent.rules';
 import squadrons from '@/life/lights/fighting/foes/squadrons/squadrons.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
@@ -68,10 +69,12 @@ const GONE = { opening: 25, later: 2.5 } as const;
 const TRADER = 60;
 /** Dangers: a way out, never a mission. */
 const DANGERS: readonly string[] = ['show-storm', 'show-whirlpool'];
+/** The rows' numbers stay this long after a number is pressed, and at most so long in all (ms). */
+const QUIET = { key: 2000, most: 6000 } as const;
 /** Those that may run from her. */
-const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-harpooners'];
+const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-angler', 'show-harpooners'];
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
-const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
+const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', 'show-angler-bait', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
 const rankOf = (s: OpenStop): number => {
   if (s.line?.lead) return -1;
   const i = ORDER.findIndex((k) => s.id.startsWith(k));
@@ -168,13 +171,14 @@ export function createMissions(o: MissionsOptions): Missions {
   };
   const proven = (id: string): boolean => id.startsWith('show-jobs-') || id === 'show-treasure' || id.startsWith('waters:') || id.startsWith('show-wreck-chart-') || id.startsWith('show-towers:');
   /** It has left the list: done, or why not (null: nothing to say). */
-  const endOf = (r: Row): { done: true } | { why: string | null } => {
+  const endOf = (r: Row): { done: true } | { why: string | null; told?: true } => {
     const e = o.empire(), id = r.s.id;
+    if (r.s.line?.ends) return { why: r.s.line.ends(), told: true };
     if (o.isDone(id) || r.s.line?.isDone?.()) return { done: true };
     if (proven(id)) return paid.has(id) && paid.get(id) !== proofOf(id) ? { done: true } : { why: word(id.startsWith('show-jobs-cargo') ? 'missions.moved' : 'missions.gone') };
     if (id.startsWith('trader:')) return bought(id) ? { done: true } : { why: word('missions.moved') };
     if (RUNS.includes(id)) {
-      const now = id === 'show-warships' ? contentOf(e, squadrons)?.now : id === 'show-kraken' ? contentOf(e, kraken)?.now : id === 'show-serpent' ? contentOf(e, serpent)?.now : contentOf(e, harpooners)?.hunt;
+      const now = id === 'show-warships' ? contentOf(e, squadrons)?.now : id === 'show-kraken' ? contentOf(e, kraken)?.now : id === 'show-serpent' ? contentOf(e, serpent)?.now : id === 'show-angler' ? contentOf(e, angler)?.now : contentOf(e, harpooners)?.hunt;
       return now?.ending === 'won' ? { done: true } : { why: word('missions.away') };
     }
     if (id === 'show-town-attack') return contentOf(e, townAttack)?.now?.over === 'beaten' ? { done: true } : { why: null };
@@ -308,7 +312,7 @@ export function createMissions(o: MissionsOptions): Missions {
     const nearest = all.filter((s) => s.at && s !== top).sort((p, q) => far(p) - far(q))[0];
     const place = (s: OpenStop): number => (s === top ? -3 : s.id === picked ? -2 : s.line?.waits ? ORDER.indexOf(s === nearest ? 'story' : 'waters:') + 0.5 : rankOf(s));
     const list = all
-      .filter((s) => s === top || s.id === picked || s.line?.lead || s.id.startsWith('trader:') || !s.at || waterAt(farHome(s.at)) <= most)
+      .filter((s) => s === top || s.id === picked || s.line?.lead || s.id.startsWith('trader:') || s.id === 'show-angler-bait' || !s.at || waterAt(farHome(s.at)) <= most)
       .map((s, i) => ({ s, i, at: place(s) }))
       .sort((p, q) => p.at - q.at || p.i - q.i)
       .flatMap(({ s }): Row[] => {
@@ -337,16 +341,30 @@ export function createMissions(o: MissionsOptions): Missions {
   onPick((id) => pick(id));
   // (Home 43; Derek, 2026-12-28: "maybe bind them to numbers?") The mouse aims at the helm: a number picks. Only while the card is
   // to be seen: over a map, in a race, in flight and in a film the keys are not its.
+  let pressed = -Infinity;
   onMissionKey((e) => {
     if (!helm() || !card.el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return false;
     const was = picks()?.id ?? null;
+    if (/^(Digit|Numpad)\d$|^Tab$/.test(e.code)) pressed = performance.now();
     if (!card.key(e.code)) return false;
     if (o.stage && (picks()?.id ?? null) !== was) soundAt(o.stage, 'tap');
     return true;
   });
   /** The first number that is free: those before it use what is fitted to the ship she steers (../../../life/lights/sea/shop/belt). */
-  const firstKey = (): number | null => (helm() && !o.touch() ? 1 + (contentOf(o.empire(), belt)?.items().length ?? 0) : null);
+  let firstWas: number | null = null, owed: number | null = null;
+  const firstKey = (): number | null => {
+    const n = helm() && !o.touch() ? 1 + (contentOf(o.empire(), belt)?.items().length ?? 0) : null;
+    const move = (): number | null => {
+      owed = null;
+      return (firstWas = n);
+    };
+    if (n === firstWas || n === null || firstWas === null) return move();
+    // (Fitted, or another ship taken, as she is choosing: the numbers move once her hand is off them.)
+    const now = performance.now(), busy = now - pressed < QUIET.key || !!card.el.querySelector('[aria-expanded="true"]');
+    if (busy && now - (owed ??= now) < QUIET.most) return firstWas;
+    return move();
+  };
   const api: Missions = {
     el: card.el,
     refresh() {
@@ -372,6 +390,9 @@ export function createMissions(o: MissionsOptions): Missions {
           if ('done' in end) {
             card.leave(r.view, null);
             o.finished();
+            if (mine) p?.pick(null);
+          } else if (end.told) {
+            if (end.why) card.leave(r.view, end.why);
             if (mine) p?.pick(null);
           } else if (mine || r.s.id === big) {
             // (Hers: away a moment is not over.)

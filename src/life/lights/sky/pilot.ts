@@ -9,8 +9,7 @@
 //   fall     shot through once too often: a wing goes, she spins down burning, and ends where she meets something
 //   lost     a wall, a hill, the sea nose first: a fireball and her pieces; built anew in a while
 //
-// A gun that aims at her shows its line first (AIM): thin, then bright in the last half second. It is laid to where she will be if
-// she flies on as she does, and the shot goes along it: turned away in time, it passes. Her first flight teaches itself: ./lesson.ts.
+// What the enemy's guns do to her: ./guns.ts. Her first flight teaches itself: ./lesson.ts.
 //
 // Bombs in the air when she is down fall on: `tick` runs every frame.
 
@@ -21,13 +20,15 @@ import { RUNWAY_FLOOR } from '@/parts/lights/planes/runway';
 import { PLANES, type PlaneKind } from '@/parts/lights/planes/planes';
 import type { EyePose } from '@/render/api';
 import { noseOf, touches, type Air, type Hull, type Touched } from '../sea/missile/flight';
-import { airOver, type Gun, type PilotHost, type Shot } from '../sea/missile/pilot';
+import { airOver, type PilotHost } from '../sea/missile/pilot';
 import { setHelps } from '@/render/air';
 import { DRIFT_CALM } from './calm';
 import { liftsOver, type Lift, type Sky } from './clouds';
 import { bombOn, flyPlane, letGo, lifted, planeAt, setsDown, turnTo, wouldLand, type Bomb, type Plane } from './fly';
+import { Gunners, GUNNERY, type Gunner } from './guns';
 import { learns, lessonBomb, lessonFor, STEPS, type Lesson } from './lesson';
 import type { Back } from './planes.rules';
+import { createZoom, ZOOM } from './zoom';
 import { alongStrip, offStrip, onStrip, STRIP, type Strip } from './strip';
 
 /** The eye behind each: how far back, how high over, its lens (degrees; pushed). */
@@ -51,13 +52,9 @@ export const PILOTING = {
   rests: 1.7,
   watch: 2.6,
 } as const;
-/** The enemy's guns at her: how near they open (columns), seconds between one gun's shots and between any two, a shot's speed, how wide they aim, how near is a hit. */
-const GUNS = { reach: 32, every: 3, between: 0.55, speed: 42, wide: 1.1, life: 1.5, from: 2.5 } as const;
-/** A gun's line: seconds it is seen before the shot, how many of them bright, and how far past her it runs (columns). At most so many at once. */
-export const AIM = { shown: 1.35, bright: 0.5, past: 7, most: 5 } as const;
 /** Coming down out of control: how steep (degrees), how fast (columns a second), how quick she spins (degrees a second), and seconds at most. */
-const FALL = { nose: -58, speed: { glider: 15, biplane: 19, blimp: 8 }, spins: { glider: 250, biplane: 300, blimp: 45 }, most: 6 } as const;
-const HIT: Readonly<Record<PlaneKind, number>> = { glider: 0.62, biplane: 0.62, blimp: 1.25 };
+const FALL = { nose: -58, speed: { glider: 12, biplane: 15, blimp: 7 }, spins: { glider: 250, biplane: 300, blimp: 45 }, most: 6 } as const;
+const NO_GUNS: readonly Gunner[] = [];
 
 export interface Dropped {
   b: Bomb;
@@ -73,17 +70,6 @@ export interface Bullet {
   vz: number;
   t: number;
 }
-/** A gun's line at her: from its muzzle through the point its shot will pass. */
-export interface Aimed {
-  id: string;
-  x: number;
-  y: number;
-  z: number;
-  tx: number;
-  ty: number;
-  tz: number;
-  t: number;
-}
 export interface Aloft {
   kind: PlaneKind;
   strip: Strip;
@@ -91,13 +77,18 @@ export interface Aloft {
   /** Seconds into the phase. */
   t: number;
   p: Plane;
+  /** How large she is drawn (1: as she is). */
+  big: number;
   bombs: number;
   /** Hits she can still take. */
   whole: number;
   /** Where a bomb let go now would come down; null: none left, or not flying. */
   mark: { x: number; y: number; z: number } | null;
-  shots: Shot[];
-  aims: Aimed[];
+  /** (Fighting 49) What is shot at her: the rings, the shells and the bursts. */
+  flak: Gunners;
+  guns: readonly Gunner[];
+  /** Where the eye is. */
+  eye: readonly [number, number, number];
   /** Her first flight's steps; null: she knows. */
   lesson: Lesson | null;
   bullets: Bullet[];
@@ -127,7 +118,7 @@ export const fallingOn = (stage: LifeStage): readonly Dropped[] => skies.get(sta
 
 export interface SkyHost extends Pick<PilotHost, 'stage' | 'size' | 'height' | 'world' | 'ahead'> {
   hulls(): readonly Hull[];
-  guns(): readonly Gun[];
+  guns(): readonly Gunner[];
   launch(kind: PlaneKind): boolean;
   back(kind: PlaneKind, how: Back): void;
   bomb(p: { x: number; y: number; z: number; dir: [number, number]; struck: Touched }): void;
@@ -156,6 +147,7 @@ const smooth = (t: number): number => { const k = Math.min(1, Math.max(0, t)); r
 const DEG = Math.PI / 180;
 /** A finger's tap (the mouse's own click is its press). */
 const touching = (i: JobInput): boolean => (i as { touch?: boolean }).touch === true;
+const zoom = createZoom();
 const NO_HANDS = { x: 0, y: 0, dx: 0, dy: 0, boost: false };
 
 export function createPlaneJob(host: SkyHost): PlaneJob {
@@ -165,9 +157,13 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
   /** (The strip is open air down to its paving, the hangar a wall as high as its square.) */
   const air: Air = { ...over, solid: (x, y, z) => over.solid(x, y, z) && !(sky.on && offStrip(sky.on.strip, x, z) === 0 && alongStrip(sky.on.strip, x, z).along > STRIP.shed - 0.5) };
   let ctx: JobContext | null = null;
-  let camYaw = 0, camPitch = 0, beside = 1, aside = 0, fov = 66, roll = 0, clock = 0, sinceDrop = 9, sinceBullet = 9, pressed = true, looked = -9, lastShot = -9, away = false, asked = false, joinFrom: EyePose | null = null, last: EyePose | null = null, joinT = 9;
+  let camYaw = 0, camPitch = 0, beside = 1, aside = 0, fov = 66, roll = 0, clock = 0, sinceDrop = 9, sinceBullet = 9, pressed = true, looked = -9, away = false, asked = false, joinFrom: EyePose | null = null, last: EyePose | null = null, joinT = 9;
   let lifts: Sky | null = null;
-  const nextShot = new Map<string, number>();
+  /** What of its way back the eye has free of walls and hills. */
+  let room = 1;
+  const gunners = new Gunners();
+  /** How hard she is shaken (0 to 1), and thrown aside (columns a second). */
+  let shaken = 0, thrown: [number, number, number] = [0, 0, 0];
 
   const to = (o: Aloft, phase: Aloft['phase']): void => void Object.assign(o, { phase, t: 0, mark: null });
   const floorOf = (o: Aloft): number => o.strip.y + RUNWAY_FLOOR + PLANES[o.kind].stands;
@@ -178,47 +174,28 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     const [fx, , fz] = noseOf({ heading: o.p.heading, pitch: 0 });
     sky.drops.push({ b: letGo(o.p), t: 0, dir: [fx, fz] });
   };
+  /** (Fighting 49) The enemy's guns at her: what bursts near her costs her, throws her aside and shakes the eye. */
   const flak = (o: Aloft, dt: number): void => {
-    const p = o.p, n = noseOf(p);
-    o.shots = o.shots.filter((s) => {
-      s.age += dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.z += s.vz * dt;
-      const high = o.kind === 'blimp' ? 0.9 : 0;
-      if (o.phase === 'flight' && Math.hypot(s.x - p.x, s.y - p.y - high, s.z - p.z) < HIT[o.kind]) {
-        o.whole--;
-        o.hurt++;
-        return false;
-      }
-      return s.age < GUNS.life && s.y > SEA_Y;
-    });
-    if (o.phase !== 'flight' || p.age < GUNS.from || o.lesson) return void (o.aims.length = 0);
-    const guns = host.guns();
-    // Those that aim: the line is laid, and stays; the gun may sail on under it. In time the shot goes along it.
-    o.aims = o.aims.filter((a) => {
-      const q = guns.find((g) => g.id === a.id);
-      if (!q) return false;
-      Object.assign(a, { x: q.x, y: q.y, z: q.z, t: a.t + dt });
-      if (a.t < AIM.shown) return true;
-      const dx = a.tx - a.x, dy = a.ty - a.y, dz = a.tz - a.z, l = Math.hypot(dx, dy, dz) / GUNS.speed;
-      o.shots.push({ x: a.x, y: a.y, z: a.z, vx: dx / l, vy: dy / l, vz: dz / l, age: 0 });
-      return false;
-    });
-    for (const q of guns) {
-      const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
-      if (d > GUNS.reach || d < 3) continue;
-      const due = nextShot.get(q.id);
-      if (due === undefined || clock - due > 8) {
-        nextShot.set(q.id, clock + Math.random() * GUNS.every * 0.7);
-        continue;
-      }
-      if (clock < due || clock - lastShot < GUNS.between || o.aims.length >= AIM.most) continue;
-      lastShot = clock;
-      nextShot.set(q.id, clock + GUNS.every * (0.7 + 0.6 * Math.random()));
-      const t = AIM.shown + d / GUNS.speed, wide = () => (Math.random() + Math.random() - 1) * GUNS.wide;
-      o.aims.push({ id: q.id, x: q.x, y: q.y, z: q.z, tx: p.x + n[0] * p.speed * t + wide(), ty: Math.max(SEA_Y + 0.5, p.y + n[1] * p.speed * t + wide() * 0.6), tz: p.z + n[2] * p.speed * t + wide(), t: 0 });
+    const p = o.p, open = o.phase === 'flight' && p.age > GUNNERY.from && !o.lesson, hit = gunners.step(p, (o.guns = o.phase === 'flight' || gunners.rounds.length ? host.guns() : NO_GUNS), open, dt);
+    if (hit && o.phase === 'flight') {
+      const was = Math.ceil(o.whole - 1e-6);
+      o.whole = Math.max(0, o.whole - hit.harm);
+      if (o.whole < 1e-6) o.whole = 0;
+      o.hurt += was - Math.ceil(o.whole - 1e-6);
+      shaken = Math.max(shaken, hit.shake);
+      thrown = [thrown[0] + hit.x, thrown[1] + hit.y, thrown[2] + hit.z];
+      const h = p.heading * DEG, side = hit.x * Math.cos(h) - hit.z * Math.sin(h), heavy = o.kind === 'blimp' ? 0.35 : 1;
+      p.bank += Math.max(-0.7, Math.min(0.7, side * 0.12)) * heavy;
+      p.turning -= Math.max(-40, Math.min(40, side * 6)) * heavy;
+      p.lifting += Math.max(-40, Math.min(40, hit.y * 6)) * heavy;
     }
+    const k = Math.exp(-dt / 0.22), l = Math.hypot(...thrown);
+    shaken *= Math.exp(-dt / 0.28);
+    if (l < 0.05) return;
+    // (Thrown aside, never into a wall.)
+    const to = Math.min(1, 7 / l) * dt * (o.kind === 'blimp' ? 0.5 : 1), x = p.x + thrown[0] * to, y = Math.min(p.how.high, p.y + thrown[1] * to), z = p.z + thrown[2] * to;
+    if (o.phase === 'flight' && !touches(air, x, y, z)) Object.assign(p, { x, y, z });
+    thrown = [thrown[0] * k, thrown[1] * k, thrown[2] * k];
   };
   /** Her guns: two streams that meet ahead of her nose. */
   const shoot = (o: Aloft): void => {
@@ -253,10 +230,24 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     fov += (e.fov + (e.wide - e.fov) * fast - fov) * (1 - Math.exp(-dt / 0.35));
     roll += ((stays || ground || calm ? 0 : (p.bank / DEG) * 0.32) - roll) * (1 - Math.exp(-dt / 0.2));
     const n = noseOf({ heading: camYaw, pitch: camPitch * 0.8 }), high = Math.max(0, p.y - SEA_Y);
-    const eyeAt = (off: number): [number, number, number] => {
-      const back = e.back + 0.8 * fast + 5 * off;
-      return [p.x - n[0] * back, p.y - n[1] * back + e.over + Math.min(1.6, 0.07 * Math.max(0, high - 6)) + 3 * off, p.z - n[2] * back];
+    const eyeAt = (off: number, z = 1 + (zoom.now - 1) * room): [number, number, number] => {
+      const back = (e.back + 0.8 * fast) * z + 5 * off;
+      return [p.x - n[0] * back, p.y - n[1] * back + (e.over + Math.min(1.6, 0.07 * Math.max(0, high - 6))) * z + 3 * off, p.z - n[2] * back];
     };
+    // (Drawn far back, it stays on her side of a wall or a hill: in at once, out again slowly.)
+    if (zoom.now > 1.02) {
+      const steps = Math.ceil((zoom.now - 1) * e.back);
+      let free = 1;
+      for (let i = 1; i <= steps; i++) {
+        const [ax, ay, az] = eyeAt(0, 1 + ((zoom.now - 1) * i) / steps);
+        if (!over.solid(ax, ay - 0.3, az) && air.ground(Math.floor(ax), Math.floor(az)) * CELL_H < ay - 0.4) continue;
+        free = (i - 1) / steps;
+        break;
+      }
+      room += (free - room) * (1 - Math.exp(-dt / (free < room ? 0.07 : 0.7)));
+    } else room = 1;
+    // (Far off she is drawn a little larger, so that she still reads over a busy town.)
+    o.big = 1 + ZOOM.big * (zoom.now - 1) * room * (ground ? 0 : 1);
     // (As she ends the eye draws back from her, and stops where a wall would come between.)
     if (!stays) aside = 0;
     else if (aside < 1) {
@@ -275,8 +266,10 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     y = Math.max(y, SEA_Y + 0.6, air.ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.8);
     for (let i = 0; i < 24 && over.solid(x, y - 0.3, z); i++) y += 0.4;
     const [fx, , fz] = noseOf({ heading: p.heading, pitch: 0 }), look = ground ? 9 : 8 + 7 * Math.min(1, high / 14);
+    // (A burst near her shakes the eye, not where less is to move.)
+    const jolt = calm ? 0 : shaken * shaken, jy = Math.sin(clock * 71) * jolt * 2.2, jp = Math.cos(clock * 59) * jolt * 2.6;
     const flat = Math.max(1, Math.hypot(x - p.x, z - p.z)), lookDown = (from: number, by: number): number => (Math.atan2(from + by - p.y, flat) - Math.atan2(from - p.y, flat)) / DEG;
-    const behind: EyePose = { eye: [x, y, z], yaw: camYaw, pitch: camPitch * 0.8 - look - lookDown(low, rose) - (stays ? Math.min(12, o.t * 8) : 0), fov, roll, stream: [p.x + fx * 30, p.z + fz * 30, 0] };
+    const behind: EyePose = { eye: [x, y, z], yaw: camYaw + jy, pitch: camPitch * 0.8 - look - lookDown(low, rose) - (stays ? Math.min(12, o.t * 8) : 0) + jp, fov, roll: roll + Math.sin(clock * 47) * jolt * 5, stream: [p.x + fx * 30, p.z + fz * 30, 0] };
     // (By the hangar there is no room behind her: she is seen from her side, and the eye swings in behind her as she runs.)
     const at = alongStrip(o.strip, p.x, p.z).along, want = o.phase === 'stand' ? 1 : o.phase === 'run' ? 1 - Math.min(1, Math.max(0, (at - STRIP.stand) / 4.2)) : o.phase === 'land' && o.t > PILOTING.down + PILOTING.roll * 0.4 ? 1 : 0;
     beside += (want - beside) * (1 - Math.exp(-dt / (o.phase === 'land' ? 0.5 : 0.16)));
@@ -297,6 +290,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       pose = { ...to_, eye: [0, 1, 2].map((i) => f.eye[i]! + (to_.eye[i]! - f.eye[i]!) * k) as [number, number, number], yaw: f.yaw + turnTo(f.yaw, to_.yaw) * k, pitch: f.pitch + (to_.pitch - f.pitch) * k, fov: f.fov + (to_.fov - f.fov) * k };
     }
     last = pose;
+    o.eye = pose.eye;
     ctx?.eye(pose);
   };
   const cut = (): void => void ((joinFrom = last), (joinT = 0));
@@ -357,7 +351,8 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
   const stands = (o: Aloft, first: boolean): void => {
     const at = onStrip(o.strip, STRIP.stand);
     o.p = planeAt(o.kind, at.x, floorOf(o), at.z, o.strip.heading);
-    Object.assign(o, { bombs: o.p.how.bombs, whole: o.p.how.hits, shots: [], aims: [], bullets: [], met: null, from: null });
+    Object.assign(o, { bombs: o.p.how.bombs, whole: o.p.how.hits, bullets: [], met: null, from: null });
+    gunners.clear();
     to(o, 'stand');
     asked = first;
     o.lesson = null;
@@ -415,11 +410,13 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     start(c, { kind, strip }) {
       ctx = c;
       const at = onStrip(strip, STRIP.stand);
-      const o: Aloft = { kind, strip, phase: 'stand', t: 0, p: planeAt(kind, at.x, 0, at.z, strip.heading), bombs: 0, whole: 1, mark: null, shots: [], aims: [], lesson: null, bullets: [], fired: 0, hurt: 0, struck: null, lifts: 0, gave: 0, since: 99, clouds: [], met: null, from: null };
+      const o: Aloft = { kind, strip, phase: 'stand', t: 0, p: planeAt(kind, at.x, 0, at.z, strip.heading), big: 1, bombs: 0, whole: 1, mark: null, flak: gunners, guns: NO_GUNS, eye: [at.x, 0, at.z], lesson: null, bullets: [], fired: 0, hurt: 0, struck: null, lifts: 0, gave: 0, since: 99, clouds: [], met: null, from: null };
       sky.on = o;
       lifts = liftsOver(host.size, air.ground, strip);
       setHelps(lifts.near);
       stands(o, true);
+      zoom.begin('plane');
+      room = 1;
       camYaw = strip.heading;
       camPitch = -4;
       fov = EYE[kind].fov;
@@ -427,8 +424,9 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       beside = 1;
       joinFrom = null;
       pressed = true;
-      nextShot.clear();
-      looked = lastShot = -9;
+      looked = -9;
+      shaken = 0;
+      thrown = [0, 0, 0];
       host.ahead(at.x + strip.ax * 30, at.z + strip.az * 30, 40);
       show(o, 0);
       return true;
@@ -516,6 +514,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       }
       if (o.phase !== 'flight') flak(o, dt);
       bullets(o, dt);
+      zoom.step(input.wheel ?? 0, dt);
       show(o, dt);
     },
     tick(dt) {

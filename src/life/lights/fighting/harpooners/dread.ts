@@ -87,10 +87,16 @@ export class Dread {
   /** `live`: those afloat and hunting, as drawn; `her`: her ship at the helm (null: nobody there). */
   step(hunt: Readonly<Hunt> | null, live: readonly Dreaded[], her: { x: number; z: number } | null, dt: number, signals: Signals): void {
     const on = hunt && her && !hunt.ending ? hunt.pirates.filter((p) => p.phase !== 'sunk' && p.phase !== 'run' && p.phase !== 'lair' && p.phase !== 'prowl') : [];
+    // (Sea 56) A ship of hers they have turned brings the same dark.
+    const theirs = new Set(on.map((p) => p.id));
     let nearest: Pirate | null = null, d = Infinity;
     for (const p of on) {
       const at = Math.hypot(p.x - her!.x, p.z - her!.z);
       if (at < d) [nearest, d] = [p as Pirate, at];
+    }
+    for (const t of hunt && her && !hunt.ending ? hunt.turned : []) {
+      theirs.add(t.id);
+      d = Math.min(d, Math.hypot(t.x - her!.x, t.z - her!.z));
     }
     const want = Math.min(1, Math.max(0, (DREAD.far - d) / (DREAD.far - DREAD.near)));
     const opens = this.first && !!her;
@@ -122,7 +128,7 @@ export class Dread {
     const patches: { x: number; z: number; r: number; k: number }[] = [];
     for (const p of live) {
       let bank = this.banks.get(p.id);
-      const hunting = on.some((q) => q.id === p.id);
+      const hunting = theirs.has(p.id);
       if (!bank) {
         if (!hunting || k <= 0.02) continue;
         bank = {
@@ -144,7 +150,7 @@ export class Dread {
     tellWild('dread', patches.slice(0, 3));
     const t = signals.time.seconds;
     for (const [id, bank] of this.banks) {
-      if (!on.some((q) => q.id === id)) bank.k = Math.max(0, bank.k - dt / DREAD.lifts);
+      if (!theirs.has(id)) bank.k = Math.max(0, bank.k - dt / DREAD.lifts);
       if (bank.k <= 0) {
         for (const h of [...bank.rolls, ...bank.wisps, ...bank.reds]) h.release();
         this.banks.delete(id);
@@ -156,12 +162,14 @@ export class Dread {
 
   private draw(b: Bank, t: number): void {
     const k = b.k * b.k * (3 - 2 * b.k), ux = Math.sin(b.yaw), uz = Math.cos(b.yaw), sx = uz, sz = -ux;
+    // (Sea 56: as great as the ship it stands behind.)
+    const g = Math.max(1, b.long / 10) ** 0.7;
     // The bank: behind it as she looks, highest over its middle, its rolls turning slowly over one another.
     b.rolls.forEach((h, i) => {
       const u = (i / (b.rolls.length - 1)) * 2 - 1, row = i % 3;
-      const side = u * DREAD.wide + Math.sin(t * 0.21 + i * 2.3) * 0.8, back = b.long * 0.5 + 2.6 + row * 1.6 + Math.sin(t * 0.17 + i) * 0.6 - u * u * 3;
-      const top = DREAD.high * (1 - u * u * 0.6) * [0.16, 0.5, 0.95][row]!, y = SEA_Y + top + Math.sin(t * 0.33 + i * 1.9) * 0.25;
-      const s = (3.3 + ((i * 5) % 4) * 0.5) * (1 - Math.abs(u) * 0.25) * (0.7 + 0.3 * k) * (1 + 0.05 * Math.sin(t * 0.5 + i * 1.3));
+      const side = u * DREAD.wide * g + Math.sin(t * 0.21 + i * 2.3) * 0.8, back = b.long * 0.5 + (2.6 + row * 1.6) * g + Math.sin(t * 0.17 + i) * 0.6 - u * u * 3;
+      const top = DREAD.high * g * (1 - u * u * 0.6) * [0.16, 0.5, 0.95][row]!, y = SEA_Y + top + Math.sin(t * 0.33 + i * 1.9) * 0.25;
+      const s = g * (3.3 + ((i * 5) % 4) * 0.5) * (1 - Math.abs(u) * 0.25) * (0.7 + 0.3 * k) * (1 + 0.05 * Math.sin(t * 0.5 + i * 1.3));
       // (Its foot on the water, never cut by it: a wash has no edge.)
       h.setMatrix(place(b.x + sx * side + ux * back, Math.max(y, SEA_Y + s * 0.82), b.z + sz * side + uz * back, b.yaw, s * 1.35, s * 0.85, s, this.m));
       h.setParams(0.72 * k, i * 0.13, FOG, 0);
@@ -169,7 +177,7 @@ export class Dread {
     // The fog on the water round its hull.
     b.wisps.forEach((h, i) => {
       const a = (i / b.wisps.length) * Math.PI * 2 + t * 0.07, r = b.long * (0.5 + 0.12 * Math.sin(t * 0.4 + i * 2.7));
-      const s = 1.6 + 0.35 * Math.sin(t * 0.6 + i * 1.7);
+      const s = Math.sqrt(g) * (1.6 + 0.35 * Math.sin(t * 0.6 + i * 1.7));
       h.setMatrix(place(b.x + Math.cos(a) * r, SEA_Y + s * 0.4, b.z + Math.sin(a) * r, 0, s * 1.7, s * 0.42, s * 1.7, this.m));
       h.setParams(0.6 * k, i * 0.21, FOG, 0);
     });
@@ -177,7 +185,7 @@ export class Dread {
     b.reds.forEach((h, i) => {
       const p = b.reds0[i >> 1];
       if (!p) return void h.setMatrix(HIDDEN);
-      const wide = i % 2 === 1, s = (wide ? 2 : 0.55) * (1 + 0.07 * Math.sin(t * 9.1 + i * 2) + 0.05 * Math.sin(t * 15.7 + i));
+      const wide = i % 2 === 1, s = g * (wide ? 2 : 0.55) * (1 + 0.07 * Math.sin(t * 9.1 + i * 2) + 0.05 * Math.sin(t * 15.7 + i));
       h.setMatrix(place(p.x, Math.max(p.y, SEA_Y + s * 0.8), p.z, 0, s, s, s, this.m));
       h.setParams((wide ? 0.42 : 0.9) * k, 0, LAMP, 0);
     });

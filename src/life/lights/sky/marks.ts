@@ -1,5 +1,5 @@
-// What is drawn in the air and on the water while she flies (Fighting 48): the ring where a bomb would fall, a gun's line at her,
-// and her first flight's raft. Owner: Fighting.
+// What is drawn in the air and on the water while she flies (Fighting 48): the ring where a bomb would fall, and her
+// first flight's raft. Owner: Fighting.
 import type { Vec3 } from '@/core/mat4';
 import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -7,9 +7,6 @@ import { tube } from '@/parts/ground/kit';
 import { ball } from '@/parts/monuments/kit';
 import { cached } from '@/parts/lights/art';
 import { LIVERY } from '@/parts/lights/planes/kit';
-
-/** The foe's red: the rings' where shots land on the sea (../fighting/landing/landing.show.ts), purer, for a line is mostly its ink. */
-const RED = '#ff2d1a';
 
 const flat = (mesh: MeshData): MeshData => {
   for (let i = 0; i < mesh.normal.length; i += 3) mesh.normal.set([0, 1, 0], i);
@@ -32,22 +29,6 @@ export function markMesh(): MeshData {
     b.setColor('#e0492f');
     band(0.86, 1, 0.02, dash);
     band(0.0, 0.14, 0.02, () => true);
-    return flat(b.build());
-  });
-}
-
-/** A gun's line, 1 long along +Z and 1 wide across X, its face to +Y (turned to the eye as it is placed): red. */
-export function lineMesh(): MeshData {
-  return cached('sky-line', () => {
-    const b = new MeshBuilder({ ink: 'sky-line' });
-    b.setPattern(airborne(PATTERN.glow)).setInk('line');
-    const strip = (x0: number, x1: number, y: number): void => {
-      const q: [Vec3, Vec3, Vec3, Vec3] = [[x0, y, 0], [x0, y, 1], [x1, y, 1], [x1, y, 0]];
-      b.quad(q[0], q[1], q[2], q[3]);
-      b.quad(q[3], q[2], q[1], q[0]);
-    };
-    b.setColor(RED);
-    strip(-0.5, 0.5, 0);
     return flat(b.build());
   });
 }
