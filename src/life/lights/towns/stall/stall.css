@@ -1,0 +1,42 @@
+/* The trader's stall (Sea 54): the trader's own card, wide enough for four things drawn large, each with its price under it;
+   under them what she buys, a click each. */
+.lc-welcome.lc-lights-card.lc-stall { width: min(404px, calc(100vw - 20px)); padding-right: 13px; }
+.lc-stall .lc-lights-card-body { max-height: min(420px, calc(100dvh - 220px)); }
+/* (The town's flag stands clear of its name.) */
+.lc-stall .lc-town-flag { margin-right: 5px; }
+.lc-stall-goods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
+.lc-stall-good { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.lc-stall-draw { position: relative; width: 100%; height: 76px; display: flex; align-items: center; justify-content: center; border-radius: 12px 10px 13px 9px; background: var(--lc-soft); }
+.lc-stall-pic { width: 60px; height: 60px; }
+/* What only the traders have lies on a warm gold cloth. */
+.lc-stall-own .lc-stall-draw { background: #ffe7a6; }
+.lc-stall-good > b { margin-top: 5px; font-size: 12.5px; line-height: 1.15; min-height: 29px; display: flex; align-items: center; }
+.lc-stall-good > span { margin: 1px 0 6px; font-size: 11px; line-height: 1.2; opacity: 0.75; min-height: 40px; }
+.lc-welcome .lc-stall-buy { width: 100%; min-height: 30px; padding: 3px 2px; margin-top: auto; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.lc-stall-buy[aria-disabled='true'] { opacity: 0.5; }
+.lc-stall-coin { display: inline-flex; line-height: 0; }
+.lc-stall-coin svg { width: 14px; height: 14px; }
+.lc-lights-card-body p.lc-stall-word { font-size: 12px; font-weight: 700; opacity: 0.7; margin: 0 0 5px; }
+.lc-stall-finds { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+.lc-stall-find { appearance: none; -webkit-appearance: none; display: flex; align-items: center; gap: 5px; min-width: 0; font: inherit; font-size: 12px; color: inherit; text-align: left; background: none; border: 1.4px solid color-mix(in srgb, var(--lc-ink) 45%, transparent); border-radius: 9px 8px 10px 8px; padding: 3px 7px 3px 4px; cursor: pointer; }
+.lc-stall-find i { display: inline-flex; line-height: 0; }
+.lc-stall-find i svg { width: 26px; height: 26px; }
+.lc-stall-find b { flex: 1; min-width: 0; font-weight: 600; line-height: 1.1; }
+.lc-stall-find em { font-style: normal; font-weight: 700; }
+.lc-stall-goods[data-n='3'] { grid-template-columns: repeat(3, 1fr); }
+/* On the gold cloth: nobody else has it. */
+.lc-stall-only { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2.5px 6px 3px; border-radius: 7px; background: #a8641c; color: #fff7dc; }
+.lc-stall-got .lc-stall-draw { opacity: 0.45; }
+.lc-stall-good > .lc-stall-done { width: 100%; min-height: 30px; margin: auto 0 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; opacity: 0.6; }
+.lc-stall-ico { width: 26px; height: 26px; }
+/* Asked once more before it goes. */
+.lc-stall-find.lc-stall-sure { border-color: #b4532a; background: #ffe9cf; }
+.lc-stall-find[aria-disabled='true'] { opacity: 0.5; }
+/* A phone on its side: the picture, the name and the price. */
+@media (max-height: 480px) {
+  .lc-stall .lc-lights-card-body { max-height: calc(100dvh - 190px); }
+  .lc-stall-draw { height: 54px; }
+  .lc-stall-pic { width: 46px; height: 46px; }
+  .lc-stall-good > span { display: none; }
+  .lc-stall-good > b { min-height: 27px; margin: 5px 0 3px; }
+}

@@ -13,7 +13,7 @@
 // including what each function called; build with `--minify false` to read the names). Exits 1 if a
 // moment's own longest frame is 50 ms or more.
 //
-//   --hook     the moment by window.__lc (towns.deal, edit) instead of the pointer, as a player does
+//   --hook     the moment by window.__lc (edit) instead of the pointer, as a player does
 //   --review   trader: the art review's steps before the deal (close up on her and back, the card read)
 //   --shots    a page.screenshot 350 ms after and every 900 ms, as the review took its pictures
 //
@@ -69,35 +69,25 @@ const moment = {
     await page.waitForTimeout(1500);
   },
   async trader(page) {
-    if (!flags.hook) {
-      if (flags.review) {
-        // As the art review went (docs/lights/art-3.md, run 1): close up on her, back, the card read a while.
-        const home = await page.evaluate(() => window.__lc.view.getCamera());
-        await page.evaluate((h) => window.__lc.view.setCamera({ target: h.target, zoom: 4.4 }), home);
-        await page.waitForTimeout(4000);
-        await page.evaluate((h) => window.__lc.view.setCamera(h), home);
-        await page.waitForTimeout(1200);
-        const b = await page.locator('[data-ui="trader"]').boundingBox();
-        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
-        await page.waitForTimeout(250);
-        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-        await page.waitForTimeout(3700);
-      } else await page.click('[data-ui="trader"]', { timeout: 10000 });
-      const btn = page.locator('[data-ui="deal-0"]');
-      await btn.waitFor({ timeout: 10000 });
-      const what = await btn.textContent();
-      const at = await page.evaluate(() => performance.now());
-      await btn.click();
-      return { at, what: `card button clicked: ${what}` };
-    }
-    return page.evaluate(() => {
-      const here = window.__lc.towns.here();
-      const i = here.deals.findIndex((d) => !d.done && d.kind === 'sell-blocks');
-      const k = i >= 0 ? i : here.deals.findIndex((d) => !d.done);
-      const at = performance.now();
-      const r = window.__lc.towns.deal(k);
-      return { at, what: `deal ${k} (${here.deals[k]?.kind}): ${JSON.stringify(r).slice(0, 120)}` };
-    });
+    if (flags.review) {
+      // As the art review went (docs/lights/art-3.md, run 1): close up on her, back, the card read a while.
+      const home = await page.evaluate(() => window.__lc.view.getCamera());
+      await page.evaluate((h) => window.__lc.view.setCamera({ target: h.target, zoom: 4.4 }), home);
+      await page.waitForTimeout(4000);
+      await page.evaluate((h) => window.__lc.view.setCamera(h), home);
+      await page.waitForTimeout(1200);
+      const b = await page.locator('[data-ui="trader"]').boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
+      await page.waitForTimeout(250);
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await page.waitForTimeout(3700);
+    } else await page.click('[data-ui="trader"]', { timeout: 10000 });
+    const btn = page.locator('[data-ui="stall-buy-0"]');
+    await btn.waitFor({ timeout: 10000 });
+    const what = await btn.textContent();
+    const at = await page.evaluate(() => performance.now());
+    await btn.click();
+    return { at, what: `card button clicked: ${what}` };
   },
   async raidWait(page) {
     // The raid out (the rules have it under way), then a little while for the sail to lie off.

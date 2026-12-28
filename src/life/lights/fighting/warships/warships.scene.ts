@@ -1,7 +1,8 @@
 // `?empire=new&ready=warships` (Look 10): the enemy's new ships shown to her, for looking at. Her frigate at the helm on open
 // water by day, her bow to them; they are only drawings (no rules move them, nothing fires): the dart by threes, a gunboat of
 // each side, the Red Sails' ship of the line, the Iron Fleet's cruiser and battleship. `__warships(name)` in the console
-// shows one group of them near: 'all', 'fast', 'red', 'cruiser', 'battleship'.
+// shows one group of them near: 'all', 'fast', 'red', 'cruiser', 'battleship'; `__warships(name, 0.7)` so far hurt, what goes
+// at that already gone; `__warships(name, 0.9, 3)` beaten after three seconds, to watch it end.
 
 import { defineScene } from '@/app/ready/scene';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
@@ -24,17 +25,26 @@ const GROUPS: Record<string, readonly Berth[]> = {
   red: [['firstrate', 'red', 14, 3, -110, 1.6]],
   cruiser: [['cruiser', 'iron', 14, 2, -115, 2, -1]],
   battleship: [['battleship', 'iron', 19, 2, -112, 1.5, -1.1]],
+  gunboat: [['gunboat', 'iron', 9, 1.5, -110, 2.5, -0.7]],
+  dart: [['dart', 'red', 7, 1, -100, 3.5]],
+  far: [['battleship', 'iron', 75, 9, -100, 1.4, -1.1], ['cruiser', 'iron', 70, -10, -100, 1.4, -1.1], ['firstrate', 'red', 70, 26, -100, 1.4], ['gunboat', 'red', 66, 0, -100, 1.4]],
   bows: [['battleship', 'iron', 24, 5, 195, 1.5, 0.1]],
 };
 
-type Page = { __lc?: { signals: Signals; view: { stage: LifeStage } }; __warships?: (group: string) => void };
+/** What is shot off each by the time it is so far hurt (a playtest's guess at the rules' own order). */
+const LOST: Record<WarshipKind, readonly (readonly [hurt: number, part: string])[]> = {
+  dart: [], gunboat: [[0.6, 'gun']], cruiser: [[0.4, 'funnel-2'], [0.65, 'turret-a']], battleship: [[0.35, 'funnel-1'], [0.6, 'turret-b'], [0.85, 'turret-p1']], firstrate: [[0.4, 'mast-1'], [0.7, 'mast-3']],
+};
+
+type Page = { __lc?: { signals: Signals; view: { stage: LifeStage } }; __warships?: (group: string, hurt?: number, dies?: number) => void };
 
 function show(her: { x: number; z: number; heading: number }): void {
   const page = globalThis as Page, lc = page.__lc!;
-  let ships: { d: WarshipDrawing; p: WarshipLook }[] = [], last = performance.now(), age = 0;
-  page.__warships = (group) => {
+  let ships: { d: WarshipDrawing; p: WarshipLook }[] = [], last = performance.now(), age = 0, end = Infinity;
+  page.__warships = (group, hurt = 0, dies = Infinity) => {
     for (const s of ships) s.d.release();
     age = 0;
+    end = dies;
     const [fx, fz] = directionOf(her.heading);
     ships = (GROUPS[group] ?? GROUPS.all!).map(([kind, side, ahead, right, course, way, guns], i) => {
       const [hx, hz] = directionOf(her.heading), rx = -hz, rz = hx, a = (course * Math.PI) / 180;
@@ -42,7 +52,7 @@ function show(her: { x: number; z: number; heading: number }): void {
       // (Each begins some seconds short of its place and sails through it, its wake made.)
       const x = her.x + fx * ahead + rx * right - dx * way * 2.4, z = her.z + fz * ahead + rz * right - dz * way * 2.4;
       const p: WarshipLook = {
-        id: `${group}-${i}`, i, kind, side, x, z, heading: headingOf(dx, dz), way, hurt: 0, gone: [], sunk: false, far: ahead,
+        id: `${group}-${i}`, i, kind, side, x, z, heading: headingOf(dx, dz), way, hurt, gone: [], sunk: false, far: ahead,
         guns: WARSHIPS[kind].guns.map((g) => {
           const off = guns ?? 0, rel = g.faces === 0 ? off : g.faces > 3 ? off : Math.sign(g.faces) === Math.sign(off) ? off : g.faces;
           return { yaw: g.arc ? yaw + rel : null, raise: 0.12 };
@@ -57,7 +67,10 @@ function show(her: { x: number; z: number; heading: number }): void {
     last = now;
     age += dt;
     for (const { d, p } of ships) {
-      const [dx, dz] = directionOf(p.heading), run = age < 14 ? p.way * dt : 0;
+      const [dx, dz] = directionOf(p.heading), run = age < 14 && !p.sunk ? p.way * dt : 0;
+      // (What it has lost goes a little after it comes, one thing after another, to be seen going.)
+      p.gone = LOST[p.kind].filter(([at], i) => p.hurt >= at && age > 0.8 + 0.7 * i).map(([, part]) => part);
+      p.sunk = age > end;
       p.x += dx * run;
       p.z += dz * run;
       d.draw(p, dt, lc.signals);

@@ -1,17 +1,21 @@
-// What stands on the picture while she flies (Fighting 48): the missile's own clock, the bombs she has left under it, and the way
-// back to the runway at the picture's edge. On a phone the bombs are a button. Owner: Fighting.
+// What stands on the picture while she flies (Fighting 48): the missile's own clock, the bombs she has left under it, and the pin
+// home: over the runway, or at the picture's edge toward it. On a phone the bombs are a button. Owner: Fighting.
 import { FLYING } from './fly';
 import type { Aloft } from './pilot';
+import { lessonAt, STEPS, type Step } from './lesson';
+import lines from './sky.lines';
 import { alongStrip, onStrip, STRIP } from './strip';
 import '../sea/missile/missile.css';
 import './sky.css';
 
 const BOMB = '<svg viewBox="0 0 24 34" aria-hidden="true"><path d="M8 3h8l-1.5 7h-5z" fill="#e9b95a" stroke="#3a2a33" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="21" r="9.5" fill="#6a6472" stroke="#3a2a33" stroke-width="2.2"/><path d="M5 14.500a9.5 9.5 0 0 1 14 0" fill="none" stroke="#d2553f" stroke-width="3.4"/><path d="M7.5 21.500a4.8 4.8 0 0 1 3-3.9" fill="none" stroke="#fff4dc" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const SOCK = '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 5v26" stroke="#3a2a33" stroke-width="3" stroke-linecap="round"/><path d="M9 6l20 4v5L9 18z" fill="#fff4dc" stroke="#3a2a33" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 6l6 1.200v9.600L9 18z M21 8.400l4 .8v6.700l-4 .7z" fill="#d2553f"/></svg>';
+const CLOUD = '<svg viewBox="0 0 34 34" aria-hidden="true"><path d="M8 25c-4.500 0-6-6-1.800-7.600C5.400 11 13 8.500 15.800 12.600c4-4 11-1 10 4.700 5 .7 4.700 7.700 0 7.700z" fill="#fff" stroke="#3a2a33" stroke-width="2.200" stroke-linejoin="round"/><path d="M7.500 23.800h19" stroke="#f0b94a" stroke-width="2.600" stroke-linecap="round"/></svg>';
+const RAFT = '<svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="11" fill="#fff4dc" stroke="#3a2a33" stroke-width="2.200"/><circle cx="17" cy="17" r="7.200" fill="#d2553f"/><circle cx="17" cy="17" r="3.200" fill="#fff4dc"/></svg>';
 /** Under this many seconds the clock is red. */
 export const LAST = 10;
 
-export function skyHud(layer: HTMLElement, drop: () => void, screen: (p: readonly [number, number, number]) => { x: number; y: number; behind: boolean; w: number; h: number } | null): { step(on: Aloft | null): void; remove(): void } {
+export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; touch: boolean }, screen: (p: readonly [number, number, number]) => { x: number; y: number; behind: boolean; w: number; h: number } | null): { step(on: Aloft | null): void; remove(): void } {
   const make = (cls: string): HTMLElement => {
     const e = document.createElement('div');
     e.className = cls;
@@ -20,19 +24,38 @@ export function skyHud(layer: HTMLElement, drop: () => void, screen: (p: readonl
     return e;
   };
   const clock = make('lc-fuse lc-sky-clock'), bombs = make('lc-sky-bombs'), home = make('lc-sky-home');
-  const whole = document.createElement('b'), bar = document.createElement('s');
-  clock.append(whole, bar);
+  const whole = document.createElement('b'), bar = document.createElement('s'), gave = document.createElement('i');
+  clock.append(whole, bar, gave);
+  if (does.touch) for (const e of [clock, bombs]) e.classList.add('lc-sky-touch');
   clock.setAttribute('aria-hidden', 'true');
   bombs.dataset.ui = 'sky-bombs';
-  home.innerHTML = SOCK;
+  home.innerHTML = `<i></i><b>${SOCK}</b>`;
+  const points = home.firstElementChild as HTMLElement;
   home.setAttribute('aria-hidden', 'true');
   // (A finger on the bombs lets one go; it steers nothing.)
   for (const e of ['pointerdown', 'pointerup', 'touchstart'] as const) bombs.addEventListener(e, (ev) => {
     ev.stopPropagation();
     if (ev.cancelable) ev.preventDefault();
-    if (e === 'pointerdown') drop();
+    if (e === 'pointerdown') does.drop();
   }, { passive: false });
-  let said = -1, kind = '', left = -1;
+  // Her first flight's line: what to do, how far she is, and the way out of it.
+  const learn = make('lc-sky-lesson'), dots = document.createElement('span'), words = document.createElement('span'), skip = document.createElement('button');
+  learn.dataset.ui = 'sky-lesson';
+  learn.setAttribute('role', 'status');
+  dots.className = 'lc-sky-dots';
+  skip.type = 'button';
+  skip.dataset.ui = 'sky-skip';
+  skip.innerHTML = does.touch ? '' : '<kbd>X</kbd>';
+  skip.append(lines.line('sky.skip'));
+  learn.append(dots, words, skip);
+  for (const e of ['pointerdown', 'mousedown', 'touchstart'] as const) skip.addEventListener(e, (ev) => ev.stopPropagation());
+  skip.addEventListener('click', (e) => {
+    e.stopPropagation();
+    does.skip();
+    skip.blur();
+  });
+  let step: Step | '' = '', done = -1, pin = 'home';
+  let said = -1, kind = '', left = -1, lifts = 0;
   const hide = (e: HTMLElement, on: boolean): void => void (e.hidden !== on && (e.hidden = on));
   return {
     step(on) {
@@ -40,6 +63,18 @@ export function skyHud(layer: HTMLElement, drop: () => void, screen: (p: readonl
       hide(clock, !here);
       hide(bombs, !here);
       if (!here) hide(home, true);
+      const l = on?.lesson ?? null;
+      hide(learn, !l || !on || on.phase === 'stand' || on.phase === 'fall' || on.phase === 'lost' || on.phase === 'down');
+      if (l && (l.step !== step || l.done !== done)) {
+        [step, done] = [l.step, l.done];
+        const all = l.raft ? STEPS : STEPS.filter((q) => q !== 'bomb');
+        dots.innerHTML = all.map((_, i) => `<i${i < l.done ? ' class="lc-on"' : ''}></i>`).join('');
+        words.textContent = l.done >= STEPS.length ? lines.line('sky.learnt') : lines.line(`sky.learn-${l.step}`);
+        skip.hidden = l.done >= STEPS.length;
+        learn.classList.remove('lc-sky-did');
+        void learn.offsetWidth;
+        if (l.done) learn.classList.add('lc-sky-did');
+      }
       if (!on || !here) return;
       const s = Math.ceil(on.p.left);
       if (s !== said) {
@@ -47,26 +82,47 @@ export function skyHud(layer: HTMLElement, drop: () => void, screen: (p: readonl
         whole.textContent = String(s);
         clock.classList.toggle('lc-fuse-last', s <= LAST);
       }
-      bar.style.transform = `scaleX(${(on.p.left / FLYING[on.kind].time).toFixed(3)})`;
+      bar.style.transform = `scaleX(${Math.min(1, on.p.left / FLYING[on.kind].time).toFixed(3)})`;
+      // (A cloud's seconds, beside the clock as they come.)
+      if (lifts !== on.lifts) {
+        lifts = on.lifts;
+        gave.className = '';
+        if (lifts && on.gave > 0) {
+          gave.textContent = `+${on.gave}`;
+          void gave.offsetWidth;
+          gave.className = 'lc-sky-gave';
+        }
+      }
       if (kind !== on.kind) {
         kind = on.kind;
         left = -1;
-        bombs.innerHTML = BOMB.repeat(FLYING[on.kind].bombs);
+        bombs.innerHTML = does.touch ? `${BOMB}<b></b>` : BOMB.repeat(FLYING[on.kind].bombs);
       }
       if (left !== on.bombs) {
         left = on.bombs;
-        [...bombs.children].forEach((e, i) => e.classList.toggle('lc-sky-gone', i >= left));
+        // (A finger's: one bomb, and how many are left.)
+        if (does.touch) bombs.lastElementChild!.textContent = String(left);
+        else [...bombs.children].forEach((e, i) => e.classList.toggle('lc-sky-gone', i >= left));
+        bombs.classList.toggle('lc-sky-none', left === 0);
       }
-      // The windsock, on the picture's edge toward the runway, or over it.
-      const at = onStrip(on.strip, STRIP.long / 2), far = Math.hypot(at.x - on.p.x, at.z - on.p.z), q = up ? screen([at.x, on.strip.y + 2.6, at.z]) : null;
-      hide(home, !q || far < 9 || Math.abs(alongStrip(on.strip, on.p.x, on.p.z).side) + far < 9);
+      // The pin, on the picture's edge toward the runway, or over it; while she learns, over what she is to fly to.
+      const goal = l ? lessonAt(l, on.p, on.clouds) : null, what = goal?.what ?? 'home';
+      if (what !== pin) {
+        pin = what;
+        (home.lastElementChild as HTMLElement).innerHTML = what === 'cloud' ? CLOUD : what === 'raft' ? RAFT : SOCK;
+        home.classList.toggle('lc-sky-goal', what !== 'home');
+      }
+      const at = onStrip(on.strip, STRIP.long / 2), far = Math.hypot(at.x - on.p.x, at.z - on.p.z), q = up ? screen(goal ? [goal.x, goal.y, goal.z] : [at.x, on.strip.y + 2.6, at.z]) : null;
+      hide(home, !q || (!goal && far < 9) || (!!l && !goal && l.step !== 'land') || (!goal && Math.abs(alongStrip(on.strip, on.p.x, on.p.z).side) + far < 9));
       if (!q) return;
-      const cx = q.w / 2, cy = q.h / 2, edge = 46;
+      const cx = q.w / 2, cy = q.h / 2, edge = 44;
       let dx = q.x - cx, dy = q.y - cy;
       if (q.behind) [dx, dy] = [-dx, Math.abs(dy) + q.h];
-      const k = Math.min(1, (cx - edge) / Math.max(1, Math.abs(dx)), (cy - edge - (dy < 0 ? 70 : 34)) / Math.max(1, Math.abs(dy)));
-      home.style.transform = `translate(${(cx + dx * k - 17).toFixed(0)}px, ${(cy + dy * k - 17).toFixed(0)}px)`;
+      const k = Math.min(1, (cx - edge) / Math.max(1, Math.abs(dx)), (cy - edge - (dy < 0 ? 130 : 52)) / Math.max(1, Math.abs(dy)));
+      // (Over it, a pin that stands on it; at the edge its point turns the way to fly.)
+      home.style.transform = `translate(${(cx + dx * k - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
+      points.style.transform = `rotate(${(k < 1 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0).toFixed(0)}deg)`;
     },
-    remove: () => [clock, bombs, home].forEach((e) => e.remove()),
+    remove: () => [clock, bombs, home, learn].forEach((e) => e.remove()),
   };
 }

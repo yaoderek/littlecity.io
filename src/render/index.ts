@@ -135,7 +135,7 @@ const STORM_CUT = 80;
 /** (Home 14) The sea's own ink id (src/gen/terrain: the 'terrain' builder's 'sea'), for the storm's sea in the composite. */
 const SEA_INK = new MeshBuilder({ ink: 'terrain' }).inkOf('sea');
 import { SEA_ROUGHS, SEA_SWIRLS, seaWild } from './sea-wild';
-import { createMapMarks, marksOfMask, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
+import { createMapMarks, marksOfMask, ownMarks, type Lamp, type MapMark, type MapMarksDraw } from './mapmarks';
 import { LAMP_REACH, MAX_LAMPS, MAX_TOWERS, NEAR_CLEAR, TOWER_BOXES, treeBone, WONDER_BOXES, wondersNear } from './mist';
 
 /**
@@ -3895,7 +3895,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       return true;
     },
     chartMarks() {
-      return markList;
+      return [...markList, ...ownMarks()];
     },
     markAt(x, y) {
       if (!mapMarks || !worldMapOn() || flatFade(mapSw.k) < 0.5) return null;
@@ -4615,7 +4615,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (wm.pass.shows()) flatPass = { scene: wm.pass.scene, camera: wm.pass.camera, fade };
           // The marks and the boat, laid on the screen this frame.
           const marks = mapMarks ??= createMapMarks();
-          const list = lamp ? [...markList, { id: 'boat', x: lamp.x, z: lamp.z, art: 'boat' as const, heading: lamp.heading ?? 0 }] : markList;
+          const list = [...markList, ...ownMarks(), ...(lamp ? [{ id: 'boat', x: lamp.x, z: lamp.z, art: 'boat' as const, heading: lamp.heading ?? 0 }] : [])];
           const f = frame;
           marks.update(list, (x, z) => (eyed ? markAt(eyed, x, z) : project(f, [x, SEA_Y, z], width, height)), width, height, fade);
         }
@@ -4686,10 +4686,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         smallPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, smalls);
         scene.add(smallPass.solid);
       }
-      if (smallPass && !smallFor.has(lens !== null)) {
-        smallFor.add(lens !== null);
-        const { solid, over } = smallPass.ahead(lens !== null);
-        (firsts ??= createFirstDraws(renderer)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null }]);
+      // (Fighting 48) The view she is in first, the other as soon as that is drawn: she flies home to the town while the smoke still stands,
+      // and its shaders asked for only then held one frame 200 ms.
+      const eyed = lens !== null, smallView = smallPass ? [eyed, !eyed].find((v) => !smallFor.has(v)) : undefined;
+      if (smallPass && smallView !== undefined && (smallView === eyed || !firsts?.left)) {
+        smallFor.add(smallView);
+        const { solid, over } = smallPass.ahead(smallView), later = smallView !== eyed;
+        (firsts ??= createFirstDraws(renderer)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed: smallView ? revz : false, later }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null, later }]);
       }
       const smallOn = smallPass?.take(smalls, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);

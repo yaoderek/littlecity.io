@@ -23,11 +23,11 @@ function playTouched(e: Empire, seconds: number, from: { play: number; now: numb
   }
   return t;
 }
-/** Chapter 4, the trader here and her blocks bought (the first deal): the first raid is now due. */
+/** Chapter 4, the trader's first visit: the first raid is now due. */
 function afterFirstDeal(gold = 5000) {
   const { e, at } = inChapter4(gold);
   let t = play(e, TRADE.firstCall + 1, at);
-  expect(e.deal('hale', 0).ok).toBe(true);
+  expect(e.traderHere()).not.toBeNull();
   t = play(e, 1, t);
   return { e, t };
 }
@@ -137,7 +137,7 @@ describe('ruins and Mend', () => {
     const { e, at } = inChapter4(5000, homes(false));
     const t = play(e, BOAT_EVERY * 3, at);
     expect(e.people).toBe(8);
-    expect(e.deal('hale', 0).ok).toBe(true);
+    expect(e.raidDue).not.toBeNull();
     const raids: EmpireEvents['raid'][] = [];
     e.on('raid', (p) => raids.push(p));
     playTouched(e, RAID.afterFirstDeal + 5, t);

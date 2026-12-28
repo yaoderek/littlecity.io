@@ -45,7 +45,6 @@
 
 /* ── the Missions: the reward first ── */
 .lc-mission-card .lc-mission-choose { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 58%, transparent); }
-.lc-mission-choose[hidden] { display: none; }
 .lc-mission-card.lc-card { rotate: none; }
 .lc-mission-list { display: grid; gap: 2px; }
 .lc-mission-card button { appearance: none; -webkit-appearance: none; margin: 0; border: none; background: none; font: inherit; color: var(--lc-ink); text-align: start; cursor: pointer; touch-action: manipulation; }
@@ -71,16 +70,35 @@
 .lc-mission-card .lc-mission-go { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 5px 0 3px; border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 35%, transparent); }
 .lc-mission-go > svg { justify-self: center; }
 .lc-mission-do { font-size: 13.5px; font-weight: 800; line-height: 1.22; }
+.lc-mission-where[hidden] { display: none; }
 .lc-mission-where { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
-.lc-mission-where i { font-weight: 700; }
+.lc-mission-where i { flex: none; font-weight: 700; white-space: nowrap; }
 .lc-mission-card .lc-mission-more { justify-self: start; margin-top: 2px; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
 .lc-mission-more::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 2px 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; rotate: 45deg; }
 .lc-mission-more[aria-expanded='true']::after { rotate: 225deg; margin-bottom: -1px; }
 
 /* ── a phone: the Missions are one line, the picked one's; a tap opens the card, the next puts it back ── */
-.lc-mission-touch.lc-mission-shut h3, .lc-mission-touch.lc-mission-shut .lc-mission-more, .lc-mission-touch.lc-mission-shut .lc-mission-off, .lc-mission-touch.lc-mission-shut .lc-mission-name, .lc-mission-touch.lc-mission-shut .lc-mission-pic, .lc-mission-touch.lc-mission-shut .lc-mission-go > svg { display: none; }
+.lc-mission-touch.lc-mission-shut:not(.lc-mission-none) h3, .lc-mission-touch.lc-mission-shut .lc-mission-more, .lc-mission-touch.lc-mission-shut .lc-mission-off, .lc-mission-touch.lc-mission-shut .lc-mission-name, .lc-mission-touch.lc-mission-shut .lc-mission-pic, .lc-mission-touch.lc-mission-shut .lc-mission-go > svg, .lc-mission-touch.lc-mission-shut .lc-mission-row { display: none; }
 .lc-mission-touch.lc-mission-shut { width: 264px; padding: 0 !important; }
+.lc-mission-touch.lc-mission-shut h3 { margin: 0; padding: 12px; font-size: 14px; }
 .lc-mission-touch.lc-mission-shut .lc-mission-now { padding: 3px 11px 4px; border: none; }
 .lc-mission-touch.lc-mission-shut .lc-mission-top { display: block; }
 .lc-mission-touch.lc-mission-shut .lc-mission-go { display: block; margin: 0; padding: 0; border: none; }
 .lc-mission-touch :is(.lc-mission-row, .lc-mission-more, .lc-mission-go) { min-height: 44px; }
+
+/* She let the fight under it lead for now: hers still, on a paler piece of the same paper. */
+.lc-mission-card .lc-mission-row.lc-mission-hers { background: color-mix(in srgb, #f6c66a 13%, transparent); }
+/* A danger: the way out, and no more. */
+.lc-mission-danger { display: grid; gap: 1px; padding: 5px 8px; border-radius: 9px; background: color-mix(in srgb, #d9604a 15%, transparent); font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+.lc-mission-danger b { font-size: 13.5px; font-weight: 800; }
+/* Over: struck through as its reward goes, or a few words why. */
+.lc-mission-left { padding: 4px 6px; animation: lc-mission-left 2.6s ease-in forwards; }
+.lc-mission-done .lc-mission-name { text-decoration: line-through; text-decoration-thickness: 1.8px; }
+.lc-mission-done .lc-mission-reward { animation: lc-mission-paid 0.3s 0.35s forwards; }
+.lc-mission-left:not(.lc-mission-done) .lc-mission-reward { display: none; }
+.lc-mission-said { max-width: 96px; font-size: 12px; font-weight: 800; font-style: italic; text-align: end; color: color-mix(in srgb, var(--lc-ink) 78%, transparent); }
+.lc-mission-flies { position: fixed; z-index: 90; pointer-events: none; font-family: var(--lc-font); color: var(--lc-ink); text-shadow: 0 0 3px #fbf7ee, 0 0 6px #fbf7ee; }
+@keyframes lc-mission-paid { to { opacity: 0.25; } }
+@keyframes lc-mission-left { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lc-mission-left { animation: none; } }
+.lc-mission-card.lc-mission-away { display: none; }

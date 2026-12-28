@@ -8,24 +8,23 @@
 // trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
-import type { Deal, Empire, Good, NationId, ProducerKind, Town, TownState } from '../../lights-api';
+import type { Empire, NationId, Town, TownState } from '../../lights-api';
 import { ruinUninhabitable } from '@/world/damage';
 import { fortNow } from '../fighting/war';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
-import { ASSAULT, BLOCK_PRICE, GATHER_TIMEOUT, JOIN, RAID, STANDING, TOWN_DAY, TRADE } from '../tuning';
+import { ASSAULT, JOIN, RAID, STANDING, TOWN_DAY, TRADE } from '../tuning';
 import { neighboursBag, townBag } from './bag';
 import { dealCounted, deedsOf, isHostile, isSore, saySorry, shotLanded, sorryPrice, type Deed } from './memory';
 import { nationsOf, unseenIn, warnsAt } from './nations';
-import { cargoOf, kindFor, type KindDef } from './slots';
-import { drawDeals, GOOD_OF, stanceOf } from './towns';
+import { kindFor, type KindDef } from './slots';
+import { stanceOf } from './towns';
 import { voiceKey } from './voices';
 
-/** One line of a town's hail, by key (its voice's: ./voices.ts, src/life/lights/towns/voices/voices.lines.ts): the shell fills `{town}`, `{good}` (the good's name) and `{gold}`. */
+/** One line of a town's hail, by key (its voice's: ./voices.ts, src/life/lights/towns/voices/voices.lines.ts): the shell fills `{town}` and `{gold}`. */
 export interface HailWord {
   key: string;
   town: string;
-  good?: Good;
   gold?: number;
 }
 
@@ -38,7 +37,7 @@ export interface Neighbours {
   hail(id: string): boolean;
   /** Whether she has been hailed. */
   hailed(id: string): boolean;
-  /** What it says when first talked to, in order: a greeting by stance; what its trader pays for (the town whose trader calls on her); its terms (not wary, not joined); a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
+  /** What it says when first talked to, in order: a greeting by stance; its terms (not wary, not joined); a warning of each nation installed (placed, not yet noticed; friendly or neutral towns only). */
   hailWords(id: string): readonly HailWord[];
   /** Her kind (a kind folder's), or null (none installed). */
   kindOf(id: string): KindDef | null;
@@ -61,14 +60,12 @@ export interface Neighbours {
   traderSails(): void;
   /** (Sea 53) None may come in now: a raid is under way, or her town is hostile. */
   traderBarred(): boolean;
-  /** (Sea 53) Her ship is made fast at the player's shore: she is here, her deals drawn, her stay's clock begun. False: she may not. */
+  /** (Sea 53) Her ship is made fast at the player's shore: she is here, her stay's clock begun. False: she may not. */
   traderFast(): boolean;
-  /** (Sea 53) She stays this many seconds more at least (her card is open, crates are being carried). */
+  /** (Sea 53) She stays this many seconds more at least (her card is open). */
   traderStays(seconds: number): void;
   /** (Sea 53) The save has her here, but there is no place for her ship: her call is due still, nothing lost. */
   traderNotIn(): void;
-  /** (Sea 53) What her next call would sell and buy (on her deck as she comes in), or null: no first town. */
-  nextDeals(): readonly Deal[] | null;
   /** (10) What passed between her and the towns in the last seconds (each the same object while it is kept). */
   deeds(): readonly Deed[];
 }
@@ -97,8 +94,6 @@ export function pierBroken(ctx: Pick<Ctx, 'spent' | 'world'>): boolean {
   }
   return false;
 }
-/** (Neighbours 04) A wary town's trader waits this many times TRADE.every between calls: 480 s (the kind entry's 'seldom'). */
-const SELDOM = 2;
 
 const characterOf = (t: Town): string | undefined => (t as Town & { character?: string }).character;
 
@@ -150,15 +145,6 @@ export function installNeighbours(ctx: Ctx): void {
     const pier = ctx.found.find((p) => p.kind === 'pier' && !theirs(p.at));
     return pier?.at ?? ctx.found[0]?.at ?? ctx.firstHome;
   }
-  /** The deals of her trader's `call`-th call: her cargo's, else today's two. */
-  function dealsOf(t: Town, call: number) {
-    const wants = t.wants;
-    // Her blocks are priced off the first block's price, not the player's climb: always the cheapest blocks.
-    const blockPrice = (n: number) => BLOCK_PRICE.first * n;
-    const cargo = cargoOf(ctx);
-    if (cargo.length === 0) return drawDeals(t.seed, call, wants, ctx.list, blockPrice);
-    return cargo.map((c) => c.deal({ seed: t.seed, call, wants, sellers: ctx.list, blockPrice })).filter((d) => d !== null);
-  }
   function traderTick(): boolean {
     const drifted = driftTick();
     return traderCall() || drifted;
@@ -171,7 +157,6 @@ export function installNeighbours(ctx: Ctx): void {
       if (s.played < tr.here.leavesAt) return false;
       const town = tr.here.town;
       tr.here = null;
-      tr.fish = null;
       emit('traderLeft', { town });
       return true;
     }
@@ -191,27 +176,24 @@ export function installNeighbours(ctx: Ctx): void {
     // (Fighting 30) None sails into a fight. (Neighbours 10) Nor from a town she has fired on.
     return !t || s.chapter < 4 || !!s.raid.under || isHostile(ctx, t.id);
   }
-  /** She is here: her deals drawn, her stay's clock begun, the next call set. False: barred, or here already. */
+  /** She is here: her stay's clock begun, the next call set (Sea 54: what she sells and buys is her stall's, src/life/lights/towns/stall). False: barred, or here already. */
   function callNow(): boolean {
     const t = ctx.townList[0], tr = s.trader;
     if (!t || tr.here || barred()) return false;
-    const deals = dealsOf(t, tr.calls);
     tr.calls++;
-    tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };
-    // (Neighbours 04) Her kind's pier life by her stance: a wary town's trader comes seldom (twice the wait).
-    const seldom = kindFor(ctx, characterOf(t))?.pier[stanceOf(townOf(t.id).standing)].trader === 'seldom';
-    tr.nextAt = s.played + TRADE.every * (seldom ? SELDOM : 1);
+    tr.here = { town: t.id, leavesAt: s.played + TRADE.waits };
+    tr.nextAt = s.played + TRADE.every;
     firstRaid();
-    emit('trader', { town: t.id, deals });
+    emit('trader', { town: t.id });
     ctx.checkChapter();
     return true;
   }
-  function dealDone(town: string, index: number): void {
+  function dealDone(town: string): void {
     addStanding(town, STANDING.deal);
     dealCounted(ctx, town);
     s.traded = true;
     firstRaid();
-    emit('traded', { town, index, standing: townOf(town).standing });
+    emit('traded', { town, standing: townOf(town).standing });
     ctx.checkChapter();
     emit('changed', null);
   }
@@ -245,12 +227,11 @@ export function installNeighbours(ctx: Ctx): void {
     return fortNow(id, n.lost, n.weakUntil > s.played);
   }
   Object.assign(ctx, { townOf, addStanding, landingAt, traderTick, dealDone, canJoin, nation, fortOf });
-  const nextDeals = (): Deal[] | null => (ctx.townList[0] ? dealsOf(ctx.townList[0], s.trader.calls) : null);
-  hooks.set(ctx, { joinPrice, joinWhy, barred, callNow, nextDeals });
+  hooks.set(ctx, { joinPrice, joinWhy, barred, callNow });
 }
 
 /** Neighbours' own hooks on a context (not the shared Ctx's: neighboursApi reads them). */
-const hooks = new WeakMap<Ctx, { joinPrice(id: string): number | null; joinWhy(id: string): ReturnType<Neighbours['joinWhy']>; barred(): boolean; callNow(): boolean; nextDeals(): Deal[] | null }>();
+const hooks = new WeakMap<Ctx, { joinPrice(id: string): number | null; joinWhy(id: string): ReturnType<Neighbours['joinWhy']>; barred(): boolean; callNow(): boolean }>();
 /** (Sea 53) The empires whose trader is drawn: her ship says when she is here. */
 const sailing = new WeakSet<Ctx>();
 
@@ -291,7 +272,6 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const out: HailWord[] = [];
       if (!kind) return out;
       out.push({ key: voiceKey(town.name, stance), town: town.name });
-      if (town === ctx.townList[0] && !st.joined && !isHostile(ctx, id)) out.push({ key: voiceKey(town.name, 'wants'), town: town.name, good: town.wants });
       if (stance !== 'wary' && !st.joined && my.joinPrice(id) !== null) out.push({ key: voiceKey(town.name, 'terms'), town: town.name, gold: my.joinPrice(id)! });
       // (Neighbours 06) Each nation installed, placed and not yet noticed: a friendly or neutral town warns of her.
       if (warnsAt(st.standing)) for (const n of nationsOf(ctx)) if (unseenIn(s, n.id)) out.push({ key: voiceKey(town.name, n.warns), town: town.name });
@@ -321,10 +301,9 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
     },
     traderNotIn() {
       if (!s.trader.here) return;
-      [s.trader.here, s.trader.fish, s.trader.nextAt] = [null, null, s.played];
+      [s.trader.here, s.trader.nextAt] = [null, s.played];
       emit('changed', null);
     },
-    nextDeals: () => my.nextDeals(),
     askToJoin(id) {
       const t = ctx.townList.find((x) => x.id === id);
       if (!t || !ctx.canJoin(id)) return false;
@@ -353,40 +332,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
     meet,
     traderHere() {
       const h = s.trader.here;
-      return h ? { town: h.town, deals: h.deals, leaves: Math.max(0, h.leavesAt - s.played) } : null;
-    },
-    deal(town, index) {
-      const h = s.trader.here;
-      if (!h || h.town !== town) return { ok: false, why: 'gone' };
-      const d = h.deals[index];
-      if (!d) return { ok: false, why: 'nothing' };
-      if (d.done || (s.trader.fish && s.trader.fish.index === index)) return { ok: false, why: 'done' };
-      if (d.kind === 'sell-blocks') {
-        if (s.gold < d.price) return { ok: false, why: 'gold' };
-        s.gold -= d.price;
-        d.done = true;
-        ctx.addBlocks(d.blocks, null, 'bought');
-        ctx.dealDone(town, index);
-        return { ok: true, gathering: null, fish: false };
-      }
-      if (d.producer === null) {
-        s.trader.fish = { town, index };
-        emit('changed', null);
-        return { ok: true, gathering: null, fish: true };
-      }
-      // (Home 31) The building it was to come from has been built onto or pulled down since she called (its key is another
-      // now): another of that good, else any of hers that makes something, else straight from the shore. A load agreed
-      // on her card is never refused.
-      const kind = d.producer.split('@')[0] as ProducerKind, good = d.good;
-      const p = ctx.byKey.get(d.producer) ?? ctx.list.find((q) => q.kind === kind) ?? ctx.list.find((q) => GOOD_OF[q.kind] === good) ?? ctx.list.find((q) => GOOD_OF[q.kind]);
-      const shore = ctx.landingAt() ?? p?.at;
-      if (shore === undefined) return { ok: false, why: 'gone' };
-      d.done = true;
-      const stops: CellKey[] = [p?.at ?? shore, shore];
-      const id = s.nextGathering++;
-      s.carrying.push({ id, gold: d.gold, at: shore, last: stops.length - 1, due: s.played + GATHER_TIMEOUT, deal: { town, index } });
-      emit('changed', null);
-      return { ok: true, gathering: { id, key: p?.key ?? d.producer, kind: p?.kind ?? kind, gold: d.gold, stops }, fish: false };
+      return h ? { town: h.town, leaves: Math.max(0, h.leavesAt - s.played) } : null;
     },
     setNations(list) {
       s.forts = list.map((f) => ({ id: f.id, x: f.x, z: f.z }));

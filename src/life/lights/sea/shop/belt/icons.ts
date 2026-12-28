@@ -2,22 +2,28 @@
 // outlines, flat warm colours, 24 × 24. On the ship's card, and on her belt at the helm (./belt.tag.ts). Owner: Sea.
 
 import type { NewGear } from '@/empire/lights/sea/gear';
+import type { PlaneKind } from '@/parts/lights/planes/planes';
 
 const INK = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
 const IRON = '#45434a', WOOD = '#b8783e', RED = '#c8463a', CREAM = '#f7ecd2', SEA = '#5a8fc0', GOLD = '#e8b440';
 const WAVE = (y: number): string => `<path d="M2 ${y}c2 0 2-1.3 4-1.3s2 1.3 4 1.3 2-1.3 4-1.3 2 1.3 4 1.3 2-1.3 4-1.3" fill="none" stroke="${SEA}" stroke-width="1.4" stroke-linecap="round"/>`;
 
-export const BELT_ART: Readonly<Record<NewGear | 'firework' | 'glider', string>> = {
-  // (Fighting 41) A glider banking: a striped canvas wing on its ribs, the flyer under it.
-  glider:
-    `<path d="M2 13.2C6 6.800 13 4.200 22 4.600c-1.600 4-4.600 7.200-8.600 9.200-1.400-1.800-3-2.200-4.400-.8-2.200-1.400-4.600-1.200-7 .2z" fill="${CREAM}" ${INK}/>` +
-    `<path d="M9.400 7.200c2.400-1.300 5-2.100 7.900-2.400-1 3.700-2.500 6.600-4.600 8.200-1.100-1-2.400-1-3.700 0-.4-1.900-.3-3.800.4-5.800z" fill="${RED}" ${INK}/>` +
-    `<path d="M9 13l-1.200 5.200M13.400 13.800l-2.600 5" fill="none" stroke="currentColor" stroke-width="1"/><path d="M4.600 20.600l6-2.600" fill="none" stroke="${SEA}" stroke-width="3.400" stroke-linecap="round"/><circle cx="12.600" cy="17" r="1.700" fill="#e8b48f" ${INK}/>`,
+export const BELT_ART: Readonly<Record<NewGear | 'firework' | PlaneKind, string>> = {
   // (Fighting 41) A firework rocket on its stick: a striped paper body, a red cap, sparks at its tail, a burst behind it.
   firework:
     `<path d="M17.6 12.4v3M22 17l-2.6-1.4M13.2 17l2.6-1.4M17.6 22.400v-3M21.400 13.600l-1.700 1.700M13.800 21.200l1.700-1.700M21.400 21.200l-1.700-1.700" fill="none" stroke="#e06a9a" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.600" cy="17.400" r="1.100" fill="#ffc845"/>` +
     `<path d="M11.400 11.800L3 21.400" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M11.400 11.800L3 21.400" fill="none" stroke="#c99255" stroke-width="1.100" stroke-linecap="round"/>` +
     `<g transform="translate(12.400 9.200) rotate(41)"><path d="M-2.700-5h5.400v9.600h-5.400z" fill="#f7ecd2" ${INK}/><path d="M-2.700-2.400l5.400-2v2.600l-5.400 2zM-2.700 2l5.400-2v2.600l-5.400 2z" fill="#d8503f"/><path d="M-2.700-5h5.400v9.600h-5.400z" fill="none" ${INK}/><path d="M-3.600-5L0-9.800 3.600-5z" fill="#4f8fd0" ${INK}/></g>`,
+  // (Fighting 48) Her planes: a glider from above, a biplane from ahead, a blimp from its side.
+  glider:
+    `<path d="M12 6.400c4 .2 7.600 1.600 10.600 4.200v2.200c-3.400-1.200-6.800-1.500-10.600-1.500s-7.200.3-10.600 1.500v-2.200C4.400 8 8 6.600 12 6.400z" fill="${CREAM}" ${INK}/><path d="M17.200 7.500l1.200 4.200 2.200.5V9.200zM6.800 7.500l-1.200 4.200-2.200.5V9.200z" fill="${RED}"/><path d="M12 6.400c4 .2 7.600 1.600 10.600 4.200v2.200c-3.400-1.200-6.800-1.500-10.600-1.500s-7.200.3-10.600 1.500v-2.200C4.400 8 8 6.600 12 6.400z" fill="none" ${INK}/>` +
+    `<path d="M10.900 4.200c.4-1.600 1.800-1.600 2.200 0l-.3 14.400h-1.600z" fill="${WOOD}" ${INK}/><path d="M8.200 18.400h7.600v2.200H8.200z" fill="${RED}" ${INK}/>`,
+  biplane:
+    `<path d="M5.600 7v9M18.400 7v9M9 7l1.200 3M15 7l-1.200 3" fill="none" ${INK}/><path d="M1.400 5h21.200v2.400H1.400z" fill="${RED}" ${INK}/><path d="M2.400 14.600h19.200v2.200H2.400z" fill="${RED}" ${INK}/>` +
+    `<path d="M9.400 17l-1 2.600M14.600 17l1 2.600" fill="none" ${INK}/><circle cx="8.200" cy="20.200" r="1.500" fill="${IRON}" ${INK}/><circle cx="15.800" cy="20.200" r="1.500" fill="${IRON}" ${INK}/><circle cx="12" cy="12.600" r="3.700" fill="${CREAM}" ${INK}/><path d="M7.200 9.600l9.600 6" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><circle cx="12" cy="12.600" r="1.100" fill="${GOLD}" ${INK}/>`,
+  blimp:
+    `<path d="M3.600 5.400L1.600 3.800v10l2-1.600z" fill="${RED}" ${INK}/><path d="M2.600 8.800C6 4.800 10 3.600 14.400 3.800c4.600.2 7.800 2.400 8 5s-3.400 4.800-8 5C10 14 6 12.800 2.600 8.800z" fill="${CREAM}" ${INK}/><path d="M3.600 8.800h18.700" fill="none" stroke="${RED}" stroke-width="1.500"/>` +
+    `<path d="M10 13.800l.6 3M16 13.700l-.6 3" fill="none" ${INK}/><path d="M9 16.800h8l-1.200 3.600h-5.600z" fill="${WOOD}" ${INK}/>`,
   // Two oars crossed.
   oars:
     `<path d="M6.5 17.5L18.6 4.4M17.5 17.5L5.4 4.4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M6.5 17.5L18.6 4.4M17.5 17.5L5.4 4.4" fill="none" stroke="${WOOD}" stroke-width="1.3" stroke-linecap="round"/>` +
@@ -76,4 +82,4 @@ export const BELT_ART: Readonly<Record<NewGear | 'firework' | 'glider', string>>
     `<path d="M2 4.600c5 3.600 15 3.600 20 0" fill="none" ${INK}/><path d="M6 6.600v1.800M12 7.300v2.300M18 6.600v1.800" fill="none" ${INK}/>` +
     `<ellipse cx="6" cy="11.400" rx="2.800" ry="3.200" fill="#f0846a" ${INK}/><ellipse cx="12" cy="13" rx="2.900" ry="3.400" fill="#ffd96e" ${INK}/><ellipse cx="18" cy="11.400" rx="2.800" ry="3.200" fill="#6cc4b4" ${INK}/><path d="M6 14.600v2M12 16.400v2M18 14.600v2" fill="none" stroke="currentColor" stroke-width="1"/>`,
 };
-export const beltIcon = (id: NewGear | 'firework' | 'glider'): string => `<svg class="lc-gear-ico" viewBox="0 0 24 24" aria-hidden="true">${BELT_ART[id]}</svg>`;
+export const beltIcon = (id: NewGear | 'firework' | PlaneKind): string => `<svg class="lc-gear-ico" viewBox="0 0 24 24" aria-hidden="true">${BELT_ART[id]}</svg>`;

@@ -10,8 +10,8 @@ import { openCard } from '@/life/lights/sky/hook';
 import planesRules from '@/life/lights/sky/planes.rules';
 import { onStrip, STRIP, stripsOf } from '@/life/lights/sky/strip';
 
-/** The runway stands, these planes built (WRITTEN: their gold and Blocks); the first of them out on the strip. */
-export function runwayTown({ st, state }: SceneKit, planes: readonly PlaneKind[], left: { gold: number; blocks: number }): Ready['look'] {
+/** The runway stands, these planes built (WRITTEN: their gold and Blocks); the first of them out on the strip. `first`: her first flight is still to come, and teaches itself. */
+export function runwayTown({ st, state }: SceneKit, planes: readonly PlaneKind[], left: { gold: number; blocks: number }, first = false): Ready['look'] {
   launchAll(st, state, ['cog']);
   tillDay(st);
   const cell = setDown(st, 'runway', st.fire);
@@ -21,6 +21,7 @@ export function runwayTown({ st, state }: SceneKit, planes: readonly PlaneKind[]
     st.grant({ gold: p.gold, blocks: p.blocks });
     if (!contentOf(st.e, planesRules)!.build(k)) throw new Error(`runwayTown: no ${k}`);
   }
+  if (!first) contentOf(st.e, planesRules)!.learnt();
   if (planes[0]) contentOf(st.e, planesRules)!.choose(planes[0]);
   st.grant({ setGold: left.gold, setBlocks: left.blocks });
   tellSea(st);

@@ -19,5 +19,16 @@ like 1940 battleships"; smaller craft, bigger craft, faster craft. Look draws, F
 
 ## Steps
 
-1. Whole ships, looked at by the Director (day, dusk, night, beside her frigate).
-2. Then: hurt states, sinkings, the coarse far version.
+1. Whole ships, looked at by the Director (day, dusk, night, beside her frigate). Live since v184.
+2. Hurt states, sinkings, the coarse far version (below).
+3. For Flight 01 (Fighting 48): her aircraft carrier, `src/parts/actors/ships/carrier` (`?empire=new&ready=carrier-sheet`).
+
+## Hurts and ends (step 2)
+
+- `.../warships/wreck.ts`: what is left (stumps, holes, the two halves, the coarse ship). `src/life/lights/fighting/warships/death.ts`:
+  each kind's list and fires at `hurt` 1, and its end as beats (blasts, what flies off, when she breaks) and curves; change an end there.
+- `gone` parts are thrown or fall over the side the moment the rules name them; a stump, fire and smoke stay in their place.
+- Everything it may come to is made one mesh a frame while the ship is still coming, the coarse ship first. Past 64 columns only
+  the coarse ship and its wake are drawn.
+- `smallBlast(..., { brisk: true })`: a blast whose smoke is gone in two seconds, so what it did is seen.
+- Look: `__warships('battleship', 0.9)` hurt; `__warships('battleship', 0.9, 3)` beaten after three seconds; also 'gunboat', 'dart', 'far'.

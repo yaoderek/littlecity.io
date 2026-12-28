@@ -81,6 +81,10 @@ export interface Homeward {
   berth(ship: FleetShip): Berth | null;
 }
 
+const byCtx = new WeakMap<object, Homeward>();
+/** Its API on this context (../../towns/rounds asks it for ways over the sea), or null: not installed. */
+export const homewardOf = (ctx: object): Homeward | null => byCtx.get(ctx) ?? null;
+
 export default defineRules<HomewardBag, Homeward>({
   name: 'homeward',
   read(saved) {
@@ -203,6 +207,7 @@ export default defineRules<HomewardBag, Homeward>({
       berth,
       berths: (fn, drawn) => void ([berthOf, drawnOf] = [fn, drawn ?? null]),
     };
+    byCtx.set(ctx, api);
     return {
       api,
       tick(dt) {

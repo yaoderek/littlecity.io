@@ -2,7 +2,7 @@
 // Plain data only (numbers, strings, arrays, records); readState never throws.
 
 import type { CellKey, EdgeKey } from '@/core/grid';
-import { SPECIAL_PIECES, type Deal, type NationId, type Power, type ShipKind, type SpecialPiece } from '../../lights-api';
+import { SPECIAL_PIECES, type NationId, type Power, type ShipKind, type SpecialPiece } from '../../lights-api';
 import { giftShipsToItems } from '../sea/items';
 import { FIRE_LEVELS, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
 import { newSea, readSea, type SeaState } from '../sea/state';
@@ -91,8 +91,8 @@ export interface LightsState {
   eased: number;
   /** Stage 3: each town's standing, met, joined. (The old gift's `giftDay` and `given`, in saves before Neighbours 02b, are dropped on load.) */
   towns: Record<string, { met: boolean; standing: number; joined?: boolean; friendlySince?: number }>;
-  /** The first town's trader: when she next lands (seconds of play), her calls so far, and her call now. */
-  trader: { nextAt: number | null; calls: number; here: { town: string; deals: Deal[]; leavesAt: number } | null; fish: { town: string; index: number } | null };
+  /** The first town's trader: when she next lands (seconds of play), her calls so far, and her call now (an older save's deals are let go: she has her stall). */
+  trader: { nextAt: number | null; calls: number; here: { town: string; leavesAt: number } | null };
   /** A deal has been done (chapter 4's first part). */
   traded: boolean;
   /** Raids: when the next sets out, how many have come, the one under way; a raid's ruins owed a mend; chapter 4's second part. */
@@ -161,7 +161,7 @@ export function newState(seed: number, now: number): LightsState {
     stumps: [],
     eased: 0,
     towns: {},
-    trader: { nextAt: null, calls: 0, here: null, fish: null },
+    trader: { nextAt: null, calls: 0, here: null },
     traded: false,
     raid: { nextAt: null, count: 0, nextId: 1, under: null, owed: false, answered: false },
     lastTouch: null,
@@ -301,8 +301,7 @@ export function readState(was: unknown, seed: number, now: number): LightsState 
   s.trader = {
     nextAt: tr.nextAt === null || tr.nextAt === undefined ? null : num(tr.nextAt, 0),
     calls: Math.max(0, num(tr.calls, 0)),
-    here: here && typeof here.town === 'string' && Array.isArray(here.deals) ? { town: here.town, deals: here.deals as Deal[], leavesAt: num(here.leavesAt, 0) } : null,
-    fish: tr.fish && typeof rec(tr.fish).town === 'string' ? { town: rec(tr.fish).town as string, index: num(rec(tr.fish).index, 0) } : null,
+    here: here && typeof here.town === 'string' ? { town: here.town, leavesAt: num(here.leavesAt, 0) } : null,
   };
   s.traded = o.traded === true;
   const rd = rec(o.raid);

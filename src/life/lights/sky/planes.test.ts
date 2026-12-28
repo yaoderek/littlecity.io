@@ -52,7 +52,13 @@ test("a glider bought in the ship's shop is hers at the runway, with one runway 
   const runways = (x: unknown): number => (x as Snap).owned.runway ?? 0;
   expect(p.has('glider')).toBe(true);
   expect(runways(e.snapshot())).toBe(1);
-  expect(runways(opened(undefined, e.snapshot()).e.snapshot())).toBe(1);
+  expect(p.news()).toBe(true);
+  expect(p.news()).toBe(false);
+  // (Kept by the save, though the Shop knows no glider any more: still hers, no second runway, not told again.)
+  const again = opened(undefined, e.snapshot());
+  expect(runways(again.e.snapshot())).toBe(1);
+  expect(again.p.has('glider')).toBe(true);
+  expect(again.p.news()).toBe(false);
 });
 
 test('a bag gone wrong opens', () => {

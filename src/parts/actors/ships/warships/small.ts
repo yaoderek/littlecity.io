@@ -41,12 +41,12 @@ const paint = (side: WarshipSide): Paint => {
   return { liv, teeth: '#f0dfae', gum: '#9a5a3c', stack: '#dcbd82', band: liv.emblem };
 };
 
-const DART: ShipHullSpec = {
+export const DART: ShipHullSpec = {
   length: 1.9, beam: 0.7, draft: 0.14, widest: 0.36, widestY: 0.2, transom: 0.74, bowPoint: 0.95, stemRake: 0.75, transomRake: 0.1,
   round: 0.26, vee: 0.85, tumble: 0, rail: (t) => 0.26 + 0.17 * Math.max(0, (t - 0.35) / 0.65) ** 1.5,
   decks: [{ t0: 0, t1: 0.56, y: 0.1 }, { t0: 0.56, t1: 1, y: 0.27 }], skin: 0.045, stations: [0, 0.12, 0.26, 0.4, 0.56, 0.7, 0.82, 0.92, 1],
 };
-const GUNBOAT: ShipHullSpec = {
+export const GUNBOAT: ShipHullSpec = {
   length: 4.4, beam: 1.1, draft: 0.26, widest: 0.36, widestY: 0.34, transom: 0.66, bowPoint: 1.05, stemRake: 0.95, transomRake: 0.25,
   round: 0.2, vee: 0.95, tumble: 0, rail: (t) => 0.38 + 0.34 * Math.max(0, (t - 0.4) / 0.6) ** 1.7,
   decks: [], skin: 0.045, stations: [0, 0.06, 0.16, 0.28, 0.4, 0.52, 0.64, 0.75, 0.84, 0.91, 0.96, 1],

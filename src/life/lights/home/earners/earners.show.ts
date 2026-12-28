@@ -49,6 +49,8 @@ const FOLK: Readonly<Record<EarnerKind, readonly Stander[]>> = {
     { x: 1.5, y: G, z: 1.4, pose: 'carry', face: -1.3 },
   ],
   mint: [{ x: 0.34, y: G, z: 1.14, pose: 'stand', face: 0 }, { x: -0.5, y: G, z: 1.36, pose: 'carry', face: -1.4 }],
+  rocketworks: [{ x: 0.72, y: G, z: 0.5, pose: 'hammer', face: Math.PI }, { x: 0.2, y: G, z: 0.78, pose: 'carry', face: 1.2 }],
+  charthouse: [{ x: 0.1, y: 1.23, z: 0.62, pose: 'look', face: 0 }, { x: -0.6, y: G, z: 0.86, pose: 'stand', face: 0.3 }],
 };
 
 interface Standing {

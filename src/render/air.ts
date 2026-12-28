@@ -20,10 +20,19 @@ export function hangCloud(at: { x: number; y: number; z: number }): void {
 }
 export const hungCloud = (): AirHung | null => hung;
 
+/** (Fighting 48) A cloud that lifts her plane: where it hangs, how much of it there is (0 to 1), and how far it swells round her (0 to 1). */
+export interface AirHelp { n: number; x: number; y: number; z: number; much: number; swell: number }
+/** How large one is: half its length along the wind and its height over its middle, for whoever flies into it. */
+export const HELP = { size: 15 } as const;
+let helps: readonly AirHelp[] | null = null;
+/** While she flies: the clouds that lift her, the only ones with body then, gold underneath. Null: she is down. */
+export const setHelps = (l: readonly AirHelp[] | null): void => void (helps = l);
+export const helpsNow = (): readonly AirHelp[] | null => helps;
+
 let told: AirTold | null = null;
 export function setAir(a: AirTold | null): void {
   told = a;
-  if (!a) hung = null;
+  if (!a) hung = helps = null;
 }
 export function airNow(): AirTold | null {
   return told;

@@ -41,8 +41,56 @@ First send me: a sheet with the runway and the three planes, day and night, besi
 | Biplane | 9,000 | 180 | 75 s | 4, guns | 3 | 15 s | 90 s | 450 |
 | Blimp | 28,000 | 520 | 150 s | 12 | 6 | 20 s | 150 s | 1,400 |
 
-- **A Shop glider** (proposal, in the code): hers at the runway, and one runway is given into her hand, once. The glider has not left
-  the ships and the Shop yet: for now it is in both.
 - **Fixed on the way:** any building laid whole over a tree was refused with "No Blocks left" (`ledger.ts` `allows`).
 - **Scenes:** `runway`, `plane-glider`, `plane-biplane`, `plane-blimp`.
-- **Not done:** pieces 4 to 9; the runway on the map; phones not looked at; frames not yet timed without pictures being taken.
+
+### Pieces 4 to 8: clouds, the first flight, the guns' lines, her end, F (Flight 01, 2026-12-27)
+
+- **The glider has left the ship and the Shop.** One bought there stands on the runway. No runway yet: she is told once and given one to
+  lay for nothing. The warm air, its folder (`sea/glider/`) and its scenes are deleted; the bombs' reckoning moved to `sky/bombs.ts`.
+- **Clouds.** The gold-bellied ones lift her: up about 5, some speed, and 12 / 15 / 25 s back (glider, biplane, blimp), to one and a half
+  times a full clock at most. One is spent for 22 s and grows back in 5. One always stands off the strip's end.
+- **The first flight** teaches in five steps, each done by doing it: climb, turn, cloud, bomb the raft, land. Skip (X, or the button)
+  or landing ends it for good.
+- **The guns' lines.** Red, from the muzzle through where the shot passes her, for 1.35 s; thin, then broad and beating in the last half
+  second; five at most. It is laid when the gun aims, so a turn after that is a miss.
+- **Not for the missile and the rockets:** they are to stay as they are, and are past a gun before 1.35 s are up.
+- **Her end.** A light hit tears a piece off. The last brings her down spinning, with smoke and flame, her own parts flying off; ground,
+  water or wall: a fireball. The eye draws back, and stops before a wall.
+- **F** at the town flies the plane chosen, or opens the runway's card if she has none; no runway: nothing. The menu's Fly does the
+  same, and is there only with a runway. The free camera flight was also used by the Free game (keeps it), the top bar and a
+  phone's corner (gone from Empire), the scene `fly-clouds` and the picture tools (through `ui.fly`, still work). At the helm F is as it was.
+- **Map.** The runway is on it with its name, and a pin points home in flight. What she flies over is opened as it is by sailing, 44
+  columns round, half the missile's; an area's gold still needs a ship.
+- **Phones.** One round bomb button with the number left; the clock and the lesson's line fit at 844 x 390.
+- **Frames** (1440 x 900, headless, no other browser of ours running unless said; `slow-frames.mjs plane`, new): median 17 ms. Blimp
+  flight: none over 33 (it was 83). Biplane: one of 50 in 2,317. Blimp shot down: four runs, worst 33, 33, 50, 67, and another browser
+  was running. Phone size (blimp, night): one of 117 as she left the ground, not explained. The small burst's shaders for the town
+  are now built ahead, not on her return.
+- **Scenes:** `plane-glider` (the first flight), `plane-guns` (three grey frigates), `runway`, `plane-biplane`, `plane-blimp`.
+- **Not ours:** `sea/race/long.test.ts` ("sailed roughly") fails on this Mac at 400805d2f too, and passes on GitHub.
+
+### Piece 9: the aircraft carrier (Flight 01, 2026-12-28)
+
+- **The ship.** Look 08's drawing (`src/parts/actors/ships/carrier/`), hers at 0.8 of it: 18.4 long, 4.4 wide, the ironclad about 13. From
+  the shipyard, last of its ships; her own picture in the shop. She goes down the ways as the ironclad does, with steam and no salute.
+- **Price** (proposal, in the code):
+
+| Ship | Unlock | Build | Blocks | Hull | Guns | Speed |
+|---|---|---|---|---|---|---|
+| Ironclad (as it was) | 60,000 | 20,000 | 1,200 | 30 | 16 | 2.2 |
+| Aircraft carrier | 90,000 | 30,000 | 1,600 | 36 | 2 | 2.1 |
+
+- **Flying from her.** At her helm a button for each plane she has: J glider, K biplane, L blimp, with the seconds of its return as a ring.
+  The planes stand on the deck, the blimp at the mast. The eye goes over from the helm to the plane, never by way of the town. Low
+  over the deck lands; Escape, or the end of the flight, is her helm again. She glides to a stop meanwhile. Planes are still built at
+  the runway. Her first flight's lesson is only given at the runway.
+- **She is lost while a plane is up:** nothing to land on, so the plane comes down as anywhere else, and is fetched or built anew.
+- **On the slip** she is longer than it: ships at anchor in her way move off while she is built and launched.
+- **Jobs.** `frame.swap` (one job straight to another) and a job's `then` (where it goes back to) are new, for any job.
+- **The smoke** of a plane hit or falling is the blasts' billows, in the small blast's own room (`trailPuff`), so nothing is made for it.
+- **The phone's slow frame at take-off** (117 ms): the view's change to the plane and the first far thing made for it (a longship, 16 ms)
+  fell in one frame. Things made in turn on a phone (`life/lights/late.ts`, Platform's) now wait 0.9 s after the view comes to an eye.
+- **Agreed with Look 10:** her size (0.8 of the drawing), a level deck, the parking places; the lift is drawn only.
+- **Fixed on the way:** the last ship, sunk at the helm, lay afloat while the view went dark; now it goes down in its three seconds, any kind.
+- **Scenes:** `carrier-deck`, `carrier-building`, `carrier-sinks`.

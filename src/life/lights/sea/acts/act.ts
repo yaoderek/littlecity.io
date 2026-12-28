@@ -29,6 +29,8 @@ export interface ActTarget {
   point?: boolean;
   /** (Wonders 02) Too big for a ring on the water, a wonder: the word alone, over her. */
   bare?: boolean;
+  /** (Home 42) What she is here for (the mission she picked): before what is nearer, as a `first` act is. */
+  first?: boolean;
   /** The ring's radius on the water (columns). Left out: 1.5. */
   r?: number;
   /** A foe (a bandit sloop, a serpent): what the gun is offered on. */
@@ -145,7 +147,7 @@ export function offered(acts: readonly Act[], w: ActWorld): { offers: Offer[]; f
       seen.add(target.id);
       offers.push({ act, target, d });
     }
-  const first = (o: Offer): number => (o.act.first && o.act.can(w, o.target) ? 0 : 1);
+  const first = (o: Offer): number => ((o.act.first || o.target.first) && o.act.can(w, o.target) ? 0 : 1);
   offers.sort((a, b) => first(a) - first(b) || a.d - b.d || (a.target.id < b.target.id ? -1 : 1));
   return { offers, far, foes };
 }

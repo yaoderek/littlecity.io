@@ -82,6 +82,8 @@ declare module '@/core/vocab' {
     // (Fighting 44)
     'firecracker': true;
     'firecracker.look': number;
+    'carrier': true;
+    'carrier.look': number;
     // A sail, or the yard it is furled on. Frame: the middle of its yard, on the mast's fore side.
     'ship-sail': true;
     'ship-sail/cloth': true; //  the cloth, hanging from the yard (scaled down to furl it)

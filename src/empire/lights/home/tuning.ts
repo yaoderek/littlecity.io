@@ -60,6 +60,9 @@ export const RATE: Record<ProducerKind, number> = {
   glassworks: 0.25,
   exchange: 0.4,
   mint: 0.8,
+  // (Sea 54) By a trader's plans; what they make for her ships is worth more than the gold.
+  rocketworks: 0.16,
+  charthouse: 0.25,
 };
 
 /**
@@ -210,7 +213,7 @@ export const PIER_MORE = 7;
  */
 export const STEP = 0.05;
 export const SERVES: Readonly<Partial<Record<ProducerKind, number>>> = {
-  stall: 4, smithy: 4, bakery: 6, shop: 6, bandstand: 6, inn: 8, fishmarket: 10, theatre: 12, glassworks: 12, countinghouse: 16, exchange: 24, mint: 32,
+  stall: 4, smithy: 4, bakery: 6, shop: 6, bandstand: 6, inn: 8, fishmarket: 10, theatre: 12, glassworks: 12, countinghouse: 16, rocketworks: 8, charthouse: 12, exchange: 24, mint: 32,
 };
 
 /** (Home 38) The kind of ship each of these comes with, once unlocked; the Fish market comes with her pier, the Counting house with her first launch. */
@@ -260,7 +263,7 @@ export const LATER_FROM = { people: 12 } as const;
 // ── (Home 18, part 2) Settlements and their charters, trade routes, great works (./realm.ts) ──
 
 /** A settlement: one of these of hers on another island than her landing's, more than FLAG_TOWN.apart columns from every town of hers, founds one. */
-export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks', 'factory', 'countinghouse', 'glassworks', 'exchange', 'mint'] as const;
+export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks', 'factory', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse'] as const;
 /** Columns of land looked over, at the most, to tell whether a building stands on her landing's own island. */
 export const ISLAND_MOST = 9000;
 

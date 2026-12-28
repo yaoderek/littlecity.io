@@ -12,3 +12,7 @@ export const setCard = (stage: LifeStage, fn: (() => boolean) | null): void => v
 export const openCard = (stage: LifeStage): boolean => cards.get(stage)?.() ?? false;
 /** Takes her up. False: she cannot go now. */
 export const takeUp = (stage: LifeStage, kind: PlaneKind, strip: Strip): boolean => flyers.get(stage)?.(kind, strip) ?? false;
+const decks = new WeakMap<LifeStage, Strip>();
+/** Her carrier's deck while she is at its helm or flies from it, else null. */
+export const setDeck = (stage: LifeStage, deck: Strip | null): void => void (deck ? decks.set(stage, deck) : decks.delete(stage));
+export const deckNow = (stage: LifeStage): Strip | null => decks.get(stage) ?? null;

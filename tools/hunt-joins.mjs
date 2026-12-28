@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* global performance, setTimeout, setInterval, getComputedStyle */
 // The joins (Platform 37): two things made to happen at once on the page, headless, and what is left standing after them.
-//   tools/turn.sh gpu node tools/hunt-joins.mjs rocket+sink glider+film …  [--scene glider] [--after 16] [--shots .context/joins]
-// First: rocket, glider, missile (scene missile-fleet), mortar (its scene), film, sink, raid. Then, half a second on (`+`) and all that follow: sink, raid,
-// film, own (one that begins by itself when it may), film2, map, leave, next, home, undo, bomb (the glider's). Uses the dev server: the rules are reached through the modules themselves.
+//   tools/turn.sh gpu node tools/hunt-joins.mjs rocket+sink plane+film …  [--scene plane-glider] [--after 16] [--shots .context/joins]
+// First: rocket (scene rocket-first), plane (scene plane-glider, its card open), missile (scene missile-fleet), mortar (its scene), film, sink, raid. Then, half a second on (`+`) and all that follow: sink, raid,
+// film, own (one that begins by itself when it may), film2, map, leave, next, home, undo, bomb (the plane's). Uses the dev server: the rules are reached through the modules themselves.
 import { mkdirSync } from 'node:fs';
 import { launchBrowser } from './lib/browser.mjs';
 import { parseArgs, startServer } from './lib/vite.mjs';
@@ -26,7 +26,7 @@ for (const join of positional) {
     const got = await r.fetch(), body = await got.text();
     await r.fulfill({ response: got, body: body.replace(/console\.error\(`films: '\$\{r\.film\.id\}' broke/, 'throw error; $&').replace(/if \(flownOn\(st\.stage\) \|\| aloft\(k\.empire\) \|\| looks\)/, 'if (((o) => o && o.phase !== "blast")(flownOn(st.stage)) || aloft(k.empire))') });
   });
-  const scene = String(flags.scene ?? (join.startsWith('missile') ? 'missile-fleet' : join.startsWith('mortar') ? 'mortar' : 'glider'));
+  const scene = String(flags.scene ?? (join.startsWith('missile') ? 'missile-fleet' : join.startsWith('mortar') ? 'mortar' : join.startsWith('plane') ? 'plane-glider' : 'rocket-first'));
   try {
     await page.goto(`${server.url}/?empire=new&seed=7&ready=${scene}`, { waitUntil: 'load', timeout: 200000 });
     await page.waitForFunction(() => window.__ctx && window.__lc?.lights && window.__lc.costs().length > 60, null, { timeout: 200000 });
@@ -46,7 +46,7 @@ for (const join of positional) {
         film2: () => film('serpent'),
         home: () => (home ? content.contentOf(lc.lights, home.default)?.sendAll?.() : 'none'),
       };
-      window.__is = () => { const d = lc.sea.debug?.() ?? {}, h = foes.atHelmOf(ctx); return { job: lc.jobs?.frame?.active ?? null, helm: h?.craft ?? null, flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, glider: !!d.glider, film: hold.filmHolds(), reel: window.__lcFilm?.now?.() ?? null, playing: films.filmPlaying(lc.view.stage), raiding: lc.lights.raiding, gold: Math.round(ctx.s.gold), ships: ctx.s.ships.length, blocks: lc.lights.blocks, ruins: [...ctx.world.blocks.values()].filter((b) => b.ruin).length, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, under: ctx.s.raid.under }; };
+      window.__is = () => { const d = lc.sea.debug?.() ?? {}, h = foes.atHelmOf(ctx); return { job: lc.jobs?.frame?.active ?? null, helm: h?.craft ?? null, flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, plane: !!d.plane, film: hold.filmHolds(), reel: window.__lcFilm?.now?.() ?? null, playing: films.filmPlaying(lc.view.stage), raiding: lc.lights.raiding, gold: Math.round(ctx.s.gold), ships: ctx.s.ships.length, blocks: lc.lights.blocks, ruins: [...ctx.world.blocks.values()].filter((b) => b.ruin).length, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, under: ctx.s.raid.under }; };
     });
     // Its clock: when the last thing went off, when the last piece was down, when a film began (seconds from here).
     await page.evaluate(async () => {
@@ -63,7 +63,7 @@ for (const join of positional) {
         if (window.__is().playing) c.film ??= t;
       }, 50);
     });
-    const keys = { rocket: 'v', glider: 'l', map: 'm', leave: 'Escape', next: 'r', undo: 'Control+z' };
+    const keys = { rocket: 'v', plane: 'f', map: 'm', leave: 'Escape', next: 'r', undo: 'Control+z' };
     const act = async (a) => {
       if (a === 'missile') return void (await page.mouse.click(640, 330));
       if (a === 'bomb') return void (await page.mouse.click(640, 400));

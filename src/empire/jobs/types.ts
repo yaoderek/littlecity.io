@@ -87,4 +87,6 @@ export interface Job<Target = unknown> {
   /** Once a frame, with the clamped step in seconds. */
   step(dt: number, input: JobInput): void;
   end(): void;
+  /** (Fighting 48) As it is left: the job she goes back to, straight from eye to eye (a plane off her carrier's deck: its helm). */
+  then?(): { id: JobId; target: unknown } | null;
 }

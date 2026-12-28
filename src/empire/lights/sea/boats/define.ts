@@ -2,7 +2,7 @@
 // every table of the ships reads (speed, lamp, hull, slots, prices), so a new boat is one file here and its drawing.
 
 /** The light boats a shipyard builds beside the great ships. */
-export type BoatKind = 'sloop' | 'smack' | 'catamaran' | 'whaler' | 'explorer' | 'steamer' | 'towboat' | 'salvager' | 'fireship' | 'submersible' | 'firecracker';
+export type BoatKind = 'sloop' | 'smack' | 'catamaran' | 'whaler' | 'explorer' | 'steamer' | 'towboat' | 'salvager' | 'fireship' | 'submersible' | 'firecracker' | 'carrier';
 
 export interface BoatDef {
   /** (Home 37) Gold, once, for her drawings; and gold for every one built after. */
@@ -44,5 +44,7 @@ export interface BoatDef {
   /** Wreckage she sails through is worth this many times as much. */
   wreckage?: number;
   /** (Fighting 44) Tubes of firework rockets on her deck, her own and free: how many, and the seconds one takes to fill again (src/life/lights/sea/firecracker). */
+  /** (Fighting 48) A flight deck: her planes take off from her and land on her (src/life/lights/sky). */
+  deck?: true;
   tubes?: { rack: number; every: number };
 }

@@ -4,6 +4,9 @@
 // splinters thrown, a mark left on the land. Into the sea its billows are water: thrown up white with the fire inside for a
 // moment, then falling back. Owner: Fighting.
 //
+// (Fighting 48) `trailPuff` leaves one billow in the air: a tail of them behind a plane shot down, of the same hand and
+// the same room, so nothing is made for it.
+//
 // `readySmall` has its room and its shaders made ahead (a gun that can throw one asks); `smallBlast` sets one off.
 
 import { SEA_Y } from '@/core/grid';
@@ -14,7 +17,7 @@ import { groundOf } from '@/life/lights/sea/missile/blast/blast.show';
 import { BEAT, layBlast, planBlast, type Ground } from '@/life/lights/sea/missile/blast/shape';
 import { wentOff } from '../last-hit';
 import { phoneSized } from '@/life/quality';
-import { blastPicture, LOBE, MARKS, PIECE, setSmallBlasts, SPRAY, type BlastPicture } from '@/render/blasts';
+import { blastPicture, LOBE, MARKS, PIECE, setSmallBlasts, SMOKE, SPRAY, type BlastPicture } from '@/render/blasts';
 import type { ShapePlan } from '@/resolve/plan';
 
 /** Its size beside the missile's; at once at most; what each has room for; a mark's seconds, and how long it takes to go. */
@@ -31,6 +34,8 @@ export interface SmallBlast {
   big?: number;
   /** The way it flew, level (left out: straight down). */
   dir?: readonly [number, number];
+  /** Its smoke gone within about two seconds, so what it did is seen (a ship breaking up under it); a number: that many times brisker. */
+  brisk?: boolean | number;
 }
 interface Going {
   id: number;
@@ -53,13 +58,26 @@ interface State {
   marks: { at: BlastPicture['scorch']; t: number }[];
   n: number;
   since: number;
+  trail: Puff[];
 }
+interface Puff {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  hot: number;
+  life: number;
+  t: number;
+  n: number;
+}
+/** Billows of a tail at once. */
+const TRAIL = 72;
 const states = new WeakMap<LifeStage, State>();
 
 const EARTH = [[0.5, 0.37, 0.25], [0.62, 0.5, 0.35], [0.78, 0.72, 0.62]] as const, TIMBER = [[0.55, 0.39, 0.26], [0.68, 0.5, 0.33], [0.42, 0.3, 0.22]] as const;
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** How far the missile's own blast is on, `t` seconds into this one: soon over, its end more so. */
-const paced = (t: number): number => 1.7 * t + 0.55 * Math.max(0, t - 1) ** 2;
+const paced = (t: number, brisk: boolean | number = false): number => 1.7 * t + 0.55 * Math.max(0, t - 1) ** 2 + (brisk ? 7 * Number(brisk) * Math.max(0, t - 0.45) ** 2 : 0);
 
 /** Its room, its shapes and its shaders, before the first. */
 export function readySmall(stage: LifeStage): void {
@@ -94,6 +112,23 @@ export function smallBlast(stage: LifeStage, b: SmallBlast): void {
   if (under.water) return;
   st.marks.push({ at: { x: b.x, y, z: b.z, r: 3.1 * (b.big ?? 1), k: 0, glow: 0 }, t: 0 });
   if (st.marks.length > MARKS) st.marks.shift();
+}
+
+/** One billow left in the air here: fire at first (`hot` 0-1), then smoke that swells, rises, thins and is gone. */
+export function trailPuff(stage: LifeStage, x: number, y: number, z: number, size: number, hot = 0, life = 1.8): void {
+  const st = states.get(stage);
+  if (!st?.picture) return;
+  if (st.trail.length >= TRAIL) st.trail.shift();
+  st.trail.push({ x, y, z, size, hot, life, t: 0, n: ++st.n });
+}
+function tail(st: State, to: BlastPicture): void {
+  for (const q of st.trail) {
+    const at = to.bigs * LOBE, u = q.t / q.life;
+    if (at + LOBE > to.big.length) return;
+    const r = (k: string): number => rand(q.n, k), a = r('a') * Math.PI * 2, size = q.size * (0.45 + 0.75 * Math.sqrt(u));
+    to.big.set([q.x, q.y + 0.9 * q.t, q.z, size, 1, q.hot * smooth(1 - q.t / 0.45), 0.12 + 0.3 * u, SMOKE, Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4, 0.5 * clamp(1 - u * 1.6), a, r('r') * 0.8, clamp((u - 0.35) / 0.65), q.n % 3], at);
+    to.bigs++;
+  }
 }
 
 /** (The picture tool) The ground as a blast has it. */
@@ -192,7 +227,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.small-blast',
   order: 48,
   create(ctx) {
-    const st: State = { shape: null, picture: null, sheet: null, going: [], marks: [], n: 0, since: 0 };
+    const st: State = { shape: null, picture: null, sheet: null, going: [], marks: [], n: 0, since: 0, trail: [] };
     states.set(ctx.stage, st);
     return st;
   },
@@ -201,7 +236,7 @@ export default defineSystem<State>({
   },
   update(st, dt, signals) {
     const p = st.picture;
-    if (!p || (!st.going.length && !st.marks.length && !p.bigs && !p.fire.k)) return;
+    if (!p || (!st.going.length && !st.marks.length && !st.trail.length && !p.bigs && !p.fire.k)) return;
     for (const q of st.marks) {
       q.t += dt;
       q.at.k = clamp((q.t - 0.1) * 6) * clamp((SMALL.mark - q.t) / SMALL.fades);
@@ -212,19 +247,22 @@ export default defineSystem<State>({
     p.clock += dt;
     // (The first frame of one is the hit itself, however long that frame was.)
     for (const q of st.going) if (!q.fresh) q.t += q.t < 0.2 ? Math.min(dt, 1 / 30) : dt;
-    st.going = st.going.filter((q) => (q.wet ? q.t < WET : paced(q.t) < BEAT.gone));
+    st.going = st.going.filter((q) => (q.wet ? q.t < WET : paced(q.t, q.b.brisk) < BEAT.gone));
+    for (const q of st.trail) q.t += dt;
+    if (st.trail.length) st.trail = st.trail.filter((q) => q.t < q.life);
     // On twos, as the missile's; what has only just gone off, on ones.
     const young = Math.min(9, ...st.going.map((q) => q.t));
-    if ((st.since += dt) < (young < 0.25 ? 0 : young < 1.2 ? 1 / 24 : 1 / 12) - 0.004) return;
+    if ((st.since += dt) < (young < 0.25 ? 0 : young < 1.2 || st.trail.length ? 1 / 24 : 1 / 12) - 0.004) return;
     st.since = 0;
     p.bigs = p.smalls = p.thrown = 0;
     p.fire.k = p.flash.star = p.flash.white = p.shell.r = p.shell.k = 0;
     p.fresh = true;
     for (const q of st.going) {
       q.fresh = false;
-      layBlast(q.plan, paced(q.t), q.g, signals.wind(q.b.x, q.b.z), st.sheet!);
+      layBlast(q.plan, paced(q.t, q.b.brisk), q.g, signals.wind(q.b.x, q.b.z), st.sheet!);
       put(q, st.sheet!, p);
     }
+    tail(st, p);
   },
   dispose(st, ctx) {
     states.delete(ctx.stage);

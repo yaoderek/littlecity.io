@@ -1,19 +1,14 @@
-// The wonders' gifts in the interface (Fighting 31, 33): the Almanac's row, each one still to win a dark shape with where it is won; and
-// the giants' items on a ship's card, in a slot of their own beside her gear, one a ship: fitted, taken off or moved from another ship at
+// The wonders' gifts in the interface (Fighting 31, 33): the giants' items on a ship's card, in a slot of their own beside her gear, one a ship: fitted, taken off or moved from another ship at
 // a dock (the Colossus's fist among them: cast again when it lies on the bottom with its ship). Owner: Fighting.
 import type { Empire } from '@/empire/lights-api';
-import { FIRST, ITEM_IDS, itemFits, isItem, ITEMS, type ItemDef } from '@/empire/lights/sea/items';
+import { FIRST, ITEM_IDS, itemFits, isItem } from '@/empire/lights/sea/items';
 import { contentOf } from '@/empire/lights/shared/content';
-import { isBeast } from '@/life/lights/fighting/wonder-gifts/beast';
 import { FIST, FIST_KINDS } from '@/life/lights/fighting/wonder-gifts/colossus/fist';
 import type { Given } from '@/life/lights/fighting/wonder-gifts/gift';
 import giftLines from '@/life/lights/fighting/wonder-gifts/gifts.lines';
 import itemLines, { itemName, itemWhat } from '@/life/lights/sea/treasure/items.lines';
 import { itemPicture } from '@/life/lights/fighting/wonder-gifts/pictures';
 import gifts from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
-import chainLines from '@/life/lights/lighthouses/chain.lines';
-import { SLOTS } from '@/world/big/chart';
-import { WONDER_N } from '@/world/big/lighthouses';
 import { el } from '../dom';
 import { COIN } from './count';
 import { goldText } from './words';
@@ -24,32 +19,6 @@ const FIST_ICON = `<svg class="lc-ship-pic" viewBox="0 0 32 24" aria-hidden="tru
 export const giftPicture = (g: Given): string => (isItem(g) ? itemPicture(g) : FIST_ICON);
 export const giftName = (g: Given): string => (isItem(g) ? itemName(g) : giftLines.line(`gift.${g}` as 'gift.fist'));
 const giftWhat = (g: Given): string => (isItem(g) ? itemWhat(g) : giftLines.line(`gift.${g}-what` as 'gift.fist-what'));
-const placeOf = (wonder: string): string => chainLines.line(`chain.name-${WONDER_N + SLOTS.filter((s) => s.id !== 'great-lighthouse').findIndex((s) => s.id === wonder)}` as 'chain.name-12');
-/** Where one still to win is won: the wonder; or the beast to beat. */
-const fromWhere = (wonder: string): string => (isBeast(wonder) ? giftLines.line(`gift.beat-${wonder}`) : giftLines.line('gift.from', { place: placeOf(wonder) }));
-
-/** The Almanac's row: every gift there is; those not won are dark shapes with where to win them. */
-export function giftTiles(e: Empire): { key: string; tiles: HTMLElement[] } {
-  const rules = contentOf(e, gifts), all = rules?.all() ?? [];
-  /** (Sea 45) The treasures she has hauled up. */
-  const found = ITEM_IDS.filter((id) => (ITEMS[id] as ItemDef).map && rules?.has(id));
-  return {
-    key: all.map((g) => (g.given ? 1 : 0)).join('') + found.length,
-    tiles: all.length
-      ? [
-          el('h3', { text: giftLines.line('gift.almanac') }),
-          el('div', { class: 'lc-gift-grid', attrs: { 'data-ui': 'almanac-gifts' } }, all.map((g) =>
-            el('div', { class: `lc-gift-tile${g.given ? '' : ' lc-gift-dark'}`, attrs: { 'data-gift': g.gift, 'data-given': String(g.given), title: g.given ? giftWhat(g.gift) : '' } }, [
-              el('span', { class: 'lc-gift-pic', html: giftPicture(g.gift), attrs: { 'aria-hidden': 'true' } }),
-              el('span', { text: g.given ? giftName(g.gift) : fromWhere(g.wonder) }),
-            ]),
-          ).concat(found.map((id) =>
-            el('div', { class: 'lc-gift-tile', attrs: { 'data-gift': id, 'data-given': 'true', title: itemWhat(id) } }, [el('span', { class: 'lc-gift-pic', html: itemPicture(id), attrs: { 'aria-hidden': 'true' } }), el('span', { text: itemName(id) })]),
-          ))),
-        ]
-      : [],
-  };
-}
 
 interface CardSays {
   name(id: number | 'first'): string;

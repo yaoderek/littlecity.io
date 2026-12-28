@@ -84,7 +84,7 @@ export function wrongTown(ctx: Ctx, id: string, o: { x: number; z: number; ship?
   // (It would have traded: it packs up.)
   const here = ctx.s.trader.here;
   if (here?.town === id) {
-    [ctx.s.trader.here, ctx.s.trader.fish] = [null, null];
+    ctx.s.trader.here = null;
     ctx.emit('traderLeft', { town: id });
   }
   tell(ctx, { what: m.wrongs >= 2 ? 'again' : 'first', town: id, x: o.x, z: o.z, ...(o.ship ? { ship: true } : {}) });

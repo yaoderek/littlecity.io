@@ -127,12 +127,21 @@ function bang(fx: Fx, x: number, y: number, z: number, size: number): void {
   }, 0.06);
 }
 
+const ends = new WeakMap<LifeStage, Map<string, (x: number, z: number) => boolean>>();
+/** (Fighting 48) What is sunk there goes down in a way of its own, blasts and all: the ball that did it bursts as any other. */
+export function ownEnd(stage: LifeStage, who: string, at: (x: number, z: number) => boolean): void {
+  let m = ends.get(stage);
+  if (!m) ends.set(stage, (m = new Map()));
+  m.set(who, at);
+}
+
 /**
  * A ball struck something at (x, y, z): the burst, splinters (none off `flesh`), smoke, the struck ship's shake and
  * the "!" over it. `kill`: the ball that sinks her (all bigger, a second burst, spray round her). `y`: the height it
  * struck at (her rail: about SEA_Y + 0.6).
  */
 export function hitAt(fx: Fx, stage: LifeStage, x: number, y: number, z: number, o: { kill?: boolean; flesh?: boolean; ship?: boolean } = {}): void {
+  if (o.kill) for (const at of ends.get(stage)?.values() ?? []) if (at(x, z)) o = { ...o, kill: false };
   const k = o.kill ? HIT.kill : 1;
   const low = rough();
   const turn = spread(x, z, 1) * Math.PI;

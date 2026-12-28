@@ -46,6 +46,8 @@ const SPECIAL_OF: Partial<Record<Kind, SpecialPiece>> = {
   glassworks: 'glassworks',
   exchange: 'exchange',
   mint: 'mint',
+  rocketworks: 'rocketworks',
+  charthouse: 'charthouse',
   longgun: 'longgun',
   greatgun: 'greatgun',
   mortar: 'mortar',

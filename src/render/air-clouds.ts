@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { detail } from './levels';
-import { hungCloud, type AirTold } from './air';
+import { HELP, helpsNow, hungCloud, type AirTold } from './air';
 import { EDGE_SCALE } from './mist';
 import { SUN } from './sky-clouds';
 
@@ -172,7 +172,8 @@ uniform vec3 uLit;
 uniform vec3 uShade;
 uniform vec3 uDeep;
 uniform vec3 uSunCol;
-uniform vec3 uHaze;`;
+uniform vec3 uHaze;
+uniform vec3 uGold;`;
 
 const CARD_VERTEX = /* glsl */ `
 precision highp float;
@@ -188,6 +189,7 @@ uniform vec3 uSunTo;
 out vec2 vTile;
 out vec2 vIn;
 flat out float vMuch;
+flat out float vGold;
 flat out float vSide;
 flat out float vShred;
 out float vHigh;
@@ -212,7 +214,9 @@ void main(){
   vShred = step(2.5, aHow.y);
   vHigh = abs(aHow.z) - 1.0 + 0.3 * position.y;
   vGrain = vec3(position.xy * vec2(1.0, aHow.x) * aAt.w * 0.32, aHow.y * 3.7 + aAt.w);
-  vMuch = aHow.w;
+  // (2 more: one that lifts her plane.)
+  vGold = step(1.5, aHow.w);
+  vMuch = aHow.w - 2.0 * vGold;
   vSide = dot(side, uSunTo);
   vLin = dot(p - uEye, uForward);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -223,6 +227,7 @@ precision highp float;
 in vec2 vTile;
 in vec2 vIn;
 flat in float vMuch;
+flat in float vGold;
 flat in float vSide;
 flat in float vShred;
 in float vHigh;
@@ -273,6 +278,13 @@ void main(){
   // (Thin, the light comes through it.)
   col = mix(col, uSunCol, 0.4 * (1.0 - smoothstep(0.1, 0.45, c.g)));
   col = mix(col, uHaze, 0.55 * smoothstep(70.0, uFar, vLin));
+  // (Fighting 48: it lifts her. Gold from below, as if the sun stood under it; its crown stays white.)
+  if (vGold > 0.5) {
+    // (Near by it pales: among them the page is a cloud's white, not a sandstorm.)
+    float low = 1.0 - smoothstep(0.22, 0.66, vHigh + curl * 0.25), off = mix(0.2, 1.0, smoothstep(16.0, 46.0, vLin));
+    col = mix(col, uGold, 0.8 * low * off);
+    col = mix(col, uGold * 1.12, 0.22 * (1.0 - low) * off * (1.0 - smoothstep(0.1, 0.5, c.g)));
+  }
   // (The page's own tooth.)
   col *= 1.0 + 0.045 * (tooth(floor(gl_FragCoord.xy * uTooth)) - 0.5);
   a *= 0.94;
@@ -430,7 +442,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   const v3 = (): { value: THREE.Vector3 } => ({ value: new THREE.Vector3() });
   const u = {
     tShapes: { value: shapes.texture }, tField: { value: fieldTex }, tGrain: { value: grainTex }, uTile: { value: 0 }, uCanvas: { value: new THREE.Vector2(1, 1) }, uFar: { value: FAR }, uSoft: { value: 5 }, uTooth: { value: 0.5 }, tHalf: { value: null as THREE.Texture | null },
-    uLit: v3(), uShade: v3(), uDeep: v3(), uSunCol: v3(), uHaze: v3(), uSunTo: { value: new THREE.Vector3(Math.sin(SUN.az), 0, Math.cos(SUN.az)) },
+    uLit: v3(), uShade: v3(), uDeep: v3(), uSunCol: v3(), uHaze: v3(), uGold: v3(), uSunTo: { value: new THREE.Vector3(Math.sin(SUN.az), 0, Math.cos(SUN.az)) },
     uIn: { value: new THREE.Vector4() }, uAhead: { value: new THREE.Vector2() }, uField: { value: new THREE.Vector4() },
     // (The sun stands higher for them than it is drawn: a shadow lies near its cloud.)
     uThrow: { value: new THREE.Vector2(-Math.sin(SUN.az), -Math.cos(SUN.az)).multiplyScalar(0.8) },
@@ -462,7 +474,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
         const n = (g.instanceCount = to - from), into = data.array as Float32Array;
         for (let i = 0; i < n; i++) {
           const q = near[from + i]!;
-          into.set([q.x, q.y, q.z, q.c.w, q.c.tall, q.c.tile, q.c.flip * (1 + q.c.up), q.much], i * 8);
+          into.set([q.x, q.y, q.z, q.c.w * q.big, q.c.tall, q.c.tile, q.c.flip * (1 + q.c.up), Math.min(1, q.much) + (q.gold ? 2 : 0)], i * 8);
         }
         if (!n) return;
         data.clearUpdateRanges();
@@ -471,7 +483,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       },
     };
   };
-  const near: { d: number; c: Card; x: number; y: number; z: number; much: number }[] = [];
+  const near: { d: number; c: Card; x: number; y: number; z: number; much: number; gold: boolean; big: number }[] = [];
   const farther = hand(), nearer = hand();
   const still = (...of: THREE.Object3D[]): THREE.Scene => {
     const s = new THREE.Scene();
@@ -490,17 +502,20 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   /** Those hung on a missile's line: since when, and since when it goes (the next was hung, or its time is over). */
   const lone: { n: number; c: Cloud; since: number; goes: number }[] = [];
   const last = { eye: [0, 0, 0] as [number, number, number], v: [0, 0, 0] as [number, number, number], has: false };
+  /** (Fighting 48) Those that lift her plane, each made once; and how far they have taken the place of the field's own with body. */
+  const lifts = new Map<number, Cloud>();
+  let lifting = 0;
   let times = 0, inside = 0, body: V3 | null = null;
   /** How much of the shadows the graphics level gives now (0 to 1). */
   let shading = 1;
   const wrap = (v: number): number => ((((v + FIELD / 2) % FIELD) + FIELD) % FIELD) - FIELD / 2;
-  const add = (c: Cloud, x: number, z: number, much: number, v: AirView, far: number): void => {
+  const add = (c: Cloud, x: number, z: number, much: number, v: AirView, far: number, gold = false, big = 1): void => {
     if (much <= 0.02) return;
     const [ex, ey, ez] = v.eye, d = Math.hypot(x - ex, z - ez);
     if (v.persp && d > FAR + c.r) return;
     const m = v.persp ? much * (1 - smooth(FAR * 0.72, FAR, d)) : much * far;
     if (m <= 0.02) return;
-    for (const q of c.cards) near.push({ d: (x + q.x - ex) ** 2 + (c.y + q.y - ey) ** 2 + (z + q.z - ez) ** 2, c: q, x: x + q.x, y: c.y + q.y, z: z + q.z, much: m });
+    for (const q of c.cards) near.push({ d: (x + q.x * big - ex) ** 2 + (c.y + q.y * big - ey) ** 2 + (z + q.z * big - ez) ** 2, c: q, x: x + q.x * big, y: c.y + q.y * big, z: z + q.z * big, much: m, gold, big });
     if (!v.persp) return;
     if (!c.body) {
       // (A shred is a veil over the eye, and gone.)
@@ -523,6 +538,8 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
     put(u.uShade.value, [0.78, 0.86, 0.96], [0.98, 0.68, 0.66], [0.31, 0.28, 0.56]);
     put(u.uDeep.value, [0.62, 0.73, 0.89], [0.74, 0.5, 0.64], [0.21, 0.18, 0.43]);
     put(u.uSunCol.value, [1, 0.99, 0.93], [1.08, 0.82, 0.5], [0.4, 0.37, 0.66]);
+    // (By night a lantern's own light, so it still shows.)
+    put(u.uGold.value, [1, 0.83, 0.5], [1.06, 0.72, 0.36], [0.98, 0.68, 0.36]);
     put(u.uHaze.value, [0.86, 0.93, 0.97], [1, 0.83, 0.8], [0.27, 0.22, 0.46]);
   };
 
@@ -573,9 +590,18 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       if (v.persp || far > 0) clouds.forEach((c, i) => {
         if ((detail() ? detail()!.airClouds === 2 : told.few) && i % 2) return;
         // (Slowly growing, slowly thinning, never all gone.)
-        const much = 0.72 + 0.28 * Math.sin((v.seconds / c.slow + c.born) * Math.PI * 2);
+        const much = (0.72 + 0.28 * Math.sin((v.seconds / c.slow + c.born) * Math.PI * 2)) * (c.body ? 1 - lifting : 1);
         add(c, ex + wrap(c.x + dx - ex), ez + wrap(c.z + dz - ez), much, v, far);
       });
+      const helps = v.persp ? helpsNow() : null;
+      lifting = Math.min(1, Math.max(0, lifting + (helps ? 1 : -1) * v.dt * 1.4));
+      if (!helps) {
+        if (lifting <= 0) lifts.clear();
+      } else for (const l of helps) {
+        let c = lifts.get(l.n);
+        if (!c) lifts.set(l.n, (c = cloudOf(mulberry(l.n * 613 + 11), l.x, l.y, l.z, true, HELP.size)));
+        add(c, l.x, l.z, l.much * (1 - smooth(FAR * 0.5, FAR * 0.66, Math.hypot(l.x - ex, l.z - ez))), v, 1, true, 1 + 0.45 * l.swell);
+      }
       const one = hungCloud();
       if (one && one.n !== lone[lone.length - 1]?.n) {
         for (const l of lone) l.goes = Math.min(l.goes, v.seconds);
@@ -607,7 +633,7 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       if (v.persp) {
         // (None behind the eye.)
         let kept = 0;
-        for (const q of near) if ((q.x - ex) * F.x + (q.y - v.eye[1]) * F.y + (q.z - ez) * F.z > -q.c.w) near[kept++] = q;
+        for (const q of near) if ((q.x - ex) * F.x + (q.y - v.eye[1]) * F.y + (q.z - ez) * F.z > -q.c.w * q.big) near[kept++] = q;
         near.length = kept;
       }
       near.sort((a, b) => b.d - a.d);

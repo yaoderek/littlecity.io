@@ -8,7 +8,6 @@
 
 import { mortarDue } from '../fighting/mortar-due';
 import { runwayDue } from '../fighting/runway-due';
-import { fishAboard } from '../neighbours/owed';
 import { tellsOf } from './tells';
 import { type CellKey, keyX, keyZ } from '@/core/grid';
 import { EARNER_KINDS, HARBOUR_KINDS, isEarner, isHarbour } from '@/core/whole';
@@ -299,7 +298,7 @@ export function installHome(ctx: Ctx): void {
     if (stop < c.last) return;
     s.carrying.splice(i, 1);
     ctx.pay(c.gold, c.at, c.deal ? 'deal' : 'gather');
-    if (c.deal) ctx.dealDone(c.deal.town, c.deal.index);
+    if (c.deal) ctx.dealDone(c.deal.town);
     emit('changed', null);
   }
   function ripen(dt: number): boolean {
@@ -334,7 +333,7 @@ export function installHome(ctx: Ctx): void {
       if (c.due > s.played) continue;
       s.carrying.splice(i, 1);
       ctx.pay(c.gold, c.at, c.deal ? 'deal' : 'gather');
-      if (c.deal) ctx.dealDone(c.deal.town, c.deal.index);
+      if (c.deal) ctx.dealDone(c.deal.town);
       changed = true;
     }
     return changed;
@@ -737,8 +736,6 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
         let gold = Math.round(JOB.fishMin + (JOB.fishMax - JOB.fishMin) * q);
         if (goes === 1) gold = Math.max(gold, JOB.firstFish);
         ctx.pay(gold, at, 'job');
-        // A load of fish promised to the trader here goes aboard (her price, besides the catch's own).
-        fishAboard(ctx, at);
         emit('changed', null);
         return { gold, blocks: 0 };
       }

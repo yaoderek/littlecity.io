@@ -40,6 +40,10 @@ export interface RunwayUi {
   /** Opens the card of her first runway; false: none stands. */
   show(): boolean;
   close(): boolean;
+  /** F: the plane on the strip takes off; none there, or on her way back: the card. False: she has no runway. */
+  fly(): boolean;
+  /** A runway stands. */
+  readonly stands: boolean;
   frame(o: { map: boolean; free: boolean }): void;
   dispose(): void;
 }
@@ -112,8 +116,8 @@ export function createRunwayUi(o: {
     fill();
     shake(body.querySelector(`[data-ui="plane-price-${kind}"]`));
   };
-  const flies = (kind: PlaneKind): void => {
-    const s = strips().find((q) => q.first === open), p = planes();
+  const flies = (kind: PlaneKind, from: CellKey | null = open): void => {
+    const s = strips().find((q) => q.first === from), p = planes();
     if (!s || !p?.has(kind) || p.waits(kind) > 0) return;
     p.choose(kind);
     if (takeUp(o.stage, kind, s)) {
@@ -197,6 +201,16 @@ export function createRunwayUi(o: {
       const s = strips()[0];
       if (s) opens(s);
       return !!s;
+    },
+    get stands() {
+      return strips().length > 0;
+    },
+    fly() {
+      const s = strips()[0], p = planes(), k = p?.out;
+      if (!s) return false;
+      if (p && k && p.waits(k) <= 0) flies(k, s.first);
+      else opens(s);
+      return true;
     },
     close() {
       if (open === null) return false;

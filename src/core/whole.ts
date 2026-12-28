@@ -17,8 +17,12 @@ export type HarbourKind = 'marketpost' | GreatKind;
 /** Of those, the ones that stand on the water. */
 export type GreatKind = 'greatmarket' | 'drydock' | 'seafort';
 /** (Home 38) The five that pay gold, a bigger one with each class of ship: they pay as any building does (src/empire/lights/home/tuning.ts RATE). */
-export type EarnerKind = 'fishmarket' | 'countinghouse' | 'glassworks' | 'exchange' | 'mint';
-export const EARNER_KINDS: readonly EarnerKind[] = ['fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint'];
+export type EarnerKind = 'fishmarket' | 'countinghouse' | 'glassworks' | 'exchange' | 'mint' | PlanKind;
+/** (Sea 54) The two she builds once a trader has sold her their plans: they earn, and make things for her ships (src/life/lights/towns/makers). */
+export type PlanKind = 'rocketworks' | 'charthouse';
+export const PLAN_KINDS: readonly PlanKind[] = ['rocketworks', 'charthouse'];
+export const isPlanned = (kind: string): kind is PlanKind => (PLAN_KINDS as readonly string[]).includes(kind);
+export const EARNER_KINDS: readonly EarnerKind[] = ['fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse'];
 /** What stands on her harbour's water: the great works, and the Fish market. */
 export type WaterKind = GreatKind | 'fishmarket';
 export const HARBOUR_KINDS: readonly HarbourKind[] = ['marketpost', 'greatmarket', 'drydock', 'seafort'];
@@ -50,6 +54,8 @@ const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, sid
   glassworks: rows(3, 2),
   exchange: rows(4, 3),
   mint: rows(3, 3),
+  rocketworks: rows(3, 2),
+  charthouse: rows(2, 2),
   // (Sea 43) The boathouse's back pair and the paint shop's, then the front of both, at the water: it runs out to sea.
   boatyard: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
   // (Fighting 48) The hangar's three rows, then the strip: it runs the way her planes take off (src/parts/lights/planes/runway.ts).

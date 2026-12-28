@@ -64,6 +64,8 @@ const PULL = 1.1;
 const AFLOAT = 3;
 /** (Sea 40) The ironclad's launch: seconds she lies there for her salute, its guns a side, from when and how far apart. */
 export const GRAND = { afloat: 6.5, guns: 4, from: 0.9, apart: 0.42, pull: 0.5 } as const;
+/** (Fighting 48) Those that go down the ways so: the carrier too, with her steam but no guns to salute with. */
+const isGrand = (hull: YardKind): boolean => hull === 'ironclad' || hull === 'carrier';
 /** (Sea 40) The iron works' stacks: seconds between puffs, and while a ship is on the slip; a puff's biggest, its climb, its life. */
 const STACK = { every: 1.1, busy: 0.6, size: 0.7, rise: 3.4, life: 4.6 } as const;
 
@@ -406,11 +408,13 @@ function stepGrand(st: State, l: Launch, signals: Signals): void {
   const m = st.m;
   if (l.fired === 0 && l.t > 0.25) {
     l.fired = 1;
-    for (const [x, y, z] of ironFunnels(IRON_LOOK.ironclad, 'ironclad')) for (let i = 0; i < 3; i++) {
+    const own = l.hull === 'ironclad' ? null : rigOf(l.hull, 0).funnel;
+    for (const [x, y, z] of own ? [own] : ironFunnels(IRON_LOOK.ironclad, 'ironclad')) for (let i = 0; i < 3; i++) {
       const p = onto(m, x, y + i * 0.15, z);
       smokePuff(st.stage, p.x, p.y, p.z, signals.wind(p.x, p.z), i + z, 1.3 - i * 0.2, 2.2 + i * 0.6, 2.6 + i * 0.5);
     }
   }
+  if (l.hull !== 'ironclad') return;
   const shots = GRAND.guns * 2;
   while (l.fired >= 1 && l.fired <= shots && l.t >= GRAND.from + (l.fired - 1) * GRAND.apart) {
     const k = l.fired - 1, side = k % 2 ? -1 : 1, h = rigOf('ironclad', 0).hull;
@@ -478,7 +482,7 @@ function stepLaunch(st: State, d: Drawn, l: Launch, dt: number, signals: Signals
     return;
   }
   if (l.phase === 'slide') {
-    l.v += (l.hull === 'ironclad' ? GRAND.pull : PULL) * dt;
+    l.v += (isGrand(l.hull) ? GRAND.pull : PULL) * dt;
     l.u = Math.min(rest, l.u + l.v * dt);
     slipPose(g, l.hull, l.u, st.m, l.scale);
     // Never below the water: once in, she floats.
@@ -486,7 +490,7 @@ function stepLaunch(st: State, d: Drawn, l: Launch, dt: number, signals: Signals
     // (Sea 22) Her stern goes in: a splash, spray along her and a wave.
     if (!l.splashed && l.u > g.n - 0.2) {
       l.splashed = true;
-      const grand = l.hull === 'ironclad';
+      const grand = isGrand(l.hull);
       const big = grand ? 3 : l.hull === 'frigate' || l.hull === 'galleon' ? 2.1 : 1.6;
       const at = onSlip(g, 0, g.n + 0.4);
       if (!grand) {
@@ -519,14 +523,14 @@ function stepLaunch(st: State, d: Drawn, l: Launch, dt: number, signals: Signals
   }
   // Afloat: she rights herself and comes to rest, then she is the fleet's.
   const p = onSlip(g, 0, l.u);
-  const lies = l.hull === 'ironclad' ? GRAND.afloat : AFLOAT;
+  const lies = isGrand(l.hull) ? GRAND.afloat : AFLOAT;
   const k = Math.min(1, l.t / lies);
   const pitch = 0.12 * Math.exp(-2 * l.t) * Math.cos(3 * l.t);
   fly(p.x, SEA_Y - 0.04 * (1 - k), p.z, g.yaw + Math.PI, pitch, 0, l.scale, st.m);
   body.trim(dt, { lee: 0, along: 0, strength: 0.45 }, SHIPS.sailTime);
   body.pose(st.m, 0, l.scale);
   l.flags?.setMatrix(st.m);
-  if (l.hull === 'ironclad') stepGrand(st, l, signals);
+  if (isGrand(l.hull)) stepGrand(st, l, signals);
   if (k >= 1 && director.hooks.afloat({ ship: l.ship, yard: d.y.yard.at, x: p.x, z: p.z, yaw: g.yaw + Math.PI, body, m: [...st.m] })) {
     l.body = null;
     l.flags?.release();

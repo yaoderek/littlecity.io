@@ -8,7 +8,7 @@
 // itself stands a little further out (a dock's stilt is at the deck's very
 // corner, a pier under the cell's side), so the ring is moved there.
 
-import { keyX, keyZ } from '@/core/grid';
+import { columnKey, keyX, keyZ } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { CellPos, DressingPlan } from '@/resolve/plan';
 import { WINDY } from '@/style/animation';
@@ -20,7 +20,11 @@ import { sawIt, seen, type Seen } from '../seen';
 
 const OFFSET: Record<CellPos, readonly [number, number]> = { c: [0, 0], n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0], ne: [1, -1], se: [1, 1], sw: [-1, 1], nw: [-1, -1] };
 
+/** (Look 09) Columns (`columnKey`) whose blocks, piers and all, are not drawn (the Empire's sculpted giants): a ring there would go round nothing. Free build has none. */
+export const noPostIn = new Set<number>();
+
 interface State {
+  column: number;
   x: number;
   z: number;
   radius: number;
@@ -41,6 +45,7 @@ function locate(state: State, at: { cell: number; pos: CellPos } | null, variant
   const [ox, oz] = OFFSET[at.pos];
   // How far from the cell's middle the post stands: a stilt just inside the corner, a pier on the cell's side.
   const out = stilt ? 0.5 - DOCK.stiltInset : at.pos === 'c' ? 0 : 0.5;
+  state.column = columnKey(keyX(at.cell), keyZ(at.cell));
   state.x = keyX(at.cell) + 0.5 + ox * out;
   state.z = keyZ(at.cell) + 0.5 + oz * out;
 }
@@ -48,7 +53,7 @@ function locate(state: State, at: { cell: number; pos: CellPos } | null, variant
 export default defineBehaviour<'water-ring', State>({
   actor: 'water-ring',
   create(item, ctx) {
-    const state: State = { x: 0, z: 0, radius: 0.1, phase: ctx.rand('beat'), turn: ctx.rand('turn') * Math.PI * 2, drawn: NaN, shown: true, dressing: null, m: new Array<number>(16).fill(0) };
+    const state: State = { column: -1, x: 0, z: 0, radius: 0.1, phase: ctx.rand('beat'), turn: ctx.rand('turn') * Math.PI * 2, drawn: NaN, shown: true, dressing: null, m: new Array<number>(16).fill(0) };
     locate(state, item.at && 'cell' in item.at ? item.at : null, item.variant, item.params?.radius);
     return state;
   },
@@ -69,7 +74,7 @@ export default defineBehaviour<'water-ring', State>({
     const beat = now / every + state.phase;
     const age = (beat - Math.floor(beat)) * every;
     const life = Math.min(every, WINDY.ringLife);
-    if (age >= life) {
+    if (age >= life || noPostIn.has(state.column)) {
       if (state.shown) {
         state.shown = false;
         ctx.instance.setVisible(false);

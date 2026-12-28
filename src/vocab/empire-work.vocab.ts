@@ -24,6 +24,8 @@ declare module '@/core/vocab' {
     'glassworks': 'glassworks';
     'exchange': 'exchange';
     'mint': 'mint';
+    'rocketworks': 'rocketworks';
+    'charthouse': 'charthouse';
     'brick-kiln': 'tower';
     // R-K03: every Monument (the Empire's special piece) is a monument.
     'monument': 'monument';

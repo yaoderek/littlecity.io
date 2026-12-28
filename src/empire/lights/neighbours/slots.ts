@@ -1,48 +1,20 @@
-// The towns' two slots (Neighbours 02), found by file name under src/life/lights/towns/: a trader's cargo
-// (`cargo/<name>/`) and a kind of town (`kinds/<name>/`). Owner: Neighbours. (Slice 03: a town's want, carried
-// to her by the boat, is cut.)
+// The towns' slot (Neighbours 02), found by file name under src/life/lights/towns/: a kind of town (`kinds/<name>/`).
+// Owner: Neighbours.
 //
-// Each folder's `<name>.rules.ts` `export default`s `defineCargo` or `defineKind`: content rules
-// (../shared/content.ts) that tell the neighbours' rules of the entry when installed, as a raider's folder does
-// (../fighting/raids.ts). Nothing here names an entry. With none installed (an empire made without its content,
-// as most tests make one), the rules are as they were before: her trader brings today's two
-// deals (towns.ts `drawDeals`), and a hail says nothing.
+// Each folder's `<name>.rules.ts` `export default`s `defineKind`: content rules (../shared/content.ts) that tell the
+// neighbours' rules of the entry when installed, as a raider's folder does (../fighting/raids.ts). Nothing here names an
+// entry. With none installed (an empire made without its content, as most tests make one), a hail says nothing.
 //
 // What a town says is its voice's (./voices.ts), whatever its kind.
 
 import type { Character } from '@/world/big/towns';
-import type { Deal, Good, Stance } from '../../lights-api';
+import type { Good, Stance } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { defineRules, type ContentRules } from '../shared/content';
-import type { Seller } from './towns';
 
 export type { Character };
 /** The town-maker's characters (src/world/big/towns.ts `Character`): a kind of town covers some of them. */
 export const CHARACTERS: readonly Character[] = ['harbour', 'marble', 'castle', 'market', 'river', 'farming', 'hill', 'gardens'];
-
-// ── a trader's cargo ────────────────────────────────────────────────────
-
-/** What a cargo's price rule is told: her town's seed, the call's number, what she wants, the player's sellers and block price. */
-export interface CargoKit {
-  seed: number;
-  call: number;
-  wants: Good;
-  sellers: readonly Seller[];
-  blockPrice(n: number): number;
-}
-
-export interface CargoDef {
-  /** Its folder's name. */
-  name: string;
-  /** She brings it to sell (the deal's first row), or takes it away (after). */
-  way: 'brings' | 'takes';
-  /** Which good: blocks, or a load of a good the player makes (what she wants first). */
-  good: 'blocks' | 'a-load';
-  /** Its price rule: the deal of this call (null: none this call). */
-  deal(kit: CargoKit): Deal | null;
-  /** Its crate's look (drawn by order 04): the crate's wood (a colour of the palette's wood ramp, RAMPS.wood) and what is stencilled on it. */
-  crate: { wood: string; mark: 'block' | 'good' };
-}
 
 // ── a kind of town ──────────────────────────────────────────────────────
 
@@ -68,39 +40,20 @@ export interface KindDef {
 // ── what is installed, by empire ────────────────────────────────────────
 
 interface Installed {
-  cargo: CargoDef[];
   kinds: KindDef[];
 }
 const installed = new WeakMap<object, Installed>();
 function of(ctx: Ctx): Installed {
   let i = installed.get(ctx);
-  if (!i) installed.set(ctx, (i = { cargo: [], kinds: [] }));
+  if (!i) installed.set(ctx, (i = { kinds: [] }));
   return i;
 }
 const byName = <T extends { name: string }>(a: T, b: T) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-/** Every cargo installed: what she brings first, then what she takes, each by name. */
-export const cargoOf = (ctx: Ctx): readonly CargoDef[] => of(ctx).cargo;
 /** Every kind installed, by name. */
 export const kindsOf = (ctx: Ctx): readonly KindDef[] => of(ctx).kinds;
 
-export type CargoRules = ContentRules<object, CargoDef> & { readonly cargo: CargoDef };
 export type KindRules = ContentRules<object, KindDef> & { readonly kind: KindDef };
-
-/** A trader's cargo: `export default defineCargo({...})` in `cargo/<name>/<name>.rules.ts`. */
-export function defineCargo(cargo: CargoDef): CargoRules {
-  const rules = defineRules<object, CargoDef>({
-    name: cargo.name,
-    read: () => ({}),
-    install({ ctx }) {
-      const list = of(ctx).cargo;
-      if (!list.some((c) => c.name === cargo.name)) list.push(cargo);
-      list.sort((a, b) => (a.way === b.way ? byName(a, b) : a.way === 'brings' ? -1 : 1));
-      return { api: cargo };
-    },
-  });
-  return Object.freeze({ ...rules, cargo });
-}
 
 /** A kind of town: `export default defineKind({...})` in `kinds/<name>/<name>.rules.ts`. */
 export function defineKind(kind: KindDef): KindRules {

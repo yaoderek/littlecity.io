@@ -8,7 +8,7 @@ import { TRADE } from '@/empire/lights/tuning';
 
 export type At = { play: number; now: number };
 
-/** As `inChapter4` (src/empire/lights/testing.ts), the first deal done, with `content` installed (none: as the rules are without a raider). */
+/** As `inChapter4` (src/empire/lights/testing.ts), her trader come in (what starts the first raid's clock), with `content` installed (none: as the rules are without a raider). */
 export function raiding(content: readonly ContentRules[], gold = 1000, seed = 1): { e: Empire; t: At; raids: EmpireEvents['raid'][] } {
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
   const e = createEmpire(seed, { ...base, chapter: 4, gold, baseSeq: 1, boatRepaired: true }, 0, content);
@@ -18,7 +18,6 @@ export function raiding(content: readonly ContentRules[], gold = 1000, seed = 1)
   e.see(w.world, w.shape, w.dressing, null);
   let t = play(e, 1);
   t = play(e, TRADE.firstCall + 1, t);
-  e.deal('hale', 0);
   t = play(e, 1, t);
   const raids: EmpireEvents['raid'][] = [];
   e.on('raid', (p) => raids.push(p));

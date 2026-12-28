@@ -14,6 +14,7 @@
 
 import { at, PAY, stageWith, waterAt, WATER, type Stage } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
+import { openIn, type GearBag, type GearId } from '@/empire/lights/sea/gear';
 import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { stanceOf } from '@/empire/lights/neighbours/towns';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -22,6 +23,7 @@ import { inSight, mayGo } from '@/empire/lights/shared/births';
 import { drawnHullOf } from '@/empire/voyage/sailing';
 import { clearWarship, layWarship, warshipOf } from '../../fighting/foes/warship/warship.rules';
 import { joinDeck, type Her } from '../met/deck/deck.rules';
+import { wrecksIn } from '../wrecks/wrecks.rules';
 import { bagOf, coin, num, TAU, wet, whole } from '../met/kit/beast';
 
 export const JOBS = {
@@ -33,8 +35,9 @@ export const JOBS = {
   reach: 7,
   /** The nearest a cargo is carried (columns from home). */
   least: 60,
-  /** Columns a load is kept from a fort whose nation is not beaten. */
+  /** Columns a load is kept from a fort whose nation is not beaten, and how near one a place is dangerous. */
   fort: 75,
+  danger: 150,
   /** Columns round a raider's place it hunts in. */
   waters: 30,
 } as const;
@@ -54,6 +57,8 @@ export interface Cargo {
   from: Port;
   to: Port;
   gold: number;
+  /** (Home 42) A thing for her ship, with the gold. */
+  item?: GearId;
   aboard: boolean;
 }
 export interface Bounty {
@@ -96,11 +101,13 @@ export interface Jobs {
   hurry(): void;
 }
 
-/** What a load pays: by how far it goes, and a bigger ship than those waters ask for carries a bigger one. */
-export function loadPay(d: number, ship: Stage): number {
-  const w = Math.min(ship, waterAt(d) + 1) as Stage, full = w === 1 ? 90 : WATER[w - 2]! + 30;
-  return Math.max(5, Math.round((at(PAY.jobs.cargo, w) * Math.min(1, d / full)) / 5) * 5);
+/** (Home 42) What a load pays for so many columns: by the minutes it takes and the water it goes to; more past a fort that still fights. */
+export function loadPay(d: number, danger: boolean): number {
+  const w = waterAt(d), { minute, speed, ashore, danger: more } = PAY.jobs.cargo;
+  return Math.round((at(minute, w) * (d / (at(speed, w) * 60) + ashore) * (danger ? more : 1)) / 10) * 10;
 }
+/** (Home 42) Every `each`-th load pays one of these too, the first she has not got; with none left, gold alone. */
+const ITEMS = { each: 3, of: ['copper', 'rudder', 'lamp', 'pumps', 'spyglass', 'topsails', 'hold'] as readonly GearId[] } as const;
 
 const portOf = (v: unknown): Port | null => {
   const o = bagOf(v);
@@ -115,7 +122,7 @@ export default defineRules<JobsBag, Jobs>({
   read(saved) {
     const o = bagOf(saved), c = bagOf(o.cargo), b = bagOf(o.bounty), from = portOf(c.from), to = portOf(c.to);
     return {
-      cargo: from && to ? { from, to, gold: whole(c.gold), aboard: c.aboard === true } : null,
+      cargo: from && to ? { from, to, gold: whole(c.gold), aboard: c.aboard === true, ...(ITEMS.of.includes(c.item as GearId) ? { item: c.item as GearId } : {}) } : null,
       nextCargo: num(o.nextCargo, 0),
       bounty: Number.isFinite(b.x) && Number.isFinite(b.z) && typeof b.name === 'string' ? { n: whole(b.n), name: b.name, tier: stage(b.tier), x: b.x as number, z: b.z as number, gold: whole(b.gold) } : null,
       nextBounty: num(o.nextBounty, 0),
@@ -150,6 +157,15 @@ export default defineRules<JobsBag, Jobs>({
       return out;
     };
     const mine = (): Stage => stageWith(s.ships);
+    /** What a load to or from a place so far from home pays. */
+    const worth = (d: number, p: { x: number; z: number }): number => loadPay(d, s.forts.some((f) => !s.nations[f.id]?.beaten && Math.hypot(f.x - p.x, f.z - p.z) < JOBS.danger));
+    const itemFor = (k: number): GearId | undefined => {
+      const shop = s.content.shop as GearBag | undefined;
+      return shop && k % ITEMS.each === ITEMS.each - 1 ? ITEMS.of.find((id) => !openIn(shop, id) && !(shop.store[id] ?? 0)) : undefined;
+    };
+    /** (Home 42) What she picked is hers: no other takes its place while she is after it. */
+    const picked = (what: 'cargo' | 'bounty'): boolean => !!(s.content.missions as { picked?: string | null } | undefined)?.picked?.startsWith(`show-jobs-${what}`);
+    let raised = false;
     const offer = (h: Readonly<Her>): boolean => {
       const all = places(h.home).filter((p) => p.d >= JOBS.least);
       const best = Math.max(0, ...all.map((p) => waterAt(p.d)).filter((w) => w <= mine()));
@@ -160,7 +176,8 @@ export default defineRules<JobsBag, Jobs>({
       for (let i = 0; i < can.length && lies; i++) {
         const p = can[(first + i) % can.length]!, there = off(p.x, p.z, p.kind === 'light' ? 0 : 6, 60);
         if (!there) continue;
-        bag.cargo = { from: { id: 'home', kind: 'home', ...lies }, to: { id: p.id, kind: p.kind, ...there }, gold: loadPay(p.d, mine()), aboard: false };
+        const item = itemFor(k);
+        bag.cargo = { from: { id: 'home', kind: 'home', ...lies }, to: { id: p.id, kind: p.kind, ...there }, gold: worth(p.d, p), ...(item ? { item } : {}), aboard: false };
         return true;
       }
       return false;
@@ -227,11 +244,17 @@ export default defineRules<JobsBag, Jobs>({
         if (look > 0 || ctx.resting()) return;
         look = 1;
         const c = bag.cargo;
+        // (A load offered before Home 42 pays what one does now.)
+        if (c && !raised) {
+          const p = c.to.kind === 'home' ? c.from : c.to;
+          c.gold = Math.max(c.gold, worth(Math.hypot(p.x - h.home.x, p.z - h.home.z), p));
+        }
+        raised = true;
         // She came home without the load that waits elsewhere: there is one here.
-        if (c && !c.aboard && c.from.kind !== 'home' && h.docked) [bag.cargo, bag.nextCargo] = [null, now];
+        if (c && !c.aboard && c.from.kind !== 'home' && h.docked && !picked('cargo')) [bag.cargo, bag.nextCargo] = [null, now];
         if (!bag.cargo && now >= bag.nextCargo && !offer(h)) bag.nextCargo = now + 20;
         // A bigger ship: a bigger raider, unless she is after this one now.
-        if (b && !w?.taken && b.tier < mine() && Math.hypot(b.x - h.x, b.z - h.z) > 90 && mayGo(ctx, w?.x ?? b.x, w?.z ?? b.z)) {
+        if (b && !w?.taken && !picked('bounty') && b.tier < mine() && Math.hypot(b.x - h.x, b.z - h.z) > 90 && mayGo(ctx, w?.x ?? b.x, w?.z ?? b.z)) {
           clearWarship(ctx, ID);
           [bag.bounty, bag.nextBounty] = [null, now];
         }
@@ -264,6 +287,7 @@ export default defineRules<JobsBag, Jobs>({
           bag.cargo = c.to.kind === 'home' ? null : { from: c.to, to: { ...c.from }, gold: c.gold, aboard: false };
           bag.nextCargo = s.played + JOBS.cargoAgain;
           pay('cargo', c.gold, m.x, m.z, c.to.id);
+          if (c.item) wrecksIn(ctx)?.bring({ kind: 'gear', id: c.item, n: 1 }, m.x, m.z);
           return true;
         },
         get paid() {

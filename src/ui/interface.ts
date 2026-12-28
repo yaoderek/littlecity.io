@@ -585,7 +585,10 @@ export function createInterface(host: InterfaceHost): Interface {
     switchMode: () => (lightsUi ? leaveEmpire() : startEmpire('menu')),
     // The guide's two switches (./lights/guide, marked).
     // (Home 42) What had a button of its own on the screen, and is seldom asked for.
-    ...(lightsUi ? { fly: () => fly.button.click(), north: () => nav?.north() } : {}),
+    // (Fighting 48) To fly is to take a plane off her runway: no row without one.
+    ...(lightsUi?.runway?.stands ? { fly: () => void lightsUi.runway?.fly() } : {}),
+    ...(lightsUi ? { north: () => nav?.north() } : {}),
+    ...(lightsUi?.films() ? { films: lightsUi.films()! } : {}),
     ...(lightsUi?.guide ? { tips: { again: () => lightsUi.guide?.again(), off: lightsUi.guide.off, setOff: (off: boolean) => lightsUi.guide?.setOff(off) } } : {}),
   });
 
@@ -848,7 +851,8 @@ export function createInterface(host: InterfaceHost): Interface {
   // In Empire time, season and weather are the empire's calendar's (design 3): their buttons are not shown
   // there (./empire/empire.css, .lc-empire), and are back when Empire is left.
   const corner = el('div', { class: 'lc-card lc-corner lc-corner-right' }, [
-    fly.button,
+    // (Fighting 48) In Empire she flies a plane off her runway, not the free camera: no wings here.
+    ...(lightsUi ? [] : [fly.button]),
     timeButton,
     ...(host.seasons ? [seasonButton, weatherButton] : []),
     undoButton,
@@ -2040,6 +2044,11 @@ export function createInterface(host: InterfaceHost): Interface {
     if (hudHidden) return;
     if (typing(e) || fly.active || forum?.isOpen) return;
     const key = e.key.toLowerCase();
+    // (Fighting 48) In Empire F takes the plane on her runway up; without one it does nothing.
+    if (lightsUi && key === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (buttons === 0 && !e.repeat && lightsUi.runway?.fly()) e.preventDefault();
+      return;
+    }
     // F takes off: what is open closes; a growing town goes on growing; not mid-drag.
     if (key === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
       if (buttons !== 0) return;

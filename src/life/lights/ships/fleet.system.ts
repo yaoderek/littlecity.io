@@ -30,7 +30,7 @@ import { raidsOf } from '@/life/raid/raids';
 import { fleetPose as battlePose } from '../fighting/fleet/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
+import { anchorOf, hullOnSlip, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import type { Empire } from '@/empire/lights-api';
 import { guardedBy, HOME } from '@/empire/lights/home/realm';
@@ -44,7 +44,7 @@ import type { Landing } from '../towns/landing';
 import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
-import { BOAT_KINDS, hasTubes, isBoat } from '@/empire/lights/sea/boats';
+import { BOAT_KINDS, hasDeck, hasTubes, isBoat } from '@/empire/lights/sea/boats';
 import { BoatMotion, DIVE_DEPTH, diveOf, MOVES } from './boats/motion';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
@@ -279,6 +279,14 @@ function yardGeo(st: State, yardKey: string): YardGeo | null {
   return y?.geo ?? st.show?.pieceYards().find((p) => p.key === yardKey)?.geo ?? null;
 }
 
+/** (Fighting 48) The water a long ship on the slip takes: from her bow on it to her stern where she comes to rest off its end. */
+function slipLane(st: State, yardKey: string, kind: ShipKind): HullBox | null {
+  const g = yardGeo(st, yardKey);
+  if (!g) return null;
+  const dr = drawingOf(kind), h = hullOnSlip(dr.hull, dr.scale), from = h.u0 - h.fwd, to = g.n + 2 * h.aft + 1.6, p = onSlip(g, 0, (from + to) / 2);
+  return { x: p.x, z: p.z, heading: headingOf(g.yaw), long: to - from, beam: hullOf(kind)[1] };
+}
+
 /**
  * Where a ship lies off her yard: alongside its side decks (never in the launching lane past the slip's end), bow
  * to the shore, in the light (never out in the mist); further out, a second beside the first. Else beyond the end,
@@ -301,7 +309,7 @@ export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken:
 }
 
 /** (Sea 43) Half the launching lane off a Boatyard's slip, and a place's width beside it: her widest boat, and water round her. */
-const BOAT_LANE = Math.max(...BOAT_KINDS.map((k) => hullOf(k)[1])) / 2 + 0.6;
+const BOAT_LANE = Math.max(...BOAT_KINDS.filter((k) => !hasDeck(k)).map((k) => hullOf(k)[1])) / 2 + 0.6;
 const BOAT_PLACE = 2 * BOAT_LANE;
 
 /**
@@ -563,7 +571,8 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
   if (!shape) return;
   if (prefer === 'yard') {
     const g = yardGeo(st, yardKey);
-    if (g && isBoat(d.kind)) {
+    // (Fighting 48: the carrier lies as the big ships do.)
+    if (g && isBoat(d.kind) && !hasDeck(d.kind)) {
       const others = othersOf(st, d, sea, null);
       const [long, beam] = hullOf(d.kind);
       const m = boatMooring(shape, g, d.kind, (p) => {
@@ -992,7 +1001,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       kept = true;
       // (Sea 40) The ironclad, too long to swing past a ship lying off the yard: held, she finds a way clear of it, or lies here.
       d.glide.held = kk.held ? (d.glide.held ?? 0) + dt : 0;
-      if (d.glide.held > (d.kind === 'ironclad' ? OFF_AFTER : SHUT_AFTER)) {
+      if (d.glide.held > (d.kind === 'ironclad' || d.kind === 'carrier' ? OFF_AFTER : SHUT_AFTER)) {
         const from = { x: want.x, z: want.z, yaw: want.yaw };
         const way = wayOff(from, m, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
         if (way) d.glide = { from, t: 0, by: way };
@@ -1302,12 +1311,12 @@ export default defineSystem<State>({
     const seen = new Set<number>();
     // (Sea 18) Every craft afloat this frame, as the voyage has them (hers as drawn), and land: what her ships keep off.
     const v = seaOf(ctx.stage)?.voyage;
-    const hulls = v && typeof v.afloat === 'function' ? v.afloat() : [];
+    let hulls: Afloat[] = v && typeof v.afloat === 'function' ? v.afloat() : [];
     const b = v?.boat;
     const first = v && b && v.craft?.kind === 'first' && !hulls.some((h) => h.what === 'first') ? { x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] } : null;
     st.age += dt;
     // (Sea 06b) Which of the others have lain still a second or more.
-    const resting: HullBox[] = [];
+    let resting: HullBox[] = [];
     const live = new Set<string>();
     for (const h of hulls) {
       if (h.what.startsWith('ship:')) continue;
@@ -1319,6 +1328,11 @@ export default defineSystem<State>({
       if (t >= 1 && h.what !== 'first') resting.push(h);
     }
     for (const k of [...st.still.keys()]) if (!live.has(k)) st.still.delete(k);
+    // (Fighting 48) A carrier on the slip is longer than it: her ships at anchor make room for her, and for her launch.
+    for (const s of director.ships) {
+      const lane = s.kind === 'carrier' && (s.state === 'building' || director.onSlip(s.id)) ? slipLane(st, s.yard, s.kind) : null;
+      if (lane) [hulls, resting] = [[...hulls, { what: `slip:${s.id}`, ...lane }], [...resting, lane]];
+    }
     const sea: Sea = { hulls, solid: v?.solid ?? null, first, resting };
     for (const s of director.ships) {
       if (s.state === 'building' || director.onSlip(s.id)) continue;

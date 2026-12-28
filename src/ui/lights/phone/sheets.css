@@ -2,7 +2,7 @@
    (./sheets.ts) or a tap on the world. The same paper; the type a step larger for a hand's distance, every button a
    thumb's size. Owner: Look. */
 
-.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up) {
+.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card) {
   position: fixed;
   z-index: 60;
   left: 0;
@@ -28,11 +28,10 @@
 .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card)[hidden] { display: none; }
 /* (More than lights.css's own `display: block`.) */
 .lc-ui.lc-lights.lc-touch .lc-welcome.lc-lights-card:not([hidden]) { display: flex; }
-.lc-touch .lc-missions:not(.lc-missions-up) { display: none; }
 @keyframes lc-sheet-up { from { translate: 0 60%; } to { translate: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card) { animation: none; } }
 /* The grip: this comes down. */
-.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up)::before {
+.lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card)::before {
   content: '';
   position: absolute;
   top: 9px;
@@ -44,20 +43,13 @@
   background: color-mix(in srgb, var(--lc-ink) 32%, transparent);
 }
 /* What stood on the world steps back under a sheet. */
-.lc-touch.lc-sheeted :is(.lc-tray, .lc-tutor, .lc-lights-side > .lc-card:not(.lc-missions), .lc-corner-left) { visibility: hidden; pointer-events: none; }
-.lc-touch .lc-lights-side > .lc-missions.lc-lights-side-away { visibility: visible; opacity: 1; }
+.lc-touch.lc-sheeted :is(.lc-tray, .lc-tutor, .lc-lights-side > .lc-card, .lc-corner-left) { visibility: hidden; pointer-events: none; }
 
 /* The words: a title of one line, the list scrolling under it. */
 .lc-touch .lc-lights-card > strong { flex: none; font-size: 17px; line-height: 1.25; margin: 0 44px 8px 0; }
 .lc-touch .lc-lights-card .lc-lights-card-body { flex: 1 1 auto; min-height: 0; max-height: none; margin: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; font-size: 14.5px; }
 .lc-touch .lc-lights-card .lc-welcome-close { top: 10px; right: 8px; width: 44px; height: 44px; }
 .lc-touch .lc-lights-card .lc-text-btn { min-height: 44px; font-size: 15px; }
-
-/* The Missions. */
-.lc-touch .lc-missions h3 { flex: none; margin: 0 2px 8px; font-size: 17px; font-style: normal; color: var(--lc-ink); }
-.lc-touch .lc-missions-season { font-size: 13px; }
-.lc-touch .lc-logbook-list { gap: 6px; overflow-y: auto; }
-.lc-touch .lc-logbook-row { min-height: 54px; font-size: 15px; }
 
 /* The Almanac. */
 .lc-touch .lc-recipe.lc-almanac { padding: 0; z-index: 60; }
@@ -74,5 +66,5 @@
 
 /* Sideways there is little height: a sheet may take most of it. */
 @media (max-height: 480px) {
-  .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card, .lc-missions.lc-missions-up) { max-height: 86dvh; padding-top: 20px; }
+  .lc-touch :is(.lc-lights-card.lc-card, .lc-recipe-sheet.lc-card) { max-height: 86dvh; padding-top: 20px; }
 }
