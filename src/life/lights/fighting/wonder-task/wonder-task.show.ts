@@ -1,6 +1,6 @@
 // What to do at a wonder, and where, as she sees it (Wonders 02), from ./wonder-task.rules.ts. Owner: Wonders.
 //
-//   the row    the Missions' first while she is in its waters, before all else: "Destroy its 7 guns", "Light it", or what she
+//   the row    the Missions' first while she is in its waters, before all else: "Destroy its 7 guns", "Light The World Tree", or what she
 //              lacks; under it what its light gives (its power, `rewardOf`), and how
 //   the marks  one small gold arrow over each thing still to be shot, or over its light when that is what is left: all the
 //              time she is in its waters at the helm, near or far, and through what stands before it; it lifts away as
@@ -14,6 +14,7 @@ import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
+import { lighthouseName } from '@/life/lights/lighthouses/chain';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
 import { powerSvg } from '@/life/lights/lighthouses/powers.art';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
@@ -35,6 +36,10 @@ import './wonder-task.css';
 const ART = '<svg viewBox="-11 -16 22 18" aria-hidden="true"><path d="M0 0L-8 -9.5Q-9.4 -12.6 -6 -12.6H6Q9.4 -12.6 8 -9.5Z" fill="none" stroke="#fbf7ee" stroke-width="4.6" stroke-linejoin="round"/><path d="M0 0L-8 -9.5Q-9.4 -12.6 -6 -12.6H6Q9.4 -12.6 8 -9.5Z" fill="#f0b83c" stroke="#3a2f2a" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 /** World units from a target's top to its mark's tip; how long one lifts away (ms). */
 const OVER = 0.5, GONE = 450;
+/** A mark's whole arrow is in the view from here down (CSS px). */
+const TOP = 28;
+/** So many past the top of the view are pointed up to. */
+const UPS = 3;
 
 /** What lighting this light gives, for a row (`gives`): its few words beside its small picture. */
 export function rewardOf(light: string): TodoLine['gives'] {
@@ -42,9 +47,10 @@ export function rewardOf(light: string): TodoLine['gives'] {
   return p && { text: powerLines.line(`power.${p}`), svg: powerSvg(p, 22) };
 }
 
-const words = (t: Task): string => {
+const words = (e: Empire, t: Task): string => {
   const done = { n: t.n, of: t.of };
-  if (t.kind === 'light') return chainLines.line('chain.light');
+  // (Named: from its far waters it is not always in the view, and other lights are listed under it.)
+  if (t.kind === 'light') return chainLines.line('chain.goal', { name: lighthouseName(e, t.light) ?? '' });
   if (t.kind === 'guns') return lines.line(t.n ? 'wonder-task.guns-left' : 'wonder-task.guns', done);
   if (t.kind === 'fight') return t.n ? lines.line('wonder-task.count', { what: t.says ?? '', ...done }) : (t.says ?? '');
   return lines.line(`wonder-task.${t.kind}`, done);
@@ -81,7 +87,7 @@ function row(stage: LifeStage): TodoLine[] {
   const n = e.lighthouses().find((l) => l.id === t.light)?.n, gives = rewardOf(t.light);
   const hint = t.kind === 'light' ? lines.line('wonder-task.light-hint') : t.kind === 'guns' ? gunLines.line('wonder-guns.hint') : t.kind === 'fight' ? t.hint : undefined;
   return [{
-    id: `wonder-task-${t.slot}`, text: words(t), picture: t.kind === 'light' || t.kind === 'asleep' ? 'lighthouse' : 'cannon', at: whereOf(t, marksOf(stage, e, t), b), first: true, lead: true,
+    id: `wonder-task-${t.slot}`, text: words(e, t), picture: t.kind === 'light' || t.kind === 'asleep' ? 'lighthouse' : 'cannon', at: whereOf(t, marksOf(stage, e, t), b), first: true, lead: true,
     instead: `next-light-${n}`, isDone: () => e.lighthouses().some((l) => l.id === t.light && l.state === 'lit'),
     ...(gives ? { gives } : {}), ...(hint ? { hint } : {}),
   }];
@@ -131,6 +137,9 @@ export default defineSystem<State>({
         st.marks.set(m.id, { el, at: m, gone: null });
       }
     }
+    // (Of those over the top of the view only the nearest few are pointed up to: fifteen of a fortress would fill its edge.)
+    const b = now?.b, far = (m: Mark): number => (b ? Math.hypot(m.x - b.x, m.z - b.z) : 0);
+    const near = list.map(far).sort((p, q) => p - q)[Math.min(UPS, list.length) - 1] ?? 0;
     const w = view.canvas.clientWidth, h = view.canvas.clientHeight;
     for (const [id, d] of st.marks) {
       if (!seen.has(id) && d.gone === null) {
@@ -142,9 +151,13 @@ export default defineSystem<State>({
         st.marks.delete(id);
         continue;
       }
-      const p = eyeToScreen(eye, [d.at.x, d.at.y + OVER, d.at.z], w, h), on = !!p && p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h;
-      d.el.hidden = !on;
-      if (on) d.el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
+      const p = eyeToScreen(eye, [d.at.x, d.at.y + OVER, d.at.z], w, h), on = !!p && p[0] >= 0 && p[0] <= w && p[1] <= h;
+      const up = on && p[1] < TOP, shown = on && (!up || far(d.at) <= near);
+      d.el.hidden = !shown;
+      if (!shown) continue;
+      // (Over the top of the view, as the Colossus's ankles are from the helm: it waits at the edge, turned up.)
+      d.el.classList.toggle('lc-task-mark-up', up);
+      d.el.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], TOP).toFixed(1)}px)`;
     }
   },
   dispose(st) {

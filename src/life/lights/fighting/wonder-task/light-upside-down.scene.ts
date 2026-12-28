@@ -11,7 +11,7 @@ const OFF = 60;
 export default defineScene({
   id: 'light-upside-down',
   name: 'Light the Upside-Down City',
-  sees: 'Coming up to the Upside-Down City’s landing stage by day. Its film, then the Missions’ first row, “Light it”, with what it gives, and a gold arrow over its light. Sail on: “E Light it” comes up from anywhere close round it. Press E: it lights, then “The Upside-Down City conquered”.',
+  sees: 'Coming up to the Upside-Down City’s landing stage by day. Its film, then the Missions’ first row, “Light The Upside-Down City”, with what it gives, and a gold arrow over its light. Sail on: “E Light it” comes up from anywhere close round it. Press E: it lights, then “The Upside-Down City conquered”.',
   from: 'launch',
   make(kit) {
     const s = slotOf('upside-down')!, fire = kit.st.g.plan.landing.fire;

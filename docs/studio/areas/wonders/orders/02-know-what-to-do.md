@@ -23,3 +23,9 @@ Platform 37 makes the Drowned Cathedral's light come from its bell; Fighting 46 
 - `src/empire/lights/lighthouses/around.ts`: how near is near enough (14 columns past its edge).
 - A Missions row may be `first`, `gives` something, and stand `instead` of another (`src/life/lights/todo.ts`).
 - Scenes: `light-upside-down`, `two-guns-left`.
+
+## Result (2026-12-27)
+Seen on the page: the Upside-Down City, World Tree, Sky Village and (six lit) the Great Lighthouse lit by E from 8 to 11 columns off their edge; the Star Fortress lit by its last gun; an old save, won and dark, lit as she came near. Rows and marks at the Star Fortress, Sea Wall, Babel, Colossus, Floating Isles, Iron City; "Bring a ship with guns" at two places; "Light 6 wonders first: 0 of 6".
+- A target over the top of the view is pointed up to at its edge, the nearest three only.
+- Won in an old save and dark: from far in its waters the row sends her to it; it lights within 50 columns.
+- Not seen: "Bring a bigger ship with guns"; the Colossus and the Floating Isles fought to the end; the Drowned Cathedral with its bell (Platform 37).
