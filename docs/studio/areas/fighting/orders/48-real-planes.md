@@ -46,5 +46,3 @@ First send me: a sheet with the runway and the three planes, day and night, besi
 - **Fixed on the way:** any building laid whole over a tree was refused with "No Blocks left" (`ledger.ts` `allows`).
 - **Scenes:** `runway`, `plane-glider`, `plane-biplane`, `plane-blimp`.
 - **Not done:** pieces 4 to 9; the runway on the map; phones not looked at; frames not yet timed without pictures being taken.
-
-**With Look 10's hurts and ends of the warships** (merged here): their drawing plays a part shot off and each ship's end alone; my bursts on top are gone, and the ball that sinks one bursts as any other (`ownEnd`, `fighting/blast/hit.ts`). A great ship going down stays a hull in the way till nearly under (`claimWrecks`, `src/empire/lights/fighting/hulls.ts`): a frigate had sailed through one.
