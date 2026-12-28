@@ -45,7 +45,7 @@ export interface Wall {
   ages?: Ages;
   /** The morning through it where it is thin; her on it, and how much white water there is about her. */
   dawn?: readonly [number, number, number, number];
-  keel?: readonly [number, number, number, number];
+  keel?: readonly [number, number, number, number, number];
   eye?: { u: number; v: number; r: number; open: number; look?: readonly [number, number]; glow?: number; beast?: number } | null;
 }
 function agedAt(g: Ages, v: number, x: number, behind: boolean): [number, number] {
@@ -64,7 +64,7 @@ export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number,
 
 /** How far what has broken is heaved up and out at a place of it (./glsl.ts WALL_SUM `heap`): out, up. */
 function heapAt(ink: InkStage, w: Wall, g: Ages, x: number, v: number, behind: boolean, t: number): [number, number] {
-  const [a, c] = agesAt(g, x), old = lerp(lerp(g.age[1], g.age[0], a), g.age[2], c), on = smooth(0.45, 1.2, old) * smooth(1.2, 3.2, Math.hypot(x - g.x, (v - 0.32) * 12));
+  const [a, c] = agesAt(g, x), old = lerp(lerp(g.age[1], g.age[0], a), g.age[2], c), on = smooth(0.45, 1.2, old) * smooth(1.2, 3.2, Math.hypot(x - g.x, (v - 0.15) * 12));
   if (on <= 0) return [0, 0];
   const big = clamp(w.tall * letBy(g, x), 0.6, 14), run = behind ? 1 + v : v, s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + t * big * 0.5, l = ink.lumps(x * s, y * s, 0.13), m = ink.lumps(x * s * 2.3, y * s * 2.3 + t * 0.05, 0.61);
   const far = ((Math.sqrt(l) - 0.4) * 0.34 + (Math.sqrt(m) - 0.4) * 0.15) * on * big * (behind ? 1 - smooth(0.35, 0.8, v) : smooth(0, 0.24, v)) * lerp(1, 0.75, smooth(2, 3, old));
@@ -128,7 +128,7 @@ export class Water {
       const s = claw(k, true);
       return ink.many(s.position, s.normal, 12);
     });
-    const b = ball(1), round = ball(3);
+    const b = ball(1), round = ball(2);
     this.great = ink.many(round.position, round.normal, 12);
     this.lesser = ink.many(b.position, b.normal, 12);
     this.drops = ink.many(b.position, b.position, 12);
@@ -139,7 +139,7 @@ export class Water {
     const g = w.ages, prof = g ? g.at[1].face : profile(w.curl), two = t, e = w.eye, white = w.white ?? 1;
     const all = (n: 'face' | 'back'): number[][] => (g ? [...g.at[1][n], ...g.at[0][n], ...g.at[2][n]] : n === 'face' ? prof : back(w.curl));
     const told0 = {
-      ...(g ? { uAges: [g.x, g.near, g.far, 1], uAgesK: [...g.age, g.long], uLet: [...g.between, g.lobes], uDawn: w.dawn ?? [0, 0, 0, 0], uKeel: w.keel ?? [0, 0, 0, 0] } : {}),
+      ...(g ? { uAges: [g.x, g.near, g.far, 1], uAgesK: [...g.age, g.long], uLet: [...g.between, g.lobes], uDawn: w.dawn ?? [0, 0, 0, 0], uKeel: w.keel ? w.keel.slice(0, 4) : [0, 0, 0, 0], uKeelY: w.keel?.[4] ?? 0 } : {}),
       uProf: all('face'), uFoot: w.foot ?? -1e3, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
@@ -183,7 +183,7 @@ export class Water {
    * torn along its billows, over its top and down its front; and what is flung up where the lip strikes. `from`, `to`: how
    * far each way of her it is made. `day`: the morning on it.
    */
-  breaker(w: Wall, t: number, day: number, eye: V3, from = 15, to = 46): void {
+  breaker(w: Wall, t: number, day: number, eye: V3, her: V3, from = 15, to = 46): void {
     const g = w.ages;
     if (!g) return;
     const N = 3000, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 700, drops = new Float32Array(D * 12);
@@ -195,6 +195,13 @@ export class Water {
     // (Its rolls, one behind another and higher, and where along them a claw is: thickest about her and toward the eye.)
     const wide = Math.max(0, w.tall - 14), lead = from + wide;
     const along = (i: number, k: number): number => { const h = hash(i, k); return h < 0.72 ? g.x - lead + ((lead + 14) * h) / 0.72 : g.x + 14 + (to + wide - 14) * ((h - 0.72) / 0.28) ** 1.3; };
+    // (Nothing of it comes between the eye and her: how much of its size what is `r` great may have at a place.)
+    const to_ = sub([her[0], her[1] + 0.7, her[2]], eye), off = Math.hypot(...to_), way = unit(to_);
+    const clear = (p: V3, r: number): number => {
+      const d = sub(p, eye), a = d[0] * way[0] + d[1] * way[1] + d[2] * way[2];
+      if (a <= 0 || a > off + 0.4) return 1;
+      return smooth(0.5, 1.15, Math.hypot(d[0] - way[0] * a, d[1] - way[1] * a, d[2] - way[2] * a) / (r * 0.8 + 1.5 * (a / off) + 0.01));
+    };
     for (let i = 0; i < N; i++) {
       const x = along(i, 3), age = ageAt(x), high = highAt(x), broken = 1.12 * smooth(1.05, 1.7, age) - 0.06, turns = hash(i, 4) - broken, rank = i % 3;
       if (high < 0.15) continue;
@@ -214,25 +221,33 @@ export class Water {
       }
       // (None is a great smooth thing right before the eye.)
       size = Math.min(size * smooth(0, 0.06, Math.abs(turns)), 0.04 + 0.1 * Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]));
+      size *= clear(p, size);
       const roll = (hash(i, 8) - 0.5) * 1.1 + 0.08 * Math.sin(t * 5 + i), yaw = (hash(i, 9) - 0.5) * 1.6 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.6 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       claws[rank]!.set([p[0], p[1], p[2], size, cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr, 0, 1 + (i % 7), 0, 0], count[rank]!++ * 12);
     }
     // What has broken: billows, great and small and none like the next, over one another, that well up at the top of each roll of it, tumble down its front and go under.
-    const M = 900, big = new Float32Array(M * 12), small = new Float32Array(M * 12);
+    const M = 1500, big = new Float32Array(M * 12), small = new Float32Array(M * 12);
     let nb = 0, ns = 0;
     for (let i = 0; i < M; i++) {
-      const x = along(i, 41), age = ageAt(x), high = highAt(x), there = smooth(0.9, 1.35, age + 0.25 * hash(i, 42)) * smooth(0.12, 0.5, high);
+      const x = along(i, 41), age = ageAt(x), high = highAt(x), there = smooth(0.62, 1.1, age + 0.2 * hash(i, 42)) * smooth(0.12, 0.5, high);
       if (there <= 0) continue;
-      const life = t * (0.55 + 0.35 * hash(i, 43)) + hash(i, 44), k = life % 1, nth = Math.floor(life) * 7, at = hash(i + nth, 45), s = hash(i + nth, 46), front = at < 0.5, middle = !front && at < 0.78;
-      const v = front ? 0.03 + 0.21 * (1 - k) : middle ? 0.42 + 0.22 * (1 - k) : k < 0.3 ? 0.3 - k : 1 - (0.24 * (k - 0.3)) / 0.7, behind = !front && !middle && k < 0.3, p = skin(x, v, behind), far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+      const life = t * (0.55 + 0.35 * hash(i, 43)) + hash(i, 44), k = life % 1, nth = Math.floor(life) * 7, at = hash(i + nth, 45), s = hash(i + nth, 46), fell = hash(i, 49) - 1.12 * smooth(1, 1.35, age) + 0.06, front = at < 0.5, middle = !front && at < 0.78;
+      // (As the lip comes down they are on its outer side; when it is down, in the three rolls.)
+      const v = fell > 0 ? 0.01 + 0.26 * hash(i + nth, 50) : front ? 0.03 + 0.21 * (1 - k) : middle ? 0.42 + 0.22 * (1 - k) : k < 0.3 ? 0.3 - k : 1 - (0.24 * (k - 0.3)) / 0.7, behind = fell > 0 || (!front && !middle && k < 0.3), p = skin(x, v, behind), far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
       // (Right before the eye the small ones are left out: there it is a few great ones.)
-      let r = (0.16 + high * 0.035 + (0.3 + high * 0.15) * s ** 3) * there * Math.sin(Math.PI * clamp(0.1 + 0.9 * k)) ** 0.5;
+      let r = (0.12 + high * 0.03 + (0.25 + high * 0.13) * s ** 4) * there * Math.sin(Math.PI * clamp(0.1 + 0.9 * k)) ** 0.5;
       if (s < 0.75) r *= smooth(4, 13, far + 9 * s);
-      r = Math.min(r, 0.2 * far);
+      r = Math.min(r, 0.13 * far) * smooth(0, 0.06, Math.abs(fell));
+      r *= clear(p, r);
       if (r < 0.03) continue;
       const a = hash(i, 47) * 3.14 + 0.7 * k, to = r > 0.045 * far ? big : small, n = to === big ? nb++ : ns++;
       to.set([p[0], p[1] + r * 0.12, p[2] + r * 0.1, r, 0, Math.sin(a), 0, Math.cos(a), 1, 0, 0, hash(i + nth, 48)], n * 12);
+      // Small curls, torn off its brow the way it rolls.
+      if (s > 0.55 && r > 0.02 * far) for (let j = 0; j < 3; j++) {
+        const kind = (i + j) % 3, u = (hash(i + nth, 51 + j) - 0.5) * 1.9, z = r * (0.2 + 0.32 * hash(i, 54 + j)), roll = u * 0.7 + 0.1 * Math.sin(t * 4 + i), yaw = u * 0.5 + (j === 1 ? Math.PI : 0), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
+        if (count[kind]! < N) claws[kind]!.set([p[0] + Math.sin(u) * r * 0.95, p[1] + r * (0.12 + 0.82 * Math.cos(u)), p[2] + r * 0.45, z, sy * sr, sy * cr, cy * sr, cy * cr, 0, 1 + (i % 7), 0, 0], count[kind]!++ * 12);
+      }
     }
     const soft = { ...told, uManyInk: 0.5 };
     for (const [m, d, n] of [[this.great, big, nb], [this.lesser, small, ns]] as const) if (n) {

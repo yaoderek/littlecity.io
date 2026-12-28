@@ -10,7 +10,7 @@ import { AT, ridden, tide, turned } from './way';
 /** From here on it is this wave (it is the other, till then), and wholly so a second later. */
 export const COMES = { from: AT.top + 0.2, whole: AT.over + 0.55 } as const;
 /** The lip strikes the water; she is on the sand; the last of its body is only a sheet of water. */
-export const BREAKS = AT.falls + 1.05, SANDS = AT.falls + 2.5, SPENT = SANDS + 1.15;
+export const BREAKS = AT.broke, SANDS = AT.falls + 2.5, SPENT = SANDS + 1.15;
 
 const say = (p: Points, t: number): number => flow(p, t, 0.12);
 /** How old it is at her (./../../films/ink/breaker.ts sectionAt), how high it stands, how far out for that. */
@@ -18,9 +18,9 @@ const AGE: Points = [[AT.falls - 0.3, -1], [AT.falls + 0.08, -0.5], [AT.falls + 
 const TALL: Points = [[AT.over, 38], [AT.falls - 0.4, 23], [AT.falls, 16], [BREAKS - 0.2, 12.5], [BREAKS + 0.4, 9.2], [SANDS - 0.4, 3.2], [SANDS, 1.4], [SANDS + 0.5, 0.95], [SPENT, 0.16], [SPENT + 0.4, 0.02]];
 const LONG: Points = [[BREAKS, 1], [SANDS - 0.4, 1.4], [SANDS, 2], [SPENT, 6]];
 /** How far up its face she is, or on what of its front. */
-const UP: Points = [[AT.over, 0.92], [AT.over + 0.35, 0.74], [AT.over + 0.7, 0.56], [AT.falls - 0.1, 0.43], [AT.falls + 0.25, 0.35], [BREAKS - 0.4, 0.23], [BREAKS - 0.08, 0.1], [BREAKS + 0.35, 0.17], [SANDS, 0.2]];
+const UP: Points = [[AT.over, 0.92], [AT.over + 0.35, 0.74], [AT.over + 0.7, 0.56], [AT.falls - 0.1, 0.43], [AT.falls + 0.25, 0.35], [BREAKS - 0.4, 0.23], [BREAKS - 0.04, 0.06], [BREAKS + 0.35, 0.17], [SANDS, 0.2]];
 /** Her own way in: over the water toward the land, and across it. */
-const WAY: Points = [[AT.top, -36], [AT.over, -30.8], [AT.over + 0.4, -22.8], [AT.over + 0.8, -15.6], [AT.falls, -10.6], [AT.falls + 0.5, -3.4], [BREAKS, 6.2], [BREAKS + 0.45, 13.8], [SANDS - 0.4, 19.4], [SANDS - 0.05, 22.9], [SANDS + 0.3, 23.4], [SANDS + 6, 23.4]];
+const WAY: Points = [[AT.top, -36], [AT.over, -30.8], [AT.over + 0.4, -22.8], [AT.over + 0.8, -15.6], [AT.falls, -10.6], [AT.falls + 0.5, -3.4], [BREAKS, 8], [BREAKS + 0.42, 14.8], [SANDS - 0.4, 19.4], [SANDS - 0.05, 22.9], [SANDS + 0.3, 23.4], [SANDS + 6, 23.4]];
 const ACROSS: Points = [[AT.over, 54.4], [AT.falls, 56.6], [SANDS, 56.8], [SANDS + 6, 56.8]];
 /** Once she is aground it runs on past her, and stops. */
 const ON: Points = [[SANDS - 0.1, 0], [SANDS + 0.5, 1.6], [SPENT, 2.2], [SPENT + 1, 2]];
@@ -34,7 +34,7 @@ export function breaking(t: number): Wall | null {
   const kept = has.get(t);
   if (kept) return kept;
   const k = smooth(COMES.from, COMES.whole, t), was = tide(Math.min(t, AT.falls))!, x = say(ACROSS, t), age = say(AGE, t), run = t * 1.5;
-  const ages = [age - 0.55 * smooth(1.75, 1.1, age), age, Math.min(3, age + 0.8)] as const, old: Section = { face: profile(CURL), back: back(CURL) };
+  const ages = [age - 0.55 * smooth(1.75, 1.1, age), age, Math.min(3, age + lerp(0.8, 0.45, smooth(0.3, 0.9, age)))] as const, old: Section = { face: profile(CURL), back: back(CURL) };
   const at = ([0.55, 1, 0.94] as const).map((h, i) => mixSection(old, sectionAt(ages[i]!, lerp(i ? h : lerp(h, 0.36, smooth(0.9, 1.5, age)), 1, smooth(1.9, 2.9, age))), k)) as unknown as [Section, Section, Section];
   // Toward the eye it comes later: from there its front is seen, not its top.
   const late = 1.05 * smooth(0.5, 1.4, age) * (1 - smooth(SANDS, SPENT, t));
@@ -63,7 +63,7 @@ export function carried(t: number): { at: V3; yaw: number; pitch: number; roll: 
   // (She lies along her own length on it: from where her stern is to where her bow is, not on a point.)
   const f = wallAt(w, [], u, clamp(v - d * 1.4, 0, 1)), b = wallAt(w, [], u, clamp(v + d * 1.4, 0, 1)), l = wallAt(w, [], u - 0.8 / 340, v), r = wallAt(w, [], u + 0.8 / 340, v), low = smooth(6, 2.5, w.tall);
   const way: V3 = [0.16 * Math.sin(t * 2.1), (f[1] - b[1]) * lerp(0.8, 0.35, low), Math.max(0.35, f[2] - b[2]) + 0.25], heel: V3 = [-(r[1] - l[1]) * 0.6 + 0.1 * Math.sin(t * 3.1), 1.6, 0], lies = turned(way, heel), lie = turned(from.fwd, from.up);
-  return { at: [lerp(from.at[0], p[0], k), lerp(from.at[1], p[1] - lerp(0.12, 0.5, smooth(BREAKS, BREAKS + 0.4, t)), k), lerp(from.at[2], p[2], k)], yaw: lerp(lie.yaw, lies.yaw, k), pitch: lerp(lie.pitch, lies.pitch, k), roll: lerp(lie.roll, lies.roll, k) };
+  return { at: [lerp(from.at[0], p[0], k), lerp(from.at[1], p[1] - lerp(0.12, 0.2, smooth(BREAKS, BREAKS + 0.4, t)), k), lerp(from.at[2], p[2], k)], yaw: lerp(lie.yaw, lies.yaw, k), pitch: lerp(lie.pitch, lies.pitch, k), roll: lerp(lie.roll, lies.roll, k) };
 }
 
 /** The bay and the beach: how far up the sand the sheet stands, how far out the bay is drawn off, how far up it has been wet, how much of the sheet there is; how much foam lies where it was, how wet, how torn its edge is. */

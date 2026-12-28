@@ -608,7 +608,7 @@ vec3 wallAt(float u, float v){
   vec2 heap = vec2(0.0); billow = 0.5;
   if (uAges.w > 0.5) {
     // (Broken, it heaves up in billows, that come over its top and tumble down its front. Not under her.)
-    float old = ageAt(x), on = smoothstep(0.45, 1.2, old) * smoothstep(1.2, 3.2, length(vec2(x - uAges.x, (v - 0.32) * 12.0))), run = uWallB.w > 0.5 ? 1.0 + v : v, big = clamp(tall, 0.6, 14.0);
+    float old = ageAt(x), on = smoothstep(0.45, 1.2, old) * smoothstep(1.2, 3.2, length(vec2(x - uAges.x, (v - 0.15) * 12.0))), run = uWallB.w > 0.5 ? 1.0 + v : v, big = clamp(tall, 0.6, 14.0);
     if (on > 0.0) {
       float s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + uT * big * 0.5, l = no3(vec3(x * s, y * s, 0.13)).b, m = no3(vec3(x * s * 2.3, y * s * 2.3 + uT * 0.05, 0.61)).b;
       billow = mix(0.5, clamp(l * 0.75 + m * 0.6 - 0.02, 0.0, 1.0), on);
@@ -636,7 +636,7 @@ const WALL_ANY = FRAG + SURFACE + /* glsl */ `
 in vec3 vP, vN; in vec2 vUV; in float vAge, vBillow;
 uniform vec4 uWall, uWallB;
 uniform vec4 uDawn;         // the morning through it where it is thin: its colour, how much
-uniform vec4 uKeel;
+uniform vec4 uKeel; uniform float uKeelY;   // (and how high she is)
 uniform vec3 uWallC[5];     // near black, deep, body, the light through it, foam
 uniform vec4 uWallK;        // where the foam of the lip begins (of its section), how the strokes run up it, the light through its top, how much foam falls down it
 uniform float uFoot;   // how high over the sea it begins: what is lower has run out on the water in foam (near only)
@@ -775,7 +775,7 @@ void main(){
     }
     // (White water's own tones: bright on its billows, blue in the creases between them, and the sea's own blue at the very bottom of those.)
     float sun = dot(n, normalize(uSun * vec3(1.0, 1.0, 0.4) + vec3(-0.35, 0.5, 0.2)));
-    float l = 0.52 * sqrt(max(0.0, vBillow)) + 0.24 * (sun - 0.5) + 0.5 * (no3(vec3(vP.x * 0.075, vP.y * 0.09, vP.z * 0.065 - uTwo * 0.07)).b - 0.44) + 0.2 * (no3(vec3(vP.x * 0.2, vP.y * 0.24, vP.z * 0.17 - uTwo * 0.18)).b - 0.44);
+    float l = -0.07 + 0.52 * sqrt(max(0.0, vBillow)) + 0.24 * (sun - 0.5) + 0.5 * (no3(vec3(vP.x * 0.075, vP.y * 0.09, vP.z * 0.065 - uTwo * 0.07)).b - 0.44) + 0.2 * (no3(vec3(vP.x * 0.2, vP.y * 0.24, vP.z * 0.17 - uTwo * 0.18)).b - 0.44);
     vec3 low = uWallC[4] * vec3(0.6, 0.755, 0.94), froth = mix(low, mix(low, uWallC[4], 0.62), cut(l - 0.4, 0.012));
     froth = mix(froth, uWallC[4], cut(l - 0.5, 0.012)); froth = mix(froth, mix(uWallC[2], uWallC[3], 0.5), (1.0 - cut(l - 0.21, 0.012)) * 0.75);
     float old = clamp(vAge, 0.0, 3.0), shed = smoothstep(0.25, 1.9, old);
@@ -809,9 +809,9 @@ void main(){
   }
   if (uNear > 0.5 && uKeel.w > 0.0 && uWallB.w < 0.5) {
     // White water she tears out of it: a collar at her waterline, and what streams from her back up the face.
-    vec2 r = vP.xz - uKeel.xy; float s = sin(uKeel.z), o = cos(uKeel.z); r = vec2(r.x * o - r.y * s, r.x * s + r.y * o);
+    vec2 r = vP.xz - uKeel.xy; float s = sin(uKeel.z), o = cos(uKeel.z); r = vec2(r.x * o - r.y * s, r.x * s + r.y * o); r.y -= max(0.0, vP.y - uKeelY - 0.4) * step(r.y, 0.0);
     float torn = no3(vec3(vP.xz * 0.24, uTwo * 0.35)).b * 0.6 + no3(vec3(vP.zx * 0.62, uTwo * 0.5)).b * 0.4 - 0.42, q2 = 0.2 * uKeel.w - (length(r / vec2(0.72, 1.75)) - 1.0) + torn * 1.3;
-    float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.3 - 0.085 * max(0.0, -r.y - 1.0) - 0.5 * smoothstep(3.0, 7.0, -r.y);
+    float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.3 - 0.085 * max(0.0, -r.y - 1.0) - 0.5 * smoothstep(2.0, 9.0, -r.y);
     if (q2 > 0.0 || (wake > 0.0 && r.y < -0.5 && far > 0.0)) { c = mix(uWallC[4] * vec3(0.62, 0.78, 0.96), uWallC[4], cut(max(q2, min(wake, far * 2.0)) - 0.16, 0.02)); id = 34.0; ink = 0.25; }
   }
   if (uNear > 0.5 && uWallB.w < 0.5) {
@@ -904,11 +904,20 @@ layout(location = 3) in vec4 aTurn;
 layout(location = 4) in vec4 aMore;
 out vec3 vP, vN; flat out vec4 vMore; out vec3 vL;
 vec3 turn(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+/** A billow of white water: no ball, but heads on heads, the most of them on its upper side. */
+vec3 billowed(vec3 p, float seed){
+  float a = no3(p * 0.17 + seed).b, b = no3(p * 0.4 + seed * 1.7).b;
+  return p * (0.66 + 0.5 * sqrt(max(a, 0.0)) + 0.2 * (sqrt(max(b, 0.0)) - 0.5)) * vec3(1.12, 0.92, 1.0);
+}
 void main(){
-  // (A billow of white water: no ball, but heaved this way and that.)
-  vec3 l = aPos; if (aMore.x > 0.5) l *= 0.8 + 0.42 * no3(aPos * 0.13 + aAt.w * 1.7 + aMore.w).b + 0.16 * (no3(aPos * 0.31 + aMore.w).b - 0.4);
+  vec3 l = aPos, nor = aNor;
+  if (aMore.x > 0.5) {
+    vec3 s = normalize(cross(aPos, abs(aPos.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0))), q = cross(aPos, s); l = billowed(aPos, aMore.w);
+    nor = normalize(cross(billowed(normalize(aPos + 0.14 * s), aMore.w) - l, billowed(normalize(aPos + 0.14 * q), aMore.w) - l)); if (dot(nor, aPos) < 0.0) nor = -nor;
+    nor = normalize(nor + 0.5 * aPos);
+  }
   l.y += aMore.z * abs(l.x) * abs(l.x) * 1.1;
-  vP = aAt.xyz + turn(aTurn, l * aAt.w); vN = turn(aTurn, aNor); vMore = aMore; vL = aPos;
+  vP = aAt.xyz + turn(aTurn, l * aAt.w); vN = turn(aTurn, nor); vMore = aMore; vL = aPos;
   gl_Position = uVP * vec4(vP, 1.0);
 }
 `;
@@ -920,7 +929,9 @@ void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   if (vMore.x > 0.5) {
     // White water in the mass: white on top, a pale side, and blue where it turns under into the next; hardly a line, and that broken.
-    float grain = no3(vP * 0.045 / max(0.35, vMore.z + 0.35)).r - 0.5, l = 0.72 * n.y + 0.5 * dot(n, uSun) + grain * 0.7;
+    float grain = no3(vP * 0.045 / max(0.35, vMore.z + 0.35)).r - 0.5, l = 0.62 * n.y + 0.42 * dot(n, uSun) + grain * 1.1 - 0.05;
+    // (Where it goes into the rest it has the tone of the rest: no shadow shuts it off.)
+    l = mix(l, 0.2 + grain * 0.9, smoothstep(0.25, -0.45, vL.y));
     vec3 c = mix(uManyShade * vec3(0.86, 0.9, 0.97), uManyShade, cut(l + 0.22, 0.02)); c = mix(c, mix(uManyShade, uManyC, 0.62), cut(l - 0.1, 0.02)); c = mix(c, uManyC, cut(l - 0.34, 0.02));
     float k; c = air(c, vP, k);
     put(c, uManyInk * cut(no3(vP * 0.07 + 0.31).g - 0.5, 0.02) * (1.0 - 0.8 * k), n * 0.12, 34.0);
