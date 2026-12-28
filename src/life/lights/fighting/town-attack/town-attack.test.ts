@@ -462,3 +462,12 @@ test('no ship of theirs sails through another: past ships of hers lying off and 
     expect(deepest, where).toBeLessThan(0.001);
   }
 });
+
+test('(Home 41) her first raid is told some minutes before it, and never comes sooner than that', () => {
+  const t = townBySea({ ...SIZES.middle, ...GUARDS.weak.middle }), s = t.ctx.s;
+  s.raid.count = 0;
+  s.raid.nextAt = s.played + 40;
+  t.run(2, () => t.api.sails !== null);
+  expect(t.api.sails!.left).toBeGreaterThan(170);
+  expect(s.raid.nextAt! - s.played).toBeGreaterThan(170);
+});

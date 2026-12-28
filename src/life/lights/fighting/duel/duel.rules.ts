@@ -672,12 +672,13 @@ export default defineRules<DuelBag, Duel>({
     const loadOf = (f: Foe, key: string): number => (f.armed!.drilled && (turns.get(key)?.still ?? 0) > DUEL.still.for ? DUEL.still.load : 1);
     /** (Fighting 29) When a shot due at `due` falls: a practised crew waits its turn after its mates' on the same ship. */
     const afterMates = (f: Foe, on: string, due: number): number => {
-      if (!f.armed!.drilled) return due;
+      const { drilled, turns: line } = f.armed!;
+      if (!drilled) return due;
       // (Each step passes one mate's shot; there are never many.)
       for (let n = 0; n < 12; n++) {
         let clash = -1;
         for (const g of afloatFoes) {
-          if (g.id === f.id || g.owner !== f.owner || !g.armed) continue;
+          if (g.id === f.id || !g.armed || (g.owner !== f.owner && (line === undefined || g.armed.turns !== line))) continue;
           const b = aims.get(g.id);
           if (b && b.on === on && b.due !== null && Math.abs(b.due - due) < DUEL.after - 1e-6) clash = Math.max(clash, b.due);
         }

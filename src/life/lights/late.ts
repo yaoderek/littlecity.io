@@ -6,8 +6,8 @@ import { asleepAt } from '@/life/focus';
 import { phoneSized } from '@/life/quality';
 import { appView } from './view';
 
-/** From an eye (the helm, fly) all is seen over the sea, so all is made, but one at a time: the near a frame apart, the far this far apart (ms). */
-const NEAR_APART = 12, FAR_APART = 50;
+/** From an eye (the helm, fly) all is seen over the sea, so all is made, but one at a time, this far apart (ms), so that one's scraps can go before the next's: together they were the helm's highest. */
+const NEAR_APART = 100, FAR_APART = 500;
 let last = -Infinity;
 
 /** Something at (x, z) that is not made yet can wait: past the edge of the view (src/life/focus.ts), or for its turn at an eye. Never so off a phone. */

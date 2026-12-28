@@ -22,6 +22,20 @@ import { cached } from './art';
 /** Powder smoke's cream. */
 export const SMOKE_CREAM = '#efe7d8';
 
+/**
+ * (Look 09) One cloud, not a heap of balls each with its own line: all of it one ink, and its lumps lit mostly as the whole
+ * roll is (its middle at height `mid`), so its light and shade lie in one sweep and only a breath of each lump is left in it.
+ */
+function oneCloud(m: MeshData, mid: number, tall: number): MeshData {
+  const normal = m.normal.slice();
+  for (let i = 0; i < normal.length; i += 3) {
+    const q = [m.position[i]!, (m.position[i + 1]! - mid) * tall, m.position[i + 2]!], far = Math.hypot(...q) || 1;
+    const n = q.map((v, k) => (v / far) * 0.8 + normal[i + k]! * 0.2), long = Math.hypot(...n) || 1;
+    n.forEach((v, k) => (normal[i + k] = v / long));
+  }
+  return { ...m, normal };
+}
+
 /** A roll of powder smoke, about 1 across, its foot at the origin: lumps of cloud in one of four looks. */
 export function powderSmokeMesh(look: number): MeshData {
   return cached(`battle-smoke:${look % 4}`, () => {
@@ -41,15 +55,7 @@ export function powderSmokeMesh(look: number): MeshData {
       b.setInk('smoke').setColor(SMOKE_CREAM);
       smoothBall(b, x * (1 + k * 0.2), y, z, r * (1 + k * 0.15), r * (0.85 + k * 0.1), r, 10, 6);
     });
-    // (Look 09) One cloud, not a heap of balls each with its own line: all of it one ink, and its lumps lit mostly as the whole
-    // roll is, so its light and shade lie in one sweep and only a breath of each lump is left in it.
-    const m = b.build(), normal = m.normal.slice();
-    for (let i = 0; i < normal.length; i += 3) {
-      const q = [m.position[i]!, (m.position[i + 1]! - 0.3) * 1.2, m.position[i + 2]!], far = Math.hypot(...q) || 1;
-      const n = q.map((v, k) => (v / far) * 0.8 + normal[i + k]! * 0.2), long = Math.hypot(...n) || 1;
-      n.forEach((v, k) => (normal[i + k] = v / long));
-    }
-    return { ...m, normal };
+    return oneCloud(b.build(), 0.3, 1.2);
   });
 }
 
@@ -182,10 +188,10 @@ export function gateLeafMesh(): MeshData {
 export function dustPuffMesh(): MeshData {
   return cached('battle-dust', () => {
     const b = new MeshBuilder({ ink: 'battle-dust' });
-    b.setPattern(airborne(PATTERN.none)).setInk('dust').setColor('#cdb89a');
-    smoothBall(b, 0, 0.2, 0, 0.22, 0.18, 0.22, 8, 5);
-    smoothBall(b, 0.16, 0.14, 0.05, 0.15, 0.12, 0.15, 8, 4);
-    return b.build();
+    b.setPattern(airborne(PATTERN.none)).setInk('dust').setColor('#ddcfb8');
+    // (Look 09: it was two balls, and a shot at a wall left a row of brown marbles in the air.)
+    for (const [x, y, z, r] of [[0, 0.2, 0, 0.17], [0.17, 0.13, 0.05, 0.13], [-0.17, 0.14, -0.03, 0.12], [0.04, 0.12, 0.16, 0.12], [0.07, 0.29, -0.07, 0.1]] as const) smoothBall(b, x, y, z, r, r * 0.85, r, 9, 5);
+    return oneCloud(b.build(), 0.15, 1.2);
   });
 }
 

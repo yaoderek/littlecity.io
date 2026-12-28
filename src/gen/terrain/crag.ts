@@ -217,7 +217,8 @@ export class Crag {
     const g = rand(this.seed, 'grows', Math.floor((bx + bz) / 20), Math.floor((bx - bz) / 20), level);
     let look = g > 0.8 - level * 0.012 ? BARE : g < 0.2 + level * 0.012 ? HEATHER : GRASS;
     // (Look 09) Level with a green meadow it is that meadow's own edge: a bare or a purple square there looked cut into the grass.
-    if (look !== GRASS && this.byMeadow(bx, bz, w, d, level)) look = GRASS;
+    // (And heather a step or two over it: khaki between green and green, it looked like a board laid on the step.)
+    if (look !== GRASS && this.byMeadow(bx, bz, w, d, look === HEATHER ? level - 2 : level, level)) look = GRASS;
     for (let z = bz; z < bz + d; z++) for (let x = bx; x < bx + w; x++) {
       if (!this.is(x, z)) continue;
       const i = this.i(x, z), h = levelAt(t, x, z);
@@ -230,11 +231,13 @@ export class Crag {
     }
   }
 
-  /** Whether green ground at `level` lies within two columns of a block (one alone may be a bare spot of that meadow's own). */
-  private byMeadow(bx: number, bz: number, w: number, d: number, level: number): boolean {
+  /** Whether green ground at a level from `lo` to `hi` lies within two columns of a block (one alone may be a bare spot of that meadow's own). */
+  private byMeadow(bx: number, bz: number, w: number, d: number, lo: number, hi: number): boolean {
     const { t } = this;
     for (let z = bz - 2; z < bz + d + 2; z++) for (let x = bx - 2; x < bx + w + 2; x++) {
-      if (inColumnBounds(x, z) && t.height[columnIndex(x, z)] === level && t.material[columnIndex(x, z)] === MAT.grass) return true;
+      if (!inColumnBounds(x, z)) continue;
+      const i = columnIndex(x, z), h = t.height[i]!;
+      if (h >= lo && h <= hi && t.material[i] === MAT.grass) return true;
     }
     return false;
   }

@@ -103,6 +103,8 @@ export interface FightingBag {
   grace?: boolean;
   /** (Fighting 42) She was told once that raids come while her fleet is home. */
   rested?: boolean;
+  /** (Home 41) Her first raid was told of beforehand. */
+  sighted?: boolean;
   /** The kinds of the raids and assaults under way, by id. */
   kinds?: Record<string, string>;
 }
@@ -211,6 +213,8 @@ export interface SeaAttacks {
   fleet(): 'home' | 'away' | 'none';
   /** (Fighting 42) Her fleet is home for the first time with a raid due in so many seconds. */
   rests(seconds: number): void;
+  /** (Home 41) The first raid's sails are seen from there, so many seconds before it. */
+  sighted?(seconds: number, from: { x: number; z: number }): void;
   /** The attack of this id is one of these: they close it themselves. */
   under(id: number): boolean;
   /** (Fighting 34) Raiders got off with this much of her gold: they run for the open sea with it. */

@@ -17,6 +17,8 @@ export interface TodoLine {
   hint?: string;
   /** (Fighting 16) A fight in sight now (a patrol, a pair, a tower): the row leads the Missions ashore too. */
   lead?: boolean;
+  /** (Fighting 46) The great place she besieges now: it stands before every other row at the helm. */
+  siege?: boolean;
   /**
    * (Neighbours 09b) Whether it is done now, asked once it has left the list: the helm's Missions strike it through a
    * moment as it goes (the next lighthouse's line, lit). Absent: a row that leaves simply goes.
