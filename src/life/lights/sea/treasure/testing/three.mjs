@@ -103,8 +103,12 @@ try {
       await page.waitForTimeout(4300 / Number(fast));
       await shot(`${n}-held`);
       await page.waitForTimeout(1500 / Number(fast));
-      await page.keyboard.press('KeyE');
-      await page.waitForTimeout(6000 / Number(fast));
+      // (Its card asks: fit it. Pressed again until it is gone.)
+      for (let i = 0; i < 12 && (await page.evaluate(() => window.__at().busy)); i++) {
+        await page.keyboard.press('KeyE');
+        await page.waitForTimeout(1200);
+      }
+      await page.waitForTimeout(1500 / Number(fast));
       const a = await page.evaluate(() => window.__at());
       console.log(`   dug ${a.dug - dug0}, gold ${a.gold}, film over ${!a.busy}`);
       if (a.dug - dug0 >= Number(maps)) break;

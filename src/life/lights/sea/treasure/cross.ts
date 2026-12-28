@@ -16,7 +16,7 @@ import { crossMesh, shaftMesh } from './meshes';
 
 export const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** Columns off at which it is no longer drawn; the shaft's height and width there; how near she is as it begins to sink away, and is gone. */
-const FAR = 120, SHAFT = { tall: 13, wide: 2.6, thick: 0.42 } as const, NEAR = [16, 6] as const;
+const FAR = 120, SHAFT = { tall: 14, wide: 2.8, thick: 0.75 } as const, NEAR = [16, 6] as const;
 const M = new Array<number>(16).fill(0);
 
 export class Cross {
@@ -42,7 +42,8 @@ export class Cross {
       this.shaft = this.stage.spawnMesh(shaftMesh(), HIDDEN);
       // (Its own light, and never under the mist.)
       this.cross.setParams(1, 0, 0, 2);
-      this.shaft.setParams(SHAFT.thick);
+      // (-2: seen over the mist it stands in, which is where an X lies.)
+      this.shaft.setParams(SHAFT.thick, 0, -2);
     }
     this.shown = true;
     const k = grown < 1 ? pop(easeOut(grown)) : 1;

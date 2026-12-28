@@ -221,7 +221,10 @@ export default defineRules<TreasureBag, Treasure>({
     };
     const worldOf = (a: Ask): LayWorld => {
       const water = ctx.isWater!, ground = ctx.ground!;
-      return { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way: a.way, seen: a.seen, home: a.home, her: a.her, to: a.to, pace: paceOf(ctx), shuns: shunned(ctx) };
+      // (A reef's rocks are no blocks: an X among them could not be seen.)
+      const reefs = (placesOf(ctx)?.all() ?? []).filter((p) => p.kind === 'reef').map((p) => p.box);
+      const bare = (x: number, z: number): boolean => !ctx.world?.blocks.has(key(x, ground(x, z), z)) && !reefs.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
+      return { seed, water, ground, bare, way: a.way, seen: a.seen, home: a.home, her: a.her, to: a.to, pace: paceOf(ctx), shuns: shunned(ctx) };
     };
     const api: Treasure = {
       get found() {

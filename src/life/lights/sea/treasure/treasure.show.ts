@@ -132,13 +132,13 @@ function drawAdrift(st: State, api: Treasure, at: P | null, dt: number, s: numbe
     hideAdrift(st);
     const mesh = how === 'bottle' ? bigBottleMesh() : how === 'gift' ? giftMesh() : chestShutMesh();
     st.adrift = { how, h: st.stage.spawnMesh(mesh, HIDDEN), ray: st.stage.spawnMesh(shaftMesh(), HIDDEN) };
-    st.adrift.ray.setParams(0.42);
+    st.adrift.ray.setParams(0.75, 0, -2);
   }
   const a = st.adrift!, bob = 0.07 * Math.sin(s * 1.7);
   const size = how === 'gift' ? 1.35 : how === 'bottle' ? 1.25 : 1.15;
   fly(at.x, SEA_Y + bob + (how === 'bottle' ? 0.05 : how === 'gift' ? 0.02 : -0.22), at.z, 0.7 + 0.25 * Math.sin(s * 0.31), 0.1 * Math.sin(s * 1.3), 0.13 * Math.sin(s * 1.05 + 1), size, M);
   a.h.setMatrix(M);
-  a.ray.setMatrix(place(at.x, SEA_Y + 0.15, at.z, s * 0.2, 2, 8, 2, M));
+  a.ray.setMatrix(place(at.x, SEA_Y + 0.15, at.z, s * 0.2, 2.2, 10, 2.2, M));
   if ((st.glint -= dt) <= 0) {
     st.glint = 1.6;
     const gx = at.x + 0.5 * Math.sin(s * 7), gz = at.z + 0.5 * Math.cos(s * 5);

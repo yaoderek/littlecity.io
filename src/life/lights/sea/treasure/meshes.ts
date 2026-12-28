@@ -173,23 +173,23 @@ export function crossMesh(): MeshData {
   });
 }
 
-/** The light that stands over the X and over a map adrift: tall blades of gold haze crossed on a middle, each drawn to a point, a paler one within. 1 tall, 1 across; seen by day too. */
+/** The light that stands over the X and over a map adrift: a column of gold haze and a paler one within, soft at the sides (a round
+ *  wall turns away there), rising out of nothing and thinning to nothing at its head. 1 tall, 1 across; seen by day too. */
 export function shaftMesh(): MeshData {
   return cached('treasure-shaft', () => {
     const b = new MeshBuilder({ ink: 'treasure-shine' });
     b.setPattern(MIST).setInk('shine');
-    for (const [color, wide, tall] of [['#ffc83d', 0.5, 1], ['#fff1b0', 0.22, 0.86]] as const) {
+    const n = 16, rows = 8;
+    for (const [color, wide, tall] of [['#ffc02e', 0.5, 1], ['#fff3bd', 0.2, 0.88]] as const) {
       b.setColor(color);
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI, c = Math.cos(a), s = Math.sin(a);
-        // (Widest a little over its foot; rows of it, so its sides are a curve.)
-        const row = (k: number): { y: number; w: number } => ({ y: (k / 6) * tall, w: wide * [0.62, 1, 0.9, 0.7, 0.46, 0.22, 0.01][k]! });
-        for (let k = 0; k < 6; k++) {
-          const p = row(k), q = row(k + 1), at = (r: { y: number; w: number }, n: number): Vec3 => [c * r.w * n, r.y, s * r.w * n];
-          b.quad(at(p, -1), at(p, 1), at(q, 1), at(q, -1));
-          b.quad(at(q, -1), at(q, 1), at(p, 1), at(p, -1));
+      const round = (i: number): Vec3 => [Math.cos((i / n) * Math.PI * 2), 0, Math.sin((i / n) * Math.PI * 2)];
+      const row = (k: number): { y: number; r: number; on: number } => ({ y: (k / rows) * tall, r: wide * (0.8 + (0.2 * k) / rows), on: Math.min(1, k * 0.8 + 0.2, (1.15 * (rows - k)) / rows) });
+      for (let k = 0; k < rows; k++)
+        for (let i = 0; i < n; i++) {
+          const p = row(k), q = row(k + 1), u = round(i), v = round(i + 1);
+          const at = (o: { y: number; r: number }, d: Vec3): Vec3 => [d[0] * o.r, o.y, d[2] * o.r];
+          b.quad(at(p, u), at(q, u), at(q, v), at(p, v), { normals: [u, u, v, v], edge: [p.on, q.on, q.on, p.on] });
         }
-      }
     }
     return b.build();
   });

@@ -38,7 +38,7 @@ export interface LayWorld {
 
 export const LAY = {
   /** The voyage to an X, in seconds of her best ship: least, the one looked for, most. */
-  secs: [60, 85, 165],
+  secs: [60, 85, 135],
   /** Columns past the explored water at which it lies, at best: least and most. */
   past: [10, 30],
   /** Nothing of a map so near her home. */
@@ -50,12 +50,12 @@ export const LAY = {
   /** Columns she lies off an X on the water. */
   aside: 4,
   /** Cells tried, so far apart; ways asked before one is taken as it is. */
-  cells: 60, apart: 10, ways: 5,
+  cells: 120, apart: 10, ways: 5,
   /** Where the next map drifts: columns ahead of her, least and most. */
   ahead: [46, 72],
 } as const;
 
-const STEP = 3;
+const STEP = 2;
 const mid = (x: number, z: number): P => ({ x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
 const far = (a: P, b: P): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -96,25 +96,32 @@ function flood(w: LayWorld, most: number, shuns: readonly Shun[]): Cell[] {
     if (is[i] === 0) {
       const { x, z } = at(i);
       let good = true;
-      for (let b = -2; good && b <= 2; b += 2) for (let a = -2; good && a <= 2; a += 2) good = w.water(x + a, z + b);
+      for (let b = -1; good && b <= 1; b++) for (let a = -1; good && a <= 1; a++) good = w.water(x + a, z + b);
       if (good) for (const s of near) if ((x - s.x) ** 2 + (z - s.z) ** 2 < s.keep * s.keep) good = false;
       is[i] = good ? 1 : 2;
     }
     return is[i] === 1;
   };
   // (Tenths of a cell: ten a straight step, fourteen a slant one; a list a cost, walked in order.)
-  const lists: number[][] = [], put = (c: number, i: number): void => void (lists[c] ??= []).push(i);
-  const begin = nearest(n, n, 5, (i, j) => (ok(i + j * side) ? i + j * side : null));
-  if (begin === null) return [];
-  cost[begin] = 1;
-  put(1, begin);
+  const lists: number[][] = Array.from({ length: 64 }, () => []), put = (c: number, i: number): void => void (left++, lists[c & 63]!.push(i));
+  let left = 0;
+  // (From every water close round her: the one nearest may be a pocket of this grid's own. `way` has the last word.)
+  for (let b = -4; b <= 4; b++)
+    for (let a = -4; a <= 4; a++) {
+      const i = n + a + (n + b) * side, c = 1 + Math.round(10 * Math.hypot(a, b));
+      if (ok(i)) put((cost[i] = c), i);
+    }
   const out: Cell[] = [], end = (most / STEP) * 10;
-  for (let c = 1; c < lists.length && c <= end; c++)
-    for (const i of lists[c] ?? []) {
+  // (The lists are used round and round: nothing is put more than fifty-eight on.)
+  for (let c = 1; left > 0 && c <= end; c++) {
+    const now = lists[c & 63]!;
+    for (const i of now) {
+      left--;
       if (cost[i] !== c) continue;
       const p = at(i), known = w.seen(p.x, p.z);
       if (known) dark[i] = 0;
-      out.push({ ...p, len: (c * STEP) / 10, dark: (dark[i]! * STEP) / 10 });
+      // (One in four of them is choice enough.)
+      if ((i % side) % 2 === 0 && Math.floor(i / side) % 2 === 0) out.push({ ...p, len: (c * STEP) / 10, dark: (dark[i]! * STEP) / 10 });
       const cx = i % side, cz = Math.floor(i / side);
       for (let b = -1; b <= 1; b++)
         for (let a = -1; a <= 1; a++) {
@@ -126,6 +133,8 @@ function flood(w: LayWorld, most: number, shuns: readonly Shun[]): Cell[] {
           put(c + d, k);
         }
     }
+    now.length = 0;
+  }
   return out;
 }
 
@@ -141,13 +150,25 @@ function layShore(w: LayWorld, p: P): Spot | null {
   return nearest(p.x, p.z, LAY.round, (x, z) => {
     const h = w.ground(x, z);
     if (h < 1 || h > 2 || w.seen(x, z)) return null;
-    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (w.ground(x + a, z + b) !== h) return null;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) < 4 && w.ground(x + a, z + b) !== h) return null;
     // (Nothing built close by, on the shore or on the water: at a pier E is for mooring.)
     for (let b = -LAY.free; b <= LAY.free; b++) for (let a = -LAY.free; a <= LAY.free; a++) if (!w.bare(x + a, z + b)) return null;
     const lie = nearest(x, z, LAY.shore, (a, b) => (Math.hypot(a - x, b - z) <= LAY.shore && open(w, a, b, 1) ? mid(a, b) : null));
     return lie && { ...mid(x, z), land: true, lie };
   });
 }
+
+/** What an X must keep to, tried in this order: `keep` of every enemy's circle, only where she has not been (`fresh`), this much
+ *  of the least voyage, a `straight` one, `home` of the clear water round hers. First as it should be; then shorter or bent; then
+ *  nearer past an enemy; only then where she has been; and, shut in by them, wherever there is water. */
+const PASSES = [
+  { keep: 1, fresh: true, least: 1, straight: true, home: 1 },
+  { keep: 1, fresh: true, least: 0.6, straight: false, home: 1 },
+  { keep: 0.6, fresh: true, least: 0.6, straight: false, home: 1 },
+  { keep: 1, fresh: false, least: 0.6, straight: false, home: 1 },
+  { keep: 0, fresh: false, least: 0.3, straight: false, home: 0.5 },
+  { keep: 0, fresh: false, least: 0, straight: false, home: 0 },
+] as const;
 
 /** Where a map's X lies, from where she is now. Null: she has no water at all. */
 export function laySpot(w: LayWorld, m: Pick<MapDef, 'id' | 'shore'>): Spot | null {
@@ -157,13 +178,15 @@ export function laySpot(w: LayWorld, m: Pick<MapDef, 'id' | 'shore'>): Spot | nu
     const d = far(c, w.her) || 1, side = w.to ? 1 - ((c.x - w.her.x) * w.to.x + (c.z - w.her.z) * w.to.z) / d : hash(w.seed, m.id, Math.round(Math.atan2(c.z, c.x) * 3)) % 7 / 20;
     return Math.abs(c.len - aim) / aim + 0.8 * side + (c.dark < LAY.past[0] ? 1.6 : Math.max(0, c.dark - LAY.past[1]) / 90) + 0.8 * Math.max(0, c.len / d - 1.15);
   };
-  let spare: Spot | null = null;
-  // First as it should be; then anywhere new, a shorter sail or a bent one too; then where she has been as well, clear of the
-  // enemies; and, shut in by them, anywhere at all.
-  let cells: Cell[] = [];
-  for (const pass of [0, 1, 2, 3]) {
-    if (pass % 3 === 0) cells = flood(w, most, pass < 3 ? w.shuns : []);
-    const good = cells.filter((c) => far(c, w.home) >= (pass < 3 ? LAY.clear : LAY.clear / 2) && (pass > 1 || (c.dark > 0 && c.len >= (pass ? least * 0.6 : least))) && (pass > 0 || (c.len <= 1.6 * far(c, w.her) && calm(w, c)))).map((c) => ({ c, ill: ill(c) })).sort((a, b) => a.ill - b.ill);
+  const floods = new Map<number, Cell[]>();
+  for (const { keep, fresh, least: share, straight, home } of PASSES) {
+    const shuns = keep ? w.shuns.map((o) => ({ ...o, keep: o.keep * keep })) : [];
+    let cells = floods.get(keep), spare: Spot | null = null;
+    if (!cells) floods.set(keep, (cells = flood(w, most, shuns)));
+    const good = cells
+      .filter((c) => far(c, w.home) >= LAY.clear * home && c.len >= least * share && (!fresh || c.dark > 0) && (!straight || (c.len <= 1.6 * far(c, w.her) && calm(w, c))))
+      .map((c) => ({ c, ill: ill(c) }))
+      .sort((a, b) => a.ill - b.ill);
     const tried: Cell[] = [];
     for (const { c } of good) {
       if (tried.length >= LAY.cells) break;
@@ -173,14 +196,14 @@ export function laySpot(w: LayWorld, m: Pick<MapDef, 'id' | 'shore'>): Spot | nu
     for (const shore of m.shore ? [true, false] : [false])
       for (const c of tried) {
         if (ways >= LAY.ways) break;
-        const s = shore ? layShore(w, c) : open(w, c.x, c.z, 3) ? { ...mid(c.x, c.z), land: false, lie: mid(c.x, c.z) } : null;
+        const s = shore ? layShore(w, c) : open(w, c.x, c.z, 3) && w.bare(c.x, c.z) ? { ...mid(c.x, c.z), land: false, lie: mid(c.x, c.z) } : null;
         if (!s) continue;
         ways++;
         const way = w.way(w.her, s.lie) ?? w.way(w.home, s.lie);
         if (!way) continue;
         // On the water she lies a little off it, on the side she comes from: what comes up is before her bow, never under her.
         if (!s.land) s.lie = (({ x, z }) => ({ x, z }))([...way].reverse().find((q) => far(q, s) >= LAY.aside) ?? s.lie);
-        if (pass > 0 || way.every((q) => w.shuns.every((o) => far(q, o) >= Math.min(o.keep, far(o, w.her) - 1) - STEP))) return s;
+        if (way.length <= most * 1.1 && way.every((q) => shuns.every((o) => far(q, o) >= Math.min(o.keep, far(o, w.her) - 1) - 3))) return s;
         spare ??= s;
       }
     if (spare) return spare;
