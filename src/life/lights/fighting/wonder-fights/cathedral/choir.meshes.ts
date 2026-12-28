@@ -1,4 +1,4 @@
-// The Drowned Cathedral's own things (Fighting 25), in the game's manner: a bronze bell gone green, in its frame of old
+// The Drowned Cathedral's own things (Fighting 25), in the game's manner: a bronze bell gone green, on its arm of old
 // oak; the drowned choir, teal robes under white surplices, weed for hair; a ghost's rowing boat. Owner: Fighting.
 // All stand on y = 0 and face +Z, but the bell, which hangs from the origin.
 
@@ -7,18 +7,14 @@ import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall, smoothLathe } from '@/gen/soft';
 import { dinghyMesh } from '@/life/lights/sea/meshes';
-import { lying, mix } from '@/life/lights/sea/life/sealife.meshes';
+import { mix } from '@/life/lights/sea/life/sealife.meshes';
 import { tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
-import { PALETTE } from '@/style/palette';
 
 const NONE = airborne(PATTERN.none);
 const BRONZE = '#d8a548', GREEN = '#7fae93', OAK = '#7d5b41', OAK_DARK = '#5f4532', IRON = '#4d4a4a';
 const ROBE = '#5a96a0', ROBE_DARK = '#417783', WHITE = '#eef6ee', SKIN = '#cfe6d8', WEED = '#5d8b5c', BOOK = '#a8504a';
 const GHOST = '#cfeee6', GHOST_DARK = '#6fa7a6';
-
-/** Its pivot's height over its frame's foot. */
-export const HANGS = 3.35;
 
 /** A bell, its crown at the origin, 1.75 high and 1.9 wide at its lip. */
 export function choirBellMesh(): MeshData {
@@ -40,25 +36,41 @@ export function choirBellMesh(): MeshData {
     return b.build();
   });
 }
-/** The frame it hangs in: two legs a side, a beam across, braces; 2.6 wide. */
-export function frameMesh(): MeshData {
-  return cached('choir-frame', () => {
-    const b = new MeshBuilder({ ink: 'choir-frame' });
-    b.setPattern(NONE).setInk('oak').setColor(OAK);
-    const top = HANGS + 0.12;
+/** The arm the great bell hangs from, its hook at the origin: two beams of old oak out of the spire's face (at x = −5.5), braced from under it, bound with iron. */
+export function armMesh(): MeshData {
+  return cached('choir-arm', () => {
+    const b = new MeshBuilder({ ink: 'choir-arm' }), W = -5.6;
+    b.setPattern(NONE).setInk('beam').setColor(OAK_DARK);
+    for (const s of [-1, 1]) b.boxAt([(W + 1.4) / 2, 0.55, 0.62 * s], [1.4 - W, 0.62, 0.5]);
+    b.setInk('oak').setColor(OAK);
+    // The braces, from the spire up under the beams; and a tie from over them.
     for (const s of [-1, 1]) {
-      b.boxAt([1.18 * s, top / 2, 0], [0.24, top, 0.28]);
-      b.boxAt([1.18 * s, 0.1, 0], [0.34, 0.2, 0.86]);
+      tube(b, [[W, -4.6, 0.95 * s], [-2.6, 0.3, 0.72 * s]], 0.3, { seg: 8 });
+      tube(b, [[W, 4.4, 0.95 * s], [0.6, 0.9, 0.62 * s]], 0.17, { seg: 7 });
     }
-    b.setInk('beam').setColor(OAK_DARK);
-    b.boxAt([0, top + 0.12, 0], [2.86, 0.28, 0.34]);
-    b.setInk('brace').setColor(OAK);
-    for (const s of [-1, 1]) tube(b, [[1.1 * s, top - 0.72, 0], [0.5 * s, top, 0]], 0.08, { seg: 6 });
+    b.boxAt([W + 0.15, 0, 0], [0.4, 10.2, 2.5]);
     b.setInk('iron').setColor(IRON);
-    b.boxAt([0, top + 0.12, 0], [0.5, 0.34, 0.4]);
-    // Weed hung on it.
+    b.boxAt([0, 0.5, 0], [0.62, 0.9, 1.9]);
+    for (const x of [-3.9, 1.05]) b.boxAt([x, 0.55, 0], [0.22, 0.78, 1.95]);
+    tube(b, [[0, 0.4, 0], [0, -0.1, 0]], 0.26, { seg: 8 });
     b.setInk('weed').setColor(WEED);
-    for (const [x, l] of [[-0.95, 0.5], [-0.7, 0.32], [0.86, 0.42]] as const) tube(b, [[x, top, 0.18], [x + 0.03, top - l * 0.6, 0.22], [x - 0.02, top - l, 0.2]], [0.05, 0.06, 0.012], { seg: 5 });
+    for (const [x, z, l] of [[-1.8, 0.9, 1.7], [-3.2, -0.9, 1.2], [0.9, 0.9, 1.3], [-4.6, 0.9, 2.1]] as const) tube(b, [[x, 0.4, z], [x + 0.08, 0.4 - l * 0.6, z + 0.06], [x - 0.05, 0.4 - l, z]], [0.13, 0.16, 0.03], { seg: 6 });
+    return b.build();
+  });
+}
+/** A glint: a four-pointed star of light, 1 from its middle to a point, standing in the XY plane, seen from both sides (MIST). */
+export function glintMesh(): MeshData {
+  return cached('choir-glint', () => {
+    const b = new MeshBuilder({ ink: 'sea36-halo' });
+    b.setPattern(MIST).setInk('halo').setColor('#fff6d0');
+    const p = (i: number): Vec3 => {
+      const a = (i / 8) * Math.PI * 2, r = i % 2 ? 0.16 : i % 4 ? 0.62 : 1;
+      return [Math.sin(a) * r, Math.cos(a) * r, 0];
+    };
+    for (let i = 0; i < 8; i++) {
+      b.tri([0, 0, 0.02], p(i + 1), p(i));
+      b.tri([0, 0, -0.02], p(i), p(i + 1));
+    }
     return b.build();
   });
 }
@@ -169,30 +181,6 @@ export function goldMesh(): MeshData {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
     b.setPattern(MIST).setInk('halo').setColor('#ffe08a');
     smoothBall(b, 0, 0, 0, 1, 1, 1, 14, 9);
-    return b.build();
-  });
-}
-/** A round of warm light lying on the water: 1 in radius (MIST). */
-export function poolMesh(): MeshData {
-  return cached('choir-pool', () => {
-    const b = new MeshBuilder({ ink: 'sea36-halo' });
-    b.setPattern(MIST).setInk('halo').setColor('#ffe08a');
-    for (const [r, y] of [[1, 0], [0.7, 0.004]] as const) lying(b, Array.from({ length: 26 }, (_, i) => [Math.sin((i / 26) * Math.PI * 2) * r, Math.cos((i / 26) * Math.PI * 2) * r] as [number, number]), y);
-    return b.build();
-  });
-}
-/** The ring on the water by a bell: broken strokes of foam, 1 in radius. */
-export function markMesh(): MeshData {
-  return cached('choir-mark', () => {
-    // (The sea's own ink: a wavelet has no pen line round it.)
-    const b = new MeshBuilder({ ink: 'terrain' });
-    b.setPattern(PATTERN.none).setInk('sea').setColor(PALETTE.white);
-    const n = 12, up: Vec3 = [0, 1, 0];
-    const p = (a: number, r: number): Vec3 => [Math.sin(a) * r, 0, Math.cos(a) * r];
-    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) {
-      const at = (q: number): number => ((i + (q / 4) * 0.7) / n) * Math.PI * 2, thin = (q: number): number => 0.012 + 0.03 * Math.sin((q / 4) * Math.PI);
-      b.quad(p(at(k), 1 - thin(k)), p(at(k), 1 + thin(k)), p(at(k + 1), 1 + thin(k + 1)), p(at(k + 1), 1 - thin(k + 1)), { normals: [up, up, up, up] });
-    }
     return b.build();
   });
 }

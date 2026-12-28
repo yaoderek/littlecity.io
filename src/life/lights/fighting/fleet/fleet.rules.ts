@@ -1571,8 +1571,8 @@ export default defineRules<FleetBag, Fleet>({
         const ships = afloat();
         const hk = helmKey();
         // (Fighting 19) A town's ship is no foe of her fleet's unless she picks it (T): they fire on enemies by themselves.
-        const foes = foesOf(ctx).filter((f) => f.afloat && (enemy(f) || f.id === focus));
-        for (const f of foes) {
+        const all = foesOf(ctx).filter((f) => f.afloat && (enemy(f) || f.id === focus));
+        for (const f of all) {
           const w = foeWas.get(f.id);
           if (w && t > w.t) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: (f.x - w.x) / (t - w.t), vz: (f.z - w.z) / (t - w.t) });
           else if (!w) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: 0, vz: 0 });
@@ -1581,6 +1581,8 @@ export default defineRules<FleetBag, Fleet>({
           if (was !== undefined && f.taken > was && atHelmOf(ctx)) target = f.id;
           takenWas.set(f.id, f.taken);
         }
+        // (Wonders 01) What waits for her hand (the cathedral's bell) is no target of theirs till she has struck it, or picked it.
+        const foes = all.some((f) => f.waits) ? all.filter((f) => !f.waits || f.id === target || f.id === focus) : all;
         if (target && !foes.some((f) => f.id === target && f.taken < f.hits)) target = null;
         if (focus && !foes.some((f) => f.id === focus && f.taken < f.hits)) {
           focus = null;
