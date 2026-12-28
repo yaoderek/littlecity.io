@@ -19,10 +19,19 @@ export function toGo(t: number): number {
 /** Seconds till they lie still. */
 export const COMING_SECONDS = COMING.from / COMING.pace + 0.8;
 
-const staged = new WeakMap<LifeStage, number>();
-/** The film's: they are `t` seconds on their way; null: they come by themselves (from there on). */
-export const stageAttack = (stage: LifeStage, t: number | null): void => void (t === null ? staged.delete(stage) : staged.set(stage, t));
-export const stagedAttack = (stage: LifeStage): number | null => staged.get(stage) ?? null;
+/**
+ * (Fighting 47) The film holds them only while it says so, frame by frame: this long after it last did (ms) they are their
+ * rules' own again. Held for good (a missile launched as the film stood ready, another film begun before it), they lay drawn a
+ * ship's length and more from where they were: a brig nobody could hit, that never moved.
+ */
+const HELD_FOR = 600;
+const staged = new WeakMap<LifeStage, { t: number; at: number }>();
+/** The film's: they are `t` seconds on their way (told every frame, or it holds them no longer); null: they come by themselves (from there on). */
+export const stageAttack = (stage: LifeStage, t: number | null): void => void (t === null ? staged.delete(stage) : staged.set(stage, { t, at: performance.now() }));
+export function stagedAttack(stage: LifeStage): number | null {
+  const s = staged.get(stage);
+  return s && performance.now() - s.at < HELD_FOR ? s.t : null;
+}
 
 /** Columns the cloud over the sea parts round each of them, as it does round her own ships: seen coming, not a shadow in the mist. */
 const PARTS = 9;
@@ -54,7 +63,7 @@ export class Coming {
       this.t = 0;
       this.room = [];
     }
-    const film = staged.get(stage);
+    const film = stagedAttack(stage) ?? undefined;
     this.t = film ?? this.t + dt;
     const left = toGo(this.t);
     if (left <= 0 && film === undefined) return a;
