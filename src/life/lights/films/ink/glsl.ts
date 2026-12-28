@@ -856,18 +856,22 @@ void main(){
   vec2 q = vP.xz; float d = shore(q), n1 = no3(vec3(q * 0.05, 0.3)).r - 0.5, n2 = no3(vec3(q * 0.17, 0.7)).g - 0.5, n3 = no3(vec3(q * 0.42, 0.2)).g - 0.5, day = uWaterK.z;
   vec3 c = vec3(0.0); float al = 0.0;
   #define LAY(v, k) { float k_ = (k); c = mix(c, v, k_ / max(1e-4, k_ + al * (1.0 - k_))); al = k_ + al * (1.0 - k_); }
-  vec3 sand = mix(vec3(0.5, 0.33, 0.36), vec3(0.71, 0.45, 0.4), day), wet = sand * vec3(0.76, 0.72, 0.8), sky = mix(vec3(0.62, 0.56, 0.68), vec3(0.96, 0.78, 0.72), day), pale = mix(vec3(0.78, 0.85, 0.97), vec3(1.0, 0.99, 0.96), day);
+  vec3 sand = mix(vec3(0.5, 0.33, 0.36), vec3(0.71, 0.45, 0.4), day), wet = sand * vec3(0.84, 0.8, 0.86), sky = mix(vec3(0.62, 0.56, 0.68), vec3(0.96, 0.78, 0.72), day), pale = mix(vec3(0.78, 0.85, 0.97), vec3(1.0, 0.99, 0.96), day);
   float back = uWater.y;
   if (back > 0.05) {
     float in_ = d + back + (n1 * 6.0 + n2 * 2.0) * smoothstep(0.0, 4.0, back), on = 1.0 - smoothstep(-0.7, 0.5, d + n3);
-    LAY(mix(vec3(0.16, 0.34, 0.5), vec3(0.3, 0.62, 0.66), day), 0.5 * smoothstep(-7.0, -1.5, in_) * on)
+    // (It ends nowhere on a line: out there the sea lies over it again.)
+    vec2 rim = (q - uShoreAt.xy) * uShoreAt.zw; float room = min(min(rim.x, 1.0 - rim.x), min(rim.y, 1.0 - rim.y)); on *= smoothstep(0.02, 0.2, room + 0.12 * n1);
+    LAY(mix(vec3(0.16, 0.34, 0.5), vec3(0.3, 0.62, 0.66), day), 0.8 * smoothstep(-8.0, -1.0, in_) * on)
     LAY(mix(vec3(0.36, 0.6, 0.66), vec3(0.62, 0.84, 0.78), day), 0.7 * cut(in_ + 1.6, 0.03) * on)
     // (Its last edge, going out: a pale line; then the floor, in ripples, with the sky lying in what is left between them.)
     LAY(pale, 0.9 * cut(in_ + 0.35, 0.03) * on)
     LAY(wet, cut(in_, 0.03) * on)
     float rip = sin(d * 5.2 + n1 * 14.0 + n2 * 7.0);
-    LAY(wet * 0.82, cut(rip - 0.55, 0.05) * cut(in_ - 0.5, 0.05) * on * 0.7)
-    LAY(sky, cut(n2 + 0.35 * n1 - 0.12 - 0.02 * in_, 0.012) * cut(in_ - 0.3, 0.05) * on * 0.75)
+    LAY(wet * 0.9, cut(rip - 0.55, 0.05) * cut(in_ - 0.5, 0.05) * on * 0.5)
+    // (Long films of water, along the way it went out: wide by the sea, few by the land.)
+    float film = no3(vec3(q.x * 0.028 + n1 * 0.1, d * 0.085, 0.45)).g - 0.5;
+    LAY(mix(sky, vec3(0.5, 0.7, 0.76), 0.35), cut(film + 0.1 * n2 + 0.05 - 0.014 * in_, 0.012) * cut(in_ - 0.3, 0.05) * on * 0.62)
   }
   // Wet: darker, and shining where it lies level.
   float been = uWater.z - d + n1 * 2.4 + n2 * 0.9;

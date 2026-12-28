@@ -35,7 +35,7 @@ export function breaking(t: number): Wall | null {
   if (kept) return kept;
   const k = smooth(COMES.from, COMES.whole, t), was = tide(Math.min(t, AT.falls))!, x = say(ACROSS, t), age = say(AGE, t), run = t * 1.5;
   const ages = [age - 0.55 * smooth(1.75, 1.1, age), age, Math.min(3, age + lerp(0.8, 0.45, smooth(0.3, 0.9, age)))] as const, old: Section = { face: profile(CURL), back: back(CURL) };
-  const at = ([0.55, 1, 0.94] as const).map((h, i) => mixSection(old, sectionAt(ages[i]!, lerp(i ? h : lerp(h, 0.36, smooth(0.9, 1.5, age)), 1, smooth(1.9, 2.9, age))), k)) as unknown as [Section, Section, Section];
+  const at = ([0.55, 1, 0.94] as const).map((h, i) => mixSection(old, sectionAt(ages[i]!, lerp(i ? h : lerp(h, 0.27, smooth(0.9, 1.5, age)), 0.8, smooth(2.2, 3, age))), k)) as unknown as [Section, Section, Section];
   // Toward the eye it comes later: from there its front is seen, not its top.
   const late = 1.05 * smooth(0.5, 1.4, age) * (1 - smooth(SANDS, SPENT, t));
   for (const s of [at[0].face, at[0].back]) for (const p of s) p[0]! -= late;
@@ -63,7 +63,7 @@ export function carried(t: number): { at: V3; yaw: number; pitch: number; roll: 
   // (She lies along her own length on it: from where her stern is to where her bow is, not on a point.)
   const f = wallAt(w, [], u, clamp(v - d * 1.4, 0, 1)), b = wallAt(w, [], u, clamp(v + d * 1.4, 0, 1)), l = wallAt(w, [], u - 0.8 / 340, v), r = wallAt(w, [], u + 0.8 / 340, v), low = smooth(6, 2.5, w.tall);
   const way: V3 = [0.16 * Math.sin(t * 2.1), (f[1] - b[1]) * lerp(0.8, 0.35, low), Math.max(0.35, f[2] - b[2]) + 0.25], heel: V3 = [-(r[1] - l[1]) * 0.6 + 0.1 * Math.sin(t * 3.1), 1.6, 0], lies = turned(way, heel), lie = turned(from.fwd, from.up);
-  return { at: [lerp(from.at[0], p[0], k), lerp(from.at[1], p[1] - lerp(0.12, 0.2, smooth(BREAKS, BREAKS + 0.4, t)), k), lerp(from.at[2], p[2], k)], yaw: lerp(lie.yaw, lies.yaw, k), pitch: lerp(lie.pitch, lies.pitch, k), roll: lerp(lie.roll, lies.roll, k) };
+  return { at: [lerp(from.at[0], p[0], k), lerp(from.at[1], p[1] - lerp(0.12, -0.05, smooth(BREAKS, BREAKS + 0.4, t)), k), lerp(from.at[2], p[2], k)], yaw: lerp(lie.yaw, lies.yaw, k), pitch: lerp(lie.pitch, lies.pitch, k), roll: lerp(lie.roll, lies.roll, k) };
 }
 
 /** The bay and the beach: how far up the sand the sheet stands, how far out the bay is drawn off, how far up it has been wet, how much of the sheet there is; how much foam lies where it was, how wet, how torn its edge is. */

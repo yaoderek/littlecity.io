@@ -232,9 +232,9 @@ export class Water {
     for (let i = 0; i < M; i++) {
       const x = along(i, 41), age = ageAt(x), high = highAt(x), there = smooth(0.62, 1.1, age + 0.2 * hash(i, 42)) * smooth(0.12, 0.5, high);
       if (there <= 0) continue;
-      const life = t * (0.55 + 0.35 * hash(i, 43)) + hash(i, 44), k = life % 1, nth = Math.floor(life) * 7, at = hash(i + nth, 45), s = hash(i + nth, 46), fell = hash(i, 49) - 1.12 * smooth(1, 1.35, age) + 0.06, front = at < 0.5, middle = !front && at < 0.78;
+      const life = t * (0.55 + 0.35 * hash(i, 43)) + hash(i, 44), k = life % 1, nth = Math.floor(life) * 7, at = hash(i + nth, 45), s = hash(i + nth, 46), fell = hash(i, 49) - 1.12 * smooth(1, 1.35, age) + 0.06, front = at < 0.42, middle = !front && at < 0.8;
       // (As the lip comes down they are on its outer side; when it is down, in the three rolls.)
-      const v = fell > 0 ? 0.01 + 0.26 * hash(i + nth, 50) : front ? 0.03 + 0.21 * (1 - k) : middle ? 0.42 + 0.22 * (1 - k) : k < 0.3 ? 0.3 - k : 1 - (0.24 * (k - 0.3)) / 0.7, behind = fell > 0 || (!front && !middle && k < 0.3), p = skin(x, v, behind), far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+      const v = fell > 0 ? 0.01 + 0.26 * hash(i + nth, 50) : front ? 0.03 + 0.21 * (1 - k) : middle ? 0.27 + 0.4 * hash(i + nth, 52) ** 0.7 * (1 - 0.3 * k) : k < 0.3 ? 0.3 - k : 1 - (0.24 * (k - 0.3)) / 0.7, behind = fell > 0 || (!front && !middle && k < 0.3), p = skin(x, v, behind), far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
       // (Right before the eye the small ones are left out: there it is a few great ones.)
       let r = (0.12 + high * 0.03 + (0.25 + high * 0.13) * s ** 4) * there * Math.sin(Math.PI * clamp(0.1 + 0.9 * k)) ** 0.5;
       if (s < 0.75) r *= smooth(4, 13, far + 9 * s);
@@ -244,9 +244,9 @@ export class Water {
       const a = hash(i, 47) * 3.14 + 0.7 * k, to = r > 0.045 * far ? big : small, n = to === big ? nb++ : ns++;
       to.set([p[0], p[1] + r * 0.12, p[2] + r * 0.1, r, 0, Math.sin(a), 0, Math.cos(a), 1, 0, 0, hash(i + nth, 48)], n * 12);
       // Small curls, torn off its brow the way it rolls.
-      if (s > 0.55 && r > 0.02 * far) for (let j = 0; j < 3; j++) {
-        const kind = (i + j) % 3, u = (hash(i + nth, 51 + j) - 0.5) * 1.9, z = r * (0.2 + 0.32 * hash(i, 54 + j)), roll = u * 0.7 + 0.1 * Math.sin(t * 4 + i), yaw = u * 0.5 + (j === 1 ? Math.PI : 0), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
-        if (count[kind]! < N) claws[kind]!.set([p[0] + Math.sin(u) * r * 0.95, p[1] + r * (0.12 + 0.82 * Math.cos(u)), p[2] + r * 0.45, z, sy * sr, sy * cr, cy * sr, cy * cr, 0, 1 + (i % 7), 0, 0], count[kind]!++ * 12);
+      if (s > 0.62 && r > 0.025 * far && k > 0.15 && k < 0.85) for (let j = 0; j < 3; j++) {
+        const kind = (i + j) % 3, u = (hash(i + nth, 51 + j) - 0.5) * 1.9, z = r * (0.32 + 0.4 * hash(i, 54 + j)) * smooth(0.15, 0.3, k) * smooth(0.85, 0.7, k) * clear(p, r), roll = u * 0.7 + 0.1 * Math.sin(t * 4 + i), yaw = u * 0.5 + (j === 1 ? Math.PI : 0), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
+        if (count[kind]! < N) claws[kind]!.set([p[0] + Math.sin(u) * r * 1.1, p[1] + r * (0.1 + 1.02 * Math.cos(u)) + z * 0.25, p[2] + r * 0.3, z, sy * sr, sy * cr, cy * sr, cy * cr, 0, 1 + (i % 7), 0, 0], count[kind]!++ * 12);
       }
     }
     const soft = { ...told, uManyInk: 0.5 };
