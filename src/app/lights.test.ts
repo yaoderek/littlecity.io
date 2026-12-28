@@ -128,7 +128,9 @@ describe('the sky runs by itself (Derek 2026-12-09)', () => {
 describe('her first Dock lights the harbour (World 24)', () => {
   test('all the bay is shown lit and may be built on, from the Dock on and in the save; the rules own no more land for it', async () => {
     const shelf = memoryShelf(), b = (await bootLights(params('empire=1&seed=7'), 1, async () => shelf))!, shape = seen(b);
-    const { bay } = b.plan.landing, size = b.plan.size, i = bay!.x + bay!.z * size;
+    const { bay } = b.plan.landing, size = b.plan.size;
+    // (Out past the bay's mouth, beyond the fire's own light.)
+    const far = [bay!.x + bay!.out.x * 25, bay!.z + bay!.out.z * 25] as const, i = far[0] + far[1] * size;
     const run = runLights(b, b.world, shape, () => {}, () => 5), bytes = run.field.bytes.slice();
     expect(run.field.shown[i]).not.toBe(2);
     const water = [...Array(400).keys()].map((k) => key(bay!.x - 10 + (k % 20), 0, bay!.z - 10 + Math.floor(k / 20))).find((c) => b.terrain.height[keyX(c) + keyZ(c) * size] === 0)!;
@@ -136,7 +138,6 @@ describe('her first Dock lights the harbour (World 24)', () => {
     run.update(w, shape);
     expect(run.field.shown[i]).toBe(2);
     // (Away from the Dock it is not the rules' land, and nothing that reads the field itself sees more.)
-    const far = [bay!.x + bay!.out.x * 25, bay!.z + bay!.out.z * 25] as const;
     expect([run.field.inWash(...far), run.landMask.clear(...far)]).toEqual([true, false]);
     expect(run.landMask.clear(keyX(water), keyZ(water))).toBe(true);
     expect(run.field.bytes.every((v, k) => v === bytes[k])).toBe(true);
