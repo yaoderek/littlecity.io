@@ -312,6 +312,8 @@ export default defineRules<Bag, Warships>({
       if (D > f.reach || D < f.least || off.has(p.id) || s.played < (free.get(m.key) ?? -Infinity)) return false;
       const guns = laid(p, light, m);
       if (!guns.length || landBetween(p, m)) return false;
+      // (A great ship's salvo waits till every turret that can bear on her has come round.)
+      if (!light && BIG.has(p.kind) && WARSHIPS[p.kind].guns.some((g, i) => g.arc > 0 && !small(p, g) && !has(p, g.part) && !guns.includes(i) && bears(p, g, m).can)) return false;
       const kind = m.craft.kind as CraftKind;
       let sign = f.sign * slowness(kind) * (has(p, 'bridge') ? 1.3 : 1);
       for (let i = 0; i < 3; i++, sign += 0.4) {
