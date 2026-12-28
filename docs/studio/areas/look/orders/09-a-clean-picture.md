@@ -172,3 +172,13 @@ Worst first; what is mended moves to "Result, part 8".
    - "A gun off the screen has fired at you", a bare white curve at the edge: a cannonball and an arrow (fighting/under-fire).
    Looked at and kept: the rings where something falls in or comes up, the whirlpool's arms, the race's eddies, the jellies' glow, the surf round rocks.
 3. "Dive and Moor overlap": the helm's tags keep clear of each other, and of the cards, the buttons, the chart, the keys line and the bars (tag/keep-clear.ts).
+
+## Result, part 10 (the towns further out, the fights)
+
+1. Sandbars (sea/life/between.meshes.ts): three sheets with corners, now a wash gone at its rim, in the green of shallow water (sand's own yellow burnt like a fire at dusk).
+2. The wind's streaks, lone white scratches round the boat: deleted (sea/boat.system.ts). The pennant shows the wind.
+3. Washes with hard steps, now soft (parts/lights/art.ts `lyingSoft`, `lightRound`): the kraken's shadow, the jellies', bells', gift's and pool's light, the crab's and the old turtle's shadow; the gift's shaft of light (wonder-gifts/adrift.meshes.ts).
+4. "Take the helm" twice over one ship: the fight's own steps aside while the guide's hand says it (ui/lights/fight-mark.ts).
+5. White rings on empty water under the Colossus: the Free rule L06 rings the piers of the blocks inside the giant, which are not drawn. None where a sculpted body has taken its blocks out (life/water/water-ring.behaviour.ts `noPostIn`).
+
+Not seen: the treasure pool's light, the bells' light.
