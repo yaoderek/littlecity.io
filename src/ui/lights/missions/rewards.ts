@@ -8,6 +8,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import greyNavy from '@/life/lights/fighting/foes/grey-navy/grey-navy.rules';
 import squadrons from '@/life/lights/fighting/foes/squadrons/squadrons.rules';
 import angler from '@/life/lights/fighting/angler/angler.rules';
+import sirens from '@/life/lights/sea/sirens/sirens.rules';
 import harpooners from '@/life/lights/fighting/harpooners/harpooners.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
 import towers from '@/life/lights/fighting/towers/towers.rules';
@@ -148,6 +149,10 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
     case 'angler':
     case 'angler-bait':
       return [{ gold: contentOf(e, angler)?.pays ?? 0 }];
+    case 'sirens': {
+      const m = PAY.monsters[contentOf(e, sirens)?.won ? 'sirens' : 'sirensFirst'], at = s.at;
+      return at ? [{ gold: m.pieces * ofStage(m.gold, water()) }, { surprise: true }] : [];
+    }
     case 'kraken':
     case 'serpent': {
       const m = PAY.monsters[id];

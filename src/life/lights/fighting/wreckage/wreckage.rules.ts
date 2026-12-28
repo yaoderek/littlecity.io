@@ -49,7 +49,7 @@ export const WRECK = {
 
 /** Owners whose foes leave no wreckage here (they have their own, or are not ships: the kraken's arms leave its hoard, ../kraken; the Grey Court's
  * warships their own, more: ../foes/grey-navy). */
-const NOT = new Set(['town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'angler', 'harpooners', 'warships', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
+const NOT = new Set(['town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'angler', 'sirens', 'harpooners', 'warships', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
 /** (Sea 50) What sort of ship a wreck was: it tells what is in her (src/life/lights/sea/wrecks). */

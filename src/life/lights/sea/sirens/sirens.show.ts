@@ -27,7 +27,7 @@ import { Fx, splashAt, splintersAt } from '../acts/gun.show';
 import { Cast, Fresh } from '../met/kit/cast';
 import { sayAtSea, seaOf } from '../show';
 import { wakeRing } from '../wake.show';
-import type { ActKind } from './acts';
+import type { Act, ActKind } from './acts';
 import { PERCHES, VOICES } from './place';
 import { lost, rearing, shrieking, singing } from './poses';
 import { FogDrawing, ledgeAt, RocksDrawing, SirenFigure, type Pose } from './sirens.draw';
@@ -70,6 +70,10 @@ interface State {
   shaken: readonly [number, number];
   said: Set<string>;
   flesh: boolean;
+  /** Rings still running out over empty water, their act over; how far on. */
+  gone: { act: Act; t: number }[];
+  act: Act | null;
+  at: number;
   t: number;
   m: number[];
   offs: (() => void)[];
@@ -306,7 +310,7 @@ export default defineSystem<State>({
   id: 'lights.sea.sirens',
   order: 47,
   create: ({ stage }) => {
-    const st: State = { stage, fx: new Fx(stage), cast: new Cast(stage), fresh: new Fresh(), api: null, drawn: null, todo: [], fog: 1, up: [0, 0, 0], yaw: [0, 0, 0], cry: [-1, -1, -1], shaken: [0, -1], said: new Set(), flesh: false, t: 0, m: mat(), offs: [] };
+    const st: State = { stage, fx: new Fx(stage), cast: new Cast(stage), fresh: new Fresh(), api: null, drawn: null, todo: [], fog: 1, up: [0, 0, 0], yaw: [0, 0, 0], cry: [-1, -1, -1], shaken: [0, -1], said: new Set(), flesh: false, gone: [], act: null, at: 0, t: 0, m: mat(), offs: [] };
     st.offs.push(
       addFoeBar(stage, () => {
         const k = st.api?.now;
@@ -325,8 +329,8 @@ export default defineSystem<State>({
         if (k && k.phase !== 'won') {
           const d = k.dreams[0];
           return [
-            ...(d ? [{ id: 'sirens-dream', text: lines.line('sirens.wake'), picture: 'cannon', at: { x: d.x, z: d.z }, hint: lines.line('sirens.wake-hint'), lead: true, ends: () => lines.line('sirens.awake') }] : []),
-            k.phase === 'call' ? { id: 'sirens', text: lines.line('sirens.follow'), picture: 'sail', at: p, hint: lines.line('sirens.follow-hint'), lead: true } : { id: 'sirens', text: lines.line('sirens.mission'), picture: 'cannon', at: p, hint: lines.line('sirens.hint'), lead: true },
+            ...(d ? [{ id: 'sirens-dream', text: lines.line('sirens.wake'), picture: 'cannon', at: { x: d.x, z: d.z }, hint: lines.line('sirens.wake-hint'), lead: true, first: true, ends: () => lines.line('sirens.awake') }] : []),
+            k.phase === 'call' ? { id: 'sirens', text: lines.line('sirens.follow'), picture: 'sail', at: p, hint: lines.line('sirens.follow-hint'), lead: true, first: !d } : { id: 'sirens', text: lines.line('sirens.mission'), picture: 'cannon', at: p, hint: lines.line('sirens.hint'), lead: true, first: !d },
           ];
         }
         return api.known && !k ? [{ id: 'sirens', text: lines.line('sirens.follow'), picture: 'sail', at: p, hint: lines.line('sirens.follow-hint'), waits: true }] : [];
@@ -394,6 +398,14 @@ export default defineSystem<State>({
     }
     if (there) drawNotes(st, k, at, her, t);
     if (k?.act) d.sound.act(k.act, k.at, t, her);
+    // (Choked off, nothing of it is seen again; its rings on their way run on.)
+    if (st.act && st.act !== k?.act && st.act.rings.length && st.at >= st.act.sign) st.gone.push({ act: st.act, t: st.at });
+    [st.act, st.at] = [k?.act ?? null, k?.at ?? 0];
+    st.gone = st.gone.filter((g) => {
+      g.t += dt;
+      for (const r of g.act.rings) if (g.t >= r.at) d.sound.ring(r, g.t, g.act.sign, t, null);
+      return g.t < g.act.lasts;
+    });
     if (st.shaken[1] > t && voyage?.helm) {
       // Her guns and sails are stilled: a shiver of strokes round her that goes out as it passes off.
       const left = (st.shaken[1] - t) / (st.shaken[1] - st.shaken[0]), n = 14;

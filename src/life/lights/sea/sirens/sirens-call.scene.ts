@@ -7,7 +7,8 @@ import { directionOf } from '@/empire/voyage/sailing';
 import { helmScene } from '../../fighting/foes/grey-navy/grey-patrol.scene';
 import sirens, { type Prep } from './sirens.rules';
 
-export const SIRENS_SCENE = { at: { x: 508, z: 566 }, toward: { x: 486, z: 610 } } as const;
+/** Open water, one of their own places (./sirens.rules.ts SPOTS, 'far-south'). */
+export const SIRENS_SCENE = { x: 412, z: 808 } as const;
 
 /** Her frigate at the helm, a galleon and a second frigate with her, the rocks `off` columns ahead; `prep` as ./sirens.rules.ts's `prepare`. */
 export function atSea(kit: SceneKit, prep: Prep, off: number): SceneKit['look'] {
@@ -15,7 +16,7 @@ export function atSea(kit: SceneKit, prep: Prep, off: number): SceneKit['look'] 
   s.content = { ...s.content, kraken: { ...(s.content?.kraken as object | undefined), warned: true } };
   kit.st.e = kit.st.fresh(s);
   kit.st.look();
-  const r = helmScene(kit, 'sirens', ['frigate', 'galleon', 'frigate'], SIRENS_SCENE.at, SIRENS_SCENE.toward, { hull: 2, guns: 2, sails: 1 });
+  const r = helmScene(kit, 'sirens', ['frigate', 'galleon', 'frigate'], { x: SIRENS_SCENE.x, z: SIRENS_SCENE.z - off }, SIRENS_SCENE, { hull: 2, guns: 2, sails: 1 });
   if (!r) return kit.look;
   const [fx, fz] = directionOf(r.her.heading);
   contentOf(kit.st.e, sirens)?.prepare(prep, r.her.x + fx * off, r.her.z + fz * off);

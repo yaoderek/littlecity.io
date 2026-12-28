@@ -19,6 +19,7 @@ import kraken from '@/life/lights/fighting/kraken/kraken.rules';
 import harpooners from '@/life/lights/fighting/harpooners/harpooners.rules';
 import angler from '@/life/lights/fighting/angler/angler.rules';
 import serpent from '@/life/lights/fighting/serpent/serpent.rules';
+import sirens, { type Sirens } from '@/life/lights/sea/sirens/sirens.rules';
 import squadrons from '@/life/lights/fighting/foes/squadrons/squadrons.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
 import towers from '@/life/lights/fighting/towers/towers.rules';
@@ -72,7 +73,9 @@ const DANGERS: readonly string[] = ['show-storm', 'show-whirlpool'];
 /** The rows' numbers stay this long after a number is pressed, and at most so long in all (ms). */
 const QUIET = { key: 2000, most: 6000 } as const;
 /** Those that may run from her. */
-const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-angler', 'show-harpooners'];
+const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-angler', 'show-sirens', 'show-harpooners'];
+/** (Sea 55) How it went with the Sirens. */
+const sirensEnd = (q: Sirens | null | undefined): { ending: string } | null => (q?.now?.phase === 'won' ? { ending: 'won' } : null);
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
 const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', 'show-angler-bait', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
 const rankOf = (s: OpenStop): number => {
@@ -178,7 +181,7 @@ export function createMissions(o: MissionsOptions): Missions {
     if (proven(id)) return paid.has(id) && paid.get(id) !== proofOf(id) ? { done: true } : { why: word(id.startsWith('show-jobs-cargo') ? 'missions.moved' : 'missions.gone') };
     if (id.startsWith('trader:')) return bought(id) ? { done: true } : { why: word('missions.moved') };
     if (RUNS.includes(id)) {
-      const now = id === 'show-warships' ? contentOf(e, squadrons)?.now : id === 'show-kraken' ? contentOf(e, kraken)?.now : id === 'show-serpent' ? contentOf(e, serpent)?.now : id === 'show-angler' ? contentOf(e, angler)?.now : contentOf(e, harpooners)?.hunt;
+      const now = id === 'show-warships' ? contentOf(e, squadrons)?.now : id === 'show-kraken' ? contentOf(e, kraken)?.now : id === 'show-serpent' ? contentOf(e, serpent)?.now : id === 'show-angler' ? contentOf(e, angler)?.now : id === 'show-sirens' ? sirensEnd(contentOf(e, sirens)) : contentOf(e, harpooners)?.hunt;
       return now?.ending === 'won' ? { done: true } : { why: word('missions.away') };
     }
     if (id === 'show-town-attack') return contentOf(e, townAttack)?.now?.over === 'beaten' ? { done: true } : { why: null };

@@ -49,13 +49,13 @@ import { HUNG, PERCHES, RING, ROOM, TEETH, turned, VOICES } from './place';
 
 /** Where they may lie, the one wanted most first: open water ROOM about, clear of every place, light, wonder and whirlpool (the test). Ids are saved: add at the end, never change one. */
 export const SPOTS: readonly { id: string; x: number; z: number }[] = [
-  { id: 'south', x: 440, z: 616 },
   { id: 'north-east', x: 560, z: 244 },
   { id: 'east', x: 692, z: 400 },
-  { id: 'west', x: 244, z: 728 },
   { id: 'far-east', x: 796, z: 360 },
   { id: 'far-south', x: 412, z: 808 },
   { id: 'low-south', x: 576, z: 776 },
+  { id: 'west', x: 244, z: 728 },
+  { id: 'south', x: 440, z: 616 },
   { id: 'far-west', x: 100, z: 756 },
   { id: 'corner', x: 944, z: 220 },
 ];
@@ -377,7 +377,7 @@ export default defineRules<Bag, Sirens>({
       const tells = (a: Act, i: number): boolean => i >= SIRENS.tries - 3 || !clearAhead(a, sail);
       for (let i = 0; i < SIRENS.tries; i++) {
         const sign = base + (SIRENS.longer * Math.floor(i / 3)) / 3, side = q('side', i) < 0.5 ? 1 : -1;
-        let act: Act | null = null;
+        let act: Act;
         if (kind === 'ring' || kind === 'duet') {
           const from = kind === 'duet' ? [one, alive.filter((j) => j !== one)[Math.floor(q('other') * (alive.length - 1))]!] : [one], v = (kind === 'duet' ? 4 : alone ? 5 : 4.4), rings: Ring[] = [];
           for (const [j, by] of from.entries()) {
@@ -396,8 +396,9 @@ export default defineRules<Bag, Sirens>({
           const rings = [0, 1, 2].map((j): Ring => ({ by: one, x: me.x, z: me.z, at: sign + j * apart, from: 4, v, far: SIRENS.far, gaps: gapsAt(a0 + go * pace * (reach - 0.8 + j * apart), 3, 0.34) }));
           act = { ...plain, sign, lasts: sign + 2 * apart + (SIRENS.far - 4) / v, rings };
         } else if (kind === 'shriek') {
-          const s1 = sign + 0.5, lead = s1 * [0.85, 0.6, 0.4][i % 3]!, x = her.x + way.vx * lead, z = her.z + way.vz * lead;
-          act = { ...plain, sign: s1, lasts: s1 + 1.1, cone: { by: one, x: me.x, z: me.z, yaw: Math.atan2(x - me.x, z - me.z), half: 0.25, far: SIRENS.far, at: s1, lasts: 0.9 } };
+          // (Led as she sails; the later tries lean to a side of her, for there is always the other.)
+          const s1 = sign + 0.7, lead = s1 * [0.85, 0.6, 0.4][i % 3]!, x = her.x + way.vx * lead, z = her.z + way.vz * lead;
+          act = { ...plain, sign: s1, lasts: s1 + 1.1, cone: { by: one, x: me.x, z: me.z, yaw: Math.atan2(x - me.x, z - me.z) + side * 0.055 * Math.floor(i / 3), half: 0.21, far: SIRENS.far, at: s1, lasts: 0.9 } };
         } else {
           const many = alone ? 9 : 7, stones = Array.from({ length: many }, (_, j): Stone => {
             const lead = j === 0 ? sign + 1 : 0.6 * sign, x0 = her.x + way.vx * lead, z0 = her.z + way.vz * lead, a = q('sa', i, j) * TAU, d = j === 0 ? 0 : 5.5 + 8 * q('sd', i, j);
@@ -460,7 +461,9 @@ export default defineRules<Bag, Sirens>({
         });
       }
       for (const q of a.stones) if (t >= q.at && was < q.at) tell('stone', q.x, q.z);
-      if (t < a.lasts) return;
+      // (Over once it has gone by them all: what still runs out over empty water keeps nobody waiting.)
+      const past = a.rings.length > 0 && all.every((o) => a.rings.every((g) => reachOf(g, t) > Math.hypot(o.x - g.x, o.z - g.z) + 3));
+      if (t < a.lasts && !past) return;
       if (!k.hits && a.kind !== 'lullaby') tell('miss', k.sirens[a.by[0]!]!.x, k.sirens[a.by[0]!]!.z, { act: a.kind });
       stop(k);
     };

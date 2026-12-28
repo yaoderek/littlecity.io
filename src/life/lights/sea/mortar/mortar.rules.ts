@@ -114,7 +114,7 @@ export interface Mortar {
 }
 
 /** A monster, or a part of a great fight: no shell takes most of it. */
-const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent' || (f.owner === 'angler' && !f.id.includes('-fry-')) || f.owner.startsWith('fight-');
+const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent' || f.owner === 'sirens' || (f.owner === 'angler' && !f.id.includes('-fry-')) || f.owner.startsWith('fight-');
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 
