@@ -271,7 +271,7 @@ export function resetKeysLine(): void {
 }
 /** (Look 09) The tags that may stand over the sea at the helm, the first the one that never gives way (E's own); and what of the page none may lie on (../tag/keep-clear.ts). */
 const HELM_TAGS = ['sea-act', 'sea-send-home', 'sea-special', 'sea-missile', 'sea-relight', 'sea-repair', 'sea-wonder-name'] as const;
-const HELM_PAGE = '.lc-helm-missions, .lc-helm-chart, .lc-helm-btn, .lc-belt-item, .lc-ht-btn, .lc-treasure-corner, .lc-treasure-tag, .lc-trail-btn';
+const HELM_PAGE = '.lc-helm-missions, .lc-helm-chart, .lc-helm-btn, .lc-belt-item, .lc-ht-btn, .lc-treasure-corner, .lc-treasure-tag, .lc-trail-btn, .lc-sea-keys-on, .lc-pass, .lc-foe-bar, .lc-own-bar, .lc-ask';
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, how high a hull hides the water behind it (her own with her sail), and the least share of it worth drawing, on the water and on land (in bits on a hillside it is a stray line). */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75, sail: 1.7, least: 0.3, ashore: 0.8 } as const;
 
