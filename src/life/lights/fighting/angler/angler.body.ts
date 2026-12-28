@@ -196,10 +196,12 @@ export class AnglerBody {
   /** By night its lamp is the one bright thing: a warm light from it over its brow, its eyes and its teeth, and a glow at each of its side lamps. */
   private lights(p: Held, night: number, seconds: number): void {
     const { m, l } = this, g = p.lure;
-    if (g && g.lit > 0.05 && night > 0.05) {
+    // (Only once it is truly dark: by day it would lie on the sea as a brown stain.)
+    const dusk = clamp01((night - 0.45) / 0.4);
+    if (g && g.lit > 0.05 && dusk > 0) {
       const r = 15.5 + 0.4 * Math.sin(seconds * 2.1);
       this.warm.setMatrix(place(g.x, g.y + 1, g.z, 0, r, r, r, l));
-      this.warm.setParams(0.075 * night * Math.min(1.2, g.lit));
+      this.warm.setParams(0.075 * dusk * Math.min(1.2, g.lit));
     } else this.warm.setMatrix(HIDDEN);
     this.halos.forEach((h, i) => {
       const [up, side] = DROPS[i >> 1]!, [x, y, z] = onHead(up, i % 2 ? -side : side, 1.04);

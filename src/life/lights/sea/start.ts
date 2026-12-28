@@ -136,6 +136,7 @@ import { nameOf } from '@/life/lights/ships/launch-plate';
 import type { ShipKind } from '@/empire/lights-api';
 import sirensRules from '@/life/lights/sea/sirens/sirens.rules';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
+import anglerRules, { BAIT } from '@/life/lights/fighting/angler/angler.rules';
 import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
 import { fleetOf } from '../ships/fleet.system';
@@ -350,6 +351,9 @@ export function startSea(host: SeaHost): Sea {
     // (Sea 55) The Sirens' rocks, while she is near them.
     const isle = contentOf(empire, sirensRules), rocks = isle?.at, she = afloatNow?.boat;
     if (isle && rocks && she && Math.hypot(rocks.x - she.x, rocks.z - she.z) < 80) out.push(...isle.hulls());
+    // (Fighting 51) The rock a light nobody has claimed stands on: as solid as any.
+    const rock = contentOf(empire, anglerRules)?.bait;
+    if (rock) out.push({ what: 'angler-bait', x: rock.x, z: rock.z, heading: 0, long: BAIT.rock, beam: BAIT.rock });
     for (const s of fleetOf(view.stage)) {
       const [long, beam] = craftHull(s.kind);
       out.push({ what: `ship:${s.id}`, x: s.x, z: s.z, heading: (s.yaw * 180) / Math.PI - 180, long, beam });

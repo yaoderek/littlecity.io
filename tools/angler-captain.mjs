@@ -35,7 +35,7 @@ export async function captain(page, late, more) {
       out.off = (Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz) * 180) / Math.PI;
       out.sail = 1;
       // Each plain order tried against the signs on the water (as her mates do): the one that stays clear longest, and nearest her course.
-      const signs = k.pt > late || k.phase === 'charge' || k.phase === 'suck' || k.phase === 'flail' ? danger.dangersOf(ctx) : [];
+      const signs = k.pt > late || k.phase === 'charge' || k.phase === 'suck' ? danger.dangersOf(ctx) : [];
       if (signs.length) {
         const clear = ([steer, sail]) => {
           const s = { x: me.x, z: me.z, heading: me.heading, v }, long = Math.min(8, Math.max(...signs.map((d) => d.ends)));
@@ -51,7 +51,7 @@ export async function captain(page, late, more) {
         out.sail = held[1];
       }
       out.go = true;
-      const all = foes.foesOf(ctx).filter((f) => f.owner === 'angler'), own = k.lamps.find((l) => l.own), f = (k.phase === 'dark' ? (k.pt > 2.5 ? all.find((q) => q.id.endsWith(`lamp-${own?.n}`)) : null) : all.find((q) => /maw|eye/.test(q.id)) ?? all.find((q) => q.id.endsWith('hide'))) ?? all.find((q) => q.id.includes('fry'));
+      const all = foes.foesOf(ctx).filter((f) => f.owner === 'angler'), f = k.phase === 'dark' ? (k.pt > 2.5 + late ? all.find((q) => q.id.endsWith('lamp')) : null) : (all.find((q) => /maw|eye/.test(q.id)) ?? all.find((q) => q.id.endsWith('hide')));
       if (f) {
         out.d = Math.hypot(f.x - me.x, f.z - me.z);
         out.aim = eyeM.seenOnScreen(lc.view, [f.x, f.muzzle ?? 1.5, f.z]);
