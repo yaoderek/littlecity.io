@@ -35,7 +35,7 @@ import '../areas/areas.css';
 export const WORLD = { most: 700, room: { x: 24, y: 226 }, near: 110, first: 420, every: 0.7, wheel: 0.0016 } as const;
 const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3, area: 19, areaH: 21 } as const;
 const RED = '#c8412f', GOLD = 'rgb(214, 146, 28)', INK = '#3a2f2a', PAPER = '#fbf7ee';
-const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'boat'];
+const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'runway', 'boat'];
 
 export interface MapLook {
   x: number;

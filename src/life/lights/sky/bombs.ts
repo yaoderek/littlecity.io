@@ -1,6 +1,6 @@
-// The glider's bombs that came down, told by the helm to whoever draws and sounds them (Fighting 41). Owner: Fighting.
+// Her planes' bombs that came down, told by the helm to whoever draws and sounds them (Fighting 48). Owner: Fighting.
 import type { LifeStage } from '@/life/api';
-import type { ShellFall } from '../mortar/mortar.rules';
+import type { ShellFall } from '../sea/mortar/mortar.rules';
 
 export interface Bombed {
   fall: ShellFall;

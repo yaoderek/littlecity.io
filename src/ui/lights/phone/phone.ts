@@ -33,6 +33,8 @@ export interface PhoneDoes {
   map(): void;
   home(): void;
   fly(): void;
+  /** (Fighting 48) She has a runway to fly from: else the picture is not there. */
+  flies(): boolean;
 }
 
 export interface Phone {
@@ -104,6 +106,7 @@ export function createPhone(o: { logbook: Logbook }): Phone {
   more.addEventListener('click', () => {
     if (mapped) return void does?.map();
     const open = !!list.hidden;
+    list.querySelector<HTMLElement>('[data-ui="phone-fly"]')!.hidden = !does?.flies();
     shut();
     fold(open);
   });

@@ -7,6 +7,6 @@ export default defineScene({
   name: 'The runway',
   sees: 'Her runway stands, no plane on it yet, and its card is open with gold enough for the glider: Build it, then Fly.',
   from: 'shipyard-town',
-  make: (kit) => runwayTown(kit, [], { gold: 1600, blocks: 60 }),
+  make: (kit) => runwayTown(kit, [], { gold: 1600, blocks: 60 }, true),
   up: cardUp,
 });

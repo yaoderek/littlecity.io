@@ -22,7 +22,7 @@ import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { setLifeFocus } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
-import { aloft } from '@/life/lights/sea/glider/aloft';
+import { eyeAway } from '@/life/lights/sea/missile/eye-away';
 import { lookingOn } from '@/life/lights/fighting/blast/last-hit';
 import { flownOn } from '@/life/lights/sea/missile/pilot';
 import { seaOf } from '@/life/lights/sea/show';
@@ -535,9 +535,9 @@ export default defineSystem<State>({
     }
     if (st.kept && (st.kept.t += dt) > WAIT.kept) st.kept = null;
     if (!films.may) return;
-    // (Platform 37) Nor while she flies something herself, a missile, a rocket or the glider: a film took the view from her
+    // (Platform 37) Nor while she flies something herself, a missile, a rocket or a plane: a film took the view from her
     // in mid-flight. Nor over an explosion, till it has been looked at. It comes after, if it is still to come then.
-    if (flownOn(st.stage) || aloft(k.empire) || looks) {
+    if (flownOn(st.stage) || eyeAway(k.empire) || looks) {
       for (const film of FILM_LIST) {
         if (!film.passes || !film.due || films.seen(film.id) || st.kept) continue;
         const at = film.due(k);

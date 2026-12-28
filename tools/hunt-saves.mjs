@@ -2,7 +2,7 @@
 /* global setTimeout, getComputedStyle */
 // Saving in the middle (Platform 37): a prepared scene that keeps its Empire as a real one does, left in the middle of something,
 // opened again as she would (`?empire=1`), and once more. What she had before and after, side by side.
-//   tools/turn.sh gpu node tools/hunt-saves.mjs missile-fleet:click glider:l glider:v film-kraken: [--mid 2500] [--shots .context/saves]
+//   tools/turn.sh gpu node tools/hunt-saves.mjs missile-fleet:click plane-glider:f rocket-first:v film-kraken: [--mid 2500] [--shots .context/saves]
 // `scene:key`: what is pressed there (`click`: the mouse; nothing: the scene does it by itself). `--mid`: ms after it she leaves.
 // `--relay`: as if the sea had been changed by an update since (a prepared scene does not say which sea it was laid on): it is laid anew round her.
 import { mkdirSync } from 'node:fs';
@@ -28,7 +28,7 @@ for (const one of positional) {
   const is = () => page.evaluate(async () => {
     const ctx = window.__ctx, lc = window.__lc, d = lc.sea?.debug?.() ?? {}, films = await import('/src/life/lights/films/films.show.ts'), foes = await import('/src/empire/lights/fighting/foes.ts');
     const h = foes.atHelmOf(ctx), s = JSON.parse(JSON.stringify(ctx.s));
-    return { flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, glider: !!d.glider, playing: films.filmPlaying(lc.view.stage) ?? null, helm: h ? [h.craft, Math.round(h.x), Math.round(h.z)] : null, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, blocks: ctx.world?.blocks?.size, all: [...(ctx.world?.blocks?.entries() ?? [])].map(([k, b]) => `${k}|${b.kind}`), down: [...(ctx.world?.blocks?.entries() ?? [])].filter(([, b]) => b.ruin).map(([k, b]) => `${k}|${b.kind}`), ruins: [...(ctx.world?.blocks?.values() ?? [])].filter((b) => b.ruin).length, s };
+    return { flown: d.flown ? `${d.flown.kind} ${d.flown.phase}` : null, plane: !!d.plane, playing: films.filmPlaying(lc.view.stage) ?? null, helm: h ? [h.craft, Math.round(h.x), Math.round(h.z)] : null, hud: getComputedStyle(document.querySelector('.lc-ui, #ui') ?? document.body).opacity, blocks: ctx.world?.blocks?.size, all: [...(ctx.world?.blocks?.entries() ?? [])].map(([k, b]) => `${k}|${b.kind}`), down: [...(ctx.world?.blocks?.entries() ?? [])].filter(([, b]) => b.ruin).map(([k, b]) => `${k}|${b.kind}`), ruins: [...(ctx.world?.blocks?.values() ?? [])].filter((b) => b.ruin).length, s };
   });
   // What differs between two of the rules' states, the clocks left out.
   const differ = (a, b, at = '') => {

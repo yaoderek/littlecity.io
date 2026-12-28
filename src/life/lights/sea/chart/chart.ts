@@ -54,7 +54,7 @@ const GOLD = 'rgb(214, 146, 28)';
 const INK = '#3a2f2a';
 const PAPER = '#fbf7ee';
 /** The map's drawings the chart shows (the rest, finds and smoke, would crowd a small round; Fighting 26b: a raid's sails are shown while it is on). */
-const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town', 'fort', 'fort-taken', 'goal', 'raiders']);
+const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town', 'fort', 'fort-taken', 'goal', 'raiders', 'runway']);
 
 /** (Sea 47) Missions held on the rim at most (the Missions' own lines at the helm). */
 const RIM_GOALS = 3;

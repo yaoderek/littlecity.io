@@ -9,7 +9,7 @@
 // Its bag: `state.content.planes`.
 
 import { foeById, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
-import { openIn, readGear } from '@/empire/lights/sea/gear';
+import { boughtGlider } from '@/empire/lights/sea/gear';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
 import { shellBursts, type ShellFall } from '../sea/mortar/mortar.rules';
@@ -43,6 +43,10 @@ export interface PlanesBag {
   out: PlaneKind | null;
   /** The runway given for a Shop's glider has been given. */
   gift: boolean;
+  /** She was told so. */
+  told: boolean;
+  /** Her first flight's lesson is over. */
+  taught: boolean;
 }
 export interface Planes {
   has(kind: PlaneKind): boolean;
@@ -61,6 +65,11 @@ export interface Planes {
   /** She takes off. False: not hers, or not back yet. */
   launch(kind: PlaneKind): boolean;
   back(kind: PlaneKind, how: Back): void;
+  /** The glider from the Shop is hers here now, and she has not been told: true once, and never again. */
+  news(): boolean;
+  /** Her first flight's lesson: over once it is done or left. */
+  readonly taught: boolean;
+  learnt(): void;
   /** A bomb of hers comes down here. */
   bomb(p: { x: number; z: number }): ShellFall;
   /** A bullet passes here: the foe it hits, or null. */
@@ -80,14 +89,14 @@ export default defineRules<PlanesBag, Planes>({
   read(saved) {
     const o = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
     const have = PLANE_LIST.filter((k) => Array.isArray(o.have) && o.have.includes(k));
-    return { have, ready: counts(o.ready), flown: counts(o.flown), out: isPlane(o.out) && have.includes(o.out) ? o.out : (have[0] ?? null), gift: o.gift === true };
+    return { have, ready: counts(o.ready), flown: counts(o.flown), out: isPlane(o.out) && have.includes(o.out) ? o.out : (have[0] ?? null), gift: o.gift === true, told: o.told === true, taught: o.taught === true };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
     // (Never further off than her longest wait: a bag gone wrong must not keep her.)
     for (const k of PLANE_LIST) if ((bag.ready[k] ?? 0) > s.played + PLANE_PRICE[k].anew) bag.ready[k] = s.played + PLANE_PRICE[k].anew;
     // The glider she bought in the Shop, before there were runways.
-    if (openIn(readGear(s.content.shop), 'glider') && !bag.have.includes('glider')) {
+    if (boughtGlider(s.content.shop) && !bag.have.includes('glider')) {
       bag.have.unshift('glider');
       bag.out ??= 'glider';
       if (!bag.gift) {
@@ -144,6 +153,20 @@ export default defineRules<PlanesBag, Planes>({
       back(k, how) {
         if (how === 'strip') delete bag.ready[k];
         else bag.ready[k] = s.played + (how === 'lost' ? PLANE_PRICE[k].anew : PLANE_PRICE[k].fetched);
+        changed();
+      },
+      news() {
+        if (!bag.gift || bag.told) return false;
+        bag.told = true;
+        changed();
+        return true;
+      },
+      get taught() {
+        return bag.taught;
+      },
+      learnt() {
+        if (bag.taught) return;
+        bag.taught = true;
         changed();
       },
       bomb(p) {

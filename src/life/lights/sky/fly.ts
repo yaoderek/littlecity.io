@@ -35,15 +35,21 @@ export interface PlaneTune {
   rise: number;
   /** The highest she goes (world units). */
   high: number;
+  /** Seconds of her time a cloud gives back. */
+  cloud: number;
 }
 
 export const FLYING: Readonly<Record<PlaneKind, PlaneTune>> = {
-  glider: { pace: 15, push: 15, dive: 27, slow: 9.5, gather: 0.7, turn: 86, lift: 64, answer: 0.13, up: 48, down: 62, bank: 0.95, time: 45, bombs: 3, hits: 2, guns: false, run: 1.15, off: 10, rise: 24, high: 40 },
-  biplane: { pace: 23, push: 31, dive: 37, slow: 15, gather: 0.55, turn: 78, lift: 62, answer: 0.11, up: 58, down: 70, bank: 1.05, time: 75, bombs: 4, hits: 3, guns: true, run: 1.25, off: 10.4, rise: 22, high: 46 },
-  blimp: { pace: 9.5, push: 9.5, dive: 11.5, slow: 7.5, gather: 1.6, turn: 36, lift: 24, answer: 0.5, up: 26, down: 28, bank: 0.2, time: 150, bombs: 12, hits: 6, guns: false, run: 1.8, off: 7.6, rise: 26, high: 34 },
+  glider: { pace: 15, push: 15, dive: 27, slow: 9.5, gather: 0.7, turn: 86, lift: 64, answer: 0.13, up: 48, down: 62, bank: 0.95, time: 45, bombs: 3, hits: 2, guns: false, run: 1.15, off: 10, rise: 24, high: 40, cloud: 12 },
+  biplane: { pace: 23, push: 31, dive: 37, slow: 15, gather: 0.55, turn: 78, lift: 62, answer: 0.11, up: 58, down: 70, bank: 1.05, time: 75, bombs: 4, hits: 3, guns: true, run: 1.25, off: 10.4, rise: 22, high: 46, cloud: 15 },
+  blimp: { pace: 9.5, push: 9.5, dive: 11.5, slow: 7.5, gather: 1.6, turn: 36, lift: 24, answer: 0.5, up: 26, down: 28, bank: 0.2, time: 150, bombs: 12, hits: 6, guns: false, run: 1.8, off: 7.6, rise: 26, high: 34, cloud: 25 },
 };
 /** With no time left: her pace, and the nose she settles at (degrees), and the least she can hold it at. */
 export const DRY = { pace: 0.78, nose: -11, least: -4 } as const;
+/** With clouds she may have this much of her time at most: one met early gives all it has. */
+const MOST = 1.5;
+/** A cloud's gift: seconds it carries her, how fast up (world units a second), and how much faster on. */
+export const CARRY = { for: 1.3, up: 6.5, on: 1.45 } as const;
 const EDGE = 34, SKIM = 0.9, SHALLOW = 22;
 
 export interface Plane {
@@ -63,13 +69,23 @@ export interface Plane {
   left: number;
   age: number;
   pushing: boolean;
+  /** Seconds a cloud still carries her. */
+  carried: number;
 }
-export const planeAt = (kind: PlaneKind, x: number, y: number, z: number, heading: number): Plane => ({ kind, how: FLYING[kind], x, y, z, heading, pitch: 0, bank: 0, speed: 0, turning: 0, lifting: 0, left: FLYING[kind].time, age: 0, pushing: false });
+export const planeAt = (kind: PlaneKind, x: number, y: number, z: number, heading: number): Plane => ({ kind, how: FLYING[kind], x, y, z, heading, pitch: 0, bank: 0, speed: 0, turning: 0, lifting: 0, left: FLYING[kind].time, age: 0, pushing: false, carried: 0 });
 
 const DEG = Math.PI / 180;
 const held = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
 export const turnTo = (a: number, b: number): number => ((((b - a) % 360) + 540) % 360) - 180;
 const MOUSE = 0.1, MOUSE_MOST = 120;
+
+/** She has flown into a cloud that lifts: it throws her up and on, and gives her time (her engine starts again with it). The seconds given. */
+export function lifted(p: Plane): number {
+  const was = p.left;
+  p.left = Math.min(p.how.time * MOST, p.left + p.how.cloud);
+  p.carried = CARRY.for;
+  return p.left - was;
+}
 
 /** Flies her on by `dt` seconds, in place. What she touched, or null. In her first `free` seconds she clears whatever stands at the strip's end. */
 export function flyPlane(p: Plane, hands: Hands, air: Air, dt: number, free = 1.3): Touched | null {
@@ -81,6 +97,13 @@ export function flyPlane(p: Plane, hands: Hands, air: Air, dt: number, free = 1.
   p.pushing = hands.boost && how.push > how.pace && !dry;
   const s = Math.sin(p.pitch * DEG), pace = (p.pushing ? how.push : how.pace) * (dry ? DRY.pace : 1);
   const want = pace + Math.max(0, -s) * (how.dive - how.pace) * 1.3 - Math.max(0, s) * (how.pace - how.slow);
+  const carry = p.carried > 0 ? Math.sin(Math.PI * Math.min(1, p.carried / CARRY.for)) : 0;
+  p.carried = Math.max(0, p.carried - dt);
+  if (carry > 0) {
+    p.speed = Math.max(p.speed, pace * (1 + (CARRY.on - 1) * carry));
+    // (Up to where the air is thin, and never through what hangs over her.)
+    if (p.y < how.high && !air.solid(p.x, p.y + 0.8, p.z)) p.y += CARRY.up * carry * dt;
+  }
   p.speed += (want - p.speed) * Math.min(1, dt / how.gather);
   let turning = (-hands.x * how.turn - held(hands.dx * mouse, MOUSE_MOST) * (how.turn / 86)) * own;
   let lifting = (hands.y * how.lift - held(hands.dy * mouse, MOUSE_MOST) * (how.lift / 64)) * own;

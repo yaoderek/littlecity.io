@@ -846,7 +846,8 @@ export function createInterface(host: InterfaceHost): Interface {
   // In Empire time, season and weather are the empire's calendar's (design 3): their buttons are not shown
   // there (./empire/empire.css, .lc-empire), and are back when Empire is left.
   const corner = el('div', { class: 'lc-card lc-corner lc-corner-right' }, [
-    fly.button,
+    // (Fighting 48) In Empire she flies a plane off her runway, not the free camera: no wings here.
+    ...(lightsUi ? [] : [fly.button]),
     timeButton,
     ...(host.seasons ? [seasonButton, weatherButton] : []),
     undoButton,
@@ -969,9 +970,11 @@ export function createInterface(host: InterfaceHost): Interface {
   // has its own "Esc to land").
   const mac = /Mac|iPhone|iPad/.test(navigator.platform ?? '');
   const keyHint = (k: string, what: string): HTMLElement => el('span', { class: 'lc-key' }, [el('kbd', { text: k }), el('span', { text: what })]);
+  const flyHint = keyHint('F', t('fly'));
   root.append(
     el('div', { class: 'lc-keys', attrs: { 'data-ui': 'keys', 'aria-hidden': 'true' } }, [
-      keyHint('F', t('fly')),
+      // (Fighting 48) In Empire only once a runway stands (shown and hidden in `frame`).
+      flyHint,
       // (Sea 31) Not in Empire: there Escape never moves the view (H goes home).
       ...(lightsUi ? [] : [keyHint('Esc', t('reset view'))]),
       // Empire: home and the map (./nav.ts).
@@ -1004,7 +1007,7 @@ export function createInterface(host: InterfaceHost): Interface {
   (host.parent ?? document.body).append(root);
   lightsUi?.attach(tray, root, canvas);
   // (Look 04) A phone's one corner button: the map, home, the wings and the menu behind it.
-  lightsUi?.phone.does({ menu: () => menu.open(), map: () => nav?.map(), home: () => nav?.home(), fly: () => fly.button.click() });
+  lightsUi?.phone.does({ menu: () => menu.open(), map: () => nav?.map(), home: () => nav?.home(), fly: () => void lightsUi.runway?.fly(), flies: () => lightsUi.runway?.stands ?? false });
 
   // ── time, undo, redo ───────────────────────────────────────────────────
   const showTime = (): void => {
@@ -2043,6 +2046,11 @@ export function createInterface(host: InterfaceHost): Interface {
     if (hudHidden) return;
     if (typing(e) || fly.active || forum?.isOpen) return;
     const key = e.key.toLowerCase();
+    // (Fighting 48) In Empire F takes the plane on her runway up; without one it does nothing.
+    if (lightsUi && key === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (buttons === 0 && !e.repeat && lightsUi.runway?.fly()) e.preventDefault();
+      return;
+    }
     // F takes off: what is open closes; a growing town goes on growing; not mid-drag.
     if (key === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
       if (buttons !== 0) return;
@@ -2400,6 +2408,10 @@ export function createInterface(host: InterfaceHost): Interface {
       forum?.frame();
       unlockNotes.frame();
       lightsUi?.frame();
+      if (lightsUi) {
+        const none = lightsUi.runway?.stands ? '' : 'none';
+        if (flyHint.style.display !== none) flyHint.style.display = none;
+      }
     },
     sync() {
       worldVersion++;

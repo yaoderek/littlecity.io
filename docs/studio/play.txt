@@ -40,14 +40,16 @@ wreck-rare | NEW: a rare find | Something the Shop never sells.
 golden-town | NEW: missions that lead you there | Build the Mint, or click the World Tree mission to see where it is.
 rescue-talk | NEW: E on every pop-up | A talk at sea: E continues, X is the other answer.
 treasure-x | NEW: E on a chest | Dig it up, then E fits what you found.
-glider | NEW: the glider's new explosion | L throws it off the deck, WASD to fly, click to bomb.
+plane-glider | NEW: your first flight | Fly (F). Five short steps: up, turn, a golden cloud, a bomb on the raft, land. X leaves it.
+plane-guns | NEW: planes under fire | A red line shows where a shot will pass. Turn before it goes bright.
+runway | NEW: the runway | Build the glider on the card, then Fly.
+plane-biplane | NEW: the biplane | Hold the click for its guns, Space drops a bomb, Shift is faster.
+plane-blimp | NEW: the blimp | Slow, twelve bombs.
 gold-on-the-water | NEW: gold on the water | Sail through barrels, crates and rows of coins.
 new-area-far | NEW: discover a far area | Hold W. Further out pays more, up to 6,000.
 earning-town | NEW: it tells you more | Point at buildings and at the bar. What you can't afford says how long it will take.
 ruins | NEW: the land round your town | Sleepy green instead of dead grey. Click a ruin and it flies up stone by stone.
 new-area | NEW: discover an area | Hold W for about half a minute. The mist opens, you get gold, your town earns more.
-glider-lift | NEW: the glider on warm air | No guns here. The pale curls lift you.
-glider-night | NEW: the glider by night | A red ring shows where each bomb lands.
 world-tree | NEW: the World Tree, rebuilt | Move the mouse up to see it all. Homes, rope bridges, lanterns at dusk.
 missile-tree | NEW: bring the World Tree down | Fly the missile into it. It falls, then grows back.
 rocket-first | NEW: your first firework rocket | Press V, then fly it with WASD. Click to burst it.

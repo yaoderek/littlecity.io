@@ -26,8 +26,8 @@ import { stillScene } from './still-scene';
 // (Nations, Stage 5a: 'fort' a nation's fort once explored, 'fort-taken' one the player took; 'sails' an assault's
 // red sail under way, seen from above and turned to its heading as the boat's. Neighbours 06: 'smudge' a nation
 // heard of and not yet met, a soft wash of her red on her side of the mist.)
-export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders' | 'fort' | 'fort-taken' | 'sails' | 'smudge';
-const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'sails', 'smudge'];
+export type MarkArt = 'home' | 'light' | 'goal' | 'boat' | 'wreck' | 'ruin' | 'beacon' | 'beacon-lit' | 'timber' | 'town' | 'smoke' | 'raiders' | 'fort' | 'fort-taken' | 'sails' | 'smudge' | 'runway';
+const ARTS: readonly MarkArt[] = ['home', 'light', 'goal', 'boat', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'sails', 'smudge', 'runway'];
 /** Pixels: a nation's smudge across (a wash, under every mark). */
 export const SMUDGE_PX = 120;
 /** Marks that can be tapped (the finds', and Stage 3's survivor towns and their smoke; Stage 5a's forts). */
@@ -100,8 +100,11 @@ export function layMarks(marks: readonly MapMark[], toScreen: (x: number, z: num
     }
     finds.push(laid);
   }
+  // (Fighting 48) Her runway lies by her home: from far off the house stands for both.
+  const house = out.find((m) => m.art === 'home');
+  if (house) for (let i = out.length - 1; i >= 0; i--) if (out[i]!.art === 'runway' && Math.hypot(out[i]!.x - house.x, out[i]!.y - house.y) < MERGE) out.splice(i, 1);
   // Drawn in this order: the goal and the lights under the finds, home and the boat on top.
-  const order: Record<MarkArt, number> = { smudge: -1, goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, fort: 2, 'fort-taken': 2, home: 3, raiders: 4, sails: 4, boat: 4 };
+  const order: Record<MarkArt, number> = { smudge: -1, runway: 1, goal: 0, smoke: 0, light: 1, wreck: 2, ruin: 2, beacon: 2, 'beacon-lit': 2, timber: 2, town: 2, fort: 2, 'fort-taken': 2, home: 3, raiders: 4, sails: 4, boat: 4 };
   return [...out, ...finds].sort((a, b) => order[a.art] - order[b.art]);
 }
 
@@ -220,6 +223,22 @@ export function drawArt(g: CanvasRenderingContext2D, art: MarkArt): void {
       poly([[9, 14], [23, 14], [23, 23], [9, 23]], '#f6dcae');
       poly([[7, 15], [16, 6.5], [25, 15]], '#d9694f');
       poly([[14.5, 23], [14.5, 18], [17.5, 18], [17.5, 23]], '#8a5a3c', 1.2);
+      break;
+    case 'runway':
+      // (Fighting 48) A windsock on its pole over the end of a paved strip.
+      poly([[7, 23], [11, 18.5], [25, 18.5], [23, 23]], '#b3a89f');
+      g.beginPath();
+      g.moveTo(12.5, 20.8);
+      g.lineTo(21.5, 20.8);
+      g.setLineDash([2.4, 2]);
+      g.lineWidth = 1.4;
+      g.strokeStyle = '#fff8ea';
+      g.stroke();
+      g.setLineDash([]);
+      poly([[12, 6], [12, 20]], INK, 1.8);
+      poly([[12, 6.2], [24, 8.4], [24, 11.4], [12, 13.4]], '#fff4dc', 1.3);
+      poly([[12, 6.2], [15.6, 6.9], [15.6, 12.8], [12, 13.4]], '#d2553f', 1.1);
+      poly([[19, 7.5], [21.8, 8], [21.8, 11.8], [19, 12.2]], '#d2553f', 1.1);
       break;
     case 'light':
     case 'beacon-lit':
@@ -644,6 +663,11 @@ export function createMapMarks(): MapMarksDraw {
     },
   };
 }
+
+/** (Fighting 48) What stands of hers that the mist's record knows nothing of: her runways. Told by who draws them. */
+let own: readonly MapMark[] = [];
+export const setOwnMarks = (list: readonly MapMark[]): void => void (own = list);
+export const ownMarks = (): readonly MapMark[] => own;
 
 /** The lamp a boat carries, as the view is told of it (setLamp): where she is and her heading. */
 export interface Lamp {
