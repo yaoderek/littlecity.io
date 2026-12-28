@@ -26,6 +26,8 @@ export interface MissionWords {
   done: string;
   /** Beside the title while none is picked. */
   choose: string;
+  /** The same where a number picks. */
+  chooseKeys(from: number, to: number): string;
   letGo: string;
   more(n: number): string;
   gold(n: number): string;
@@ -41,6 +43,8 @@ export interface MissionsNow {
   /** Rows before "2 more". */
   few: number;
   danger: { name: string; how: string } | null;
+  /** (Home 43) At the helm: the first row's number (those before it use what is fitted to her ship). Null: a click picks. */
+  first: number | null;
   /** At the title's end while one is picked. */
   aside: string | null;
 }
@@ -50,12 +54,16 @@ export interface MissionCard {
   /** It is over: struck through and its reward flies to the count, or (`why`) a few words; then it is gone. */
   leave(m: MissionView, why: string | null): void;
   rowOf(id: string): HTMLElement | null;
+  /** (Home 43) A key at the helm: a row's number picks it (the picked one's own, or 0, lets it go), Tab opens the folded rows. */
+  key(code: string): boolean;
   /** (A phone) The whole card, or its one line. True: it changed. */
   open(on: boolean): boolean;
 }
 
 /** How long one that is over is still there (ms). */
 const LEAVES = 2600;
+/** (Home 43) A number means the row it stood on for this long after the rows change (ms). */
+const STOOD = 1000;
 /** The counts a reward flies to, in town and at the helm. */
 const COUNTS = '[data-ui="helm-count"], [data-ui="count"]';
 
@@ -80,6 +88,13 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
   /** The rest unfolded under the picked one. */
   let unfolded = false, drawn = '';
   let last: [readonly MissionView[], MissionsNow] | null = null;
+  /** The rows by their numbers, as they stand and as they stood before the last change; the order while the list is open. */
+  let slots: string[] = [], stood: string[] = [], since = -Infinity, held: string[] | null = null;
+  const cap = (text: string): HTMLElement => make('kbd', 'lc-mission-key', text);
+  const unfold = (on: boolean): void => {
+    unfolded = on;
+    held = on && last ? last[0].map((r) => r.id) : null;
+  };
   const shut = (on: boolean): boolean => {
     const was = el.classList.contains('lc-mission-shut');
     el.classList.toggle('lc-mission-shut', on);
@@ -114,16 +129,17 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     if (name) words.append(make('span', 'lc-mission-name', m.name));
     return [pic, words];
   };
+  const choosing = (id: string | null): void => {
+    unfold(false);
+    shut(true);
+    o.pick(id);
+  };
   const row = (m: MissionView): HTMLElement => {
     const b = make('button', 'lc-mission-row') as HTMLButtonElement;
     b.type = 'button';
     b.dataset.todo = m.id;
     b.append(...head(m));
-    b.addEventListener('click', () => {
-      unfolded = false;
-      shut(true);
-      o.pick(m.id);
-    });
+    b.addEventListener('click', () => choosing(m.id));
     return b;
   };
   const chosen = (m: MissionView, hers: boolean): HTMLElement => {
@@ -166,12 +182,25 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
   const draw = (rows: readonly MissionView[], now: MissionsNow): void => {
     last = [rows, now];
     const one = rows.find((r) => r.id === now.big) ?? null, hers = rows.find((r) => r.id === now.picked && r !== one) ?? null, rest = rows.filter((r) => r !== one && r !== hers);
+    // (Open, the rows keep their order: what is new comes last.)
+    if (held) {
+      const at = (r: MissionView): number => (held!.indexOf(r.id) + 1 || 99);
+      rest.sort((p, q) => at(p) - at(q));
+    }
+    const few = one ? 0 : now.few, folded = rest.length > few + (one ? 0 : 1);
+    if (!folded) unfold(false);
+    const seen = [...(one ? [one] : []), ...(hers ? [hers] : []), ...(folded && !unfolded ? rest.slice(0, few) : rest)], next: string[] = [];
+    if (now.first !== null) for (const [i, r] of seen.entries()) if (now.first + i <= 9) next[now.first + i] = r.id;
+    if (String(next) !== String(slots)) {
+      if (performance.now() - since > STOOD) stood = slots;
+      [slots, since] = [next, performance.now()];
+    }
     const none = rows.length === 0 && !now.danger && !over.childElementCount;
     if (el.hidden !== none) el.hidden = none;
-    const aside = one ? (now.aside ?? '') : w.choose;
+    const aside = one ? (now.aside ?? '') : now.first !== null && slots.length ? w.chooseKeys(now.first, slots.length - 1) : w.choose;
     if (choose.textContent !== aside) choose.textContent = aside;
     el.classList.toggle('lc-mission-none', !one);
-    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo] : r.name]), now.big, now.picked, now.danger, unfolded]);
+    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo] : r.name]), now.big, now.picked, now.danger, unfolded, slots]);
     if (key === drawn) return void (one && said(list.querySelector<HTMLElement>('.lc-mission-now')!, one));
     drawn = key;
     const parts: HTMLElement[] = [];
@@ -186,7 +215,6 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       r.classList.add('lc-mission-hers');
       parts.push(r);
     }
-    const few = one ? 0 : now.few, folded = rest.length > few + (one ? 0 : 1);
     parts.push(...rest.slice(0, folded ? few : undefined).map(row));
     if (folded) {
       const more = make('button', 'lc-mission-more', unfolded ? '' : w.more(rest.length - few)) as HTMLButtonElement;
@@ -194,12 +222,18 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       more.setAttribute('aria-expanded', String(unfolded));
       more.setAttribute('aria-label', w.more(rest.length - few));
       more.addEventListener('click', () => {
-        unfolded = !unfolded;
+        unfold(!unfolded);
         draw(...last!);
       });
       if (unfolded) parts.push(...rest.slice(few).map(row));
+      if (now.first !== null) more.append(cap('Tab'));
       parts.push(more);
     }
+    // (Each row's number stands on it, as the places' letters do.)
+    slots.forEach((id, n) => {
+      const p = parts.find((q) => q.dataset.todo === id);
+      (p?.querySelector('.lc-mission-top') ?? p)?.append(cap(String(n)));
+    });
     list.replaceChildren(...parts);
   };
   const leave = (m: MissionView, why: string | null): void => {
@@ -215,11 +249,13 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       if (last) draw(...last);
     }, LEAVES);
     if (why || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Its reward flies to what she has.
+    // (Home 43) A thing it gave flies to what she has. Gold and Blocks fly from where they were earned (../gold.system.ts).
+    if (!m.reward.some((q) => 'item' in q)) return;
     requestAnimationFrame(() => {
       const from = words.querySelector<HTMLElement>('.lc-mission-reward')!, to = [...document.querySelectorAll<HTMLElement>(COUNTS)].find((n) => n.getClientRects().length > 0), a = from.getBoundingClientRect(), b = to?.getBoundingClientRect();
       if (!b || !a.width) return;
       const fly = from.cloneNode(true) as HTMLElement;
+      m.reward.forEach((q, i) => 'item' in q || ((fly.children[i] as HTMLElement).style.visibility = 'hidden'));
       fly.className += ' lc-mission-flies';
       fly.style.cssText = `left:${a.left}px;top:${a.top}px`;
       document.body.append(fly);
@@ -227,6 +263,27 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       away.onfinish = away.oncancel = () => fly.remove();
     });
   };
+  const key = (code: string): boolean => {
+    if (!last || last[1].first === null) return false;
+    const [rows, now] = last;
+    if (code === 'Tab') {
+      if (list.querySelector('.lc-mission-more')) {
+        unfold(!unfolded);
+        draw(...last);
+      }
+      return true;
+    }
+    const n = Number(/^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? NaN);
+    if (n === 0) {
+      if (now.picked !== null) choosing(null);
+      return now.picked !== null;
+    }
+    const id = (performance.now() - since < STOOD ? stood[n] : undefined) ?? slots[n];
+    if (id === undefined) return false;
+    // (The row it stood on is gone: nothing else is picked in its place.)
+    if (rows.some((r) => r.id === id)) choosing(id === now.picked ? null : id);
+    return true;
+  };
   shut(true);
-  return { el, draw, leave, rowOf: (id) => list.querySelector<HTMLElement>(`[data-todo="${CSS.escape(id)}"]`), open: (on) => shut(!on) };
+  return { el, draw, key, leave, rowOf: (id) => list.querySelector<HTMLElement>(`[data-todo="${CSS.escape(id)}"]`), open: (on) => shut(!on) };
 }

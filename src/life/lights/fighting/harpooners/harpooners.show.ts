@@ -575,7 +575,7 @@ function sayTold(st: State, h: Harpooners, t: number): void {
         break;
       case 'saved':
         soundAt(st.stage, 'coin', null);
-        st.later.push({ in: 1.2, text: lines.line('harpooners.saved', { n: tl.n ?? 0 }), ui: 'harpooners-saved', life: 5 });
+        st.later.push({ in: 1.2, text: lines.line('harpooners.saved'), ui: 'harpooners-saved', life: 5 });
         break;
       case 'sunk':
         soundAt(st.stage, 'sinking', at, { gain: 1.1 });

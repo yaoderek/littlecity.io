@@ -137,8 +137,8 @@ function readies(st: State, k: PlaneKind): void {
   }
 }
 /** The whole plane at a pose, her propellers turned. */
-function draws(st: State, k: PlaneKind, x: number, y: number, z: number, yaw: number, pitch: number, bank: number, turns: number): number[] {
-  const d = drawnOf(st, k), body = fly(x, y, z, yaw, pitch, bank, 1, st.m);
+function draws(st: State, k: PlaneKind, x: number, y: number, z: number, yaw: number, pitch: number, bank: number, turns: number, big = 1): number[] {
+  const d = drawnOf(st, k), body = fly(x, y, z, yaw, pitch, bank, big, st.m);
   d.whole?.setMatrix(body);
   d.props.forEach((h, i) => {
     const at = PLANES[k].props[i]!.at;
@@ -391,7 +391,7 @@ export default defineSystem<State>({
     else {
       const turns = o.phase === 'stand' ? (o.t < 0.5 ? 3 : 16) : o.phase === 'down' ? 6 * Math.exp(-o.t * 2) : p.left > 0 ? 34 : 5;
       st.spin += turns * dt;
-      const body = draws(st, o.kind, p.x, p.y, p.z, p.heading * DEG + Math.PI, p.pitch * DEG + (o.phase === 'flight' ? 0.012 * Math.sin(st.clock * 7) : 0), p.bank, st.spin);
+      const body = draws(st, o.kind, p.x, p.y, p.z, p.heading * DEG + Math.PI, p.pitch * DEG + (o.phase === 'flight' ? 0.012 * Math.sin(st.clock * 7) : 0), p.bank, st.spin, o.big);
       // (Something of her is gone: she is drawn part by part, her propellers with what they stand on.)
       if (st.bits.some(Boolean)) {
         const now = [...body];
@@ -403,7 +403,7 @@ export default defineSystem<State>({
       const spots = plane.bombs.map((b): [number, number, number] => [body[0]! * b[0] + body[4]! * b[1] + body[8]! * b[2] + body[12]!, body[1]! * b[0] + body[5]! * b[1] + body[9]! * b[2] + body[13]!, body[2]! * b[0] + body[6]! * b[1] + body[10]! * b[2] + body[14]!]);
       st.hung.forEach((h, i) => {
         const q = i < left ? spots[i] : null;
-        h.setMatrix(q ? fly(q[0], q[1], q[2], p.heading * DEG + Math.PI, p.pitch * DEG, p.bank, plane.bombSize, st.m) : HIDDEN);
+        h.setMatrix(q ? fly(q[0], q[1], q[2], p.heading * DEG + Math.PI, p.pitch * DEG, p.bank, plane.bombSize * o.big, st.m) : HIDDEN);
       });
       // Holed, she trails smoke, the darker the worse; out of time, her engine's last breath.
       const hurt = 1 - o.whole / FLYING[o.kind].hits, tick = (n: number): boolean => Math.floor(st.clock * n) !== Math.floor((st.clock - dt) * n);

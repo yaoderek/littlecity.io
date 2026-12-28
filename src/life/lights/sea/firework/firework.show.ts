@@ -285,7 +285,7 @@ export default defineSystem<State>({
     if (f && o) {
       const n = noseOf(f), waits = o.phase === 'breath', yaw = (f.heading * Math.PI) / 180 + Math.PI, shake = waits && !o.tube && !lessMotion() ? 0.03 * Math.min(1, o.t / RIDE.breath) : 0;
       st.body ??= st.stage.spawnMesh(rocketMesh(), HIDDEN);
-      st.body.setMatrix(fly(f.x + shake * Math.sin(st.clock * 67), f.y, f.z + shake * Math.sin(st.clock * 59), yaw, (f.pitch * Math.PI) / 180, waits ? 0 : f.bank + 0.5 * Math.sin(f.age * 9), waits && o.tube ? TUBED + (SIZE - TUBED) * Math.min(1, o.t / TUBE.breath) : SIZE, st.m));
+      st.body.setMatrix(fly(f.x + shake * Math.sin(st.clock * 67), f.y, f.z + shake * Math.sin(st.clock * 59), yaw, (f.pitch * Math.PI) / 180, waits ? 0 : f.bank + 0.5 * Math.sin(f.age * 9), waits && o.tube ? TUBED + (SIZE - TUBED) * Math.min(1, o.t / TUBE.breath) : SIZE * (o.big ?? 1), st.m));
       // Its sparks: spat out behind, falling, a few flying wide.
       st.owed += dt * few(TAIL.rate) * (waits ? 0.35 : f.boosting ? 1.4 : 1);
       while (st.owed >= 1) {

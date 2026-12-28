@@ -187,9 +187,9 @@ export default defineSystem<State>({
         }
         st.sound = missileSound(st.stage);
       }
-      const n = noseOf(f), yaw = (f.heading * Math.PI) / 180 + Math.PI, pitch = (f.pitch * Math.PI) / 180;
+      const n = noseOf(f), yaw = (f.heading * Math.PI) / 180 + Math.PI, pitch = (f.pitch * Math.PI) / 180, big = o.big ?? 1;
       st.body ??= spawn(missileMesh);
-      st.body.setMatrix(fly(f.x, f.y, f.z, yaw, pitch, f.bank, SIZE, st.m));
+      st.body.setMatrix(fly(f.x, f.y, f.z, yaw, pitch, f.bank, SIZE * big, st.m));
       if (f.booms > st.booms) {
         st.booms = f.booms;
         boom(st, o);
@@ -198,9 +198,9 @@ export default defineSystem<State>({
       // Its flame: as long as its fuel lasts, white at its heart; the last three seconds it coughs.
       const left = f.fuel / FLIGHT.fuel, cough = f.fuel <= 0 ? 0 : f.fuel < 3 && Math.sin(st.clock * 23) * Math.sin(st.clock * 7.3) > 0.25 ? 0.35 : 1;
       if (!st.flames.length) st.flames.push(spawn(flameMesh));
-      const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), back = 0.74 * SIZE;
+      const lick = 1 + 0.1 * Math.sin(st.clock * 61) + 0.07 * Math.sin(st.clock * 97 + 1), back = 0.74 * SIZE * big;
       const wide = FLAME.wide * (0.6 + 0.4 * cough) * (f.boosting ? 1.2 : 1) * (2 - lick), far = FLAME.long * (0.45 + 0.55 * left) * cough * (f.boosting ? 1.5 : 1) * lick;
-      const flame = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, 1, st.m);
+      const flame = fly(f.x - n[0] * back, f.y - n[1] * back, f.z - n[2] * back, yaw, pitch, f.bank, big, st.m);
       for (let c = 0; c < 3; c++) {
         flame[c] = flame[c]! * wide;
         flame[4 + c] = flame[4 + c]! * wide;

@@ -3,6 +3,7 @@
 
 import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { describe, expect, test } from 'vitest';
+import { blowFoe } from '@/empire/lights/fighting/foes';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import { gunSea, HER } from '../guns/sea';
 import wreckage, { WRECK } from './wreckage.rules';
@@ -58,6 +59,26 @@ describe('wreckage', () => {
     expect(w.afloat).toEqual([]);
     expect(w.taken).toEqual([]);
     expect(store(sea.e)).toEqual(before);
+  });
+
+  test('a whole ship sunk by one great blow leaves its wreckage too (Home 43)', () => {
+    let ships = [{ id: 'raider-1', x: HER.x + 12, z: HER.z, taken: 0, hits: 3 }], blow = (): unknown => null;
+    const foe = defineRules({
+      name: 'raiders-test',
+      read: () => ({}),
+      install({ ctx }) {
+        ctx.claimFoes('raiders-test', () => ships.map((f) => ({ ...f, afloat: true, heading: 0 })), (id) => {
+          ships = ships.map((f) => (f.id === id ? { ...f, taken: f.taken + 1 } : f)).filter((f) => f.taken < f.hits);
+        });
+        blow = () => blowFoe(ctx, 'raider-1', 12);
+        return {};
+      },
+    });
+    const sea = gunSea({ more: [wreckage, foe] });
+    sea.run(0.5);
+    blow();
+    sea.run(0.2);
+    expect(contentOf(sea.e, wreckage)!.afloat.map((x) => [x.from, x.x, x.z])).toEqual([['foe', HER.x + 12, HER.z]]);
   });
 
   test("a foe's ship gone down after a hit leaves wreckage where it sank; one that sails off unhurt leaves none", () => {

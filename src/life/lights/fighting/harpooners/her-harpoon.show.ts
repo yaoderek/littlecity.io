@@ -113,7 +113,7 @@ function told(st: State, list: readonly HersTold[]): void {
         soundAt(st.stage, 'cannon', at, { gain: 0.8 });
         soundAt(st.stage, 'coin', null);
         soundAt(st.stage, 'hit-wood', at, { rate: 0.75 });
-        sayAtSea({ ui: 'harpooners-aboard', text: lines.line('harpooners.aboard', { n: t.n ?? 0 }), x: 0, y: 0, z: 0, life: 4 }, st.stage);
+        sayAtSea({ ui: 'harpooners-aboard', text: lines.line('harpooners.aboard'), x: 0, y: 0, z: 0, life: 4 }, st.stage);
         break;
       case 'parted':
         soundAt(st.stage, 'rope', at, { gain: 1.3, rate: 1.6 });
