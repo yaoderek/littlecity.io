@@ -13,6 +13,7 @@ import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import { drawFan, FAN, tubeAt } from '@/parts/actors/ships/boats/firecracker/firecracker';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
+import { PLANE_KINDS, planeBombMesh, planeMesh, PLANES, propMesh, type PlaneKind } from '@/parts/lights/planes/planes';
 import { allParts } from '@/gen/discover';
 import type { Actor, ShapePlan } from '@/resolve/plan';
 
@@ -35,9 +36,7 @@ function stageOf(pieces: Piece[], parts: { actor(a: Actor, env: { plan: ShapePla
   } as unknown as LifeStage;
 }
 
-/** Her picture in colour and as lines alone (white on nothing), RGBA, W × H. */
-export function draw(kind: string): { w: number; h: number; colour: Uint8Array; lines: Uint8Array } {
-  const pieces: Piece[] = [];
+function shipPieces(pieces: Piece[], kind: string): void {
   const d = drawingOf(kind as never) as { hull: never; scale: number };
   const body = new ShipBody(stageOf(pieces, allParts() as never), d.hull, 2, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 1, { style: EMPIRE_STYLE.hers });
   const hull = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -57,6 +56,21 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
       pieces.push({ mesh: rocketMesh(), m: multiply(at, fly(t.mouth[0] - t.dir[0] * 0.15, t.mouth[1] - t.dir[1] * 0.15, t.mouth[2] - t.dir[2] * 0.15, t.yaw, t.up, 0, TUBED, [])), on: true });
     }
   }
+}
+/** (Fighting 48) A plane as she flies: her propellers still, her bombs hung. */
+function planePieces(pieces: Piece[], kind: PlaneKind): void {
+  const at = fly(0, 3, 0, 0, 0.08, -0.12, 1, []);
+  pieces.push({ mesh: planeMesh(kind), m: at, on: true });
+  for (const p of PLANES[kind].props) pieces.push({ mesh: propMesh(kind), m: multiply(at, fly(p.at[0], p.at[1], p.at[2], 0, 0, 0.5, 1, [])), on: true });
+  for (const b of PLANES[kind].bombs) pieces.push({ mesh: planeBombMesh(), m: multiply(at, fly(b[0], b[1], b[2], 0, 0, 0, PLANES[kind].bombSize, [])), on: true });
+}
+
+/** Her picture in colour and as lines alone (white on nothing), RGBA, W × H. */
+export function draw(kind: string): { w: number; h: number; colour: Uint8Array; lines: Uint8Array } {
+  const pieces: Piece[] = [];
+  const plane = PLANE_KINDS.find((k) => `plane-${k}` === kind);
+  if (plane) planePieces(pieces, plane);
+  else shipPieces(pieces, kind);
   const a = (TURN * Math.PI) / 180, e = (RISE * Math.PI) / 180;
   // Her bow (+z) to the right of the picture and a little toward the eye.
   const right = [-Math.sin(a), 0, Math.cos(a)], out = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)];
@@ -133,4 +147,4 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
   }
   return { w: W, h: H, colour, lines };
 }
-export const KINDS: readonly string[] = SHIP_LIST;
+export const KINDS: readonly string[] = [...SHIP_LIST, ...PLANE_KINDS.map((k) => `plane-${k}`)];

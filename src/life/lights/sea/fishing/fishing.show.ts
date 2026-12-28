@@ -1,6 +1,6 @@
 // Fishing as it is seen and done (Life 01). Derek: "you go fishing at the various fishing spots to get gold".
 //
-//   the shoals     out on the shelves and reefs near her (./spots.ts): a patch of darker water with a bar of foam, fish
+//   the shoals     out on the shelves and reefs near her (./spots.ts): a patch of darker water, fish
 //                  shadows circling under it, fish leaping in its water's colours (cod, mackerel, snapper, tuna), and
 //                  gulls wheeling over it. A fished shoal is thin (a faint wash, no fish leaping, no gulls) until it
 //                  comes back (./fishing.rules.ts).
@@ -11,7 +11,7 @@
 //   the Mission    the first shoal she sees: a Missions row "Fish here: sail slowly through the shoal" on it, with its
 //                  hint, until her first catch.
 //
-// Caps: shoals drawn 4/3/2; each its wash, 4 shadows, 3 leaping fish, 2 gulls (Sea 31: it was 3).
+// Caps: shoals drawn 4/3/2; each its wash, 6 shadows, 3 leaping fish, 2 gulls (Sea 31: it was 3).
 
 import { boatOf } from '@/empire/lights/sea/boats';
 import { SEA_Y } from '@/core/grid';
@@ -37,7 +37,7 @@ import { fishMesh } from '@/life/lights/sea/life/sealife.meshes';
 import { SeaGull } from '@/life/lights/sea/life/seabirds';
 import { splash } from '@/life/lights/sea/life/splash';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
-import { boilMesh, FISH_LOOK, floatsMesh, haulMesh } from './fishing.meshes';
+import { FISH_LOOK, floatsMesh, haulMesh } from './fishing.meshes';
 import lines from './fishing.lines';
 import fishing, { CATCHES, type Catch } from './fishing.rules';
 import { inFight } from '@/life/lights/fighting/siege/besieging';
@@ -67,8 +67,6 @@ interface Drawn {
   r: Resident;
   fish: Catch;
   wash: InstanceHandle;
-  /** The water boiling with fish, its two drawings shown in turn. */
-  boil: [InstanceHandle, InstanceHandle];
   shadows: InstanceHandle[];
   leapers: { h: InstanceHandle; t: number; next: number; a: number; y: number }[];
   gulls: SeaGull[];
@@ -115,14 +113,16 @@ export function fishingNow(stage: LifeStage): { spots: { id: string; x: number; 
   return { spots: [...st.drawn.values()].map((d) => ({ id: d.r.id, x: d.r.x, z: d.r.z, fish: d.fish, thin: d.full < 0.5 })), in: st.in, fill: st.fill, hauling: !!st.haul };
 }
 
+/** Fish shadows under a full shoal. (Look 09: they and the leaping fish say what it is. A round of white curls lay over them, and nobody could tell what that was.) */
+const SHADOWS = 6;
+
 function make(st: State, r: Resident, fish: Catch): Drawn {
   const s = st.stage;
   return {
     r,
     fish,
     wash: s.spawnMesh(shoalMesh(), HIDDEN),
-    boil: [s.spawnMesh(boilMesh(0), HIDDEN), s.spawnMesh(boilMesh(1), HIDDEN)],
-    shadows: Array.from({ length: 4 }, () => s.spawnMesh(fishShadowMesh(), HIDDEN)),
+    shadows: Array.from({ length: SHADOWS }, () => s.spawnMesh(fishShadowMesh(), HIDDEN)),
     leapers: rough() ? [] : Array.from({ length: 3 }, (_, i) => ({ h: s.spawnMesh(fishMesh(fish, FISH_LOOK[fish][0], FISH_LOOK[fish][1]), HIDDEN), t: -1, next: 0.3 + i * 0.6, a: 0, y: 0 })),
     // (Sea 31: two gulls, not three: Derek, 2026-12-16, "a little too many".)
     gulls: Array.from({ length: SPOT_GULLS }, (_, i) => new SeaGull(s, Math.floor(r.r * 1e6) + i * 7919, i, SPOT_GULLS)),
@@ -131,7 +131,7 @@ function make(st: State, r: Resident, fish: Catch): Drawn {
 }
 
 function drop(d: Drawn): void {
-  for (const h of [d.wash, ...d.boil, ...d.shadows, ...d.leapers.map((l) => l.h)]) h.release();
+  for (const h of [d.wash, ...d.shadows, ...d.leapers.map((l) => l.h)]) h.release();
   for (const g of d.gulls) g.release();
 }
 
@@ -141,19 +141,14 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean, boa
   d.full += ((thin ? 0 : 1) - d.full) * Math.min(1, dt * 0.8);
   const k = d.full;
   d.wash.setMatrix(place(x, SEA_Y, z, ph, 1.5, 1, 1.5, M));
-  d.wash.setParams(0.2 + 0.4 * k);
-  // The boil: seething while it is full (its two drawings in turn, on twos), stilled as it thins.
-  const f = Math.floor(t * 6) % 2;
-  const boil = 0.35 + 0.65 * k;
-  d.boil[f]!.setMatrix(k > 0.08 ? place(x, SEA_Y + 0.004, z, ph * 0.3 + t * 0.05, boil, 1, boil, M) : HIDDEN);
-  d.boil[1 - f]!.setMatrix(HIDDEN);
+  d.wash.setParams(0.25 + 0.55 * k);
   // Fish shadows circling under it.
   d.shadows.forEach((h, i) => {
     const sp = (0.4 + 0.25 * ((i * 0.37 + d.r.r) % 1)) * (i % 2 ? 1 : -1);
     const a = ph + i * 1.6 + t * sp;
-    const rad = 0.5 + i * 0.38;
-    h.setMatrix(i < 1 + Math.round(3 * k) ? place(x + Math.cos(a) * rad, SEA_Y + 0.045, z + Math.sin(a) * rad, -a + (sp > 0 ? 0 : Math.PI), 1.5, 1, 1.5, M) : HIDDEN);
-    h.setParams(0.5);
+    const rad = 0.45 + i * 0.22;
+    h.setMatrix(i < 1 + Math.round((SHADOWS - 1) * k) ? place(x + Math.cos(a) * rad, SEA_Y + 0.045, z + Math.sin(a) * rad, -a + (sp > 0 ? 0 : Math.PI), 2.4, 1, 2.4, M) : HIDDEN);
+    h.setParams(0.85);
   });
   // Fish leaping: one, then another, here and there in it.
   for (let i = 0; i < d.leapers.length; i++) {
@@ -167,7 +162,7 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean, boa
       }
       continue;
     }
-    // A leap: out of the boil in a quick arc, nose up, over and nose down, its body flicking (on twos) as it goes.
+    // A leap: out of the shoal in a quick arc, nose up, over and nose down, its body flicking (on twos) as it goes.
     const was = l.t;
     l.t += dt / 0.8;
     const r = 0.4 + 0.9 * ((l.a * 7.3) % 1);

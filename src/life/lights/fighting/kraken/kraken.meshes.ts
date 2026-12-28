@@ -17,7 +17,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { soft } from '@/gen/soft';
 import { flat } from '@/parts/actors/boats/hull';
 import { lump, mixColor, tube } from '@/parts/ground/kit';
-import { cached } from '@/parts/lights/art';
+import { cached, lyingSoft } from '@/parts/lights/art';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { CUTS, girth, LIMB } from './limb';
 
@@ -502,20 +502,16 @@ export function underMesh(heart: boolean): MeshData {
     return b.build();
   });
 }
-/** The dark of its body under the water: about a unit round, its mantle behind it (−Z), soft at its edge (MIST, laid in five; param a the strength of each). */
+/** The dark of its body under the water: about a unit round, its mantle behind it (−Z), gone at its rim (MIST; param a its strength). (Look 09: five rounds laid one on another, a flight of steps in the sea.) */
 export function shadeMesh(): MeshData {
   return cached('kraken28-shade', () => {
     const b = new MeshBuilder({ ink: 'kraken-under' });
     b.setColor(HUE.shade).setPattern(MIST).setInk('shade');
-    const n = 48, up: Vec3 = [0, 1, 0];
-    for (let q = 0; q < 5; q++) {
-      const grow = 1.12 - q * 0.1, y = q * 0.002;
-      const p = (i: number): Vec3 => {
-        const a = (i / n) * TAU, back = Math.max(0, -Math.cos(a)), w = grow * (1 + 0.035 * Math.sin(a * 5 + q) + 0.03 * Math.sin(a * 3 - q * 1.7));
-        return [Math.sin(a) * w * (1 - 0.1 * back), y, Math.cos(a) * w * (1 + 0.42 * back * back)];
-      };
-      for (let i = 0; i < n; i++) b.tri([0, y, 0], p(i), p(i + 1), { normals: [up, up, up] });
-    }
+    const n = 48;
+    lyingSoft(b, [0, 0], Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * TAU, back = Math.max(0, -Math.cos(a)), w = 1.15 * (1 + 0.035 * Math.sin(a * 5) + 0.03 * Math.sin(a * 3));
+      return [Math.sin(a) * w * (1 - 0.1 * back), Math.cos(a) * w * (1 + 0.42 * back * back)] as const;
+    }), 0.55);
     return b.build();
   });
 }

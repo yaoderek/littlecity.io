@@ -1,0 +1,25 @@
+/* (Fighting 48) Her plane's bombs under the clock, and the windsock that shows the way back to the runway. */
+.lc-sky-clock { width: 140px; margin-left: -70px; font-size: 46px; }
+.lc-sky-bombs {
+  position: absolute;
+  top: calc(max(6vh, env(safe-area-inset-top)) + 70px);
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: 210px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.lc-sky-bombs[hidden], .lc-sky-home[hidden] { display: none; }
+.lc-sky-bombs svg { width: 21px; height: 30px; transition: transform 0.35s ease-in, opacity 0.35s ease-in; }
+.lc-sky-bombs .lc-sky-gone { transform: translateY(26px); opacity: 0; }
+.lc-sky-home { position: absolute; top: 0; left: 0; width: 34px; height: 34px; pointer-events: none; }
+.lc-sky-home svg { display: block; width: 34px; height: 34px; }
+/* A finger's: at the right thumb, large enough to hit. */
+@media (pointer: coarse) {
+  .lc-sky-bombs { top: auto; left: auto; right: max(18px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); width: 132px; padding: 12px; transform: none; pointer-events: auto; }
+  .lc-sky-bombs svg { width: 24px; height: 34px; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lc-sky-bombs svg { transition: none; } }

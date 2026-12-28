@@ -6,7 +6,8 @@
 //   openNear     open water (no land within r) nearest a point, within 40 columns: where a route's point is laid
 //   steer        toward a heading round land and every hull on the water (`sailClear`, ../../../../empire/lights/
 //                fighting/hulls.ts), `room` kept off each, or no nearer than now
-//   sailTo       toward a point: full pace till near, then easing in
+//   sailTo       toward a point: full pace till near, then easing in; (Fighting 47) round the land by a way found over the
+//                sea where the straight one is shut (./way-round.ts)
 //
 // Its way each tick (`ways`, columns a second: the drawing's wake and sails) is kept here, not saved.
 
@@ -15,6 +16,7 @@ import { paceOf } from '@/empire/lights/fighting/foes';
 import { sailClear } from '@/empire/lights/fighting/hulls';
 import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
+import { WaysRound } from './way-round';
 
 /** (Fighting 29) The one of these ships nearest a spot. */
 export function nearestTo<T extends { x: number; z: number }>(ships: readonly T[], at: { x: number; z: number }): T | null {
@@ -40,8 +42,13 @@ export function aroundHer(sh: { x: number; z: number }, her: { x: number; z: num
   return headingOf(her.x + Math.sin(a) * stand - sh.x, her.z + Math.cos(a) * stand - sh.z);
 }
 
-/** The places of a hull that must lie on water, in parts of its length and beam. */
-const ALONG = [-0.5, -0.25, 0, 0.25, 0.5] as const, ACROSS = [-0.5, 0, 0.5] as const;
+/** The places of a hull that must lie on water, in parts of its length and beam; (Fighting 47) a long one's no farther apart than 2.5 columns. */
+const ALONG = [-0.5, -0.25, 0, 0.25, 0.5] as const;
+const alongOf = (long: number): readonly number[] => {
+  const n = Math.ceil(long / 2.5);
+  return n <= 4 ? ALONG : Array.from({ length: n + 1 }, (_, i) => i / n - 0.5);
+};
+const ACROSS = [-0.5, 0, 0.5] as const;
 
 /** A ship the helmsman steers: its kind, where it lies and its bow (moved in place). */
 export interface Steered<K extends string> {
@@ -69,7 +76,7 @@ export interface Helmsman<K extends string> {
  * `foeId`: (Sea 29) a ship's id as it is claimed among the foes (torn sails are kept by that, and what it is among the hulls).
  */
 export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: number; beam: number }>, room: number, foeId: (id: string) => string = (id) => id): Helmsman<K> {
-  const ways = new Map<string, number>();
+  const ways = new Map<string, number>(), round = new WaysRound();
   const sea = (): ((x: number, z: number) => boolean) | null => craftSea(ctx.isWater, ctx.world);
   const wet = (x: number, z: number): boolean => {
     const w = sea();
@@ -80,7 +87,7 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
     const { long, beam } = dims[kind], w = sea();
     if (!w) return false;
     const [fx, fz] = directionOf(h);
-    for (const a of ALONG)
+    for (const a of alongOf(long))
       for (const b of ACROSS) if (!w(Math.floor(x + fx * a * long - fz * b * beam), Math.floor(z + fz * a * long + fx * b * beam))) return false;
     return true;
   };
@@ -114,7 +121,8 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
       ways.set(id, 0);
       return d;
     }
-    steer(id, sh, headingOf(to.x - sh.x, to.z - sh.z), Math.min(pace, 0.4 + d * 0.6), turn, dt);
+    const w = sea(), at = w && d > 8 ? round.toward(id, w, sh, to, dims[sh.kind].beam, ctx.s.played) : to;
+    steer(id, sh, headingOf(at.x - sh.x, at.z - sh.z), Math.min(pace, 0.4 + d * 0.6), turn, dt);
     return d;
   };
   return { known: () => !!sea(), wet, fits, openNear, boxOf, steer, sailTo, ways };

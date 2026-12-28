@@ -39,6 +39,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { holds } from '@/life/lights/boxes';
 import lines from './blockworks.lines';
+import skyLines from '@/life/lights/sky/sky.lines';
 import greatLines from './great.lines';
 import tellsLines from './tells.lines';
 import type { NoWorks, Stamp } from './stamp';
@@ -236,6 +237,7 @@ export function createWorksUi(o: {
   /** What the piece makes at a square, with why it is more or less. */
   const paysHtml = (item: ItemId, at: { x: number; z: number } | null, good: boolean): string => {
     const e = o.empire();
+    if (item === 'runway') return `<span>${skyLines.line('sky.runway-for')}</span>`;
     if (isHarbour(item)) return `<span>${givesText(item, e.realm?.count(item) ?? 0)}</span>`;
     if (!earns(item)) return '';
     if (!isWork(item) && !e.knows('gold')) return '';

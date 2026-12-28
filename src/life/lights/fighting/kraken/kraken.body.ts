@@ -32,6 +32,8 @@ const N = LIMB.joints, P = LIMB.pieces, TAU = Math.PI * 2;
 export const HEAD = 1.5;
 /** Its roots round its head (its arms' own, and the rest of eight going down by themselves). */
 const ROOTS = 8;
+/** (Fighting 48) How much of its dark has come up under the water, 0 to 1, while it boils (`omen`): the body's first, then its arms'. */
+const bornOf = (k: KrakenNow): number => (k.omen ? clamp01(k.t / k.omen) : 1);
 /** Lengths of the dark of an arm under the water, each side of its middle. */
 const STRIPS = 9;
 /** No root goes straight at its front (radians either side): its beak is seen between them. */
@@ -538,7 +540,7 @@ export class Body {
         for (const h of v.raws) h.setMatrix(HIDDEN);
         v.collar?.setMatrix(HIDDEN);
       }
-      this.link(v, a.phase !== 'gone', a.phase === 'gone' ? 0 : a.fresh && k.turning === null ? 0.4 : 1, z, t);
+      this.link(v, a.phase !== 'gone', (a.phase === 'gone' ? 0 : a.fresh && k.turning === null ? 0.4 : 1) * clamp01(bornOf(k) * 2 - 1), z, t);
       return;
     }
     writhe(v.pose, a.x, SEA_Y + lift, a.z, yaw, len, w);
@@ -983,11 +985,12 @@ export class Body {
     [this.x, this.y, this.z, this.scale] = [h.x, SEA_Y + y, h.z, size];
     shown = shown && y > -2.9 * z;
     if (h.phase !== this.headPhase) this.headTurned(k, h);
-    // The dark of its body under the water.
+    // The dark of its body under the water (come up in her sight, it grows from nothing).
+    shade *= bornOf(k);
     if (shade > 0.01) {
-      const deep = clamp01(-y / (2.6 * z)), swims = k.turning !== null && Math.hypot(this.vx, this.vz) > 1, r = (3.15 - 0.55 * (swims ? 1 : 0) * deep) * z;
+      const deep = clamp01(-y / (2.6 * z)), swims = k.turning !== null && Math.hypot(this.vx, this.vz) > 1, r = (3.15 - 0.55 * (swims ? 1 : 0) * deep) * z * (0.2 + 0.8 * bornOf(k));
       this.shade!.setMatrix(place(h.x, SEA_Y + 0.006, h.z, swims ? Math.atan2(-this.vx, -this.vz) : h.yaw, r, 1, r * (swims ? 1.25 : 1), this.m1));
-      this.shade!.setParams(1 - (1 - Math.min(0.92, shade)) ** 0.2);
+      this.shade!.setParams(Math.min(0.92, shade));
     } else this.shade!.setMatrix(HIDDEN);
     if (!shown) {
       if (this.shown) {

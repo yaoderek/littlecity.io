@@ -42,7 +42,7 @@ export const LIFE_LOOK = {
   flyingBelly: '#eef4f6',
   flyingWing: '#d9ecf5',
   floe: '#f7fbff',
-  floeSide: '#cfe7f0',
+  floeSide: '#8fc3de',
   reef: ['#ffb44f', '#ffd96e', '#57cfc4'],
 } as const;
 
@@ -453,7 +453,7 @@ export function flyingFishMesh(): MeshData {
 
 // ── ice ──
 
-/** A flat slab of ice afloat, about 1.4 across, three shapes (0, 1, 2): white on top, pale blue at its sides. */
+/** A piece of ice afloat, about 1.4 across, three shapes (0, 1, 2): a thick slab with a block standing on it, white on top, blue at its sides. (Look 09: a thin sheet, it looked like paper on the water.) */
 export function floeMesh(shape: number): MeshData {
   const k = Math.abs(Math.floor(shape)) % 3;
   return cached(`sealife-floe-${k}`, () => {
@@ -466,10 +466,14 @@ export function floeMesh(shape: number): MeshData {
       const r = 0.6 + 0.08 * Math.sin(i * 1.9 + k * 2.3) + 0.05 * Math.cos(i * 3.1 + k);
       outline.push([Math.cos(a) * r * (k === 1 ? 1.35 : k === 2 ? 0.85 : 1), -Math.sin(a) * r]);
     }
-    b.setColor(LIFE_LOOK.floeSide).setPattern(PATTERN.none).setInk('side');
-    b.extrude(outline, -0.08, 0.08, { cap: 'none' });
-    b.setColor(LIFE_LOOK.floe).setPattern(PATTERN.marble).setInk('top');
-    b.polygon(outline.map(([x, z]) => [x, 0.08, z] as Vec3));
+    const ox = 0.16 - 0.14 * k, oz = 0.1 * k - 0.12;
+    const tiers: [[number, number][], number, number][] = [[outline, -0.08, 0.2], [outline.map(([x, z]): [number, number] => [x * 0.52 + ox, z * 0.5 + oz]), 0.2, 0.46 + 0.08 * k]];
+    tiers.forEach(([line, from, to], i) => {
+      b.setColor(LIFE_LOOK.floeSide).setPattern(PATTERN.none).setInk(`side${i}`);
+      b.extrude(line, from, to, { cap: 'none' });
+      b.setColor(LIFE_LOOK.floe).setPattern(PATTERN.marble).setInk(`top${i}`);
+      b.polygon(line.map(([x, z]) => [x, to, z] as Vec3));
+    });
     return b.build();
   });
 }

@@ -11,11 +11,14 @@
 //   - where: DECK.near to DECK.far columns ahead of her bow (within DECK.cone degrees), on open water, never
 //     within DECK.keep columns of a pier (home's, a shipyard's) or a lighthouse (its tower or where a boat lies
 //     off it); the entry may refuse the spot (a squall: only in dark water).
+//   - never in the picture (Sea 52, src/empire/lights/shared/births.ts): what comes to her begins beside or behind her,
+//     out of sight; what lies still (`still`) ahead, as far out as it takes to be a speck, and she sails up to it; weather
+//     (`grows`) where it was, for it grows from nothing. No such place now: tried again a second later.
 // Two paces (Sea 36: "something to see within about 40 s of open sailing, something to fight about every 2-3 minutes,
 // never two fights at once, with quiet between"). An entry that is a fight says so (`fight`): it is dealt only once
 // DECK.calm seconds of sailing have passed since the last one ended (a range, by the seed), and never with an armed foe
 // near her already; then the fights are tried first. The rest (sights, weather) fill the time between.
-// Leaving the helm cuts the thing short, but not a fight while a ship of hers is there to fight on (Fighting 32: it goes
+// Leaving the helm ends the thing (`off`: it goes as it would, under or away; without one it is cut), but not a fight while a ship of hers is there to fight on (Fighting 32: it goes
 // on against the ship that leads them, foes.ts `leadOf`). Closing the game cuts any: only what a thing leaves is saved, in
 // the entry's own bag. What the dealt thing does to her (rough patches, a sideways set, her sight) is read
 // back by the sea and handed to the voyage.
@@ -27,6 +30,7 @@ import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { RoughPatch } from '@/empire/lights/sea/water';
+import { inSight, SIGHT, unseenSpot } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { calmHome, unarmed } from '../../rescue/early';
@@ -45,6 +49,9 @@ export const DECK = {
   near: 20,
   far: 30,
   cone: 35,
+  /** (Sea 52) What lies still is laid up to this many columns ahead, if nearer it would be seen coming into being; `step` between two tries. */
+  out: 150,
+  step: 6,
   /** Columns kept from a pier or a lighthouse. */
   keep: 12,
   /** Open water this many columns all round where it appears. */
@@ -97,14 +104,23 @@ export interface MetEntry {
   fight?: boolean;
   /** (Fighting 27) It says itself when (`dealNow`): never among the chance deals. */
   own?: boolean;
+  /** (Sea 52) How high it stands and how far it reaches from its middle (columns), for where it may come into being unseen. */
+  tall?: number;
+  wide?: number;
+  /** It lies still, or nearly: laid ahead, beyond sight. Left out: it comes to her, from beside or behind. */
+  still?: boolean;
+  /** It grows from nothing over some seconds (weather): it may do so in sight. */
+  grows?: boolean;
   /** May it first appear at `at` (columns) with her as she is? Left out: anywhere the deck allows. `prepared`: a prepared scene's deal (only where it may be asked, not when). */
   may?(at: { x: number; z: number }, her: Readonly<Her>, prepared?: boolean): boolean;
   /** It appears at `at`; `n` is the deck's count dealt (for its rand). */
   begin(at: { x: number; z: number }, her: Readonly<Her>, n: number): void;
   /** One step while dealt: false once it is over (it ended, and has left whatever it leaves). */
   step(dt: number, her: Readonly<Her>): boolean;
-  /** Cut short (the helm left): it is gone, leaving nothing. */
+  /** Cut short: it is gone, leaving nothing. */
   cut(): void;
+  /** (Sea 52) The helm is left: it begins to go, under or away, and is stepped till it is gone. Left out: it is cut. */
+  off?(): void;
   /** What it does to her now (left out: nothing). */
   effect?(her: Readonly<Her>): Partial<MetEffect>;
   /** Every frame, dealt or not: what it left (a spar to pick up, people aboard to come ashore). */
@@ -200,6 +216,8 @@ export default defineRules<DeckBag, Deck>({
     let out = 0;
     const green = (her: Readonly<Her>): boolean => (her.kind === 'first' && bag.voyages <= 1 && out < DECK.green) || unarmed(ctx);
     let effect: MetEffect = NONE;
+    /** The helm is left and it is going. */
+    let going = false;
     claimBattle(ctx, 'deck', () => (current?.fight ? { at: null } : null));
     const sorted = (): MetEntry[] => [...table.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
@@ -216,6 +234,7 @@ export default defineRules<DeckBag, Deck>({
       for (let dz = -DECK.clear; dz <= DECK.clear; dz++) for (let dx = -DECK.clear; dx <= DECK.clear; dx++) if (!w(Math.floor(x) + dx, Math.floor(z) + dz)) return false;
       return true;
     };
+    const mayLie = (e: MetEntry, x: number, z: number, her: Readonly<Her>, prepared: boolean): boolean => fromKept(x, z, her) >= DECK.keep && open(x, z) && (!e.may || e.may({ x, z }, her, prepared));
     /** A spot for `e` ahead of her, or null. */
     const spotFor = (e: MetEntry, her: Readonly<Her>, prepared = false): { x: number; z: number } | null => {
       for (let i = 0; i < DECK.tries; i++) {
@@ -225,14 +244,22 @@ export default defineRules<DeckBag, Deck>({
         const x = Math.floor(her.x + fx * r) + 0.5, z = Math.floor(her.z + fz * r) + 0.5;
         // (Its column's middle may sit a little nearer than `near`: the next one out is taken then.)
         if (Math.hypot(x - her.x, z - her.z) < DECK.near) continue;
-        if (fromKept(x, z, her) < DECK.keep || !open(x, z)) continue;
-        if (e.may && !e.may({ x, z }, her, prepared)) continue;
-        return { x, z };
+        if (!(prepared && e.still) && !e.grows && inSight(ctx, x, z, e.tall, e.wide)) continue;
+        if (mayLie(e, x, z, her, prepared)) return { x, z };
+      }
+      if ((prepared && e.still) || e.grows) return null;
+      // (Sea 52) Ahead she would see it come into being.
+      if (!e.still) return unseenSpot(ctx, { x: her.x, z: her.z, near: DECK.near, far: DECK.far, luck: rand(seed, 'deck', bag.voyages, bag.dealt, tries, 'way'), tall: e.tall ?? SIGHT.ship, wide: e.wide, ok: (x, z) => mayLie(e, x, z, her, prepared) });
+      for (let r: number = DECK.far, i = 0; r <= DECK.out; r += DECK.step, i++) {
+        const [fx, fz] = directionOf(her.heading + (rand(seed, 'deck', bag.voyages, bag.dealt, i, 'out') * 2 - 1) * DECK.cone * (DECK.far / r));
+        const x = Math.floor(her.x + fx * r) + 0.5, z = Math.floor(her.z + fz * r) + 0.5;
+        if (!inSight(ctx, x, z, e.tall, e.wide) && mayLie(e, x, z, her, false)) return { x, z };
       }
       return null;
     };
     const begin = (e: MetEntry, at: { x: number; z: number }, her: Readonly<Her>): void => {
       e.begin(at, her, bag.dealt);
+      going = false;
       current = e;
       bag.dealt++;
       bag.last = e.name;
@@ -297,7 +324,13 @@ export default defineRules<DeckBag, Deck>({
             }
             if (current) {
               const fought = current.fight === true;
-              current.cut();
+              effect = NONE;
+              if (!current.off) current.cut();
+              else {
+                if (!going) current.off();
+                going = true;
+                if (current.step(dt, her)) return;
+              }
               end(fought);
             }
             return;

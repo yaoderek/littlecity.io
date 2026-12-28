@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PAY } from '@/empire/lights/sea/pay';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
 import { SOLID_TOL } from '@/empire/voyage/solid';
+import { hurtShip } from '../duel/duel.rules';
 import { harpoonSea, SEA, type HarpoonSea } from './harpooners.sea';
 import harpooners from './harpooners.rules';
 
@@ -45,6 +46,9 @@ describe('what they take', () => {
     // (In three fights of four they take one: the first of these in which they do.)
     const fight = (seed: number) => {
       const s = harpoonSea({ kind: 'frigate', consorts: ['cog', 'cog'], up: UP, bag: {}, seed }), w = watch(s);
+      // (Fighting 47: a sound ship is only broken open; these two are all but beaten.)
+      s.run(0.1);
+      for (const ship of [10, 11]) hurtShip(s.ctx(), { kind: 'cog', ship }, 5);
       s.run(60, w.look, () => w.has('towed'));
       return { s, w };
     };

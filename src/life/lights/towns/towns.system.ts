@@ -9,7 +9,7 @@
 //             the stance changes the old banner is hauled down and the new one run up after it
 //   her boat  the trader's cog (the base game's merchant cog), on her route from her town's pier to the
 //             player's shore and back, her sails set as she goes and furled when she lies; riding the swell,
-//             rings of wake behind her. Crates on her deck: her blocks for sale, the player's goods bought
+//             a wake behind her. Crates on her deck: her blocks for sale, the player's goods bought
 //   loading   a bought load: the player's people come out, take up a crate each at the producer and carry it
 //             to her (the rules told at each stop: the gold comes at the last); with nobody to carry, the
 //             crates go along all the same
@@ -24,7 +24,7 @@ import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/c
 import type { Mat4 } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { lifeFocus } from '@/life/focus';
 import { easeIn, easeInOut, easeOut, clamp01 } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
@@ -444,7 +444,7 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
     const x = ((i % 2) - 0.5) * 0.36;
     h.setMatrix(mulInto(st.m3, st.m, place(x, y, hull.z(tt, y), 0.1 * i, 1, 1, 1, st.m2)));
   });
-  // Wake: rings behind her as she makes way.
+  // Her wake as she makes way.
   const moved = Math.hypot(at.x - st.lastX, at.z - st.lastZ);
   st.lastX = at.x;
   st.lastZ = at.z;
@@ -452,7 +452,7 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
     st.wake += moved;
     if (st.wake >= 1.2 * capFor(1, 2, 2)) {
       st.wake = 0;
-      wakeRing(st.stage, at.x - sin * 2, at.z - cos * 2, 0.4 + way * 0.3, 2.8 + way, 2.4);
+      shipWake(st.stage, at.x, at.z, st.yaw, 4.4, way);
     }
   }
 }

@@ -133,6 +133,14 @@ export const PAY = {
     /** Any other. */
     other: { pieces: 1, gold: 60, blocks: 3 },
   },
+  /** (Fighting 47) The enemy's squadrons of every size (src/life/lights/fighting/foes/squadrons). */
+  warships: {
+    dart: { pieces: 1, gold: 180, blocks: 2 },
+    gunboat: { pieces: 2, gold: 300, blocks: 4 },
+    firstrate: { pieces: 5, gold: 1200, blocks: 12 },
+    cruiser: { pieces: 5, gold: 1500, blocks: 12 },
+    battleship: { pieces: 8, gold: 2000, blocks: 20 },
+  },
   /** The chest that floats up when both brigs of a pair are sunk. */
   pairChest: { gold: 900, blocks: 12 },
   /** A raider camp's stash. */

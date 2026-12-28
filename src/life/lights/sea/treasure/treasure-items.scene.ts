@@ -14,7 +14,7 @@ export default defineScene({
     const { st } = kit;
     const all = MAPS.map((m) => m.id);
     const s = st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
-    s.content = { ...s.content, treasure: { found: all, dug: all, up: null, leg: 0, spots: {}, lead: null } };
+    s.content = { ...s.content, treasure: { found: all, dug: all, up: null, spots: {}, lead: null } };
     st.e = st.fresh(s);
     const r = patrolScene(kit, ['galleon', 'frigate', 'frigate', 'cog']);
     if (!r) return kit.look;

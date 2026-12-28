@@ -41,6 +41,7 @@ export type Kind =
   | 'mortar'
   | 'greatmortar'
   | 'boatyard' // Empire's own (Sea 43): the light boats' yard at the shore, on 2 × 3 squares
+  | 'runway' // Empire's own (Fighting 48): the planes' hangar and strip, on 3 × 12 squares
   | 'goldblock'; // Empire's own, a playtester's (src/life/lights/home/gold-block)
 /** What is stored in the save: a kind, or 'auto' ("decide for me"). */
 export type PlacedKind = Kind | 'auto';
@@ -144,6 +145,8 @@ export const KINDS: Record<Kind, KindInfo> = {
   greatgun: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
   mortar: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
   greatmortar: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true },
+  // Fighting 48: the runway (last, for the same reason).
+  runway: { ...base, building: true, merge: 'run', needsWalkableTop: true, empireOnly: true },
 };
 
 /** The same facts for an unresolved Auto block: solid, a building block, varied colour. */
@@ -165,7 +168,7 @@ export const EMPIRE_KINDS = (Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k
 export const EVERY_KIND: readonly Kind[] = [...ALL_KINDS, ...EMPIRE_KINDS];
 /** A kind of Empire only (never on Free build's tray or in its share code). */
 export function isEmpireKind(kind: PlacedKind | string): boolean {
-  return kind === 'cannon' || kind === 'flag' || kind === 'monument' || kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry' || kind === 'marketpost' || kind === 'greatmarket' || kind === 'drydock' || kind === 'seafort' || kind === 'boatyard' || kind === 'goldblock' || kind === 'fishmarket' || kind === 'countinghouse' || kind === 'glassworks' || kind === 'exchange' || kind === 'mint' || kind === 'longgun' || kind === 'greatgun' || kind === 'mortar' || kind === 'greatmortar';
+  return kind === 'cannon' || kind === 'flag' || kind === 'monument' || kind === 'brickworks' || kind === 'factory' || kind === 'sawpit' || kind === 'quarry' || kind === 'marketpost' || kind === 'greatmarket' || kind === 'drydock' || kind === 'seafort' || kind === 'boatyard' || kind === 'goldblock' || kind === 'fishmarket' || kind === 'countinghouse' || kind === 'glassworks' || kind === 'exchange' || kind === 'mint' || kind === 'longgun' || kind === 'greatgun' || kind === 'mortar' || kind === 'greatmortar' || kind === 'runway';
 }
 /** The kinds Auto can become, in Change-tool order (Auto → these → Auto). */
 export const AUTO_KINDS: readonly Kind[] = ['house', 'tower', 'lighthouse', 'arch', 'dock'];

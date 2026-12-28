@@ -8,7 +8,8 @@ import type { Mat4 } from '@/core/mat4';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, hullMiddleOf } from '@/empire/voyage/sailing';
-import { defineSystem, type LifeStage } from '@/life/api';
+import type { Caller } from '@/empire/lights/sea/calls';
+import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { billowSails } from '@/life/lights/ships/billow';
@@ -34,7 +35,7 @@ export function portName(e: Pick<Empire, 'lighthouses'>, p: Pick<Port, 'id' | 'k
 
 interface State {
   stage: LifeStage;
-  body: ShipBody | null;
+  bodies: Map<number, ShipBody>;
   swell: Swell;
   m: Mat4;
   said: WeakSet<JobPaid>;
@@ -45,7 +46,7 @@ interface State {
 export default defineSystem<State>({
   id: 'lights.sea.jobs',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, body: null, swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0), said: new WeakSet(), back: [], untodo: null }),
+  create: (ctx) => ({ stage: ctx.stage, bodies: new Map(), swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0), said: new WeakSet(), back: [], untodo: null }),
   update(st, dt, signals) {
     const now = (): { e: Empire; j: NonNullable<ReturnType<typeof read>> } | null => {
       const e = empireOf(st.stage) as Empire | null, j = e && read(e);
@@ -66,25 +67,33 @@ export default defineSystem<State>({
       st.said.add(p);
       sayKept(st.back, st.stage, { ui: `jobs-${p.what}`, text: lines.line(p.what === 'cargo' ? 'jobs.delivered' : 'jobs.sunk', { n: p.gold, name: p.name }), x: p.x, y: SEA_Y + 3, z: p.z, life: 4 });
     }
-    const m = on.j.merchant();
-    if (!m) {
-      st.body?.release();
-      st.body = null;
-      return;
+    const boats = on.j.boats;
+    for (const [n, body] of st.bodies) {
+      if (boats.some((b) => b.n === n)) continue;
+      body.release();
+      st.bodies.delete(n);
     }
-    st.body ??= new ShipBody(st.stage, 'cog', LOOK, HIDDEN, 0, { style: EMPIRE_STYLE.merchant });
-    const { scale } = drawingOf('cog'), [fx, fz] = directionOf(m.heading), yaw = Math.atan2(fx, fz), mid = hullMiddleOf('cog'), w = signals.wind(m.x, m.z), t = signals.time.seconds;
-    st.body.setAll(0.12);
-    st.body.trim(dt, { lee: w.dirX * fz - w.dirZ * fx, along: w.dirX * fx + w.dirZ * fz, strength: w.strength }, 1.2);
-    swellAt(t, 0.47, 1.6, w.strength, st.swell);
-    fly(m.x - fx * mid, SEA_Y + st.swell.heave * 0.5, m.z - fz * mid, yaw, st.swell.pitch * 0.5, st.swell.roll * 0.5, scale, st.m);
-    st.body.pose(st.m, Math.atan2(w.dirX, w.dirZ), scale);
-    billowSails(st.body, st.m, 1, w.dirX * fx + w.dirZ * fz, w.strength, 0, dt, t, LOOK);
+    for (const m of boats) {
+      let body = st.bodies.get(m.n);
+      if (!body) st.bodies.set(m.n, (body = new ShipBody(st.stage, 'cog', LOOK, HIDDEN, 0, { style: EMPIRE_STYLE.merchant })));
+      drawn(st, body, m, dt, signals);
+    }
   },
   dispose(st) {
-    st.body?.release();
+    for (const b of st.bodies.values()) b.release();
     st.untodo?.();
     for (const b of st.back.splice(0)) b();
   },
 });
+
+/** One merchant's cog: lying to with her sails furled, or under sail as she comes in and stands off. */
+function drawn(st: State, body: ShipBody, m: Readonly<Caller>, dt: number, signals: Signals): void {
+    const { scale } = drawingOf('cog'), [fx, fz] = directionOf(m.heading), yaw = Math.atan2(fx, fz), mid = hullMiddleOf('cog'), w = signals.wind(m.x, m.z), t = signals.time.seconds;
+    body.setAll(m.lies ? 0.12 : 1);
+    body.trim(dt, { lee: w.dirX * fz - w.dirZ * fx, along: w.dirX * fx + w.dirZ * fz, strength: w.strength }, 1.2);
+    swellAt(t, 0.47, 1.6, w.strength, st.swell);
+    fly(m.x - fx * mid, SEA_Y + st.swell.heave * 0.5, m.z - fz * mid, yaw, st.swell.pitch * 0.5, st.swell.roll * 0.5, scale, st.m);
+    body.pose(st.m, Math.atan2(w.dirX, w.dirZ), scale);
+    billowSails(body, st.m, 1, w.dirX * fx + w.dirZ * fz, w.strength, m.lies ? 0 : 0.6, dt, t, LOOK);
+}
 const read = (e: Empire) => contentOf(e, jobs);

@@ -1,0 +1,10 @@
+/* What is left to do at a wonder (Wonders 02, ./wonder-task.show.ts): one small gold arrow over each target still standing,
+   inked and pale-edged as the map's pin. It drops in once, lifts away as its target falls; nothing loops. */
+.lc-task-mark { position: absolute; left: 0; top: 0; width: 22px; height: 18px; margin: -20px 0 0 -11px; pointer-events: none; will-change: transform; }
+.lc-task-mark[hidden] { display: none; }
+.lc-task-mark svg { display: block; width: 100%; height: 100%; overflow: visible; animation: lc-task-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.lc-task-mark-up svg { rotate: 180deg; }
+.lc-task-mark-gone svg { animation: lc-task-out 0.45s ease-in both; }
+@keyframes lc-task-in { 0% { opacity: 0; transform: translateY(-16px); } }
+@keyframes lc-task-out { 100% { opacity: 0; transform: translateY(-22px) scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { .lc-task-mark svg { animation-duration: 0.01s; } }

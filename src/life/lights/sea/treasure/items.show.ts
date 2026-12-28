@@ -13,10 +13,10 @@ import { soundAt } from '@/life/lights/sound/hooks';
 import { facingCamera } from '@/life/lights/view';
 import { easeInOut } from '@/life/motion/ease';
 import { fly } from '@/life/motion/pose';
-import { glintMesh } from './haul';
+import { glintMesh } from './glint';
 import items, { type Flown } from './items.rules';
 import { keepsakeMesh } from './keepsakes';
-import { HIDDEN } from './trail';
+import { HIDDEN } from './cross';
 
 interface State {
   stage: LifeStage;

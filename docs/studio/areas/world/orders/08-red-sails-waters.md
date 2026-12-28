@@ -224,3 +224,5 @@ boot lays eleven more places).
 - **The armed watchtower** pays as wreckage does (`WRECK.gun`: 50 gold, 6 blocks), not 40 and 12.
 - **The sloop** holds off the pier, then hunts; it does not circle 40 out.
 - **Speed**: frames over 25 ms grew while the new places stream in; p95 did not. Not profiled further.
+
+(Look 09, 2026-12-27: the gold wash over what is won is gone from the map. Derek: "What the fuck is the yellow outline?")

@@ -6,12 +6,12 @@ import { huntUpTo } from './scenes';
 export default defineScene({
   id: 'treasure-found',
   name: 'A treasure map found',
-  sees: 'Her boat off the first town by day. The bottle beside her comes aboard and the map in it unrolls large; then it slides to a small piece in the corner that turns with her, her bow always up. N folds it away and back, a click makes it large. A dashed ink line runs out over the sea before her.',
+  sees: 'Her boat off the first town by day. The bottle beside her comes aboard and the map in it unrolls large, then rolls up beside the chart (N brings it back). Its X is laid just past what she has explored; its row and its pin are one mission among the others.',
   from: 'voyage',
   make(kit) {
     const u = huntUpTo(kit, 'colours', false);
     if (!u) return kit.look;
-    return helmIn(kit, 'treasure', u.lead.x, u.lead.z, u.spot.lie.x, u.spot.lie.z) ?? kit.look;
+    return helmIn(kit, 'treasure', u.lead.x, u.lead.z, u.spot.lie.x, u.spot.lie.z, 60) ?? kit.look;
   },
   up: (lc) => void lc.sea?.takeHelm(),
 });

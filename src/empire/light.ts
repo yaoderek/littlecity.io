@@ -185,6 +185,10 @@ export class LightField implements LightMask {
   private readonly smalls = new Map<string, { light: Light; on: boolean }>();
   /** Column index → how many sleeping great lights stand there. */
   private readonly embers = new Map<number, number>();
+  /** (World 24) Columns lit though no lamp reaches them (./wash.ts): 2 lit, 1 near enough to be seen. Null: none yet. */
+  private washed: Uint8Array | null = null;
+  /** `bytes` with the wash over it. */
+  private drawn: Uint8Array | null = null;
   private v = 1;
   private changed = false;
 
@@ -200,6 +204,42 @@ export class LightField implements LightMask {
 
   get version(): number {
     return this.v;
+  }
+
+  /** (World 24) What the view draws: `bytes`, and the wash. The rules, the foes and the saved mask read `bytes`. */
+  get shown(): Uint8Array {
+    return this.drawn ?? this.bytes;
+  }
+  /** (World 24) Lit by the wash: she may build there. */
+  inWash(x: number, z: number): boolean {
+    const i = this.index(x, z);
+    return i >= 0 && this.washed?.[i] === 2;
+  }
+  /** (World 24) Lights these columns for good (./wash.ts), and shows what lies within LAND_SIGHT of them. True if any was not yet. */
+  wash(columns: readonly number[]): boolean {
+    if (!columns.length) return false;
+    const { size } = this, w = (this.washed ??= new Uint8Array(size * size));
+    this.drawn ??= this.bytes.slice();
+    const fresh = columns.filter((i) => w[i] !== 2);
+    if (!fresh.length) return false;
+    for (const i of fresh) w[i] = 2;
+    for (const i of fresh) {
+      const x = i % size, z = (i - x) / size;
+      this.put(i, this.bytes[i]!);
+      if (x > 0 && z > 0 && x < size - 1 && z < size - 1 && w[i - 1] === 2 && w[i + 1] === 2 && w[i - size] === 2 && w[i + size] === 2) continue;
+      eachInDisc(size, x, z, LAND_SIGHT, (j) => {
+        if (w[j] !== 0) return;
+        w[j] = 1;
+        this.put(j, this.bytes[j]!);
+      });
+    }
+    this.v++;
+    return true;
+  }
+  /** Every write of `bytes`: the wash lies over it. */
+  private put(i: number, b: number): void {
+    this.bytes[i] = b;
+    if (this.drawn) this.drawn[i] = this.washed![i] === 2 ? CLEAR : b === UNKNOWN && this.washed![i] === 1 ? SEEN : b;
   }
 
   private index(x: number, z: number): number {
@@ -250,24 +290,24 @@ export class LightField implements LightMask {
   private markSeen(i: number): void {
     if (this.seenAt[i] !== 0) return;
     this.seenAt[i] = SEEN;
-    if (this.bytes[i] === UNKNOWN) this.bytes[i] = SEEN;
+    if (this.bytes[i] === UNKNOWN) this.put(i, SEEN);
     this.changed = true;
   }
 
   /** Adds (+1) or takes away (−1) one light's disc; on adding, sees round it. */
   private stamp(l: Light, delta: 1 | -1, see: boolean): void {
-    const { size, count, bytes, foreign } = this;
+    const { size, count, foreign } = this;
     const theirs = l.town !== undefined;
     eachInDisc(size, l.x, l.z, l.reach, (i) => {
       if (theirs) foreign[i] += delta;
       if (delta > 0) {
         if (count[i]++ === 0) {
-          bytes[i] = CLEAR;
+          this.put(i, CLEAR);
           this.changed = true;
         }
       } else if (--count[i] === 0) {
         // Clear land was always seen: it goes back to mist, its shape still showing.
-        bytes[i] = this.seenAt[i] === KNOWN_SEEN ? KNOWN : SEEN;
+        this.put(i, this.seenAt[i] === KNOWN_SEEN ? KNOWN : SEEN);
         this.changed = true;
       }
     });
@@ -370,7 +410,7 @@ export class LightField implements LightMask {
     this.embers.clear();
     this.count.fill(0);
     this.foreign.fill(0);
-    for (let i = 0; i < this.bytes.length; i++) this.bytes[i] = under(this.seenAt[i]!);
+    for (let i = 0; i < this.bytes.length; i++) this.put(i, under(this.seenAt[i]!));
     for (const l of lights) if (l.great) this.add(l, false);
     for (const l of lights) if (!l.great) this.add(l, false);
     // Seeing round the whole clear land at once: its edge is shorter than every disc's edge together.
@@ -391,7 +431,7 @@ export class LightField implements LightMask {
       const i = columns[k]!;
       if (this.seenAt[i] === KNOWN_SEEN) continue;
       this.seenAt[i] = KNOWN_SEEN;
-      if (this.bytes[i] !== CLEAR) this.bytes[i] = KNOWN;
+      if (this.bytes[i] !== CLEAR) this.put(i, KNOWN);
       this.changed = true;
     }
     if (this.changed) this.v++;

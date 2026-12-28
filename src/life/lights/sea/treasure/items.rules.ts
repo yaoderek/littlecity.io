@@ -1,14 +1,15 @@
 // What the treasures do on a ship of hers (Sea 45). Owner: Sea. Pure. Whose each is and which ship it is on is the item slot's
 // (src/empire/lights/sea/items, src/life/lights/fighting/wonder-gifts); here is only what is not a number read there:
 //
-//   colours    a town she comes within `near` of holds her a friend from then on (never one she has fired on and not made it up with)
+//   colours    a town she comes within `near` of holds her a friend from then on (never one she has fired on and not made it up
+//              with). (World 25) One town, then it rests `rests` seconds of play
 //   parrot     a foe hit within its sight is robbed once: a share of what its wreck would pay, brought back by the parrot
 //   ghost      no foe sees that ship from further than `close`, unless she fired in the last `loud` seconds
 //   goldhead   wreckage within `calls` columns swims to her
 //   fishbowl   a shot that falls in the water beside her is thrown back at who fired it, one every `back` seconds
 //   kite       heldByKite: no storm, rough water or whirlpool takes hold of her (../hostile reads it)
 // The golden cannon is in ../acts/gun.rules.ts (GOLDEN), the stripes' pace in the item, the fireflies' sight in ./treasure.show.ts.
-// Nothing here is saved but the towns' own standing.
+// Its bag (`state.content['treasure-items']`): `flag`, the time of play till which the flag rests. The rest is the towns' own standing.
 
 import { key } from '@/core/grid';
 import { atHelmOf, craftKey, enemy, foeById, foesOf, goneOf, hideShips, shipsSeen, strikeFoe, type SeenShip } from '@/empire/lights/fighting/foes';
@@ -22,7 +23,7 @@ import { duelFalls } from '../../fighting/duel/duel.rules';
 import { worthOf, wrecksAfloat } from '../../fighting/wreckage/wreckage.rules';
 
 export const DOES = {
-  near: 34,
+  near: 34, rests: 20 * 60,
   /** Columns the parrot flies to rob one, its flight there and back in seconds. */
   sight: 48, flight: 3.2,
   close: 20, loud: 8,
@@ -55,10 +56,13 @@ export interface TreasureItems {
   readonly now: number;
 }
 
-const rules = defineRules<Record<string, never>, TreasureItems>({
+const rules = defineRules<{ flag: number }, TreasureItems>({
   name: 'treasure-items',
-  read: () => ({}),
-  install({ ctx }) {
+  read(saved) {
+    const n = (saved as { flag?: unknown } | null)?.flag;
+    return { flag: typeof n === 'number' && Number.isFinite(n) ? n : 0 };
+  },
+  install({ ctx, bag }) {
     const s = ctx.s;
     let flown: Flown[] = [];
     const robbed = new Set<string>(), taken = new Map<string, number>();
@@ -97,12 +101,14 @@ const rules = defineRules<Record<string, never>, TreasureItems>({
         let changed = false;
 
         const flag = by.colours;
-        if (flag)
+        if (flag && t >= bag.flag)
           for (const town of ctx.townList) {
             const q = ctx.townOf(town.id);
             if (!q.met || q.joined || q.standing >= STANDING.friendly || Math.hypot(town.x - flag.x, town.z - flag.z) > DOES.near || isSore(ctx, town.id)) continue;
             ctx.addStanding(town.id, STANDING.friendly - q.standing);
+            bag.flag = t + DOES.rests;
             changed = true;
+            break;
           }
 
         const her = by.goldhead;
