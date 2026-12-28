@@ -211,7 +211,7 @@ export function makeBetween(stage: LifeStage, name: Exclude<BetweenName, 'flock'
     case 'kelp':
       return under(stage, kelpMesh(variant), 0.5, 0.12, 1.1);
     case 'sandbar':
-      return under(stage, sandbarMesh(), 0.34, 0, 1.2);
+      return under(stage, sandbarMesh(), 0.42, 0, 1.2);
     case 'buoy':
       return buoy(stage);
     case 'fishers':

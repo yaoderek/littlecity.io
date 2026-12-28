@@ -12,14 +12,13 @@
 //   afloat      she rides the swell (src/life/boats/afloat.ts); the yard is braced 25° to the wind's side,
 //               the sail raised and lowered from it over a second (furled, a bundle on the yard; not drawn
 //               from the bow's eyes)
-//   the wind    a red pennant at the masthead streams downwind, and faint streaks on the water round her
-//               drift with it: the wind has a face, and sailing before it pays (src/empire/voyage/sailing.ts)
+//   the wind    a red pennant at the masthead streams downwind: the wind has a face, and sailing before it pays (src/empire/voyage/sailing.ts)
 //   under way   her bow lifts with her way, she heels to leeward and out of a turn; her wake is a V of short
 //               strokes off the bow and a short trail astern, each gone in 2 s (sinking, never popping)
 //   her lantern at the masthead, drawn lit
 //   helmsman    a settler at the tiller while she is sailed, comes in or waits for a rower
 //
-// Caps: one boat; wake strokes 24 (12 on a phone, none at the rough levels); wind streaks 6 (3, 0).
+// Caps: one boat; wake strokes 24 (12 on a phone, none at the rough levels).
 
 import { SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
@@ -88,8 +87,7 @@ interface Stroke {
   /** Columns a second it moves, and which way. */
   vx: number;
   vz: number;
-  wind: boolean;
-  /** (Sea, order 03) A glint on lit water, a whitecap or the bow's spray in a heavy sea; else the wake's and the wind's. */
+  /** (Sea, order 03) A glint on lit water, a whitecap or the bow's spray in a heavy sea; else the wake's. */
   mark?: 'glint' | 'cap' | 'spray';
   /** (03b) Which mesh the slot draws (a slot keeps its own), and a mark's width or size in columns. */
   kind: 'line' | 'glint' | 'cap' | 'spray';
@@ -166,7 +164,6 @@ interface State {
   wake: number;
   trail: number;
   strokes: Stroke[];
-  streakSeq: number;
   lastX: number;
   lastZ: number;
   lastHeading: number;
@@ -499,10 +496,10 @@ function drawMendAfloat(st: State, t: number, dt: number): boolean {
   return t < REPAIR.afloat;
 }
 
-// ───────────────────────────────────────────────────── wake and streaks ──
+// ───────────────────────────────────────────────────── the wake ──
 
 function stroke(st: State, s: Omit<Stroke, 'h' | 't' | 'kind'>): void {
-  // (The wake's and the wind's keep their own share: each of the sea's marks is counted by itself.)
+  // (The wake's keep their own share: each of the sea's marks is counted by itself.)
   const kind = s.mark ?? 'line';
   const cap = s.mark ? MARKS[s.mark].most() : capFor(24, 12, 0);
   if (cap === 0) return;
@@ -513,7 +510,7 @@ function stroke(st: State, s: Omit<Stroke, 'h' | 't' | 'kind'>): void {
     if (same.length >= cap) return;
     const h = st.stage.spawnMesh(s.mark ? MARKS[s.mark].mesh() : strokeMesh(), HIDDEN);
     if (s.mark) h.setParams(1, 0, 0, SELF_LIT);
-    slot = { h, t: 0, life: 0, x: 0, z: 0, yaw: 0, len: 0, vx: 0, vz: 0, wind: false, kind };
+    slot = { h, t: 0, life: 0, x: 0, z: 0, yaw: 0, len: 0, vx: 0, vz: 0, kind };
     st.strokes.push(slot);
   }
   Object.assign(slot, { mark: undefined, wide: undefined }, s, { t: 0 });
@@ -570,29 +567,10 @@ function stepStrokes(st: State, dt: number): void {
       continue;
     }
     const y = SEA_Y + 0.012 - (1 - rise) * 0.03 - u * u * 0.045;
-    const len = s.len * (s.wind ? 1 : 0.8 + u * 0.6);
-    const wide = s.wind ? 0.05 : 0.07 * (1 - u * 0.5);
+    const len = s.len * (0.8 + u * 0.6);
+    const wide = 0.07 * (1 - u * 0.5);
     s.h.setMatrix(place(s.x, y, s.z, s.yaw, wide, 1, len, st.m2));
   }
-}
-
-function wind(st: State, x: number, z: number, w: { dirX: number; dirZ: number; strength: number }, dt: number): void {
-  // Faint streaks on the water round her, drifting with the wind: a few at a time, upwind of her and across.
-  const want = rough() ? 0 : capFor(6, 3, 0);
-  const live = st.strokes.filter((s) => s.wind && s.t < s.life).length;
-  if (live >= want || !st.shape) return;
-  if (rand(st.streakSeq, 'streak-due') > dt * 3) {
-    st.streakSeq++;
-    return;
-  }
-  const n = st.streakSeq++;
-  const len = Math.hypot(w.dirX, w.dirZ) || 1;
-  const dx = w.dirX / len, dz = w.dirZ / len;
-  const a = rand(n, 'streak-a') * Math.PI * 2, r = 3 + rand(n, 'streak-r') * 9;
-  const px = x + Math.cos(a) * r - dx * 3, pz = z + Math.sin(a) * r - dz * 3;
-  if (isLand(st.shape, px, pz)) return;
-  const speed = 0.4 + 0.6 * Math.min(1.2, w.strength);
-  stroke(st, { life: 4, x: px, z: pz, yaw: Math.atan2(dx, dz), len: 1.1 + w.strength, vx: dx * speed, vz: dz * speed, wind: true });
 }
 
 // ───────────────────────────────────────── lit water's glitter, a heavy sea ──
@@ -625,7 +603,7 @@ function glitter(st: State, v: SeaShow['voyage'], x: number, z: number, dt: numb
     let lit = 0;
     for (const [ox, oz] of [[5, 0], [-5, 0], [0, 5], [0, -5]] as const) if (v.darkAt(px + ox, pz + oz) <= 0 && !isLand(st.shape, px + ox * 0.2, pz + oz * 0.2)) lit++;
     if (rand(n, 'glint-edge') * 4 >= lit) continue;
-    stroke(st, { mark: 'glint', life: 1.1 + rand(n, 'glint-life') * 1.1, x: px, z: pz, yaw: 0.5 + (rand(n, 'glint-yaw') - 0.5) * 0.4, len: 0.26 + rand(n, 'glint-len') ** 2 * 0.42, vx: 0, vz: 0, wind: false });
+    stroke(st, { mark: 'glint', life: 1.1 + rand(n, 'glint-life') * 1.1, x: px, z: pz, yaw: 0.5 + (rand(n, 'glint-yaw') - 0.5) * 0.4, len: 0.26 + rand(n, 'glint-len') ** 2 * 0.42, vx: 0, vz: 0 });
   }
   st.glintSeq++;
 }
@@ -648,7 +626,7 @@ function whitecaps(st: State, x: number, z: number, heavy: number, dt: number): 
     // Along the crest (across the swell's way), a little askew.
     const yaw = Math.atan2(-SWELL.dz, SWELL.dx) + (rand(n, 'cap-yaw') - 0.5) * 0.4;
     const len = 0.3 + rand(n, 'cap-len') * (0.25 + 0.45 * heavy);
-    stroke(st, { mark: 'cap', life: 1.8 + rand(n, 'cap-life') * 1.4, x: px, z: pz, yaw, len, wide: 0.035 + (0.025 + 0.06 * rand(n, 'cap-wide')) * heavy, vx: SWELL.dx * SWELL.pace, vz: SWELL.dz * SWELL.pace, wind: false });
+    stroke(st, { mark: 'cap', life: 1.8 + rand(n, 'cap-life') * 1.4, x: px, z: pz, yaw, len, wide: 0.035 + (0.025 + 0.06 * rand(n, 'cap-wide')) * heavy, vx: SWELL.dx * SWELL.pace, vz: SWELL.dz * SWELL.pace });
   }
   st.capSeq++;
 }
@@ -734,7 +712,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     for (let i = 0; i < 22; i++) {
       // (Out to both sides and on ahead, high enough to be seen past her sail from astern.)
       const side = i % 2 ? 1 : -1, out = 0.9 + rand(n, 'spray-out', i) * 1.9, on = 0.1 + rand(n, 'spray-on', i) * 1.0;
-      stroke(st, { mark: 'spray', life: 0.9 + rand(n, 'spray-life', i) * 0.6, x: bx + sz * side * 0.15, z: bz - sx * side * 0.15, yaw: 0, len: 0.3 + rand(n, 'spray-len', i) * 0.6, wide: 0.11 + rand(n, 'spray-wide', i) * 0.15, vx: sz * side * out + sx * on, vz: -sx * side * out + sz * on, wind: false });
+      stroke(st, { mark: 'spray', life: 0.9 + rand(n, 'spray-life', i) * 0.6, x: bx + sz * side * 0.15, z: bz - sx * side * 0.15, yaw: 0, len: 0.3 + rand(n, 'spray-len', i) * 0.6, wide: 0.11 + rand(n, 'spray-wide', i) * 0.15, vx: sz * side * out + sx * on, vz: -sx * side * out + sz * on });
     }
   }
   st.plunged = down;
@@ -820,12 +798,12 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
         // Off the bow, angled back and out, moving out a little.
         const ox = x + sx * (RIG.bow - 0.3) + sz * side * 0.35, oz = z + sz * (RIG.bow - 0.3) - sx * side * 0.35;
         const ay = yaw + Math.PI + side * 0.6;
-        stroke(st, { life: 2, x: ox, z: oz, yaw: ay, len: 0.5 + way * 0.5 + rush * 0.4, vx: sz * side * out, vz: -sx * side * out, wind: false });
+        stroke(st, { life: 2, x: ox, z: oz, yaw: ay, len: 0.5 + way * 0.5 + rush * 0.4, vx: sz * side * out, vz: -sx * side * out });
       }
     }
     if (st.trail >= WAKE * 1.4) {
       st.trail = 0;
-      stroke(st, { life: 2, x: x + sx * RIG.stern, z: z + sz * RIG.stern, yaw: yaw + Math.PI, len: 0.6 + way * 0.6 + rush * 0.5, vx: 0, vz: 0, wind: false });
+      stroke(st, { life: 2, x: x + sx * RIG.stern, z: z + sz * RIG.stern, yaw: yaw + Math.PI, len: 0.6 + way * 0.6 + rush * 0.5, vx: 0, vz: 0 });
     }
   }
   // (Lighthouses 08b) A ship of hers at the helm (her galleon, a cog): the Ships owner draws that ship where she is
@@ -836,7 +814,6 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     // (Slice 05) Her first boat sails in her fleet like any ship of hers: drawn where the fleet has her.
     if (!drawFollowing(st, dt, seconds, w)) st.dress?.hide();
   } else st.follow = null;
-  wind(st, x, z, w, dt);
 }
 
 /** (Look 09) Her masthead lamp on her own deck by night: how dark it is when it begins to tell and when it tells all, how strong, how far past her ends. */
@@ -927,7 +904,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], canvasNow: 0, furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, swing: null, sliding: false, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
-      set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], streakSeq: 1, lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
+      set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
     states.set(ctx.stage, st);

@@ -9,7 +9,7 @@ import type { Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { ball } from '@/parts/actors/kit';
 import { tube } from '@/parts/ground/kit';
-import { cached } from '@/parts/lights/art';
+import { cached, lyingSoft } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 import { fin, lying, loft, mix, smooth, type Rgb } from './sealife.meshes';
 
@@ -80,14 +80,15 @@ export function kelpMesh(shape: number): MeshData {
   });
 }
 
-/** A bar of sand just under the water (MIST), about 5 long: a wide pale wash, paler along its back. */
+/** A bar of sand just under the water (MIST), about 5 long: a wide pale wash, paler along its back, gone at its rim. (Look 09: three sheets with corners, like torn paper on the sea.) */
 export function sandbarMesh(): MeshData {
   return cached('between-sandbar', () => {
     const b = new MeshBuilder({ ink: 'between-under' });
     b.setPattern(MIST).setInk('under').setColor(BETWEEN_LOOK.sand);
-    lying(b, blob(0, 0, 1.25, 2.6, 1, 22));
-    lying(b, blob(0.1, 0.1, 0.8, 1.9, 2, 20), 0.002);
-    lying(b, blob(0.15, 0.2, 0.36, 1.2, 3, 16), 0.004);
+    const wash = (x: number, z: number, rx: number, rz: number, k: number, y: number): void => lyingSoft(b, [x, z], blob(x, z, rx, rz, k, 32).slice(1, -1), 0.25, y);
+    wash(0, 0, 1.45, 2.9, 1, 0);
+    wash(0.1, 0.1, 0.95, 2.2, 2, 0.002);
+    wash(0.15, 0.2, 0.5, 1.4, 3, 0.004);
     return b.build();
   });
 }
