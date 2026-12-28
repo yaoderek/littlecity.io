@@ -6,7 +6,7 @@
 import { firstCorner } from '@/render/first-corner';
 import type { Bent } from './arm';
 import type { Packed } from './pack';
-import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, TIDE_F, WALL_F, WALL_V } from './glsl';
+import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, STRAND_F, STRAND_V, THING_F, THING_V, TIDE_F, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
 
 type Num = number | readonly number[] | Float32Array;
@@ -147,7 +147,7 @@ const SOURCES = {
   wall: [WALL_V, WALL_F],
   tide: [WALL_V, TIDE_F],
   many: [MANY_V, MANY_F],
-  surge: [SURGE_V, SURGE_F],
+  strand: [STRAND_V, STRAND_F],
 } as const;
 export type ProgName = keyof typeof SOURCES;
 
@@ -574,11 +574,28 @@ export class InkStage {
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
 
-  /** The broken wave, running (./glsl.ts SURGE_V says what it is told). */
-  surge(told: Told): void {
-    if (!this.progs.has('surge')) return;
+  private bay: WebGLTexture | null = null;
+  /** How far up from the water's edge each place of the bay lies (`w` by `h` bytes, 0 to 255 for -16 to 16 columns). */
+  shore(bytes: Uint8Array, w: number, h: number): void {
     const gl = this.gl;
-    this.use('surge').all(told);
+    if (this.bay) gl.deleteTexture(this.bay);
+    this.bay = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, this.bay);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+  /** The bay's floor and its beach (./glsl.ts STRAND_F says what it is told). */
+  strand(told: Told): void {
+    if (!this.progs.has('strand') || !this.bay) return;
+    const gl = this.gl, p = this.use('strand');
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, this.bay);
+    p.set('tShore', 5);
+    p.all(told);
     gl.bindVertexArray(this.sheet.vao);
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
@@ -648,7 +665,7 @@ export class InkStage {
     [
       (): void => (gl.deleteFramebuffer(this.target), drop(this.color)),
       (): void => drop(this.id, this.depth),
-      (): void => drop(this.shadow, this.noise),
+      (): void => drop(this.shadow, this.noise, this.bay),
       (): void => canvas.remove(),
       (): void => gl.getExtension('WEBGL_lose_context')?.loseContext(),
       // (Last: while its context lives, a canvas made small waits for the card, 65 ms.)

@@ -544,7 +544,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   st.shore ??= {
     eye: (at) => chase.at(at),
     her: (at) => ({ ...voyage.at(at, {} as Afloat) }),
-    edge: voyage.landing, dir: voyage.dir, sea: SEA_Y, strand: groundAt(shape, W.x, W.z),
+    edge: voyage.landing, dir: voyage.dir, sea: SEA_Y, strand: groundAt(shape, W.x, W.z), land: (x, z) => groundAt(shape, x, z) > SEA_Y,
   };
   const own = chase.at(t), eye: EyePose = { ...(told.eye ?? own) };
   if (own.stream) eye.stream = [own.stream[0], own.stream[1], REACH()];

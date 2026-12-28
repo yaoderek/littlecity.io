@@ -570,42 +570,72 @@ void main(){
 
 /** The great wave: a wall drawn from a section of itself (uProf), leaning over, its face ruled with the brush. */
 export const WALL_SUM = /* glsl */ `
-uniform vec2 uProf[14];   // its section, foot to lip to back: how far out, how high (its height 1)
+uniform vec2 uProf[42];   // its section, foot to lip to back: how far out, how high (its height 1); as it comes to land three of them, each its own age (./breaker.ts)
 uniform vec4 uWallB;      // how ragged its lip is, how far its ends bend back, how far that has run along it, 1: this is its back
 uniform vec4 uWall;       // how high, how long its crest is, how far its ends fall away, its chance
-vec2 profAt(float v){
+uniform vec4 uAges;       // where along it she is, how far it takes to be the first of the three, the last; 1: it has three
+uniform vec4 uAgesK;      // how old each is; how far out it reaches for its height
+uniform vec4 uKeel;       // her on it: where (x, z), her heading, how much white water there is about her
+uniform vec4 uLet;        // the land on either side of it (x, x), how much that takes of it, how torn its front
+vec2 profOf(float v, int o){
   float s = clamp(v, 0.0, 1.0) * 13.0; int i = min(int(s), 12); float f = s - float(i);
-  vec2 a = uProf[max(i - 1, 0)], b = uProf[i], c = uProf[i + 1], d = uProf[min(i + 2, 13)];
+  vec2 a = uProf[o + max(i - 1, 0)], b = uProf[o + i], c = uProf[o + i + 1], d = uProf[o + min(i + 2, 13)];
   return 0.5 * (2.0 * b + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * f * f + (3.0 * b - a - 3.0 * c + d) * f * f * f);
 }
+vec2 ages(float x){ return uAges.w < 0.5 ? vec2(0.0) : vec2(smoothstep(0.0, uAges.y, uAges.x - x), smoothstep(0.0, uAges.z, x - uAges.x)); }
+vec2 profAt(float v, vec2 w){
+  vec2 q = profOf(v, 0);
+  if (w.x > 0.0) q = mix(q, profOf(v, 14), w.x); else if (w.y > 0.0) q = mix(q, profOf(v, 28), w.y);
+  return q;
+}
+float ageAt(float x){ vec2 w = ages(x); return mix(mix(uAgesK.y, uAgesK.x, w.x), uAgesK.z, w.y); }
+float billow;   // how high it is heaved here, 0 in the crease between two to 1
 vec3 wallAt(float u, float v){
   float w = 0.5 * sin(u * 3.1 + uWall.w) + 0.3 * sin(u * 7.3 + 2.0 * uWall.w);
   float tall = uWall.x * (1.0 - uWall.z * smoothstep(0.1, 1.0, abs(u))) * (1.0 + 0.07 * w);
-  vec2 q = profAt(v);
-  float x = u * uWall.y, up = uWallB.w > 0.5 ? 1.0 - 0.75 * v : smoothstep(0.35, 0.75, v), ph = uWallB.z;
+  float x = u * uWall.y; vec2 q = profAt(v, ages(x));
+  float up = uWallB.w > 0.5 ? 1.0 - 0.75 * v : smoothstep(0.35, 0.75, v), ph = uWallB.z;
   // (Heaps that run along the lip: great ones, and smaller on them; each stands higher and is thrown further.)
   float a = 0.5 * sin(x * 0.047 + ph * 0.6) + 0.3 * sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * sin(x * 0.29 + ph * 1.4 + 0.6), b = 0.6 * sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * sin(x * 0.21 + ph * 1.1);
   // (By her it is thrown no further than its section says: the eye is close to it there.)
   b *= smoothstep(4.0, 46.0, abs(x - 8.0));
   tall *= 1.0 + uWallB.x * 0.2 * a * up;
-  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u);
+  if (uAges.w > 0.5) {
+    q.x *= uAgesK.w; tall *= 1.0 - uLet.z * 0.97 * max(smoothstep(uLet.y, uLet.y + 9.0, x), 1.0 - smoothstep(uLet.x - 9.0, uLet.x, x));
+    q.x += uLet.w / uWall.x * (0.5 * sin(x * 0.41 + ph * 0.5) + 0.3 * sin(x * 0.93 - ph * 0.8 + 1.7) + 0.2 * sin(x * 1.9 + ph + 0.6)) * (uWallB.w > 0.5 ? 0.0 : 1.0 - v);
+  }
+  vec2 heap = vec2(0.0); billow = 1.0;
+  if (uAges.w > 0.5) {
+    // (Broken, it heaves up in billows, that come over its top and tumble down its front. Not under her.)
+    float old = ageAt(x), on = smoothstep(0.45, 1.2, old) * smoothstep(1.2, 3.2, length(vec2(x - uAges.x, (v - 0.32) * 12.0))), run = uWallB.w > 0.5 ? 1.0 + v : v, big = clamp(tall, 0.6, 14.0);
+    if (on > 0.0) {
+      float s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + uT * big * 0.5, l = no3(vec3(x * s, y * s, 0.13)).b, m = no3(vec3(x * s * 2.3, y * s * 2.3 + uT * 0.05, 0.61)).b;
+      billow = mix(1.0, clamp(l * 0.75 + m * 0.6 - 0.02, 0.0, 1.0), on);
+      float puff = (sqrt(max(0.0, l)) - 0.4) * 0.34 + (sqrt(max(0.0, m)) - 0.4) * 0.15;
+      heap = vec2(0.75, 0.9) * puff * on * big * (uWallB.w > 0.5 ? 1.0 - smoothstep(0.35, 0.8, v) : smoothstep(0.0, 0.08, v)) * mix(1.0, 0.75, smoothstep(2.0, 3.0, old));
+    }
+  }
+  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u) + vec3(0.0, heap.y, heap.x);
 }
 `;
 export const WALL_V = COMMON + WALL_SUM + /* glsl */ `
 layout(location = 0) in vec2 aUV;
 uniform mat4 uM;
-out vec3 vP, vN; out vec2 vUV;
+out vec3 vP, vN; out vec2 vUV; out float vAge, vBillow;
 void main(){
   // (Its rows closer together by us, when it is long.)
-  float ux = uWallB.y > 0.0 ? aUV.x * mix(0.25, 1.0, aUV.x * aUV.x) : aUV.x;
-  vec3 p = wallAt(ux, aUV.y), a = wallAt(ux + 0.002, aUV.y), b = wallAt(ux, min(aUV.y + 0.004, 1.0)), b0 = wallAt(ux, max(aUV.y - 0.004, 0.0));
+  float ux = uWallB.y > 0.0 ? aUV.x * mix(uAges.w > 0.5 ? 0.13 : 0.25, 1.0, aUV.x * aUV.x) : aUV.x;
+  vec3 p = wallAt(ux, aUV.y); vBillow = billow; vec3 a = wallAt(ux + 0.002, aUV.y), b = wallAt(ux, min(aUV.y + 0.004, 1.0)), b0 = wallAt(ux, max(aUV.y - 0.004, 0.0));
   vN = normalize(mat3(uM) * cross(a - p, b - b0)); vP = (uM * vec4(p, 1.0)).xyz; vUV = vec2(ux, uWallB.w > 0.5 ? 1.0 - aUV.y : aUV.y);
+  vAge = uAges.w > 0.5 ? ageAt(ux * uWall.y) : -1.0;
   gl_Position = uVP * vec4(vP, 1.0);
 }
 `;
 const WALL_ANY = FRAG + SURFACE + /* glsl */ `
-in vec3 vP, vN; in vec2 vUV;
+in vec3 vP, vN; in vec2 vUV; in float vAge, vBillow;
 uniform vec4 uWall, uWallB;
+uniform vec4 uDawn;         // the morning through it where it is thin: its colour, how much
+uniform vec4 uKeel;
 uniform vec3 uWallC[5];     // near black, deep, body, the light through it, foam
 uniform vec4 uWallK;        // where the foam of the lip begins (of its section), how the strokes run up it, the light through its top, how much foam falls down it
 uniform float uFoot;   // how high over the sea it begins: what is lower has run out on the water in foam (near only)
@@ -734,24 +764,58 @@ void main(){
     c = fo; id = 34.0;
   }
   if (uNear > 0.5) {
-    // White water in torn sheets, each hanging over the next, with the sea between them: down its face from the lip; and what it leaves behind it on its back.
+    // The morning comes through it where it is thin: green, and gold right under the lip.
     bool rear = uWallB.w > 0.5; foam = 0.0;
-    for (int k = 0; k < 5; k++) {
-      float fk = float(k), at = (rear ? 0.95 - fk * 0.13 : 0.93 - fk * 0.062) + (rear ? 0.12 : 0.05) * (no3(vec3(p.x * 0.013, fk * 0.37, uTwo * 0.02)).r - 0.5), y = (v - at) * H * (rear ? 3.6 : 1.75);
+    if (uDawn.w > 0.0) {
+      float up = v - 0.4 + 0.1 * (flow - 0.5) + 0.03 * sin(sx * 1.7), on = (rear ? 0.0 : 1.0) * uDawn.w * (1.0 - smoothstep(0.8, 1.6, vAge));
+      c = mix(c, mix(c, uDawn.rgb * vec3(0.16, 0.66, 1.16), 0.7), on * cut(up, 0.01) * (0.55 + 0.45 * band));
+      c = mix(c, uDawn.rgb * vec3(0.5, 0.99, 1.24), on * cut(up - 0.13, 0.01) * (0.3 + 0.5 * cut(flow - 0.45, 0.02)));
+      c = mix(c, uDawn.rgb, on * cut(up - 0.27, 0.01) * 0.6 * cut(flow - 0.38, 0.02));
+    }
+    // (White water's own tones: bright on its billows, blue in the creases between them, and the sea's own blue at the very bottom of those.)
+    float sun = dot(n, normalize(uSun * vec3(1.0, 1.0, 0.4) + vec3(-0.35, 0.5, 0.2)));
+    float l = 0.62 * sqrt(max(0.0, vBillow)) + 0.26 * (sun - 0.5) + 0.3 * (no3(vec3(vP.x * 0.2, vP.y * 0.2, vP.z * 0.17 - uTwo * 0.2)).b - 0.42) + 0.16 * (no3(vec3(vP.x * 0.5, vP.y * 0.5, vP.z * 0.42 - uTwo * 0.4)).b - 0.42);
+    vec3 low = uWallC[4] * vec3(0.5, 0.67, 0.9), froth = mix(low, mix(low, uWallC[4], 0.6), cut(l - 0.4, 0.012));
+    froth = mix(froth, uWallC[4], cut(l - 0.5, 0.012)); froth = mix(froth, mix(uWallC[2], uWallC[3], 0.5), (1.0 - cut(l - 0.25, 0.012)) * 0.8);
+    float old = clamp(vAge, 0.0, 3.0), shed = smoothstep(0.25, 1.9, old);
+    if (vAge < 1.95) for (int k = 0; k < 5; k++) {
+      float fk = float(k), at = -(rear ? 1.0 : 1.35) * shed + (rear ? 0.95 - fk * 0.13 : 0.93 - fk * 0.062) + (rear ? 0.12 : 0.05) * (no3(vec3(p.x * 0.013, fk * 0.37, uTwo * 0.02)).r - 0.5), y = (v - at) * H * (rear ? 3.6 : 1.75);
       // (Its torn edge is only so deep: past it, all of it or none.)
       if (y < -6.5) continue;
       if (y < 0.0 && claws(vec2(p.x * (0.27 + 0.07 * fk) + warp.x * 2.0, -y * (0.3 + 0.04 * fk) - 0.1), 0.6, fk * 5.0 + 3.0) <= 0.0) continue;
       float hole = no3(vec3(p.x * 0.11 + fk * 0.3, y * 0.03, 0.2 + fk * 0.17)).b * 0.55 + no3(vec3(p.x * 0.3, y * 0.08 + fk * 0.21, 0.6)).b * 0.45;
       if (hole < 0.24 + 0.07 * fk + 0.02 * min(y, 14.0)) continue;
       // (Bright at its torn edge, blue where the sheet before it hangs over.)
-      float s = y * 0.13 + (no3(vec3(p.x * 0.16, y * 0.06, fk * 0.2)).g - 0.5) * 1.6;
+      float s = min(y * 0.13, mix(9.0, 0.3 + 0.03 * y, smoothstep(0.3, 1.2, old))) + (no3(vec3(p.x * 0.16, y * 0.06, fk * 0.2)).g - 0.5) * 1.6;
       c = mix(uWallC[4], vec3(0.5, 0.72, 0.9), cut(s - 0.35 + 0.05 * fk, 0.02)); c = mix(c, mix(uWallC[2], uWallC[3], 0.45), cut(s - 0.8, 0.02));
+      if (vAge > 0.45) c = froth;
       foam = 1.0; id = 34.0 + fk; break;
     }
+    if (vAge > 0.0) {
+    // Broken, it is white water all through: lumps on lumps, blue in their hollows, and the sea seen in rents of it far behind.
+    float whole = smoothstep(1.0, 1.95, vAge);
+    // (Run out, it is white only at its front and in what that leaves: behind it the sea comes after, clear, foam drawn out on it.)
+    float far = uWallB.w > 0.5 ? 1.0 + (1.0 - v) : v, rent = smoothstep(1.9, 2.8, vAge) * smoothstep(0.4, 0.8, far + 0.3 * (no3(vec3(vP.xz * 0.05, 0.4)).r - 0.5));
+    if (rent > 0.02) {
+      float net = min(no3(vec3(vP.x * 0.2 + warp.x * 0.3, vP.z * 0.13, 0.35)).b, no3(vec3(vP.x * 0.44, vP.z * 0.3, 0.6)).b * 1.2);
+      vec3 sea = mix(uWallC[2], uWallC[3], 0.55); sea = mix(sea, mix(uWallC[3], vec3(0.72, 0.92, 0.9), 0.35), cut(no3(vec3(vP.x * 0.11, vP.z * 0.3, 0.8)).g - 0.52, 0.02));
+      if (rent > 0.5 || net > 0.3) { c = mix(sea, uWallC[4], 1.0 - cut(net - 0.5 + 0.22 * rent, 0.015)); foam = 1.0; id = 34.0; ink = 0.2; whole = 0.0; }
+    }
+    if (whole > 0.0 && l + 0.6 > 1.6 - whole * 1.5) {
+      c = froth; foam = 1.0; id = 34.0; ink = 0.6;
+      }
+  }
+  }
+  if (uNear > 0.5 && uKeel.w > 0.0 && uWallB.w < 0.5) {
+    // White water she tears out of it: a collar at her waterline, and what streams from her back up the face.
+    vec2 r = vP.xz - uKeel.xy; float s = sin(uKeel.z), o = cos(uKeel.z); r = vec2(r.x * o - r.y * s, r.x * s + r.y * o);
+    float torn = no3(vec3(vP.xz * 0.24, uTwo * 0.35)).b - 0.42, q2 = 0.2 * uKeel.w - (length(r / vec2(0.72, 1.75)) - 1.0) + torn * 1.3;
+    float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.34 - 0.13 * max(0.0, -r.y - 1.0);
+    if (q2 > 0.0 || (wake > 0.0 && r.y < -0.5 && far > 0.0)) { c = mix(uWallC[4] * vec3(0.62, 0.78, 0.96), uWallC[4], cut(max(q2, min(wake, far * 2.0)) - 0.16, 0.02)); id = 34.0; ink = 0.7; }
   }
   if (uNear > 0.5 && uWallB.w < 0.5) {
     // Its foot: not a rim where it goes under, but white water run out in lobes.
-    float low = vP.y - uFoot - 3.4 * (no3(vec3(vP.xz * 0.021, uTwo * 0.03)).r - 0.5) - 1.3 * (no3(vec3(vP.xz * 0.075, 0.4 + uTwo * 0.04)).g - 0.5);
+    float low = vP.y - uFoot - min(1.0, H / 40.0) * (3.4 * (no3(vec3(vP.xz * 0.021, uTwo * 0.03)).r - 0.5) + 1.3 * (no3(vec3(vP.xz * 0.075, 0.4 + uTwo * 0.04)).g - 0.5));
     if (low < 0.0) discard;
     float lace = no3(vec3(vP.xz * 0.05, 0.8)).b;
     if (low < 0.9 * lace) { c = uWallC[4]; ink = 0.0; } else if (low < 1.9 * lace) { c = mix(uWallC[2], uWallC[3], 0.7); ink = 0.0; }
@@ -767,62 +831,66 @@ void main(){
 export const WALL_F = WALL_ANY.replace(/uniform float uNear;/, 'const float uNear = 0.0;');
 export const TIDE_F = WALL_ANY.replace(/uniform float uNear;/, 'const float uNear = 1.0;').replace(/uniform vec4 uEyeAt;/, 'const vec4 uEyeAt = vec4(0.0);').replace(/uniform vec4 uEyeK;/, 'const vec4 uEyeK = vec4(0.0);');
 
-/** The broken wave she runs in on (Slice 09): a long slope of white water behind a front of lobes. (../../opening/trailer/landing.ts `onSurge`: the same sums.) */
-const SURGE_SUM = /* glsl */ `
-uniform vec4 uSurge;       // the line she runs on (x), its front (z), how high it stands, how fast it rises on behind
-uniform vec4 uSurgeK;      // how far it reaches to each side, how much of it is gone, the water's edge (z), the strand's height
-uniform vec4 uSurgeM;      // how far the water in it has run, the dawn on it, ,
-float surgeAt(vec2 p, out float d, out float side){
-  float v = p.x - uSurge.x, lobe = (no3(vec3(v * 0.021, uT * 0.05, 0.4)).r - 0.5) * 5.0 + (no3(vec3(v * 0.09, uT * 0.12, 0.7)).r - 0.5) * 1.7;
-  d = uSurge.y - p.y - 0.011 * v * v + lobe * smoothstep(1.0, 9.0, abs(v)) + lobe * 0.18; side = abs(v) / uSurgeK.x;
-  if (d <= 0.0) return 0.0;
-  float q = (p.y - uSurgeM.x) * 0.09;
-  float chop = (no3(vec3(p.x * 0.034, q * 0.42, 0.2)).r - 0.5) * 0.5 + (no3(vec3(p.x * 0.085, q * 0.8, 0.5)).r - 0.5) * 0.22;
-  float h = uSurge.z * (1.0 - exp(-d / 1.3)) * (1.0 + chop) + uSurge.w * clamp(d - 2.0, 0.0, 40.0) * (1.0 + chop * 0.8);
-  return h * (1.0 - smoothstep(0.55, 1.0, side)) + uSurgeK.w * smoothstep(uSurgeK.z - 0.4, uSurgeK.z + 0.5, p.y) + 0.03;
-}
+/** The bay's floor and its beach (Look 13), laid flat over the game's own and seen through: where the wave has drawn the water off it; wet; under the last of the wave, a clear sheet with a lace of foam; and what that leaves. */
+const STRAND_SUM = /* glsl */ `
+uniform sampler2D tShore;  // how far up from the water's edge a place is (-16 to 16 columns), over the bay
+uniform vec4 uShoreAt;     // where that lies (x, z), one over how wide and how long it is
+uniform vec4 uStrand;      // how high the strand lies over the sea
+float shore(vec2 p){ return textureLod(tShore, (p - uShoreAt.xy) * uShoreAt.zw, 0.0).r * 32.0 - 16.0; }
 `;
-export const SURGE_V = COMMON + SURGE_SUM + /* glsl */ `
+export const STRAND_V = COMMON + STRAND_SUM + /* glsl */ `
 layout(location = 0) in vec2 aUV;
-out vec3 vP; out vec2 vD;
+out vec3 vP;
 void main(){
-  float v = sign(aUV.x) * pow(abs(aUV.x), 1.7) * uSurgeK.x, back = 80.0 * pow(aUV.y, 2.2) - 0.25;
-  float lobe = (no3(vec3(v * 0.021, uT * 0.05, 0.4)).r - 0.5) * 5.0 + (no3(vec3(v * 0.09, uT * 0.12, 0.7)).r - 0.5) * 1.7;
-  vec2 p = vec2(uSurge.x + v, uSurge.y - 0.011 * v * v + lobe * smoothstep(1.0, 9.0, abs(v)) + lobe * 0.18 - back);
-  float d, side, h = surgeAt(p, d, side);
-  vP = vec3(p.x, h, p.y); vD = vec2(d, side);
+  vec2 p = uShoreAt.xy + vec2(aUV.x * 0.5 + 0.5, aUV.y) / uShoreAt.zw;
+  vP = vec3(p.x, 0.02 + uStrand.x * smoothstep(-0.4, 0.5, shore(p)), p.y);
   gl_Position = uVP * vec4(vP, 1.0);
 }
 `;
-export const SURGE_F = FRAG + SURFACE + SURGE_SUM + /* glsl */ `
-in vec3 vP; in vec2 vD;
+export const STRAND_F = FRAG + SURFACE + STRAND_SUM + /* glsl */ `
+in vec3 vP;
+uniform vec4 uWater;       // how far up the sand the sheet stands, how far out the bay is drawn off, how far up it has been wet, how much of the sheet is there
+uniform vec4 uWaterK;      // how much foam lies where it was, how wet, the morning, how torn its edge is
 void main(){
-  float d = vD.x, side = vD.y, a_, b_, dist = length(vP - uEye), e = max(0.1, dist * 0.006);
-  if (d < 0.0) discard;
-  float h = surgeAt(vP.xz, a_, b_);
-  vec3 n = normalize(vec3(h - surgeAt(vP.xz + vec2(e, 0.0), a_, b_), e, h - surgeAt(vP.xz + vec2(0.0, e), a_, b_)));
-  // Its cells, drawn out the way it runs, and streaming back from the front as she outruns them.
-  vec2 p = vec2(vP.x * 1.15, (vP.z - uSurgeM.x) * 0.24);
-  vec2 w = no3(vec3(p * 0.05, 0.8)).rg - 0.5; p += w * 3.0;
-  float m = no3(vec3(p * 0.1, 0.3)).b * 0.55 + no3(vec3(p * 0.26, 0.62)).b * 0.3 + no3(vec3(p * 0.7, 0.15)).g * 0.15, fine = no3(vec3(p * 0.55, 0.45)).b;
-  float day = uSurgeM.y, thin = uSurgeK.y;
-  // (It thins: it opens in its hollows first, and lace is the last of it.)
-  float gone = thin * 1.25 - 0.18 + smoothstep(0.6, 1.0, side) * 0.7 - (1.0 - smoothstep(0.0, 1.6, d)) * 0.16 * (1.0 - thin);
-  float whole = mix(m * 0.8 + fine * 0.32, no3(vec3(vP.xz * 0.16, 0.2)).b * 0.6 + no3(vec3(vP.xz * 0.5, 0.7)).g * 0.45, smoothstep(0.0, 0.3, thin));
-  if (whole < gone) discard;
-  vec3 deep = mix(vec3(0.075, 0.15, 0.32), vec3(0.15, 0.4, 0.66), day), body = mix(vec3(0.16, 0.32, 0.55), vec3(0.36, 0.64, 0.85), day);
-  vec3 lo = mix(vec3(0.42, 0.56, 0.84), vec3(0.6, 0.77, 0.94), day), mid = mix(vec3(0.7, 0.8, 0.97), vec3(0.83, 0.92, 0.99), day), hi = mix(vec3(0.957, 0.969, 1.0), vec3(1.0, 0.995, 0.97), day);
-  float open = 0.36 + 0.1 * smoothstep(1.5, 14.0, d), t = dot(n, normalize(vec3(uSun.x, 0.5, uSun.z)));
-  vec3 c = mix(deep, body, cut(m - open + 0.09, 0.01));
-  c = mix(c, lo, cut(m - open, 0.01));
-  c = mix(c, mid, cut(m - open - 0.045 + (t - 0.7) * 0.12, 0.01));
-  c = mix(c, hi, cut(m - open - 0.11 + (t - 0.7) * 0.25 + (fine - 0.4) * 0.12, 0.01));
-  // The front: a white lip, and its own shade under it.
-  c = mix(c, hi, 1.0 - cut(d - 0.75 - (fine - 0.4) * 1.6, 0.03));
-  c = mix(c, lo, (1.0 - cut(d - 0.16 - (fine - 0.4) * 0.3, 0.02)) * 0.8);
-  c = mix(c, lo, (1.0 - cut(whole - gone - 0.03, 0.01)) * step(0.02, thin));
-  float k; c = air(c, vP, k); 
-  put(c, 0.75 * (1.0 - k) * (1.0 - 0.85 * smoothstep(0.0, 0.2, thin)), vec3(n.x, n.z, n.y) * 0.22, 35.0);
+  vec2 q = vP.xz; float d = shore(q), n1 = no3(vec3(q * 0.05, 0.3)).r - 0.5, n2 = no3(vec3(q * 0.17, 0.7)).g - 0.5, n3 = no3(vec3(q * 0.42, 0.2)).g - 0.5, day = uWaterK.z;
+  vec3 c = vec3(0.0); float al = 0.0;
+  #define LAY(v, k) { float k_ = (k); c = mix(c, v, k_ / max(1e-4, k_ + al * (1.0 - k_))); al = k_ + al * (1.0 - k_); }
+  vec3 sand = mix(vec3(0.5, 0.33, 0.36), vec3(0.71, 0.45, 0.4), day), wet = sand * vec3(0.76, 0.72, 0.8), sky = mix(vec3(0.62, 0.56, 0.68), vec3(0.96, 0.78, 0.72), day), pale = mix(vec3(0.78, 0.85, 0.97), vec3(1.0, 0.99, 0.96), day);
+  float back = uWater.y;
+  if (back > 0.05) {
+    float in_ = d + back + (n1 * 6.0 + n2 * 2.0) * smoothstep(0.0, 4.0, back), on = 1.0 - smoothstep(-0.7, 0.5, d + n3);
+    LAY(mix(vec3(0.16, 0.34, 0.5), vec3(0.3, 0.62, 0.66), day), 0.5 * smoothstep(-7.0, -1.5, in_) * on)
+    LAY(mix(vec3(0.36, 0.6, 0.66), vec3(0.62, 0.84, 0.78), day), 0.7 * cut(in_ + 1.6, 0.03) * on)
+    // (Its last edge, going out: a pale line; then the floor, in ripples, with the sky lying in what is left between them.)
+    LAY(pale, 0.9 * cut(in_ + 0.35, 0.03) * on)
+    LAY(wet, cut(in_, 0.03) * on)
+    float rip = sin(d * 5.2 + n1 * 14.0 + n2 * 7.0);
+    LAY(wet * 0.82, cut(rip - 0.55, 0.05) * cut(in_ - 0.5, 0.05) * on * 0.7)
+    LAY(sky, cut(n2 + 0.35 * n1 - 0.12 - 0.02 * in_, 0.012) * cut(in_ - 0.3, 0.05) * on * 0.75)
+  }
+  // Wet: darker, and shining where it lies level.
+  float been = uWater.z - d + n1 * 2.4 + n2 * 0.9;
+  if (uWaterK.y > 0.0) {
+    float k = uWaterK.y * smoothstep(-back - 1.2, -back + 0.2, d) * step(-1.0, d);
+    LAY(vec3(0.33, 0.15, 0.2), 0.36 * cut(been, 0.02) * k)
+    LAY(sky, 0.45 * k * cut(been - 0.5, 0.02) * cut(no3(vec3(q.x * 0.05, q.y * 0.21, 0.55)).g - 0.56 + 0.1 * n3, 0.02))
+  }
+  float f = uWater.x - d + (n1 * 5.0 + n2 * 2.2) * uWaterK.w + n3 * 0.5, on = uWater.w * smoothstep(-7.0, -1.0, d);
+  float m = no3(vec3(q * 0.115 + n2 * 0.12, 0.35)).b, l = no3(vec3(q * 0.21 + n1 * 0.15, 0.6)).b, net = min(m, l * 1.15);
+  if (f > 0.0 && on > 0.0) {
+    LAY(mix(vec3(0.3, 0.46, 0.66), vec3(0.62, 0.82, 0.86), day), 0.42 * on)
+    LAY(mix(vec3(0.2, 0.36, 0.6), vec3(0.36, 0.62, 0.78), day), 0.4 * on * smoothstep(1.0, -3.5, d))
+    LAY(sky, 0.4 * on * cut(no3(vec3(q.x * 0.04, q.y * 0.19 + uT * 0.02, 0.85)).g - 0.6, 0.02))
+    LAY(pale, on * (1.0 - cut(net - 0.24 + 0.022 * f, 0.012)) * 0.92)
+    // Its edge: a lip of foam, and its own small shade on the sand.
+    LAY(pale, on * (1.0 - cut(f - 0.26 - 0.5 * max(0.0, n2 + 0.2), 0.02)))
+  } else if (uWaterK.x > 0.0) {
+    if (f > -0.14) LAY(vec3(0.3, 0.14, 0.2), 0.4 * uWater.w)
+    // What it leaves: threads of its lace, sinking in.
+    LAY(pale, 0.85 * step(-0.5, d) * cut(been - 0.3, 0.02) * (1.0 - cut(net - 0.2 * uWaterK.x + 0.02, 0.01)) * step(0.02, uWaterK.x))
+  }
+  if (al < 0.01) discard;
+  oColor = vec4(c, 0.0); oId = vec4(al, 0.0, 0.0, 50.0 / 255.0);
 }
 `;
 
@@ -922,8 +990,8 @@ uniform vec3 uOpenAt;        // the landing (x, z), the eye's height
 uniform vec3 uRay[3], uFrom; // the eye: right, up (times the lens), forward; where it stands
 float lin(float d){ float z = d * 2.0 - 1.0; return 2.0 * uLens.x * uLens.y / (uLens.y + uLens.x - z * (uLens.y - uLens.x)); }
 float h1(float n){ return fract(sin(n * 127.1 + 74.7) * 43758.5453); }
-/** What of the drawn picture stands whatever has opened: 1 water of the wave, her as long as she is drawn; 0 the sea and the sky. */
-float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); return d >= 0.99999 || n < 30.5 ? 0.0 : n < 56.5 ? 1.0 : uOpen.w; }
+/** What of the drawn picture stands whatever has opened: 1 water of the wave (50: the thin water on the sand, only so much of it as it says),  her as long as she is drawn; 0 the sea and the sky. */
+float stands(vec4 id, float d){ float n = floor(id.z * 255.0 + 0.5) * 256.0 + floor(id.w * 255.0 + 0.5); if (n == 50.0) return id.x; return d >= 0.99999 || n < 30.5 ? 0.0 : n < 56.5 ? 1.0 : uOpen.w; }
 /**
  * Has it opened here (more than 0: how far inside its edge)? The cloud tears from over the landing outward; on the water the storm's dark
  * runs back from the landing toward us, and to both sides as the cloud's own edge does (a border of its own out there would lie as a ruled line).

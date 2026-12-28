@@ -1,7 +1,8 @@
 // White water and the great wave (Slice 07): one wave with a section of its own, that rises and curls over, clawed with foam; and water
 // flung up from a point. Its sums are the shader's own (./glsl.ts WALL_SUM), so a boat can lie on its foot. Owner: Slice.
 
-import { add, clamp, cross, hash, hue, lerp, pose, smooth, sub, unit, type Eye, type V3 } from './maths';
+import { add, clamp, cross, hash, hue, lerp, mix3, pose, smooth, sub, unit, type Eye, type V3 } from './maths';
+import { agesAt, letBy, lobeAt, type Ages } from './breaker';
 import { ball, claw } from './shapes';
 import type { InkStage, Many } from './stage';
 
@@ -40,15 +41,25 @@ export interface Wall {
   over?: number;
   /** How much of its white water is there at all (1; 0: a bare back, going under). */
   white?: number;
+  /** It comes to land, and breaks: its three ages (./breaker.ts). */
+  ages?: Ages;
+  /** The morning through it where it is thin; her on it, and how much white water there is about her. */
+  dawn?: readonly [number, number, number, number];
+  keel?: readonly [number, number, number, number];
   eye?: { u: number; v: number; r: number; open: number; look?: readonly [number, number]; glow?: number; beast?: number } | null;
+}
+function agedAt(g: Ages, v: number, x: number, behind: boolean): [number, number] {
+  const [a, c] = agesAt(g, x), of = (i: 0 | 1 | 2): [number, number] => section(behind ? g.at[i].back : g.at[i].face, v), b = of(1), o = a > 0 ? of(0) : c > 0 ? of(2) : b, k = a > 0 ? a : c;
+  return [lerp(b[0], o[0], k), lerp(b[1], o[1], k)];
 }
 /** A point of the wall (./../../films/ink/glsl.ts WALL_SUM `wallAt`). */
 export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number, behind = false): V3 {
-  const j = 0.5 * Math.sin(u * 3.1 + w.seed) + 0.3 * Math.sin(u * 7.3 + 2 * w.seed), tall = w.tall * (1 - w.fall * smooth(0.1, 1, Math.abs(u))) * (1 + 0.07 * j), q = section(prof, v);
-  const x = u * w.long, r = w.ragged, up = behind ? 1 - 0.75 * v : smooth(0.35, 0.75, v), ph = r?.run ?? 0;
+  const j = 0.5 * Math.sin(u * 3.1 + w.seed) + 0.3 * Math.sin(u * 7.3 + 2 * w.seed), tall = w.tall * (1 - w.fall * smooth(0.1, 1, Math.abs(u))) * (1 + 0.07 * j), x = u * w.long, g = w.ages, q = g ? agedAt(g, v, x, behind) : section(prof, v);
+  const r = w.ragged, up = behind ? 1 - 0.75 * v : smooth(0.35, 0.75, v), ph = r?.run ?? 0;
   const a = r ? 0.5 * Math.sin(x * 0.047 + ph * 0.6) + 0.3 * Math.sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * Math.sin(x * 0.29 + ph * 1.4 + 0.6) : 0, b = r ? (0.6 * Math.sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * Math.sin(x * 0.21 + ph * 1.1)) * smooth(4, 46, Math.abs(x - 8)) : 0;
-  const z = q[0] * w.tall * (1 + 0.12 * j * (behind ? 1 - v : v)) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
-  return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
+  const lobes = g ? g.lobes * lobeAt(x, ph) * (behind ? 0 : 1 - v) : 0, let_ = g ? letBy(g, x) : 1;
+  const z = lobes + q[0] * (g?.long ?? 1) * w.tall * (1 + 0.12 * j * (behind ? 1 - v : v)) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+  return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * let_ * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
 }
 
 /** How high the wave stands over a place: its back, and its face from half way up. */
@@ -66,6 +77,20 @@ export function overAt(w: Wall, x: number, z: number): number {
   return y;
 }
 
+/** The first water of it under a place, coming to it from before the wave: its front, or, past its lip, its back (-1000: none of it reaches so far). */
+export function frontAt(w: Wall, x: number, z: number): number {
+  const u = (x - w.at[0]) / w.long;
+  for (const behind of [false, true]) {
+    let a = wallAt(w, [], u, 0, behind);
+    for (let i = 1; i <= 40; i++) {
+      const b = wallAt(w, [], u, i / 40, behind);
+      if ((a[2] - z) * (b[2] - z) <= 0) return lerp(a[1], b[1], (a[2] - z) / (a[2] - b[2] || 1));
+      a = b;
+    }
+  }
+  return -1e3;
+}
+
 /** Where a boat lies on the wall's foot, and how that runs under her. */
 export function onWall(w: Wall, prof: readonly number[][], x: number, z: number): { y: number; pitch: number } {
   const u = (x - w.at[0]) / w.long;
@@ -79,10 +104,16 @@ export function onWall(w: Wall, prof: readonly number[][], x: number, z: number)
 export class Water {
   private readonly claws: Many[];
   private readonly drops: Many;
+  /** The same claws of fewer corners, where there are very many. */
+  private readonly crowdOf: Many[];
 
   constructor(private readonly ink: InkStage) {
     this.claws = [0, 1, 2].map((k) => {
       const s = claw(k);
+      return ink.many(s.position, s.normal, 12);
+    });
+    this.crowdOf = [0, 1, 2].map((k) => {
+      const s = claw(k, true);
       return ink.many(s.position, s.normal, 12);
     });
     const b = ball(1);
@@ -91,17 +122,19 @@ export class Water {
 
   /** The great wave, its white claws, and the drops that hang about its lip. */
   wall(w: Wall, t: number, dropsAll = 1, bare = false, near = false): void {
-    const prof = profile(w.curl), two = t, e = w.eye, white = w.white ?? 1;
+    const g = w.ages, prof = g ? g.at[1].face : profile(w.curl), two = t, e = w.eye, white = w.white ?? 1;
+    const all = (n: 'face' | 'back'): number[][] => (g ? [...g.at[1][n], ...g.at[0][n], ...g.at[2][n]] : n === 'face' ? prof : back(w.curl));
     const told0 = {
-      uProf: prof, uFoot: w.foot ?? -1e3, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
+      ...(g ? { uAges: [g.x, g.near, g.far, 1], uAgesK: [...g.age, g.long], uLet: [...g.between, g.lobes], uDawn: w.dawn ?? [0, 0, 0, 0], uKeel: w.keel ?? [0, 0, 0, 0] } : {}),
+      uProf: all('face'), uFoot: w.foot ?? -1e3, uWallB: w.ragged ? [w.ragged.k, w.ragged.bend, w.ragged.run, 0] : [0, 0, 0, 0], uWall: [w.tall, w.long, w.fall, w.seed],
       uWallC: [hue('#050916'), hue('#0c1a3c'), hue('#1c4374'), hue('#4f9dbb'), WHITE], uWallK: [bare ? 3 : lerp(1.6, 0.735, white), 1, bare ? 0 : 0.8, (w.foam ?? 0.7) * white],
       uEyeAt: e ? [e.u, e.v, e.r, e.open] : [0, 0, 0, 0], uEyeK: e ? [e.look?.[0] ?? 0, e.look?.[1] ?? 0, e.glow ?? 1, e.beast ?? 1] : [0, 0, 0, 0],
       uEyeC: [hue('#fff6b8'), hue('#ffc21f'), hue('#ff5a1a'), hue('#ff7a2a')],
     }, m0 = pose(w.at[0], w.at[1], w.at[2], w.yaw);
-    const behind = (): void => this.ink.wall(m0, { ...told0, uProf: back(w.curl), uWallB: [w.ragged?.k ?? 0, w.ragged?.bend ?? 0, w.ragged?.run ?? 0, 1], uWallK: [0.62, 1, 0, 0.95] }, near), above = w.over ?? 0;
-    if (above >= 0.5) behind();
+    const behind = (): void => this.ink.wall(m0, { ...told0, uProf: all('back'), uWallB: [w.ragged?.k ?? 0, w.ragged?.bend ?? 0, w.ragged?.run ?? 0, 1], uWallK: [0.62, 1, 0, 0.95] }, near), above = w.over ?? 0;
+    if (above >= 0.5 || g) behind();
     this.ink.wall(m0, told0, near);
-    if (above > 0 && above < 0.5) behind();
+    if (above > 0 && above < 0.5 && !g) behind();
     if (bare || white <= 0) return;
     // Claws along the lip, in three ranks: the great ones at its edge, smaller behind and above.
     // (Always as many, so that each keeps its place from one drawing to the next.)
@@ -130,6 +163,71 @@ export class Water {
     }
     this.ink.place(this.drops, d, m, true);
     this.ink.crowd(this.drops, { ...told, uManyInk: 0.8 });
+  }
+  /**
+   * The white water of the wave as it breaks (./breaker.ts; its billows are its own body, ./glsl.ts WALL_SUM): claws thick along its lip, that go with it as it falls; where it has broken, claws
+   * torn along its billows, over its top and down its front; and what is flung up where the lip strikes. `from`, `to`: how
+   * far each way of her it is made. `day`: the morning on it.
+   */
+  breaker(w: Wall, t: number, day: number, eye: V3, from = 18, to = 46): void {
+    const g = w.ages;
+    if (!g) return;
+    const N = 1700, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 420, drops = new Float32Array(D * 12);
+    const white = mix3(WHITE, hue('#fffaf0'), day), told = { uManyC: white, uManyShade: mix3(hue('#6f8fc4'), hue('#a4c4ea'), day), uManyInk: 0.85 };
+    const ageAt = (x: number): number => { const [a, c] = agesAt(g, x); return lerp(lerp(g.age[1], g.age[0], a), g.age[2], c); };
+    const highAt = (x: number): number => { const [a, c] = agesAt(g, x), top = (s: { back: number[][] }): number => Math.max(...s.back.map((p) => p[1]!)); return w.tall * lerp(lerp(top(g.at[1]), top(g.at[0]), a), top(g.at[2]), c) * letBy(g, x); };
+    const along = (i: number, k: number): number => g.x - from + (from + to) * hash(i, k) ** 1.35;
+    /** A place on it, as it rolls: over its top and down its front (0 to 1), in its own time. */
+    const rolled = (x: number, i: number, turn: number): { p: V3; k: number } => {
+      const k = (t * (0.42 + 0.3 * hash(i, 31)) * turn + hash(i, 32)) % 1, back_ = k < 0.28;
+      return { p: wallAt(w, [], x / w.long, back_ ? 0.26 - 0.9 * k : 1 - (k - 0.28) / 0.72, back_), k };
+    };
+    for (let i = 0; i < N; i++) {
+      const x = along(i, 3), age = ageAt(x), high = highAt(x), broken = smooth(0.85, 1.7, age), rank = i % 3;
+      if (high < 0.15) continue;
+      let p: V3, size: number;
+      if (hash(i, 4) < broken) {
+        const r = rolled(x, i + 900, 1.15);
+        [p, size] = [r.p, high * (0.05 + 0.09 * hash(i, 5) ** 2) * Math.sin(Math.PI * Math.min(1, 0.1 + r.k)) ** 0.5];
+        // (Some along its very front; some flung clear of it.)
+        const at = hash(i, 24), flung = age < 2.4 && at > 0.8 ? (t * 1.1 + hash(i, 25)) % 1 : 0;
+        if (at < 0.34) [p, size] = [wallAt(w, [], x / w.long, 0.03 + 0.17 * hash(i, 26)), Math.max(0.5, high * 0.1) * (0.55 + 0.8 * hash(i, 27))];
+        else if (flung > 0) p = [p[0], p[1] + high * (0.25 + 0.6 * hash(i, 28)) * 4 * flung * (1 - flung) * smooth(2.4, 1.6, age), p[2] + high * 0.3 * flung];
+      } else {
+        // (On its lip: the great ones at its edge, smaller behind; heavier as it falls.)
+        const back_ = rank === 2, v = back_ ? 0.01 + 0.24 * hash(i, 6) ** 1.5 : rank ? 0.955 + 0.03 * hash(i, 6) : 0.99;
+        [p, size] = [wallAt(w, [], x / w.long, v, back_), high * (rank === 0 ? 0.17 : 0.12) * (0.55 + 0.7 * hash(i, 7)) * (0.8 + 0.45 * smooth(0.1, 1, age))];
+      }
+      // (None is a great smooth thing right before the eye.)
+      size = Math.min(size, 0.03 + 0.085 * Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]));
+      const roll = (hash(i, 8) - 0.5) * 1.1 + 0.08 * Math.sin(t * 5 + i), yaw = (hash(i, 9) - 0.5) * 1.6 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.6 * hash(i, 12);
+      const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
+      claws[rank]!.set([p[0], p[1], p[2], size, cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr, 0, 1 + (i % 7), 0, 0], count[rank]!++ * 12);
+    }
+    // What is thrown up where the lip comes down: sheets of drops, higher than the wave, and falling.
+    let m = 0;
+    for (let i = 0; i < D; i++) {
+      const x = along(i, 13), age = ageAt(x), high = highAt(x), s = (age - 0.95) * 0.62 - 0.12 * hash(i, 14);
+      if (s < 0 || s > 1.15 || high < 0.5) {
+        // (Else: what the wind takes off its lip.)
+        if (age > 1.2 || hash(i, 15) > 0.45) continue;
+        const k = (t * 1.3 + hash(i, 16)) % 1, p = wallAt(w, [], x / w.long, 0.03, true);
+        drops.set([p[0] + 0.05 * high * (hash(i, 17) - 0.5), p[1] + high * (0.12 * k - 0.1 * k * k), p[2] - high * 0.55 * k * (0.4 + hash(i, 18)), high * 0.009 * (0.4 + hash(i, 19) ** 3 * 1.8) * Math.sin(Math.PI * k), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
+        continue;
+      }
+      const p = wallAt(w, [], x / w.long, 0.6), up = high * (0.5 + 1.1 * hash(i, 20)), out = high * (hash(i, 21) - 0.35) * 0.9;
+      drops.set([p[0] + high * 0.35 * (hash(i, 22) - 0.5) * s, p[1] + up * 2.4 * s * (1 - s * 0.95), p[2] + out * s, high * 0.017 * (0.4 + 1.8 * hash(i, 23) ** 3) * (1 - s * 0.7), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
+    }
+    claws.forEach((d, k) => {
+      if (!count[k]) return;
+      this.ink.place(this.crowdOf[k]!, d, count[k]!, true);
+      this.ink.crowd(this.crowdOf[k]!, told);
+    });
+    for (let i = 0; i < m; i++) drops[i * 12 + 3] = Math.min(drops[i * 12 + 3]!, 0.009 * Math.hypot(drops[i * 12]! - eye[0], drops[i * 12 + 1]! - eye[1], drops[i * 12 + 2]! - eye[2]));
+    if (m) {
+      this.ink.place(this.drops, drops, m, true);
+      this.ink.crowd(this.drops, { ...told, uManyInk: 0.5 });
+    }
   }
   /** Water on the glass before the eye: gobs of it that strike, and run down it. `k`: how much of it. */
   lens(e: Eye, t: number, k: number): void {

@@ -13,7 +13,7 @@ import { FILM } from './beats';
 import { boatOf, pair, plank, seats, type Boat } from './props';
 import { type Tower, towerFile } from './tower';
 import { AT } from './way';
-import { ahead, type Laid, laid, other, type Shore, toGame } from './landing';
+import { ahead, BAY, bayOf, laid, other, toGame, type Laid, type Shore } from './landing';
 import { World } from './world';
 
 /** What its first picture is drawn with. */
@@ -78,7 +78,11 @@ export class Trailer {
   /** The beach it comes to, told each frame (null: not there yet). Which way round the picture is is settled while it is still dark. */
   land(shore: Shore | null, t: number): void {
     this.shore = shore;
-    if (shore && (t < AT.lit[0] + 0.1 || !this.laid) && t < AT.falls) this.laid = laid(shore, other(shore));
+    if (shore && (t < AT.lit[0] + 0.1 || !this.laid) && t < AT.falls) {
+      const l = laid(shore, other(shore));
+      if (!this.laid || l.to[0] !== this.laid.to[0] || l.to[1] !== this.laid.to[1] || l.flip !== this.laid.flip) this.ink.shore(bayOf(l, shore.land), BAY.wide, BAY.long);
+      this.laid = l;
+    }
   }
   shore: Shore | null = null;
   private laid: Laid | null = null;
@@ -93,7 +97,7 @@ export class Trailer {
   }
   draw(t: number): void {
     this.ink.eased = t >= FILM.under;
-    const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip, ahead(t, this.shore, this.laid));
+    const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip, ahead(t, this.shore, this.laid), this.shore);
     page.flip = this.flip;
     this.ink.end(page);
   }
