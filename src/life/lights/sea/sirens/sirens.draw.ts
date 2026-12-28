@@ -10,7 +10,7 @@ import type { MeshData } from '@/gen/mesh';
 import { FOG, LAMP, wash } from '../../fighting/town-attack/fogbank';
 import { hullPieces } from './hung';
 import { mulInto, place } from '@/life/motion/pose';
-import { HUNG, PERCHES, TEETH, VOICES, type Voice } from './place';
+import { HUNG, PERCHES, TEETH, turned, VOICES, type Voice } from './place';
 import { armMesh, bodyMesh, footMesh, hairMesh, headMesh, JOINT, ledgeOf, LOOKS, MOUTH, mouthMesh, rockMesh, streakMesh, wingMesh, type Face } from './sirens.meshes';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -158,15 +158,28 @@ export class RocksDrawing {
   private feet: InstanceHandle[] = [];
   private hung: { h: InstanceHandle; m: Mat4 }[] = [];
   private key = '';
+  private made = 0;
   constructor(private readonly stage: LifeStage) {}
 
-  /** `states`: each perch's cracks (0 to 2), 3 broken. Drawn anew only when something of it changed. */
-  draw(x: number, z: number, sunk: number, states: readonly number[]): void {
-    const key = `${x},${z},${sunk.toFixed(3)},${states.join()}`;
+  /** Makes one of its meshes ready, one a frame long before it is seen; true: all there. */
+  make(): boolean {
+    const n = this.made++;
+    if (n < TEETH.length) rockMesh(TEETH[n]!);
+    else if (n < TEETH.length + PERCHES.length) rockMesh(PERCHES[n - TEETH.length]!, { perch: true });
+    else if (n < TEETH.length + PERCHES.length + HUNG.length) hullPieces(HUNG[n - TEETH.length - PERCHES.length]!.what);
+    else return true;
+    return false;
+  }
+  /** `states`: each perch's cracks (0 to 2), 3 broken; `turn`: the way the ring faces (./place.ts). Drawn anew only when something of it changed. */
+  draw(x: number, z: number, sunk: number, states: readonly number[], turn = 0): void {
+    const key = `${x},${z},${sunk.toFixed(3)},${states.join()},${turn}`;
     if (key === this.key) return;
     this.key = key;
-    const y = SEA_Y - sunk;
-    TEETH.forEach((r, i) => (this.rocks[i] ??= this.stage.spawnMesh(rockMesh(r), HIDDEN)).setMatrix(place(x + r.x, y, z + r.z)));
+    const y = SEA_Y - sunk, on = (r: { x: number; z: number }, yy = y): Mat4 => {
+      const p = turned(r, turn, x, z);
+      return place(p.x, yy, p.z, turn);
+    };
+    TEETH.forEach((r, i) => (this.rocks[i] ??= this.stage.spawnMesh(rockMesh(r), HIDDEN)).setMatrix(on(r)));
     PERCHES.forEach((r, i) => {
       const s = states[i] ?? 0, k = `${s}`;
       const was = this.perches[i];
@@ -174,14 +187,14 @@ export class RocksDrawing {
         was?.h.release();
         this.perches[i] = { k, h: this.stage.spawnMesh(s >= 3 ? rockMesh(r, { stump: true }) : rockMesh(r, { perch: true, cracks: Math.max(0, Math.min(2, s)) as 0 | 1 | 2 }), HIDDEN) };
       }
-      this.perches[i]!.h.setMatrix(place(x + r.x, y, z + r.z));
+      this.perches[i]!.h.setMatrix(on(r));
     });
     [...PERCHES, ...TEETH].forEach((r, i) => {
-      const k = r.r * 1.12 * Math.max(0.01, 1 - sunk / 4);
-      (this.feet[i] ??= this.stage.spawnMesh(footMesh(), HIDDEN)).setMatrix(sunk > 3 ? HIDDEN : place(x + r.x, SEA_Y + 0.035, z + r.z, r.n * 1.3, k, 1, k));
+      const k = r.r * 1.12 * Math.max(0.01, 1 - sunk / 4), p = turned(r, turn, x, z);
+      (this.feet[i] ??= this.stage.spawnMesh(footMesh(), HIDDEN)).setMatrix(sunk > 3 ? HIDDEN : place(p.x, SEA_Y + 0.035, p.z, r.n * 1.3, k, 1, k));
     });
     if (!this.hung.length) for (const h of HUNG) for (const p of hullPieces(h.what)) this.hung.push({ h: this.stage.spawnMesh(p, HIDDEN), m: times(place(h.x, h.y, h.z, h.yaw), rot('x', -h.pitch), rot('z', h.roll)) });
-    for (const w of this.hung) w.h.setMatrix(times(place(x, y, z), w.m));
+    for (const w of this.hung) w.h.setMatrix(times(place(x, y, z, turn), w.m));
   }
   release(): void {
     for (const h of [...this.rocks, ...this.perches.map((p) => p.h), ...this.feet, ...this.hung.map((w) => w.h)]) h.release();
@@ -234,8 +247,8 @@ export class FogDrawing {
 }
 
 /** A Siren's ledge in the world. */
-export function ledgeAt(i: number, x: number, z: number): [number, number, number] {
-  const r = PERCHES[i]!, l = ledgeOf(r);
-  return [x + r.x + l[0], SEA_Y + l[1], z + r.z + l[2]];
+export function ledgeAt(i: number, x: number, z: number, turn = 0): [number, number, number] {
+  const r = PERCHES[i]!, l = ledgeOf(r), p = turned({ x: r.x + l[0], z: r.z + l[2] }, turn, x, z);
+  return [p.x, SEA_Y + l[1], p.z];
 }
 export const VOICE_OF = VOICES;

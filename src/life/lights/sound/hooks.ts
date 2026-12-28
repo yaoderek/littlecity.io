@@ -6,6 +6,7 @@
 //   momentOf(stage, 'light')                      a few notes of the piano, in the key that is playing
 //   hushAt(stage, 'harpooners', true)          something dreadful is coming: the calm music falls silent
 //   bossAt(stage, 'serpent', { … } | null)        a great foe is up (the boss's music), how it stands, or gone
+//   songAt(stage, { … } | null)                a song sung somewhere on the map, its voices apart (./song.ts)
 //
 // Nothing here makes a sound: ./sound.show.ts listens. With sound off, in Free build or in a test nobody does, and
 // every call is nothing.
@@ -37,6 +38,22 @@ export interface Boss {
   nearly?: number;
 }
 
+/** (Sea 55) A song with a place: three voices, each from its own mouth. */
+export interface Song {
+  /** Whose it is this time: its end is played once for each. */
+  key: object;
+  /** How near she is, 0 out of hearing to 1. */
+  near: number;
+  /** Low, middle, high: where each sits, whether she sings now, and how loud. */
+  voices: readonly { x: number; z: number; on: boolean; loud?: number }[];
+  /** One of them has fallen: the last one's own song will be wanted. */
+  few: boolean;
+  /** Only this one is left, and sings alone (null: they sing together). */
+  last: number | null;
+  hush: boolean;
+  won: boolean;
+}
+
 export interface Ears {
   sound(id: SoundId, at: At | null, o: Asked): void;
   moment(id: MomentId): void;
@@ -48,6 +65,7 @@ const ears = new WeakMap<LifeStage, Ears>();
 const bosses = new WeakMap<LifeStage, Map<string, Boss>>();
 const hushes = new WeakMap<LifeStage, Set<string>>();
 const beaten = new WeakMap<LifeStage, number>();
+const songs = new WeakMap<LifeStage, Song>();
 
 /** The Empire's sound listens on this stage (or no more). */
 export function hearStage(stage: LifeStage, e: Ears | null): void {
@@ -94,6 +112,13 @@ export function hushAt(stage: LifeStage, name: string, on: boolean): void {
   else s.delete(name);
 }
 export const hushedOf = (stage: LifeStage): boolean => (hushes.get(stage)?.size ?? 0) > 0;
+
+/** A song is sung there (said again as it changes; null: no more). */
+export function songAt(stage: LifeStage, song: Song | null): void {
+  if (song) songs.set(stage, song);
+  else songs.delete(stage);
+}
+export const songOf = (stage: LifeStage): Song | null => songs.get(stage) ?? null;
 
 /** The great foes claimed now, the nearest beaten first counted (null: none), and those beaten so far. */
 export function bossesOf(stage: LifeStage): { up: boolean; nearly: number; beaten: number } {

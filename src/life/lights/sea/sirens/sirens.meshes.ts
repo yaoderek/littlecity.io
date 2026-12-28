@@ -456,3 +456,30 @@ export function noteMesh(v: Voice): MeshData {
     return b.build();
   });
 }
+/** One of her feathers, adrift. */
+export function featherMesh(v: Voice): MeshData {
+  return cached(`siren-feather-${v}`, () => {
+    const b = new MeshBuilder({ ink: 'siren-feather' }), L = LOOKS[v];
+    b.setPattern(NONE).setInk('vane');
+    feather(b, 0, 0.5, 0, 0, 1, 0.34, 0.6, L.feather, mix(L.feather, L.down, 0.5));
+    return b.build();
+  });
+}
+/** A lump of the cracked rock, 1 across its half. */
+export function lumpMesh(k: number): MeshData {
+  return cached(`siren-lump-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'siren-lump' }), rows = 4, sides = 6;
+    b.setPattern(PATTERN.none);
+    const at = (r: number, j: number): Vec3 => {
+      const u = (r / rows) * Math.PI, a = ((j % sides) / sides) * TAU + r * 0.4, q = 0.78 + 0.4 * hash(r * 7 + (j % sides), k + 1);
+      return r === 0 || r === rows ? [0, Math.cos(u) * 0.8, 0] : [Math.sin(a) * Math.sin(u) * q, Math.cos(u) * 0.8, Math.cos(a) * Math.sin(u) * q];
+    };
+    for (let r = 0; r < rows; r++) for (let j = 0; j < sides; j++) {
+      b.setInk(`f${(j + r) % 3}`).setColor(mix(BLACK[(j * 2 + r + k) % BLACK.length]!, '#8d87a0', 0.3 * hash(r, j, k)));
+      const a = at(r, j), c = at(r, j + 1), d = at(r + 1, j + 1), e = at(r + 1, j);
+      if (r < rows - 1) b.tri(a, e, d);
+      if (r > 0) b.tri(a, d, c);
+    }
+    return b.build();
+  });
+}

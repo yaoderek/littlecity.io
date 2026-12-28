@@ -134,6 +134,7 @@ import { nextShip } from '@/life/lights/fighting/command/next/next';
 import nextLines from '@/life/lights/fighting/command/next/next.lines';
 import { nameOf } from '@/life/lights/ships/launch-plate';
 import type { ShipKind } from '@/empire/lights-api';
+import sirensRules from '@/life/lights/sea/sirens/sirens.rules';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import duel, { boxOfFoe, type Duel } from '@/life/lights/fighting/duel/duel.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
@@ -346,6 +347,9 @@ export function startSea(host: SeaHost): Sea {
       if (out.some((o) => o.what === `foe:${p.id}`)) continue;
       box(`foe:${p.id}`, boxOfFoe({ x: p.x, z: p.z, heading: p.heading, ...(foeSize.get(p.id) ?? { r: FOE_HULL }), ...(p.long && p.beam ? { long: p.long, beam: p.beam } : {}) }));
     }
+    // (Sea 55) The Sirens' rocks, while she is near them.
+    const isle = contentOf(empire, sirensRules), rocks = isle?.at, she = afloatNow?.boat;
+    if (isle && rocks && she && Math.hypot(rocks.x - she.x, rocks.z - she.z) < 80) out.push(...isle.hulls());
     for (const s of fleetOf(view.stage)) {
       const [long, beam] = craftHull(s.kind);
       out.push({ what: `ship:${s.id}`, x: s.x, z: s.z, heading: (s.yaw * 180) / Math.PI - 180, long, beam });

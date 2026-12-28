@@ -162,6 +162,8 @@ export interface SirensNow {
   /** Balls the one drawing breath has taken in this act. */
   caught: number;
   dreams: Dream[];
+  /** Where the one a lullaby is sung to is now. */
+  to: { x: number; z: number } | null;
   /** How strongly her own helm is drawn (0 to 1). */
   pull: number;
   nextDream: number;
@@ -530,7 +532,7 @@ export default defineRules<Bag, Sirens>({
       met++;
       heardTo = s.played;
       return {
-        n: met, t: 0, phase: 'call', pt: 0, guns, act: null, at: 0, due: 0, acts: 0, last: null, met: [], hits: 0, caught: 0, dreams: [], pull: 0, nextDream: SIRENS.first,
+        n: met, t: 0, phase: 'call', pt: 0, guns, act: null, at: 0, due: 0, acts: 0, last: null, met: [], hits: 0, caught: 0, dreams: [], to: null, pull: 0, nextDream: SIRENS.first,
         sirens: PERCHES.map((p): Siren => ({ ...turned(p, turn(), a.x, a.z), y: p.h + 2.4, taken: 0, of, hitAt: -Infinity, down: null, choked: 0 })),
       };
     };
@@ -604,6 +606,8 @@ export default defineRules<Bag, Sirens>({
         k.guns = guns;
       }
       dreaming(k, all);
+      const sung = k.act?.to ? all.find((o) => o.key === k.act!.to) : undefined;
+      k.to = sung ? { x: sung.x, z: sung.z } : null;
       // Her own helm: drawn once her fleet is, or she is alone; in the fight only by a lullaby sung to her.
       const lulled = k.act?.kind === 'lullaby' && k.act.to === h.key && k.at > k.act.sign;
       const want = k.phase === 'call' ? clamp01((k.t - (all.length > 1 ? 11 : 4)) / 8) * clamp01((far - 20) / 8) : lulled ? 1.5 * clamp01((far - 19) / 5) : 0;

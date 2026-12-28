@@ -6,7 +6,7 @@ export interface Sound {
   group: Group;
   at: readonly (readonly [number, number])[];
 }
-export type Group = 'ship' | 'beasts' | 'sky' | 'town' | 'dread' | 'blast' | 'hand' | 'work' | 'farm' | 'missile' | 'guns' | 'fall' | 'kraken' | 'serpent' | 'crew' | 'hits' | 'wreck' | 'war' | 'raiders' | 'coins' | 'firework';
+export type Group = 'ship' | 'beasts' | 'sky' | 'town' | 'dread' | 'blast' | 'hand' | 'work' | 'farm' | 'missile' | 'guns' | 'fall' | 'kraken' | 'serpent' | 'crew' | 'hits' | 'wreck' | 'war' | 'raiders' | 'coins' | 'firework' | 'sirens';
 
 export const BANK = {
   creak: { group: 'ship', at: [[0.12, 2.727], [2.967, 2.097], [5.184, 2.8], [8.104, 1.833], [10.057, 2.241]] },
@@ -93,6 +93,11 @@ export const BANK = {
   'firework-up': { group: 'firework', at: [[3.36, 1.7], [5.18, 1.7], [7, 1.7]] },
   'firework-burst': { group: 'firework', at: [[8.82, 2.4], [11.34, 2.4], [13.86, 2.4]] },
   'firework-crackle': { group: 'firework', at: [[16.38, 1.7], [18.2, 1.7]] },
+  'siren-breath': { group: 'sirens', at: [[0.12, 2], [2.24, 2]] },
+  'siren-ring': { group: 'sirens', at: [[4.36, 2.6], [7.08, 2.6], [9.8, 2.6]] },
+  'siren-shriek': { group: 'sirens', at: [[12.52, 2.3], [14.94, 2.3]] },
+  'siren-falls': { group: 'sirens', at: [[17.36, 3], [20.48, 3], [23.6, 3]] },
+  'siren-wakes': { group: 'sirens', at: [[26.72, 1.5]] },
 } as const satisfies Record<string, Sound>;
 export type SoundId = keyof typeof BANK;
 

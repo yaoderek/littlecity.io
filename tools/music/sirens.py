@@ -5,6 +5,7 @@
     python3 tools/music/sirens.py check            what rubs between the voices, from the notes alone
     python3 tools/music/sirens.py reel             .context/sirens-song.mp3: far off, one voice, two, three, one lost, the last in anger
     python3 tools/music/sirens.py ship             the game's files, public/music/empire/sirens-<part>.mp3
+    python3 tools/music/sirens.py cries            what they do with those voices: public/sound/empire/sirens.mp3 and its rows in the bank
 
 Three voices over a rocking harp, in threes, C minor with a light in it (an A natural, a D flat): each is a tune by itself, any two are a duet, and
 all three the whole. Every part is one loop of the same length, so the game takes a voice out and the song has truly lost it
@@ -337,7 +338,82 @@ def ship():
         print(name, os.path.getsize(f) // 1000, 'kB')
 
 
+def cries():
+    """Breath, ring, shriek, a voice knocked out of its song, one waking: made of the same three throats, into the bank as ./sounds.py does."""
+    import sounds as S
+
+    def call(who, line, seconds, seed, angry=0.0, spread=(0, -.05, .06)):
+        """Three singers on (at, long, note, vowel) lines, seconds."""
+        n = int((PRE + seconds) * SR)
+        y = np.zeros(n, np.float32)
+        for k, off in enumerate(spread):
+            v = singer(np.random.default_rng(seed + k), line, 1.0, PRE + seconds, who, angry, lag=(0, .012, .021)[k % 3], off=off)
+            y += v[:n] * (1, .6, .55)[k % 3]
+        return y[int((PRE - .02) * SR):]
+
+    def wide(x, rt, wet, seconds, seed):
+        """In a cold wide place."""
+        n = int(seconds * SR)
+        x = np.pad(x, (0, max(0, n - len(x))))[:n]
+        t = np.arange(int(rt * SR)) / SR
+        ir = np.random.default_rng(seed).normal(0, 1, len(t)) * np.exp(-6.9 * t / rt)
+        ir = sg.sosfilt(sg.butter(1, (250, 4200), 'bp', fs=SR, output='sos'), ir)
+        h = sg.fftconvolve(x, ir / np.sqrt(np.sum(ir ** 2)))[:n]
+        y = x + h.astype(np.float32) * wet
+        f = int(.35 * seconds * SR)
+        y[-f:] *= np.linspace(1, 0, f) ** 1.6
+        return y.astype(np.float32)
+
+    def breath(k):
+        n = int(1.7 * SR)
+        t = np.arange(n) / SR
+        e = (t / 1.45) ** 1.8 * (t < 1.45) + (t >= 1.45) * np.exp(-(t - 1.45) * 40)
+        x = np.random.default_rng(60 + k).normal(0, 1, n)
+        # (Drawn in: it goes up as it fills.)
+        y = np.zeros(n)
+        for i, (lo, hi) in enumerate(((500, 900), (900, 1700), (1700, 3200))):
+            y += sg.sosfilt(sg.butter(2, (lo * (1 + .1 * k), hi), 'bp', fs=SR, output='sos'), x) * e * np.clip(1.4 - np.abs(t / 1.45 * 2 - i), 0, 1)
+        return wide(y.astype(np.float32) * .5, 1.2, .3, 2.0, 5)
+
+    def ring(k):
+        a = call(('low', 'mid', 'high')[k], [(0, 1.3, (55, 67, 79)[k], 'ah')], 2.0, 70 + k)
+        t = np.arange(len(a)) / SR
+        thump = np.sin(TAU * np.cumsum(46 + 60 * np.exp(-t * 9)) / SR) * np.exp(-t * 4.5) * .5
+        return wide(a * np.exp(-t * 1.1).astype(np.float32) + thump.astype(np.float32), 2.0, .7, 2.6, 6)
+
+    def shriek(k):
+        # Two notes that rub, thrown up and held, torn at the edges.
+        top = (88, 86)[k]
+        a = call('high', [(0, .16, top - 9, 'ah'), (.16, 1.0, top, 'ah')], 1.8, 80 + k, 1.0, (0, -.9, .8))
+        b = call('mid', [(0, .14, top - 16, 'ah'), (.14, .95, top - 6.4, 'ah')], 1.8, 90 + k, 1.0, (0, .5, -.6))
+        x = a + .8 * b[:len(a)]
+        t = np.arange(len(x)) / SR
+        x = np.tanh(x * 7) * (1 + .35 * np.sin(TAU * 31 * t)) * .3
+        return wide(x.astype(np.float32), 1.8, .5, 2.3, 7)
+
+    def falls(k):
+        a = call(('low', 'mid', 'high')[k], [(0, .25, (67, 77, 84)[k], 'ah'), (.25, .5, (60, 70, 77)[k], 'ah'), (.75, .6, (50, 58, 65)[k], 'oh'), (1.35, .7, (41, 48, 53)[k], 'oo')], 2.4, 100 + k, .5)
+        return wide(a, 2.6, .8, 3.0, 8)
+
+    def wakes(k):
+        st = Stage(PRE + 1.6, 9)
+        for i, m in enumerate((72, 76, 79, 84)):
+            play(st, 'harp', PRE + i * .07, m + k, .9, loud=.5, gain=.9)
+        return wide((st.dry + st.hall).mean(1)[int((PRE - .02) * SR):], 1.0, .25, 1.5, 9)
+
+    S.GROUPS = {'sirens': {
+        'siren-breath': (-19, lambda: [breath(k) for k in (0, 1)]),
+        'siren-ring': (-15, lambda: [ring(k) for k in (0, 1, 2)]),
+        'siren-shriek': (-11, lambda: [shriek(k) for k in (0, 1)]),
+        'siren-falls': (-14, lambda: [falls(k) for k in (0, 1, 2)]),
+        'siren-wakes': (-18, lambda: [wakes(0)]),
+    }}
+    S.LOOPS = {}
+    sys.argv = sys.argv[:1]
+    S.main()
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     how, names = sys.argv[1], sys.argv[2:]
-    {'score': lambda: score(names), 'mix': lambda: mix(names), 'check': check, 'reel': reel, 'ship': ship}[how]()
+    {'score': lambda: score(names), 'mix': lambda: mix(names), 'check': check, 'reel': reel, 'ship': ship, 'cries': cries}[how]()

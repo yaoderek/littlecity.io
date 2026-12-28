@@ -39,9 +39,10 @@ import { BANK, LOOPS, type Group, type LoopId, type SoundId } from './bank';
 import { createDesk, type Desk, type Ear } from './desk';
 import { hearHands } from './doing';
 import { readFacts, type FactReader, type Facts } from './facts';
-import { hearStage, type Asked, type At } from './hooks';
+import { hearStage, type Asked, type At, songOf } from './hooks';
 import { lengthOf, notesOf, type MomentId } from './moments';
 import { createScore, type Score } from './score';
+import { createSong, type SongPlayer } from './song';
 import { fightFile } from './pieces';
 import { hearRelit } from './relit';
 import { hearEvents, toldNow } from './told';
@@ -70,6 +71,7 @@ interface State {
   stage: LifeStage;
   desk: Desk | null;
   score: Score | null;
+  song: SongPlayer | null;
   facts: FactReader;
   now: Facts | null;
   place: PlaceKeeper | null;
@@ -511,9 +513,10 @@ function make(st: State): void {
   try {
     st.desk = createDesk();
     st.score = createScore(st.desk);
+    st.song = createSong(st.desk);
   } catch {
     // No audio here: the Empire is silent, as Free is.
-    st.desk = st.score = null;
+    st.desk = st.score = st.song = null;
     return;
   }
   quietBed(true);
@@ -536,7 +539,7 @@ export default defineSystem<State>({
   order: 104,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, desk: null, score: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
+      stage: ctx.stage, desk: null, score: null, song: null, facts: readFacts(ctx.stage), now: null, place: null, fight: keepFight(), off: [], empire: null, offEmpire: [],
       seen: new WeakSet(), readIn: 0, creakIn: 5, gullIn: 8, workIn: 3, n: 1 + (Math.abs(ctx.seed) % 99991), throttle: 0, steer: 0, loading: false, gold: null, setAt: -9,
       momentTill: 0, relit: null, small: false, blasts: [], raid: {}, attacks: 0, helmFor: 0, homeFor: 0, fetched: false, ready: false, told: false, hidden: false, room: false,
       late: [], around: createAround((id, at, o) => play(st, id, at, o), () => some(st)), helm: false, blocks: { n: 0, t: -9 }, planted: [],
@@ -669,6 +672,7 @@ export default defineSystem<State>({
     // (One fight's files at a time: the next one's are not fetched while this one plays.)
     const near = st.now.near === 'boss' ? 'boss' : st.now.near === 'fight' && st.fight.now.phase === 'calm' ? st.fight.next : null;
     score.frame(dt, st.place.place, st.fight.now, near, st.now.hush);
+    st.song?.frame(songOf(st.stage));
     // (Told once.)
     st.fight.now.did = null;
     nowAndThen(st, dt, empire, signals);
@@ -683,8 +687,9 @@ export default defineSystem<State>({
       quietBlasts(false);
       quietRaid(false);
     }
+    st.song?.dispose();
     st.score?.dispose();
     st.desk?.dispose();
-    st.desk = st.score = null;
+    st.desk = st.score = st.song = null;
   },
 });
