@@ -278,20 +278,22 @@ export function createPilot(host: PilotHost): Pilot {
     behind += (f.speed - behind) * (1 - Math.exp(-dt / 0.28));
     const boom = Math.max(0, 1 - (f.age - f.boomAt) / 0.45) ** 2;
     const near = ride.back - 0.5 * fast + ride.left * Math.max(0, Math.min(1, (f.speed - behind) / 34)), eyeAt = (z: number): [number, number, number] => [f.x - n[0] * near * z, f.y - n[1] * near * z + ride.over * z * Math.cos(camPitch * DEG), f.z - n[2] * near * z];
-    // (Fighting 49) Drawn far back, it stays on this side of a wall or a hill: in at once, out again slowly.
-    if (zoom.now > 1.02) {
-      const steps = Math.ceil((zoom.now - 1) * near);
+    // (Fighting 49) Drawn back once it is clear of its own spray, as close behind it as ever till then.
+    const far = (zoom.now - 1) * smooth((f.age - 0.7) / 1.1);
+    // Drawn far back, it stays on this side of a wall or a hill: in at once, out again slowly.
+    if (far > 0.02) {
+      const steps = Math.ceil(far * near);
       let free = 1;
       for (let i = 1; i <= steps; i++) {
-        const [ax, ay, az] = eyeAt(1 + ((zoom.now - 1) * i) / steps);
+        const [ax, ay, az] = eyeAt(1 + (far * i) / steps);
         if (!air.solid(ax, ay - 0.2, az) && ground(Math.floor(ax), Math.floor(az)) * CELL_H < ay - 0.2) continue;
         free = (i - 1) / steps;
         break;
       }
       room += (free - room) * (1 - Math.exp(-dt / (free < room ? 0.05 : 0.6)));
     } else room = 1;
-    if (on) on.big = 1 + ZOOM.big * (zoom.now - 1) * room;
-    const [ex, ey, ez] = eyeAt(1 + (zoom.now - 1) * room), sh = 0.012 + 0.03 * fast + 0.07 * boom;
+    if (on) on.big = 1 + ZOOM.big * far * room;
+    const [ex, ey, ez] = eyeAt(1 + far * room), sh = 0.012 + 0.03 * fast + 0.07 * boom;
     const x = ex + Math.sin(clock * 53) * sh, z = ez + Math.sin(clock * 47 + 1) * sh;
     const floor = Math.max(SEA_Y + 0.3, ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.35);
     const y = Math.max(floor, ey + Math.sin(clock * 61 + 2) * sh);
