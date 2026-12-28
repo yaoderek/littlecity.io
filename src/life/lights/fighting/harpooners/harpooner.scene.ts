@@ -16,7 +16,9 @@ export const HARPOONER_SCENE = { at: { x: 508, z: 566 }, toward: { x: 460, z: 57
 export function atSea(kit: SceneKit, prep: Prep | null, kinds: readonly string[] = ['cog'], up: Ups = { hull: 1, guns: 1, sails: 0 }): SceneKit['look'] {
   // (The kraken's once-ever line is behind her: nothing talks over the hunt.)
   const s = kit.st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown> };
-  s.content = { ...s.content, kraken: { ...(s.content?.kraken as object | undefined), warned: true } };
+  // (Sea 56) These waters are known to her: no area's name comes up over it.
+  const areas = s.content?.areas as { found?: string[] } | undefined;
+  s.content = { ...s.content, kraken: { ...(s.content?.kraken as object | undefined), warned: true }, areas: { ...areas, found: [...(areas?.found ?? []), 'red-sails-waters'] } };
   kit.st.e = kit.st.fresh(s);
   kit.st.look();
   const r = helmScene(kit, 'harpooners', kinds, HARPOONER_SCENE.at, HARPOONER_SCENE.toward, up);

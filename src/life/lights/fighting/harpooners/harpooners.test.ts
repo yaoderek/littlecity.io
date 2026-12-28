@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PAY } from '@/empire/lights/sea/pay';
 import { strikeFoe } from '@/empire/lights/fighting/foes';
 import { SOLID_TOL } from '@/empire/voyage/solid';
+import { hurtShip } from '../duel/duel.rules';
 import { harpoonSea, SEA, type HarpoonSea } from './harpooners.sea';
 import harpooners from './harpooners.rules';
 
@@ -81,6 +82,9 @@ describe('what they take', () => {
     expect(hull.sunk).toBe(false);
     expect(hull.hits).toBeGreaterThan(hull.of / 2);
     expect(s.fl.where(9)).toMatchObject({ x: expect.closeTo(t.x, 1), z: expect.closeTo(t.z, 1) });
+    // Nor is it lost again to the fight it was won back in.
+    hurtShip(s.ctx(), { kind: 'frigate', ship: 9 }, 99);
+    expect(s.du.hull({ kind: 'frigate', ship: 9 }).sunk).toBe(false);
     // The save of the middle of it: won back at the lair, once and for all.
     const l = harpoonSea({ kind: 'galleon', prep: null, bag: snap.content.harpooners, played: 6000 }), v = watch(l), c = l.h.captives[0]!;
     Object.assign(l.boat, { x: c.x, z: c.z + 30 });

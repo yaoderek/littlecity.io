@@ -428,10 +428,10 @@ export const truceFor = (ctx: Ctx, ask: () => string | null): void => void truce
 
 /**
  * (Home 34) The lesson's fight: asked at the hit that would sink a ship of hers. True: she is out of it with her last hit
- * left, and whoever asked passes the helm on. No real ship is lost to a lesson.
+ * left, and whoever asked passes the helm on. No real ship is lost to a lesson. (Sea 56: nor one just won back.)
  */
-const outs = new WeakMap<Ctx, (c: FoeCraft) => boolean>();
-export const bowOut = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void outs.set(ctx, ask);
+const outs = new WeakMap<Ctx, ((c: FoeCraft) => boolean)[]>();
+export const bowOut = (ctx: Ctx, ask: (c: FoeCraft) => boolean): void => void outs.set(ctx, [...(outs.get(ctx) ?? []), ask]);
 
 /** (Fighting 15) Hits each of her craft has taken and takes, for another rules (a foe choosing her weakest ship). */
 const hullsBy = new WeakMap<Ctx, (c: FoeCraft) => { hits: number; of: number }>();
@@ -602,7 +602,7 @@ export default defineRules<DuelBag, Duel>({
       if (gone(c) || spared(ctx)) return;
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
-        if (truces.get(ctx)?.() || outs.get(ctx)?.(c)) bag.hits[key] = of - 1;
+        if (truces.get(ctx)?.() || outs.get(ctx)?.some((ask) => ask(c))) bag.hits[key] = of - 1;
         else if (!boarded && of > 1 && spares.get(ctx)?.(c)) bag.hits[key] = Math.floor(of / 2);
         else sink(c, boarded);
       }
