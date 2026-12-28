@@ -292,8 +292,7 @@ function drawLamps(st: State, k: Readonly<AnglerNow>, night: number, t: number, 
     n++;
     // (All alike; its own hangs from something, and sways.)
     const e = k.lure.lit;
-    b.pose(l.own ? { ...k.lure, y: SEA_Y + k.lure.y, yaw: l.n, jetty: true } : { x: l.x, y: SEA_Y - 0.3 + 0.12 * Math.sin(t * 1.1 + l.n), z: l.z, yaw: l.n * 1.7, tilt: 0.015 * Math.sin(t + l.n), roll: 0, lit: e, jetty: true }, night, t, eye);
-    if (e > 0.05) b.rest(l.x, SEA_Y, l.z, l.n);
+    b.pose(l.own ? { ...k.lure, y: SEA_Y + k.lure.y, yaw: l.n, lit: e * 1.25, jetty: true } : { x: l.x, y: SEA_Y - 0.3 + 0.12 * Math.sin(t * 1.1 + l.n), z: l.z, yaw: l.n * 1.7, tilt: 0.015 * Math.sin(t + l.n), roll: 0, lit: e * 1.25, jetty: true }, night, t + l.n * 5.3, eye, true);
   }
   for (; n < st.lamps.length; n++) st.lamps[n]!.hide();
 }
@@ -472,9 +471,11 @@ export default defineSystem<State>({
       st.bait = null;
     }
     const h: Readonly<Hold> | null = film?.k ?? k;
+    // (By its own dark, as by night, its lamps are the bright things.)
+    const black = Math.max(night, h ? clamp01(h.gloom * 1.15) : 0);
     if (h && st.body?.whole) {
       st.shown = true;
-      drawBody(st, h, film?.shape ?? k?.shape ?? 'light', her, night, t, film?.dt ?? dt, eye);
+      drawBody(st, h, film?.shape ?? k?.shape ?? 'light', her, black, t, film?.dt ?? dt, eye);
       drawUnder(st, h, t);
       drawLift(st, h, t, film?.dt ?? dt);
       // (Out, but not yet lifted: the rock lies as it lay.)
@@ -488,7 +489,7 @@ export default defineSystem<State>({
     } else hideAll(st);
     if (k && !film) {
       drawSigns(st, k, t, dt);
-      drawLamps(st, k, night, t, eye);
+      drawLamps(st, k, black, t, eye);
       drawFry(st, k, t);
       claimFlesh(stage, st.at, st.ray, 'angler');
     } else {

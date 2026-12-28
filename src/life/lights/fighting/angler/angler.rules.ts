@@ -582,7 +582,8 @@ export default defineRules<AnglerBag, Angler>({
         claims.push({ id: id('back'), x: k.x - s0 * 16, z: k.z - c0 * 16, r: 9.5, passes: true, ...more });
       }
       if (k.phase === 'dark') {
-        if (k.pt > ANGLER.blink) for (const l of k.lamps) if (l.out === null) claims.push({ id: id(`lamp-${l.n}`), x: l.x, z: l.z, r: 2.6, muzzle: 5, passes: true, ...more });
+        // (Which of them is hers to choose: her fleet holds its fire till she has.)
+        if (k.pt > ANGLER.blink) for (const l of k.lamps) if (l.out === null) claims.push({ id: id(`lamp-${l.n}`), x: l.x, z: l.z, r: 2.6, muzzle: 5, passes: true, waits: true, ...more });
       } else if (k.lure.lit > 0.3 && k.phase !== 'loom' && k.phase !== 'out' && k.phase !== 'bite' && k.lure.y > -2) claims.push({ id: id('lamp'), x: k.lure.x, z: k.lure.z, r: 2.6, muzzle: Math.max(3, k.lure.y + 5), passes: true, bulk: 2.4, ...more });
       for (const f of k.fry) if (k.t - f.born > 0.6) claims.push({ id: f.id, x: f.x, z: f.z, r: 1.5, hits: ANGLER.fryHits, taken: Math.min(f.taken, ANGLER.fryHits - 1), afloat: true, passes: true });
     };
