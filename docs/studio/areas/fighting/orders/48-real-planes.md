@@ -94,3 +94,22 @@ First send me: a sheet with the runway and the three planes, day and night, besi
 - **Agreed with Look 10:** her size (0.8 of the drawing), a level deck, the parking places; the lift is drawn only.
 - **Fixed on the way:** the last ship, sunk at the helm, lay afloat while the view went dark; now it goes down in its three seconds, any kind.
 - **Scenes:** `carrier-deck`, `carrier-building`, `carrier-sinks`.
+- **Approved by the director (2026-12-28), merged for v186:** the ship as drawn, and the prices as proposed.
+- **How long she sinks** is her own: `down: 6` in `boats/carrier.ts` (left out: 3 s, as every ship), read by `downOf(kind)` in
+  `duel.rules.ts`; every share, the fade and the loss follow it. Keep it under `DUEL.kept` (8). The sinking itself is Look 10's to draw.
+
+#### Timings and suspects, for Platform 36
+
+Headless on the Mac with other browsers running, so read them as rough, not as a phone's own.
+
+| Seen | Worst frame | What is known |
+|---|---|---|
+| Phone, take-off, before | 117 ms | the change of view and the first far thing made (a longship, 16 ms of it) fell in one frame |
+| Phone, take-off, now (blimp, 3 runs) | 100, 50, 50 ms | our own work round that frame was 15-21 ms; the rest is not explained |
+| Phone, 4-5 s into the flight | 33-67 ms | the reef's look being made, 30-44 ms by itself: `reef.show.ts`. Not touched |
+| Desktop slowed 4 times, about 7 s after a crash | 133 ms | mostly the interface coming back; suspect: `finds.ts` pins measure themselves (`sizeOf`). One run |
+| Look 10's, slowed 4 times, a few seconds after a blast | 130 ms | seen once by them; none came from the blast in my one run, which does not rule it out |
+
+- `src/life/lights/late.ts` is Platform's and was changed here: `SETTLES = 900` ms, no far thing made on a phone in the first moment
+  after the view comes to an eye. It moves that work later, it does not make it smaller.
+- Worth trying first: make the reef's look in parts or before the flight; measure the take-off again with nothing else running.
