@@ -700,8 +700,8 @@ export default defineRules<AnglerBag, Angler>({
           break;
         }
         case 'hunt': {
-          const e = 1 - Math.exp(-(1.2 + 6 * clamp01(p / HOLD.hunt)) * dt);
-          put(k, k.x + (h.x + way.vx * 0.6 - k.x) * e, k.z + (h.z + way.vz * 0.6 - k.z) * e);
+          // (It glides in, no faster than so great a dark may.)
+          swimTo(k, h.x + way.vx * 0.6, h.z + way.vz * 0.6, 10 * clamp01(p / 0.9), dt);
           if (p < HOLD.hunt * fast) break;
           const q = layRing(k, h, ANGLER.biteSign * slowness(h.craft.kind) * (k.late ? 0.9 : 1));
           if (q) setRing(k, q);

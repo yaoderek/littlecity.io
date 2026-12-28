@@ -70,7 +70,7 @@ export class Heap {
     if (this.swells.length > 3) this.swells.shift();
     this.swells.push({ x, z, r: from, from, tall, high: 0, t: 0 });
     // (Its line on the water: two broken rings, going out with it.)
-    for (const q of [0, 2.4]) wakeRing(this.stage, x, z, from - q, RUNS * LIVES * 0.55, LIVES * 0.55);
+    for (const q of [0, 2.4]) wakeRing(this.stage, x, z, from - q, 1 + (RUNS * LIVES * 0.5) / from, LIVES * 0.5);
   }
   /** `top`: how high the top of it is over the sea; `v`: how fast it rises (under 0: goes down). */
   draw(at: { x: number; z: number; top: number; v: number; wide: number } | null, dt: number): void {
