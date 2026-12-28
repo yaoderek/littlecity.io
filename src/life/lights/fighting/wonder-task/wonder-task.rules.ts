@@ -86,7 +86,8 @@ export default defineRules<Record<string, never>, WonderTask>({
       const f = fightOf(ctx, s.id);
       // (Its guns are not found yet: nothing is known.)
       if (!f && s.guarded && !gunsFound(ctx, s.id) && !conquered(s.id)) return null;
-      if (f ? f.won() : ctx.placeWon(light)) return beaten(s) ? null : { ...t, kind: 'light' };
+      // (Won just now, it lights by itself; won in an old save and dark, she is sent to it, and it lights as she comes near.)
+      if (f ? f.won() : ctx.placeWon(light)) return beaten(s) && held.has(s.id) ? null : { ...t, kind: 'light' };
       const marks = marksOf(s.id);
       if (f) {
         // (It wakes for the ship at the helm alone.)

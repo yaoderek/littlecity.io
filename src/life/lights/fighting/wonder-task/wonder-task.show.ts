@@ -36,6 +36,10 @@ import './wonder-task.css';
 const ART = '<svg viewBox="-11 -16 22 18" aria-hidden="true"><path d="M0 0L-8 -9.5Q-9.4 -12.6 -6 -12.6H6Q9.4 -12.6 8 -9.5Z" fill="none" stroke="#fbf7ee" stroke-width="4.6" stroke-linejoin="round"/><path d="M0 0L-8 -9.5Q-9.4 -12.6 -6 -12.6H6Q9.4 -12.6 8 -9.5Z" fill="#f0b83c" stroke="#3a2f2a" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 /** World units from a target's top to its mark's tip; how long one lifts away (ms). */
 const OVER = 0.5, GONE = 450;
+/** A mark's whole arrow is in the view from here down (CSS px). */
+const TOP = 28;
+/** So many past the top of the view are pointed up to. */
+const UPS = 3;
 
 /** What lighting this light gives, for a row (`gives`): its few words beside its small picture. */
 export function rewardOf(light: string): TodoLine['gives'] {
@@ -133,6 +137,9 @@ export default defineSystem<State>({
         st.marks.set(m.id, { el, at: m, gone: null });
       }
     }
+    // (Of those over the top of the view only the nearest few are pointed up to: fifteen of a fortress would fill its edge.)
+    const b = now?.b, far = (m: Mark): number => (b ? Math.hypot(m.x - b.x, m.z - b.z) : 0);
+    const near = list.map(far).sort((p, q) => p - q)[Math.min(UPS, list.length) - 1] ?? 0;
     const w = view.canvas.clientWidth, h = view.canvas.clientHeight;
     for (const [id, d] of st.marks) {
       if (!seen.has(id) && d.gone === null) {
@@ -144,9 +151,13 @@ export default defineSystem<State>({
         st.marks.delete(id);
         continue;
       }
-      const p = eyeToScreen(eye, [d.at.x, d.at.y + OVER, d.at.z], w, h), on = !!p && p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h;
-      d.el.hidden = !on;
-      if (on) d.el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
+      const p = eyeToScreen(eye, [d.at.x, d.at.y + OVER, d.at.z], w, h), on = !!p && p[0] >= 0 && p[0] <= w && p[1] <= h;
+      const up = on && p[1] < TOP, shown = on && (!up || far(d.at) <= near);
+      d.el.hidden = !shown;
+      if (!shown) continue;
+      // (Over the top of the view, as the Colossus's ankles are from the helm: it waits at the edge, turned up.)
+      d.el.classList.toggle('lc-task-mark-up', up);
+      d.el.style.transform = `translate(${p[0].toFixed(1)}px, ${Math.max(p[1], TOP).toFixed(1)}px)`;
     }
   },
   dispose(st) {
