@@ -10,6 +10,7 @@
 // Frame as ./plan.ts: the origin the middle of her hull, +Z the bow, +X port.
 
 import { compose, rotationX, translation, type Vec3 } from '@/core/mat4';
+import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type ColorInput, type MeshData } from '@/gen/mesh';
 import { mixColor } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
@@ -193,13 +194,13 @@ export function gunBarrelMesh(side: WarshipSide): MeshData {
 
 /**
  * What a sharp bow throws up: a wing of water each side of it, from the stem at the origin aft along −Z one long, a solid sheet
- * that climbs fast, curls out and over and breaks into fingers along its top; loose drops over it. White, on the sea's own
- * ink. Drawn as wide and as high as its ship goes fast.
+ * that climbs fast, curls out and over and breaks into fingers along its top; loose drops over it. White, and without a pen line
+ * (drops this small would be all line). Drawn as wide and as high as its ship goes fast.
  */
 export function sprayMesh(): MeshData {
   return cached('warship-spray', () => {
     const b = new MeshBuilder({ ink: 'warship-spray' }), n = 10, m = 3;
-    b.setColor(PALETTE.foam).setInk('spray');
+    b.setColor(PALETTE.foam).setInk('spray').setPattern(airborne(PATTERN.none));
     const at = (i: number, j: number, s: number): Vec3 => {
       const u = i / n, v = j / m, h = Math.min(1, u * 5 + 0.15) * (1 - u) ** 0.7 * (j === m ? (i % 2 ? 1.12 : 0.78) : 1);
       const out = 0.06 + 0.62 * u ** 0.8 + v ** 1.6 * 0.5 * h;
@@ -218,7 +219,7 @@ export function sprayMesh(): MeshData {
         }
       }
       for (let k = 0; k < 6; k++) {
-        const u = 0.08 + k * 0.13, r = 0.035 + 0.02 * ((k * 7) % 3);
+        const u = 0.08 + k * 0.13, r = 0.05 + 0.025 * ((k * 7) % 3);
         ball(b, s * (0.55 + 0.75 * u + 0.12 * (k % 2)), 1.02 - 0.8 * u + 0.14 * Math.sin(k * 2.4), -u - 0.05, r, r, r, 5, 3);
       }
     }

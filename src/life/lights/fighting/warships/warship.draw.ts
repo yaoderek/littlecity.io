@@ -9,7 +9,7 @@ import { directionOf } from '@/empire/voyage/sailing';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
-import { gunPuff, smokePuff, smokeSeen } from '@/life/lights/ships/funnel-smoke';
+import { gunPuff, smokeSeen } from '@/life/lights/ships/funnel-smoke';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { barrelsMesh, coalMesh, ironHullMesh, turretMesh } from '@/parts/actors/ships/warships/iron';
@@ -28,11 +28,11 @@ const clamp = (v: number, a: number, c: number): number => Math.min(c, Math.max(
  * length; how far its bow lifts at speed; how hard it leans in a turn; how much the swell moves it; how fast its barrels lift.
  */
 const RIDE: Record<WarshipKind, { way: number; wave: Vec3; bow: number; lift: number; lean: number; swell: number; raise: number }> = {
-  dart: { way: 5, wave: [0.62, 0.42, 1.5], bow: 0.62, lift: 0.13, lean: 0.3, swell: 1, raise: 0 },
-  gunboat: { way: 4.5, wave: [0.95, 0.72, 2.6], bow: 1.75, lift: 0.075, lean: 0.24, swell: 0.8, raise: 1.4 },
-  cruiser: { way: 2.8, wave: [1.5, 0.6, 3.8], bow: 6.1, lift: 0.012, lean: 0.1, swell: 0.35, raise: 0.5 },
-  battleship: { way: 2, wave: [2.3, 0.85, 5.5], bow: 9.7, lift: 0.005, lean: 0.05, swell: 0.22, raise: 0.35 },
-  firstrate: { way: 2.4, wave: [1.6, 0.55, 3.2], bow: 5, lift: 0.01, lean: 0.12, swell: 0.4, raise: 0 },
+  dart: { way: 5, wave: [1.05, 0.5, 1.6], bow: 0.62, lift: 0.13, lean: 0.3, swell: 1, raise: 0 },
+  gunboat: { way: 4.5, wave: [1.6, 0.85, 3], bow: 1.75, lift: 0.075, lean: 0.24, swell: 0.8, raise: 1.4 },
+  cruiser: { way: 2.8, wave: [2.7, 0.85, 4.6], bow: 6.1, lift: 0.012, lean: 0.1, swell: 0.35, raise: 0.5 },
+  battleship: { way: 2, wave: [4, 1.2, 7], bow: 9.7, lift: 0.005, lean: 0.05, swell: 0.22, raise: 0.35 },
+  firstrate: { way: 2.4, wave: [2.7, 0.8, 4], bow: 5, lift: 0.01, lean: 0.12, swell: 0.4, raise: 0 },
 };
 /** Her colours: where the ensign's staff stands, how long the flag. */
 const COLOURS: Partial<Record<WarshipKind, { at: Vec3; long: number; variant: 'ensign' | 'pennant' }[]>> = {
@@ -181,7 +181,7 @@ export class WarshipDrawing {
 
     // Its yards braced round to the wind, its sails breathing.
     if (this.masts.length) {
-      const lee = w.dirX * cos - w.dirZ * sin, along = w.dirX * sin + w.dirZ * cos, want = clamp(Math.atan2(lee, Math.max(0.25, along)) * 0.55, -0.5, 0.5);
+      const lee = w.dirX * cos - w.dirZ * sin, along = w.dirX * sin + w.dirZ * cos, want = clamp(Math.atan2(lee, Math.max(0.25, along)) * 0.8, -0.65, 0.65);
       this.brace += (want - this.brace) * Math.min(1, dt * 0.5);
       this.masts.forEach((h, i) => {
         const fill = 0.92 + 0.12 * w.strength + 0.05 * Math.sin(t * 1.1 + i * 1.7);
@@ -216,11 +216,11 @@ export class WarshipDrawing {
     this.foam.step(dt);
     this.wake -= dt;
     if (going > 0.1 && this.wake <= 0 && !p.sunk && p.far < 110) {
-      const quick = plan.long < 6, a = plan.long * 0.44, wide = 0.1 + plan.beam * 0.07, life = 1.5 + plan.long * 0.09, n = this.dabs++;
-      this.wake = clamp((quick ? 0.42 : 0.9) / Math.max(0.3, p.way), 0.07, 0.6);
-      const long = p.way * this.wake * 1.5 + 0.1;
+      const quick = plan.long < 6, a = plan.long * 0.44, wide = 0.26 + plan.beam * 0.13, life = 1.5 + plan.long * 0.09, n = this.dabs++;
+      this.wake = clamp((quick ? 0.5 : 1) / Math.max(0.3, p.way), 0.07, 0.6);
+      const long = p.way * this.wake * 1.15 + 0.12;
       for (const s of quick || n % 2 ? [1, -1, 0] : [1, -1]) {
-        const side = s ? s * plan.beam * 0.4 : (((n * 7) % 5) / 5 - 0.4) * plan.beam * 0.6, x0 = p.x - sin * a + cos * side, z0 = p.z - cos * a - sin * side, yaw = this.yaw, open = s * (0.22 + 0.1 * p.way);
+        const side = s ? s * plan.beam * 0.4 : (((n * 7) % 5) / 5 - 0.4) * plan.beam * 0.6, x0 = p.x - sin * a + cos * side, z0 = p.z - cos * a - sin * side, yaw = this.yaw, open = s * (0.2 + 0.07 * p.way);
         this.foam.play('dab', dabMesh, s ? life : life * 0.6, (u, m) => {
           const out = open * u * life * (1 - 0.35 * u), thin = wide * (s ? 1 : 0.8) * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.75)) * (1 - 0.3 * u);
           place(x0 + cos * out, SEA_Y + 0.005 - 0.02 * u, z0 - sin * out, yaw - s * 0.12, thin, 0.022, long * (1 + 0.3 * u) * (u > 0.7 ? (1 - u) / 0.3 : 1), m);
@@ -230,9 +230,7 @@ export class WarshipDrawing {
     this.smoke -= dt;
     if (this.smoke <= 0 && this.sink < 0.4 && plan.smokes.length && smokeSeen(p.x, p.z)) {
       const n = this.puffs++, f = plan.smokes[n % plan.smokes.length]!, q = this.at(f.at);
-      const there = !p.gone.includes(f.part);
-      if (there && plan.long > 8) this.coal(q, wind, n + p.i, f.r);
-      else if (there) smokePuff(this.stage, q.x, q.y, q.z, wind, n + p.i, f.r * 3.1, 0.7 + f.r * 3, 1.4 + f.r * 3.5);
+      if (!p.gone.includes(f.part)) this.coal(q, wind, n + p.i, f.r);
       this.smoke = (0.16 + f.r * 0.45) / (0.6 + 0.4 * going) / plan.smokes.length + 0.05;
     }
   }
