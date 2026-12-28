@@ -12,6 +12,10 @@ export const WASH = {
   band: 7,
   /** Its land, this far overland from the light: a small island whole, of a great land what lies about it. */
   land: 60,
+  /** …and never less than this far past a wide light's own edge (a wonder's). */
+  past: 25,
+  /** A light that reaches further than this needs no wash. */
+  most: 200,
   /** A light with no reach given is of the land this near. */
   near: 8,
 } as const;
@@ -74,7 +78,10 @@ export function harbourWash(chart: Chart, landing: { fire: { x: number; z: numbe
  */
 export function isleWash({ size, height }: Chart, at: { x: number; z: number; reach?: number }): number[] {
   const dry = (i: number): boolean => height[i]! > 0;
-  const about = flood(size, [column(size, at.x, at.z)], Math.max(WASH.near, at.reach ?? 0), () => true);
-  const land = flood(size, [...about].filter(([i]) => dry(i)), WASH.land, dry);
+  const reach = Math.max(WASH.near, at.reach ?? 0);
+  // (The Great Lighthouse lights nearly the whole chart itself: walking it all was 0.6 s and 87 MB.)
+  if (reach > WASH.most) return [];
+  const about = flood(size, [column(size, at.x, at.z)], reach, () => true);
+  const land = flood(size, [...about].filter(([i]) => dry(i)), Math.max(WASH.land, reach + WASH.past), dry);
   return [...flood(size, land.keys(), WASH.band, (i) => !dry(i) || land.has(i)).keys()];
 }
