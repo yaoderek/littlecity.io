@@ -32,3 +32,11 @@
 /* Asked once more before it goes. */
 .lc-stall-find.lc-stall-sure { border-color: #b4532a; background: #ffe9cf; }
 .lc-stall-find[aria-disabled='true'] { opacity: 0.5; }
+/* A phone on its side: the picture, the name and the price. */
+@media (max-height: 480px) {
+  .lc-stall .lc-lights-card-body { max-height: calc(100dvh - 190px); }
+  .lc-stall-draw { height: 54px; }
+  .lc-stall-pic { width: 46px; height: 46px; }
+  .lc-stall-good > span { display: none; }
+  .lc-stall-good > b { min-height: 27px; margin: 5px 0 3px; }
+}

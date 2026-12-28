@@ -17,7 +17,7 @@ import { itemName } from '@/life/lights/sea/treasure/items.lines';
 import { COIN_PICTURE } from '@/life/lights/sea/touch/pictures';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
 import wreckLines from '@/life/lights/sea/wrecks/wrecks.lines';
-import { mapPicture, ownPicture } from '@/life/lights/towns/stall/art';
+import { mapPicture, ownPicture, planPicture } from '@/life/lights/towns/stall/art';
 import { STALL } from '@/life/lights/towns/stall/goods';
 import lines from '@/life/lights/towns/stall/stall.lines';
 import stallRules, { type Good, type Stall } from '@/life/lights/towns/stall/stall.rules';
@@ -25,7 +25,7 @@ import { el } from '../dom';
 import { dockName, gearName, gearWhat } from './dock';
 import { gearIcon, rareIcon } from './gear-icons';
 import works from './works/blockworks.lines';
-import { goldText } from './words';
+import { goldText, kindName } from './words';
 import '@/life/lights/towns/stall/stall.css';
 
 export const stallOf = (e: Empire): Stall | null => contentOf(e, stallRules);
@@ -48,6 +48,7 @@ function said(g: Good): { picture: string; name: string; what: string } {
   const P = 'lc-stall-pic';
   if (g.kind === 'map') return { picture: mapPicture(P), name: lines.line('stall.map'), what: lines.line('stall.map-what') };
   if (g.kind === 'own') return { picture: ownPicture(g.id, P), name: ownName(g.id), what: ownWhat(g.id) };
+  if (g.kind === 'plan') return { picture: planPicture(g.id, P), name: lines.line('stall.plan', { name: kindName(g.id) }), what: lines.line(`stall.plan-${g.id}`) };
   if (g.kind === 'back') return { picture: pictureOf(g.id, P), name: nameOf(g.id), what: lines.line('stall.back-what') };
   return { picture: gearIcon(g.id, P), name: `${gearName(g.id)}${g.kind === 'lot' ? ` ×${STALL.lot}` : ''}`, what: whatOf(g.id) };
 }
@@ -100,6 +101,7 @@ export function createStallCard(o: {
       o.track?.('empire_traded', { what: g.kind, id: g.kind === 'map' ? 'map' : g.id, gold: price });
       if (r.on !== undefined) o.say(shopLines.line('shop.fitted', { name: dockName(r.on) }), ev.clientX, ev.clientY);
       else if (g.kind === 'gear' && g.id !== 'dye' && g.id !== 'lanterns') o.say(lines.line('stall.store'), ev.clientX, ev.clientY);
+      else if (g.kind === 'plan') o.say(lines.line('stall.plan-got'), ev.clientX, ev.clientY);
       else if (g.kind === 'map' && !o.helm()) o.say(lines.line('stall.map-helm'), ev.clientX, ev.clientY);
       key = '';
       o.bought(g.kind === 'map');

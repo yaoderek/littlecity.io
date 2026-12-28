@@ -43,7 +43,7 @@ export type { CraftKind } from './lights/sea/tuning';
 
 
 export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | 'runway' | HarbourKind | EarnerKind | GunPiece;
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar', 'runway'];
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse', 'longgun', 'greatgun', 'mortar', 'greatmortar', 'runway'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =

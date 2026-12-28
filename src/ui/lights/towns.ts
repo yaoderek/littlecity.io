@@ -244,9 +244,11 @@ export function createTownsUi(o: {
     const [x, y] = o.worldToScreen([at.x, at.y, at.z]);
     if (open === 'trader') {
       // (Neighbours 04) At the side away from her, still: her side of the screen is taken once, when it opens.
-      herX ??= x;
       const { ceiling, floor } = cardBandIn(root);
-      const W = sizeOf(root).w || window.innerWidth, stands = sizeOf(card, () => open && place());
+      const W = sizeOf(root).w || window.innerWidth;
+      // (Sea 54: at a wide helm on the left, clear of the Missions.)
+      herX ??= W >= 1000 && o.source.atHelm?.() ? W : x;
+      const stands = sizeOf(card, () => open && place());
       const at = traderCardAt(herX, W, stands.w || 264, stands.h || 160, ceiling, floor);
       if (!at) {
         card.classList.remove('lc-trade-card-beside');

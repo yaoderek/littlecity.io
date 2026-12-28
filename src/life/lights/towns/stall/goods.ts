@@ -7,6 +7,7 @@
 //          of it, so that a workshop does not earn more by its goods than by its trade; each find (`FINDS`, `ITEMS_PAY`,
 //          `OWN`) for its own price
 
+import { PLAN_KINDS, type PlanKind } from '@/core/whole';
 import { GEAR, TRADERS, type GearId, type OwnId, type RareId } from '@/empire/lights/sea/gear';
 import type { ItemId } from '@/empire/lights/sea/items';
 import type { Stage } from '@/empire/lights/sea/pay';
@@ -42,7 +43,8 @@ export type { OwnId };
 export const OWN_IDS: readonly OwnId[] = TRADERS;
 
 /** The plans of the buildings she cannot build without them. */
-export const PLANS = { rocketworks: { price: 300, from: 1 }, charthouse: { price: 900, from: 2 } } as const satisfies Record<string, { price: number; from: Stage }>;
+export const PLANS = { rocketworks: { price: 300, from: 1 }, charthouse: { price: 900, from: 2 } } as const satisfies Record<PlanKind, { price: number; from: Stage }>;
+export { PLAN_KINDS, type PlanKind };
 
 /** What she pays for the finds of the wrecks. */
 export const FINDS: Readonly<Record<RareId, number>> = { patched: 200, cat: 250, oldbell: 300, ghostlamp: 400, luckycoin: 500, goldnet: 600, pirateflag: 800, wheel: 900 };

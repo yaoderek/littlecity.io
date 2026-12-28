@@ -16,6 +16,9 @@ import { STEP } from '@/empire/lights/home/tuning';
 import { el } from '../../dom';
 import { pickCell } from '../../pick';
 import { kindName, rateNumber } from '../words';
+import { contentOf } from '@/empire/lights/shared/content';
+import makersLines from '@/life/lights/towns/makers/makers.lines';
+import makersRules, { isMaker, type MakerNow } from '@/life/lights/towns/makers/makers.rules';
 import { roadsText } from './roads-ui';
 import lines from './tells.lines';
 import { makesText, trim } from './works-ui';
@@ -51,6 +54,13 @@ export interface TellsUi {
   /** (Home 39) The squares of the building whose label is up; null: none. */
   told(): ReadonlySet<CellKey> | null;
   dispose(): void;
+}
+
+/** (Sea 54) What it makes for her ships, and how many lie in store. '' while it has nothing to make. */
+export function makesFor(kind: string, m: MakerNow | null): string {
+  if (!m || m.idle || !isMaker(kind)) return '';
+  if (kind === 'charthouse' && m.has >= m.most) return makersLines.line('makers.chart-waits');
+  return makersLines.line(`makers.${kind}`, { n: trim(m.every / 60), has: m.has, most: m.most });
 }
 
 /** The label's words. */
@@ -140,7 +150,8 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
   };
   const draw = (x: Tells): void => {
     if (!on) return;
-    const text = tellsText(x), why = whyText(x, o.empire().boat.repaired), f = on.offer, said = `${text}|${why.join('|')}|${f?.label}|${f?.can}`;
+    const makes = makesFor(x.kind, contentOf(o.empire(), makersRules)?.now(x.kind) ?? null);
+    const text = tellsText(x), why = [...(makes ? [makes] : []), ...whyText(x, o.empire().boat.repaired)], f = on.offer, said = `${text}|${why.join('|')}|${f?.label}|${f?.can}`;
     if (tag.dataset['said'] === said) return;
     tag.dataset['said'] = said;
     const up = f && el('button', { class: `lc-text-btn lc-tells-up${f.can ? '' : ' lc-tells-short'}`, text: f.label, attrs: { type: 'button', 'data-ui': 'tells-up' }, on: { click: buy } });

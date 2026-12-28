@@ -138,6 +138,8 @@ const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
   glassworks: { label: t('Glassworks'), hint: t('Glassworks') },
   exchange: { label: t('Great exchange'), hint: t('Great exchange') },
   mint: { label: t('Mint'), hint: t('Mint') },
+  rocketworks: { label: t('Fireworks workshop'), hint: t('Fireworks workshop') },
+  charthouse: { label: t('Chart house'), hint: t('Chart house') },
 });
 
 export const drawerLabels = (): Record<DrawerId, string> => ({ build: t('Build'), buildings: t('Buildings'), ground: t('Ground'), nature: t('Nature'), tools: t('Tools'), mischief: t('Mischief') });

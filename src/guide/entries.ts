@@ -1972,6 +1972,8 @@ export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
   glassworks: 'set down whole from the Buildings tab (Home 38): nothing to find out',
   exchange: 'set down whole from the Buildings tab (Home 38): nothing to find out',
   mint: 'set down whole from the Buildings tab (Home 38): nothing to find out',
+  rocketworks: 'set down whole from the Buildings tab, by a trader’s plans (Sea 54): nothing to find out',
+  charthouse: 'set down whole from the Buildings tab, by a trader’s plans (Sea 54): nothing to find out',
   'cottage': 'the default house: what any house is when nothing special applies',
   'barracks': "Empire's old barracks: the squads it trained were cut (Slice 03), so it is scenery and has no entry",
   'flagstaff': "Empire's Flag: cut from the game (Slice 03b); a flag stays as towns' scenery and has no entry",

@@ -15,7 +15,8 @@
 
 import { key, keyX, keyZ, type CellKey } from '@/core/grid';
 import type { ProducerKind, ShipKind } from '../../lights-api';
-import { isEarner, wholeCells, type EarnerKind, type HarbourKind } from '@/core/whole';
+import { hasPlans } from '../sea/items';
+import { isEarner, isPlanned, wholeCells, type EarnerKind, type HarbourKind } from '@/core/whole';
 import { cellsOfKind } from '@/world/standing';
 import type { Ctx } from '../shared/context';
 import { isWorlds } from '../shared/own';
@@ -194,6 +195,7 @@ export function installRealm(ctx: Ctx): Realm {
     // (Home 38) Each that earns comes with the next class of ship, and stays: a kind once unlocked is hers for good.
     if (k === 'fishmarket') return ctx.yardList.length > 0 || ctx.found.some((p) => p.kind === 'pier' || p.kind === 'quay');
     if (k === 'countinghouse') return s.launchedEver;
+    if (isEarner(k) && isPlanned(k)) return hasPlans(s.content, k);
     if (isEarner(k)) return isUnlocked(s, EARNERS[k]);
     if (k === 'greatmarket') return count('marketpost') > 0;
     return k === 'drydock' ? ctx.yardList.length + ctx.boatyards.length > 0 && s.ships.length >= GREAT.drydock.ships : s.ships.length >= GREAT.seafort.ships;

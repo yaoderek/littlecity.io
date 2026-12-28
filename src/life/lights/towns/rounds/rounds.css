@@ -13,5 +13,5 @@
 }
 .lc-trader-home[hidden] { display: none; }
 @media (pointer: coarse) {
-  .lc-trader-home { left: auto; right: calc(10px + env(safe-area-inset-right)); top: calc(132px + env(safe-area-inset-top)); bottom: auto; width: 110px; font-size: 11px; }
+  .lc-trader-home { left: auto; right: calc(10px + env(safe-area-inset-right)); top: calc(168px + env(safe-area-inset-top)); bottom: auto; width: 110px; font-size: 11px; }
 }

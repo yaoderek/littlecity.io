@@ -337,7 +337,7 @@ const mix3 = (a: readonly number[], b: readonly number[], t: number): [number, n
 const EAVES_DROP = 0.15;
 
 /** Hollow buildings: a broken one shows a dark inside, floors, partitions and fallen beams. */
-const HOLLOW_KINDS = new Set<string>(['house', 'tower', 'lighthouse', 'windmill', 'brickworks', 'factory', 'countinghouse', 'glassworks', 'exchange', 'mint']);
+const HOLLOW_KINDS = new Set<string>(['house', 'tower', 'lighthouse', 'windmill', 'brickworks', 'factory', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse']);
 
 /** Built of boards and posts with nothing inside to show. */
 const OPEN_WORK = new Set<string>(['dock', 'fence', 'stall', 'fishmarket']);

@@ -40,6 +40,11 @@ export function isSold(content: Content, id: string): boolean {
   const sold = rec(content?.stall).sold;
   return Array.isArray(sold) && sold.some((q) => rec(q).id === id);
 }
+/** (Sea 54) A trader sold her this building's plans (the same list-keeper). */
+export function hasPlans(content: Content, kind: string): boolean {
+  const plans = rec(content?.stall).plans;
+  return Array.isArray(plans) && plans.includes(kind);
+}
 /** It is hers: its giant beaten and the item taken, or its treasure hauled up. */
 export function hasItem(content: Content, id: ItemId): boolean {
   const d = defOf(id), list = d.map ? rec(content?.treasure).dug : rec(content?.[ITEMS_BAG]).given;

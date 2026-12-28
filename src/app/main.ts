@@ -1989,11 +1989,11 @@ function frame(now: number): void {
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
   // (Home 31; Derek, 2026-12-24: "ship, shop, fleet and trade in one place, always on screen") But the ship menu, asked
-  // for there with its button: it stays, and the cursor is hers while it is up.
-  const helmed = !!lightsRun && L!.atHelm(), menuUp = helmed && !!dockUi?.asked && helmedWas && !filmed;
-  if (helmed && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden && !(menuUp && dockUi!.el.contains(c)))) closeCards();
+  // for there with its button: it stays, and the cursor is hers while it is up. (Sea 54) So does the stall of a trader she lies by.
+  const helmed = !!lightsRun && L!.atHelm(), stays = helmed && helmedWas && !filmed, menuUp = stays && !!dockUi?.asked, stallUp = stays && !menuUp && (ui?.lights?.trading() ?? null) !== null;
+  if (helmed && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden && !(menuUp && dockUi!.el.contains(c)) && !(stallUp && c.classList.contains('lc-stall')))) closeCards();
   helmedWas = helmed;
-  jobs?.frame.hand('menu', menuUp && !!dockUi?.open);
+  jobs?.frame.hand('menu', (menuUp && !!dockUi?.open) || stallUp);
   defence?.frame();
   census('cards+defence');
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);

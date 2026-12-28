@@ -36,6 +36,10 @@ import { ruinUninhabitable } from '@/world/damage';
 import { PIER_LIFE, StanceWatch } from './standing-seen';
 import rounds, { type Rounds } from './rounds/rounds.rules';
 import { portName } from './rounds/ports';
+import { areaName } from '../sea/areas/names';
+import areasRules from '../sea/areas/areas.rules';
+import makersLines from './makers/makers.lines';
+import makers from './makers/makers.rules';
 import { HOME } from './stall/stall.rules';
 import { passLine } from '../tag/passing';
 import './rounds/rounds.css';
@@ -307,7 +311,9 @@ export function startTowns(host: TownsHost): Towns {
   homeWord.className = 'lc-trader-home';
   homeWord.dataset.ui = 'trader-home';
   homeWord.hidden = true;
-  layer.appendChild(homeWord);
+  // (Of the page itself, kept while the town's own things are put away at a helm.)
+  homeWord.dataset.uiKeep = '';
+  host.parent.appendChild(homeWord);
   let homeWas = '';
   /** The ports whose trader was told of (the bell and a line, once a call, with her within NEAR_PORT). */
   const toldOf = new Set<string>();
@@ -328,6 +334,14 @@ export function startTowns(host: TownsHost): Towns {
       soundAt(view.stage, 'bell');
       passLine(view.stage, { key: 'trader-here', text: stallLines.line('stall.here', { place: portName(empire, towns, q.port) }), life: 5 });
     }
+  };
+
+  /** (Sea 54) What her buildings made for her ships is told: the first of each kind, and every chart. */
+  const stepMakers = (): void => {
+    const m = contentOf(empire, makers)?.told();
+    if (!m) return;
+    const a = m.area === undefined ? null : contentOf(empire, areasRules)?.map?.list[m.area];
+    passLine(view.stage, { key: 'makers', text: makersLines.line(`makers.made-${m.kind}`, { place: a ? areaName(a) : '' }), life: 6 });
   };
 
   /**
@@ -421,6 +435,7 @@ export function startTowns(host: TownsHost): Towns {
       tickJoin(dt);
       if (first) stepTrader(dt, first);
       stepPorts();
+      stepMakers();
       smokeKey = towns.filter((tw) => show.smoke(tw.id)).map((tw) => tw.id).join(',');
       // The bubble over her while she lies at the player's shore and the rules have her here.
       const cam = view.getCamera();
@@ -456,6 +471,7 @@ export function startTowns(host: TownsHost): Towns {
       useTowns(view.stage, null);
       useTownsAtSea(null);
       layer.remove();
+      homeWord.remove();
     },
   };
 }

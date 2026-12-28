@@ -3,7 +3,7 @@
 //   lays out   four things, drawn once a call (`draw`; three when there is no more to offer) and kept in the bag, so a save
 //              opened again finds the same stall. Nothing the player has already:
 //                1  one of the traders' own (./goods.ts OWN), while any is left for this port's level
-//                2  a Shop item she has none of, that fits a ship of hers, at a price her voyages pay
+//                2  (now and then, till she has them) the plans of a building; else a Shop item she has none of, that fits a ship of hers, at a price her voyages pay
 //                3  a treasure map while there is a next one, by turns with another item (at a port, one call in three)
 //                4  a thing she sold before, or a second of the traders' own on a rare call, or three rockets or spears
 //   sells      `buy`: the gold is taken only once the thing is hers; a Shop item goes straight on a ship with room for it
@@ -15,16 +15,17 @@
 // won (../rounds), the water it lies in, so the further out, the rarer. And each port has its taste (./goods.ts `tasteOf`).
 
 import { rand } from '@/core/rand';
+import { isPlanned } from '@/core/whole';
 import { atHelmOf, burnFoe, enemy, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
 import { COUNTED, DRAGON, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, OWNED, PATCHED, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
-import { hasItem, isItem, isSold, ITEM_IDS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
+import { hasItem, hasPlans, isItem, isSold, ITEM_IDS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
 import { at as rowAt, stageWith, TRIP, type Stage } from '@/empire/lights/sea/pay';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { treasureOf } from '../../sea/treasure/treasure.rules';
 import { roundsOf } from '../rounds/rounds.rules';
-import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, NEVER, OWN, OWN_IDS, ownPay, payFor, STALL, tasteOf, type OwnId } from './goods';
+import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, NEVER, OWN, OWN_IDS, ownPay, payFor, PLAN_KINDS, PLANS, STALL, tasteOf, type OwnId, type PlanKind } from './goods';
 
 /** The player's own shore, as a port. */
 export const HOME = 'home';
@@ -34,6 +35,7 @@ export type Good =
   | { kind: 'gear'; id: GearId; got?: true }
   | { kind: 'lot'; id: 'firework' | 'spear'; got?: true }
   | { kind: 'back'; id: RareId | ItemId | OwnId; got?: true }
+  | { kind: 'plan'; id: PlanKind; got?: true }
   | { kind: 'map'; got?: true };
 /** Something of hers a trader buys. `n`: how many she has (one is sold a click). `asks`: a second click is wanted. */
 export interface Find {
@@ -63,6 +65,8 @@ interface Laid {
 export interface StallBag {
   at: Record<string, Laid>;
   sold: { id: string; paid: number }[];
+  /** The buildings whose plans she bought (`hasPlans` reads them). */
+  plans: PlanKind[];
 }
 
 /** The dragon's head: how near ahead of her bow, how wide, and how often it breathes. */
@@ -103,6 +107,7 @@ function readGood(v: unknown): Good | null {
   if (o.kind === 'gear' && (GEAR_IDS as readonly unknown[]).includes(o.id)) return { kind: 'gear', id: o.id as GearId, ...got };
   if (o.kind === 'lot' && (o.id === 'firework' || o.id === 'spear')) return { kind: 'lot', id: o.id, ...got };
   if (o.kind === 'back' && once(o.id)) return { kind: 'back', id: o.id, ...got };
+  if (o.kind === 'plan' && typeof o.id === 'string' && isPlanned(o.id)) return { kind: 'plan', id: o.id, ...got };
   return o.kind === 'map' ? { kind: 'map', ...got } : null;
 }
 
@@ -117,7 +122,7 @@ export function readStall(saved: unknown): StallBag {
     const q = rec(v);
     if (once(q.id) && typeof q.paid === 'number' && Number.isFinite(q.paid) && !sold.some((x) => x.id === q.id)) sold.push({ id: q.id, paid: Math.max(0, q.paid) });
   }
-  return { at, sold };
+  return { at, sold, plans: PLAN_KINDS.filter((k) => Array.isArray(o.plans) && o.plans.includes(k)) };
 }
 
 export default defineRules<StallBag, Stall>({
@@ -166,7 +171,9 @@ export default defineRules<StallBag, Stall>({
       const first = own(level);
       if (first) goods.push({ kind: 'own', id: first });
       else item();
-      item();
+      const plan = r('plan') < 0.45 ? pick(PLAN_KINDS.filter((k) => PLANS[k].from <= level && !hasPlans(s.content, k)), 'which') : undefined;
+      if (plan) goods.push({ kind: 'plan', id: plan });
+      else item();
       if (treasureOf(ctx)?.next && (port === HOME ? call % 2 === 1 : r('map') < 0.35)) goods.push({ kind: 'map' });
       else item();
       const back = pick(bag.sold, 'back'), more = r('rare') < (port === HOME ? 0.3 : 0.2 + level * 0.12) ? own(level + 1) : undefined;
@@ -184,6 +191,7 @@ export default defineRules<StallBag, Stall>({
 
     const price = (g: Good): number | null => {
       if (g.kind === 'own') return owned(g.id) ? null : OWN[g.id].price;
+      if (g.kind === 'plan') return hasPlans(s.content, g.id) ? null : PLANS[g.id].price;
       if (g.kind === 'gear' || g.kind === 'lot') return askFor(g.id, openIn(gear(), g.id));
       if (g.kind === 'map') {
         const t = treasureOf(ctx);
@@ -196,6 +204,10 @@ export default defineRules<StallBag, Stall>({
     const give = (g: Good): boolean | 'first' | number => {
       const b = gear();
       if (g.kind === 'map') return treasureOf(ctx)?.give() != null;
+      if (g.kind === 'plan') {
+        bag.plans.push(g.id);
+        return true;
+      }
       if (g.kind === 'lot') {
         giveGear(b, g.id, STALL.lot);
         return true;
