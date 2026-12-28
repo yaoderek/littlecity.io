@@ -23,7 +23,7 @@ import { fly } from '@/life/motion/pose';
 import { WARSHIPS } from '@/parts/actors/ships/warships/plan';
 import { bossAt, soundAt } from '../../../sound/hooks';
 import { addFoeBar } from '../../bar/bar';
-import { hitAt, splashAt, warmHits } from '../../blast/hit';
+import { hitAt, ownEnd, splashAt, warmHits } from '../../blast/hit';
 import { shakeView } from '../../blast/shake';
 import { WarshipDrawing, type WarshipLook } from '../../warships/warship.draw';
 import { Signs } from '../../wonder-fights/signs';
@@ -148,6 +148,7 @@ export default defineSystem<State>({
     if (lc && lc.warships !== h) {
       lc.warships = h;
       warmHits(st.fx);
+      ownEnd(st.stage, 'warships', (x, z) => !!h.now?.ships.some((p) => p.phase === 'sunk' && Math.hypot(p.x - x, p.z - z) < WARSHIPS[p.kind].long / 2 + 1));
     }
     const now = h.now, her = seaOf(st.stage)?.voyage.boat;
     tellSeen(h);

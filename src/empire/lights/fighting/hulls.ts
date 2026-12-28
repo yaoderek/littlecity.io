@@ -80,6 +80,18 @@ export function tellHulls(ctx: Ctx, fn: (() => readonly Afloat[]) | null): void 
   seaOf(ctx).t = NaN;
 }
 
+/**
+ * (Fighting 48) What is going down still lies in the way till it is under: no foe any more (nothing fires on it), but a
+ * hull. Its owner lists them, read each time.
+ */
+const wrecks = new WeakMap<object, Map<string, () => readonly Afloat[]>>();
+export function claimWrecks(ctx: Ctx, name: string, list: () => readonly Afloat[]): void {
+  let m = wrecks.get(ctx);
+  if (!m) wrecks.set(ctx, (m = new Map()));
+  m.set(name, list);
+}
+export const wrecksOf = (ctx: Ctx): readonly Afloat[] => [...(wrecks.get(ctx)?.values() ?? [])].flatMap((f) => f());
+
 /** A foe's hull as its rectangle. */
 const foeBox = (f: Pick<Foe, 'x' | 'z' | 'r' | 'long' | 'beam' | 'heading'>): HullBox => {
   const r = f.r > 0 ? f.r : FOE_HULL;
@@ -127,6 +139,10 @@ function listHulls(ctx: Ctx, by: string[] = []): Afloat[] {
     if (had.has(`foe:${p.id}`)) continue;
     had.add(`foe:${p.id}`);
     out.push({ what: `foe:${p.id}`, ...foeBox({ r: FOE_HULL, ...p }) });
+    by.push(TOLD);
+  }
+  for (const o of wrecksOf(ctx)) {
+    out.push(o);
     by.push(TOLD);
   }
   for (const o of shipsSeen(ctx)) {
