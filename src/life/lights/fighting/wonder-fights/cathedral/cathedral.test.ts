@@ -26,11 +26,12 @@ describe('the Drowned Cathedral', () => {
     expect(again.api.now.rings).toBe(2);
     strikeFoe(again.ctx(), BELL_ID);
     again.run(3);
+    // (../../wonder-task lights it.)
     expect([again.api.won, lit(again)]).toEqual([true, true]);
     expect(gold(again)).toBeGreaterThan(0);
   });
 
-  test('older saves: lit stays lit, sung verses are rings, won and never lit is one ring from it, a broken bag is a fresh one', () => {
+  test('older saves: lit stays lit, sung verses are rings, won and never lit lights as she comes, a broken bag is a fresh one', () => {
     const old = sea({}, { relit: [{ id: LIGHT, x: BELL.x, z: BELL.z }] });
     old.run(1);
     expect([old.api.won, gold(old)]).toEqual([true, 0]);
@@ -39,9 +40,6 @@ describe('the Drowned Cathedral', () => {
     expect(half.api.now.rings).toBe(1);
     const dark = sea({ 'cathedral-fight': { won: true, verse: 2, rung: false, singers: [], known: [] }, conquest: { won: ['cathedral'] } });
     dark.run(1);
-    expect([dark.api.won, dark.api.now.rings]).toEqual([false, 2]);
-    strikeFoe(dark.ctx(), BELL_ID);
-    dark.run(3);
     // (Its gold was given then: not twice.)
     expect([lit(dark), gold(dark)]).toEqual([true, 0]);
     for (const bag of [null, 7, [], { won: 'yes', verse: 9.5, rings: NaN, known: 3 }, { verse: -2 }]) {

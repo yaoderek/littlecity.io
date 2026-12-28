@@ -22,6 +22,7 @@ import { hullFrom, waysOut } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { claimDangers, type Danger } from '../../mate/danger';
 import { claimFight, clamp01, ease, healthFor, matches, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
+import lines from './cathedral.lines';
 import { BELL, CHOIR, MIDDLE, RISES, SINGERS } from './place';
 
 export const CHOIR_FIGHT = {
@@ -29,7 +30,7 @@ export const CHOIR_FIGHT = {
   far: 66,
   lost: 2.5,
   wakes: 2.5,
-  /** Rings that light it; seconds the bell swings before it may ring again; seconds from the last ring to its light. */
+  /** Rings that light it; seconds the bell swings before it may ring again; seconds from the last ring to its light (../../wonder-task lights it). */
   rings: 3,
   settles: 6,
   lights: 1.6,
@@ -139,7 +140,7 @@ export default defineRules<ChoirBag, Choir>({
     };
     const told = new Told<ChoirTold>(), way = new Way();
     const push = { x: 0, z: 0 }, carry = { x: 0, z: 0, left: 0 };
-    let lost = 0, of = 1, boatAt: number = F.boats.first, boatN = 0, strength = 0, looked = false;
+    let lost = 0, of = 1, boatAt: number = F.boats.first, boatN = 0, strength = 0;
 
     const tell = (what: ChoirTold['what'], x: number, z: number, more: Partial<ChoirTold> = {}): void => told.add({ what, at: s.played, x, z, ...more });
     const once = (k: string): boolean => {
@@ -230,7 +231,9 @@ export default defineRules<ChoirBag, Choir>({
       out.push({ id: `${OWNER}-song`, ends: signs + F.sings, ...(her ? { to: { x: CHOIR.x + (her.x - CHOIR.x) * far, z: CHOIR.z + (her.z - CHOIR.z) * far } } : {}), hits: (t, q, kind) => t > signs && drawnIn(q, kind, now.phase === 'sing' ? 0 : strength * Math.min(F.sings, t - signs)) });
       return out;
     });
-    claimFight(ctx, { slot: 'cathedral', won: () => bag.won, awake, stay: () => ({ x: BELL.x, z: BELL.z, r: 16 }), push: () => push, targets });
+    claimFight(ctx, { slot: 'cathedral', won: () => bag.won, awake, stay: () => ({ x: BELL.x, z: BELL.z, r: 16 }), push: () => push, targets,
+      // (Wonders 02) Its row and its mark: the bell, asleep or awake. The choir and the boats may be left alone.
+      marks: () => (bag.won ? [] : [{ id: BELL_ID, x: BELL.x, y: BELL.top + 1, z: BELL.z, r: BELL.r }]), says: () => lines.line('cathedral.mission'), hint: () => lines.line('cathedral.hint'), count: () => ({ n: now.rings, of: F.rings }), lightsAfter: F.lights });
 
     /** Drawn `by` columns toward the choir from `q`, she is in their reach. */
     const drawnIn = (q: Readonly<{ x: number; z: number; heading: number }>, kind: string, by: number): boolean => {
@@ -305,15 +308,14 @@ export default defineRules<ChoirBag, Choir>({
       now.singers.fill(0);
       go('asleep');
     };
-    /** At its first look: an old save that lit it has it at peace; one that had won it and not lit it is one ring from its light. */
-    const look = (): boolean => {
-      looked = true;
-      const lit = ctx.lighthouseLit(LIGHT);
-      if (lit === bag.won) return false;
-      bag.won = lit;
-      if (!lit) bag.rings = F.rings - 1;
-      now.rings = lit ? F.rings : bag.rings;
-      go(lit ? 'won' : 'asleep');
+    /** An old save that lit it has it at peace. (One that had won it and not lit it: ../../wonder-task lights it as she comes.) */
+    const lit = (): boolean => {
+      if (bag.won || !ctx.lighthouseLit(LIGHT)) return false;
+      bag.won = bag.paid = true;
+      now.rings = F.rings;
+      now.draw = 0;
+      now.boats = [];
+      go('won');
       return true;
     };
 
@@ -322,22 +324,16 @@ export default defineRules<ChoirBag, Choir>({
       push.x = push.z = 0;
       now.pt += dt;
       now.t += dt;
-      if (!looked && !there()) return false;
-      const changed = !looked && look();
-      if (now.phase === 'won') return changed;
+      if (now.phase === 'won') return false;
       const ships = shipsNow(ctx), her = ships[0], p = now.pt;
       now.ready = now.t - now.rang >= F.settles;
       if (now.phase === 'peal') {
         way.step(her, dt, push);
         claims(her);
-        // (Until World 22 lights every wonder as it is won.)
-        const lights = p >= F.lights && !ctx.lighthouseLit(LIGHT) && ctx.lightUp(LIGHT) !== null;
         if (p >= F.peal) go('won');
-        return changed || lights;
+        return false;
       }
-      // (Lit some other way, by a scene or a save: at peace.)
-      if (ctx.lighthouseLit(LIGHT)) {
-        look();
+      if (lit()) {
         claims(her);
         return true;
       }
@@ -351,13 +347,13 @@ export default defineRules<ChoirBag, Choir>({
           go('wake');
         }
         claims(her);
-        return changed;
+        return false;
       }
       lost = !her || d > F.far ? lost + dt : 0;
       if (lost > F.lost) {
         sleep();
         claims(her);
-        return changed;
+        return false;
       }
       // What carries her: thrown back, or drawn.
       if (carry.left > 0) {
@@ -429,7 +425,7 @@ export default defineRules<ChoirBag, Choir>({
           break;
       }
       claims(her);
-      return changed;
+      return false;
     };
 
     return {

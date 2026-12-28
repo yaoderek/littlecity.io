@@ -20,7 +20,6 @@ import { bankMesh, gleamMesh, lanternMesh } from '@/life/lights/sea/met/kit/beas
 import { Cast } from '@/life/lights/sea/met/kit/cast';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { bossAt, soundAt } from '@/life/lights/sound/hooks';
-import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { powderSmokeMesh } from '@/parts/lights/battle';
@@ -39,8 +38,8 @@ import { BELL, CHOIR, DOOR, MIDDLE, NAVE, SINGERS } from './place';
 const NEAR = 170, SOLID = 'cathedral-bell';
 /** The peal's notes (a five-note scale). */
 const NOTES = [0.75, 0.84, 0.95, 1.12, 1.27] as const;
-/** Seconds between its soft tolls while it waits, and how far off its row is up (columns). */
-const CALLS = 5, ROW = 62;
+/** Seconds between its soft tolls while it waits, and how far off they are heard (columns). */
+const CALLS = 5, HEARD = 62;
 /** Its great shape for a ball: [radius, height] over its lip (choirBellMesh's). */
 const LIP = BELL.top - 1.78 * BELL.size;
 const SHAPE = [[0.97, 0], [0.7, 0.68], [0.57, 1.28], [0.26, 1.58], [0.1, 1.62]].map(([r, h]) => [r! * BELL.size, h! * BELL.size] as const);
@@ -70,7 +69,6 @@ interface State {
   made: number;
   boss: number;
   api: Choir | null;
-  untodo: (() => void) | null;
   unbar: (() => void) | null;
   m: number[];
   m2: number[];
@@ -284,13 +282,6 @@ function sayTold(st: State, api: Choir): void {
   }
 }
 
-/** The Missions' row: up from where she first has it before her, till it is won. */
-function rowOf(st: State): TodoLine[] {
-  const api = st.api, b = seaOf(st.stage)?.voyage.boat;
-  if (!api || api.won || !b || Math.hypot(b.x - BELL.x, b.z - BELL.z) > ROW) return [];
-  return [{ id: 'cathedral', text: lines.line('cathedral.mission'), picture: 'cannon', at: { x: BELL.x, z: BELL.z }, hint: lines.line('cathedral.hint'), lead: true }];
-}
-
 export default defineSystem<State>({
   id: 'lights.fighting.cathedral',
   order: 46,
@@ -298,7 +289,7 @@ export default defineSystem<State>({
     const stage = ctx.stage;
     const st: State = {
       stage, fx: new Fx(stage), signs: new Signs(stage), cast: new Cast(stage), seen: new WeakSet(), into: 0, fog: 0, glow: 0, called: -99, up: SINGERS.map(() => 0),
-      motes: [], made: 0, boss: -1, api: null, untodo: null, unbar: null, m: grid(), m2: grid(), m3: grid(),
+      motes: [], made: 0, boss: -1, api: null, unbar: null, m: grid(), m2: grid(), m3: grid(),
     };
     st.unbar = addFoeBar(stage, () => barOfChoir(st.api, lines.line('cathedral.name')));
     return st;
@@ -325,7 +316,6 @@ export default defineSystem<State>({
       return;
     }
     standSolid(SOLID, { x: BELL.x, z: BELL.z, foot: LIP, outline: SHAPE });
-    st.untodo ??= addTodos(st.stage, () => rowOf(st));
     sayTold(st, api);
     if (fighting(k)) {
       const done = k.rings / CHOIR_FIGHT.rings;
@@ -347,7 +337,7 @@ export default defineSystem<State>({
     if (!api.won && k.ready && t - st.called > CALLS) {
       st.called = t;
       const d = Math.hypot(BELL.x - her.x, BELL.z - her.z), u = Math.min(1, 9 / (d || 1));
-      if (d < ROW) soundAt(st.stage, 'bell', { x: her.x + (BELL.x - her.x) * u, z: her.z + (BELL.z - her.z) * u }, { rate: 0.5, gain: 0.55 });
+      if (d < HEARD) soundAt(st.stage, 'bell', { x: her.x + (BELL.x - her.x) * u, z: her.z + (BELL.z - her.z) * u }, { rate: 0.5, gain: 0.55 });
     }
     drawBell(st, k, api.won, t, dt, her);
     drawChoir(st, k, t, dt, her);
@@ -366,7 +356,6 @@ export default defineSystem<State>({
     st.fx.release();
     if (st.boss >= 0) bossAt(st.stage, 'cathedral', null);
     st.unbar?.();
-    st.untodo?.();
     claimFlesh(st.stage, null, null, 'cathedral');
   },
 });
