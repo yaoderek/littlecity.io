@@ -36,10 +36,12 @@ import { lureFree, lureOut, lureOver } from '@/empire/lights/shared/lures';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { slotBox, SLOTS } from '@/world/big/chart';
 import { sirensAt } from '../../sea/sirens/sirens.rules';
+import { WHIRLPOOLS } from '../../sea/hostile/whirlpool/whirlpool.rules';
 import { layAfloat, type AfloatKind, type Piece } from '../../sea/afloat/afloat.rules';
 import { bagOf, clamp01, coin, fightNear, nibble, num, TAU, wet, whole, wildWater, wrap } from '../../sea/met/kit/beast';
 import { dealNow, joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 import { hullLeft, hurtShip } from '../duel/duel.rules';
+import { fleetOf } from '../fleet/fleet.rules';
 import { strengthOf } from '../foes/muster';
 import { gripShip, letGoAll } from '../kraken/held';
 import { claimBattle, claimDangers, type Danger } from '../mate/danger';
@@ -70,6 +72,8 @@ export const BAIT = {
   keep: 60,
   /** From the Sirens' rocks: their song is heard far out. */
   sirens: 125,
+  /** From a whirlpool's rim. */
+  pool: 60,
   /** So dark (columns from lit water) is the mist; so light (0 to 1) or less is evening. */
   mist: 6,
   dusk: 0.62,
@@ -255,8 +259,6 @@ export interface Angler {
   /** She can claim it from where she is. */
   near(x: number, z: number): boolean;
   claim(): boolean;
-  /** Shot at: a ball fell at (x, z). */
-  shot(x: number, z: number): void;
   /** The film shows its turn: it takes over how it is held, and hands it back. */
   turned(k: Readonly<Hold>): void;
   prepare(what: Prep): void;
@@ -313,6 +315,7 @@ export default defineRules<AnglerBag, Angler>({
         const [x0, z0, x1, z1] = slotBox(w);
         if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < BAIT.wonder) return false;
       }
+      for (const w of WHIRLPOOLS) if (Math.hypot(x - w.x, z - w.z) < w.r + BAIT.pool) return false;
       const rocks = sirensAt(ctx);
       if (rocks && Math.hypot(x - rocks.x, z - rocks.z) < BAIT.sirens) return false;
       return !keep.some((k) => Math.hypot(x - k.x, z - k.z) < BAIT.keep);
@@ -1058,7 +1061,8 @@ export default defineRules<AnglerBag, Angler>({
             bait.seen = true;
             ctx.emit('changed', null);
           }
-          if (her.helm && d < BAIT.bump) turn();
+          // (Or she did not trust it, and put a ball into it.)
+          if (her.helm && (d < BAIT.bump || (d < 60 && fleetOf(ctx)?.falls.some((f) => Math.hypot(f.x - bait!.x, f.z - bait!.z) < 5)))) turn();
           else if ((d > BAIT.gone || s.played - bait.at > BAIT.lasts) && d > 30 && mayGo(ctx, bait.x, bait.z, 7)) letBe();
           return;
         }
@@ -1121,9 +1125,6 @@ export default defineRules<AnglerBag, Angler>({
         },
         near: (x, z) => !!bait && !turning && Math.hypot(x - bait.x, z - bait.z) < BAIT.reach + 6 && !fightNear(ctx, { x, z }),
         claim: () => turn(),
-        shot(x, z) {
-          if (bait && Math.hypot(x - bait.x, z - bait.z) < 5) turn();
-        },
         turned(h) {
           if (!now) return;
           const { x, z, yaw, up, pitch, jaw, lids, gloom, lure } = h;

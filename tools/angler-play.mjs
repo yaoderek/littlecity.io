@@ -38,6 +38,15 @@ try {
     };
     requestAnimationFrame(tick);
   }, { next: String(flags.next ?? '').split(',').filter(Boolean), act: Number(flags.claim ?? 0) });
+  // --profile: what the slow frames were spent on.
+  const cdp = flags.profile ? await page.context().newCDPSession(page) : null;
+  let began = 0;
+  if (cdp) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+    await cdp.send('Profiler.start');
+    began = await page.evaluate(() => performance.now());
+  }
   const t0 = Date.now(), now = () => (Date.now() - t0) / 1000, left = [...shots], want = [...phases];
   const keys = String(flags.keys ?? '').split(',').filter(Boolean);
   for (const k of keys) await page.keyboard.down(k);
@@ -63,6 +72,26 @@ try {
   console.log(`frames ${all.length} median ${all[all.length >> 1].toFixed(1)} p99 ${all[Math.floor(all.length * 0.99)].toFixed(1)}; over 33 ms: ${slow.length}: ${slow.slice(0, 24).join(', ')}`);
   console.log(log.phases.map((p) => p.join(' ')).join(' | '));
   console.log(log.told.join(' '));
+  if (cdp) {
+    const { profile: pr } = await cdp.send('Profiler.stop'), nodes = new Map(pr.nodes.map((n) => [n.id, n])), up = new Map();
+    for (const n of pr.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+    const start = await page.evaluate(() => window.__log.t0);
+    for (const f of log.frames.filter((q) => q[0] > 33).slice(0, 8)) {
+      const to = (start + f[3] * 1000 - began) * 1000 + pr.startTime, from = to - f[0] * 1000 - 4000, sum = new Map();
+      let at = pr.startTime;
+      pr.samples.forEach((id, i) => {
+        at += pr.timeDeltas[i];
+        if (at < from || at > to + 4000) return;
+        const seen = new Set();
+        for (let n = id; n !== undefined; n = up.get(n)) {
+          const c = nodes.get(n).callFrame, k = `${c.functionName || '?'}@${c.url.split('/').pop().split('?')[0]}`;
+          if (!seen.has(k)) sum.set(k, (sum.get(k) ?? 0) + pr.timeDeltas[i] / 1000);
+          seen.add(k);
+        }
+      });
+      console.log(`SLOW ${f[1]}+${f[2].toFixed(1)} ${f[0].toFixed(0)}ms: ` + [...sum].sort((a, b) => b[1] - a[1]).slice(1, 26).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '));
+    }
+  }
   if (errors.length) console.log('ERRORS', errors.slice(0, 5).join('\n').slice(0, 1200));
 } finally {
   await browser.close();

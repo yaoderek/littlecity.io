@@ -127,9 +127,11 @@ export class AnglerBody {
       const d = EYES[i]!, c = onHead(d.up, d.side, 1.05), r = d.r;
       // Where it looks, in the head's own frame; never further round than an eye goes.
       const wx = m[0]! * c[0] + m[4]! * c[1] + m[8]! * c[2] + m[12]!, wy = m[1]! * c[0] + m[5]! * c[1] + m[9]! * c[2] + m[13]!, wz = m[2]! * c[0] + m[6]! * c[1] + m[10]! * c[2] + m[14]!;
-      const dx = p.look[0] - wx, dy = p.look[1] - wy, dz = p.look[2] - wz;
+      // (At her ship; and, more than half, at whoever looks on.)
+      const g = eye ? 0.6 : 0, to = (a: number): number => p.look[a]! + ((eye?.[a] ?? 0) - p.look[a]!) * g;
+      const dx = to(0) - wx, dy = to(1) - wy, dz = to(2) - wz;
       const lx = m[0]! * dx + m[1]! * dy + m[2]! * dz, ly = m[4]! * dx + m[5]! * dy + m[6]! * dz, lz = m[8]! * dx + m[9]! * dy + m[10]! * dz;
-      const yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(lx, lz))), pitch = Math.max(-0.6, Math.min(0.75, Math.atan2(ly, Math.hypot(lx, lz))));
+      const yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(lx, lz))), pitch = Math.max(-0.2, Math.min(0.75, Math.atan2(ly, Math.hypot(lx, lz))));
       const [on, off] = p.angry ? [e.angry, e.calm] : [e.calm, e.angry];
       on.setMatrix(mulInto(o, m, fly(c[0], c[1], c[2], yaw, pitch, 0, r, l)));
       on.setParams(0.45 + 0.55 * night);

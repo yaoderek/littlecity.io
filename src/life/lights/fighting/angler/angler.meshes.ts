@@ -433,7 +433,7 @@ export function hingeMesh(): MeshData {
 export function eyeMesh(angry: boolean): MeshData {
   return cached(`angler-eye-${angry}`, () => {
     const b = new MeshBuilder({ ink: 'angler-eye' }), face: Vec3 = [0, 0.45, 0.89];
-    b.setPattern(GLOW).setInk('ball').setColor(angry ? '#ffb39a' : '#f4f0cf');
+    b.setPattern(GLOW).setInk('ball').setColor(angry ? '#ff9a78' : '#f4f0cf');
     lump(b, 0, 0, 0, 1, 1, 1, { seg: 24, rings: 14, normal: face });
     const cap = (reach: number, lift: number, x = 0, y = 0): void => {
       const seg = 22, p = (i: number, j: number): Vec3 => {

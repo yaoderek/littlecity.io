@@ -27,7 +27,7 @@ import { soundAt } from '@/life/lights/sound/hooks';
 import { clamp01, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { lampGlowMesh } from '@/parts/lights/lighthouse';
-import { setGloom } from '@/render/gloom';
+import { douseLamps, setGloom } from '@/render/gloom';
 import { Cast, Fresh } from '../../sea/met/kit/cast';
 import { Signs } from '../../sea/met/kit/signs';
 import { addFoeBar } from '../bar/bar';
@@ -204,9 +204,11 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
 function drawLift(st: State, k: Readonly<Hold>, t: number, dt: number): void {
   if (k.phase !== 'loom' || k.pt < HOLD.lifts) return;
   const { lure: l, pt: p } = k, y = SEA_Y + l.y - 0.4, thin = clamp01((HOLD.loom + 0.8 - p) / 2.5), on = clamp01((p - HOLD.lifts) / 0.5);
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.4, r = ISLE.r * (0.45 + 0.55 * hash(i, 7)), w = (1.8 + 2.6 * hash(i, 8)) * thin * on * (0.85 + 0.15 * Math.sin(t * 9 + i)), long = Math.max(0.1, l.y - 0.3);
-    if (w > 0.1) st.cast.put(`angler-pour-${i % 3}`, () => pourMesh(i % 3), place(l.x + Math.sin(a) * r, y, l.z + Math.cos(a) * r, i, w, long, w, st.m));
+  // (Sheets and streaks of it, each falling: quicker and longer as it falls, gone at the sea.)
+  const high = Math.max(0.1, l.y - 0.4), falls = Math.sqrt(high / 5);
+  for (let i = 0; i < 66; i++) {
+    const u = (t / (falls + 0.25) + hash(i, 5)) % 1, n = Math.floor(t / (falls + 0.25) + hash(i, 5)), a = (i % 11) * 0.571 + 0.5 * hash(i, n), r = ISLE.r * (0.62 + 0.36 * hash(i, 7)), fell = u * (falls + 0.25), top = Math.min(high, 5 * fell * fell), long = Math.min(high - top, 0.5 + 3.4 * fell), w = (1.6 + 2.4 * hash(i, 8)) * thin * on * (1 - 0.45 * u);
+    if (w > 0.1 && long > 0.08) st.cast.put(`angler-pour-${i % 3}`, () => pourMesh(i % 3), place(l.x + Math.sin(a) * r, y - top, l.z + Math.cos(a) * r, i, w, long, w, st.m));
   }
   if (Math.floor(p * 5) !== Math.floor((p - dt) * 5)) {
     const a = p * 7;
@@ -229,7 +231,7 @@ function drawLift(st: State, k: Readonly<Hold>, t: number, dt: number): void {
 function drawUnder(st: State, k: Readonly<Hold>, t: number): void {
   const p = k.pt;
   let r = 0, dark = 0, eyes = 0;
-  if (k.phase === 'loom') [r, dark, eyes] = [8 + 34 * easeOut(clamp01(p / 2.4)), 0.95 * clamp01(p / 1.1), clamp01((p - HOLD.looks) / 0.35) * clamp01((HOLD.head - p) / 0.5)];
+  if (k.phase === 'loom') [r, dark, eyes] = [8 + 34 * easeOut(clamp01(p / 2.4)), 0.95 * clamp01(p / 1.1), clamp01((p - HOLD.looks) / 0.35) * clamp01((HOLD.snaps - 0.3 - p) / 0.5)];
   else if (k.phase === 'prowl') [r, dark] = [15, 0.5 * clamp01(p / 0.8)];
   else if (k.phase === 'hunt') [r, dark, eyes] = [15 + 5 * clamp01(p / 1.5), 0.5 + 0.4 * clamp01(p), clamp01((p - 0.5) / 0.4)];
   else if (k.phase === 'bite') [r, dark] = [20 - 3 * clamp01(p / k.signs), 0.95];
@@ -438,7 +440,10 @@ export default defineSystem<State>({
         st.signs.begin();
         st.signs.end();
       }
-      if (st.gloomy) setGloom(0, 'angler');
+      if (st.gloomy) {
+        setGloom(0, 'angler');
+        douseLamps(0);
+      }
       st.gloomy = false;
       claimFlesh(stage, null, null, 'angler');
       return;
@@ -490,7 +495,11 @@ export default defineSystem<State>({
     }
     drawLoose(st, night, t, dt, eye);
     const dark = h ? h.gloom : 0;
-    if (dark > 0 || st.gloomy) setGloom(dark, 'angler', true, 0);
+    if (dark > 0 || st.gloomy) {
+      setGloom(dark, 'angler', true, 0);
+      // (Her lamps with it: they gutter, and are out.)
+      douseLamps(clamp01((dark - 0.2) * 2.2 + (dark > 0.2 && dark < 0.6 ? 0.25 * Math.sin(t * 31) : 0)));
+    }
     st.gloomy = dark > 0;
     st.signs.end();
     st.cast.end();
@@ -504,7 +513,7 @@ export default defineSystem<State>({
     st.cast.release();
     st.signs.release();
     st.fx.release();
-    setGloom(0, 'angler');
+    [setGloom(0, 'angler'), douseLamps(0)];
     if (st.boss >= 0) music(st.stage, null, false, st.boss);
     claimFlesh(st.stage, null, null, 'angler');
   },
