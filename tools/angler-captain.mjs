@@ -57,7 +57,7 @@ export async function captain(page, late, more) {
         out.aim = eyeM.seenOnScreen(lc.view, [f.x, f.muzzle ?? 1.5, f.z]);
       }
       const t = Math.floor(ctx.s.played / 4);
-      if (window.__hulls.at(-1)?.t !== t) window.__hulls.push({ t, at: Math.round(ctx.s.played), angler: Math.round((100 * (k.of - k.taken)) / k.of), of: k.of, ships: foes.shipsSeen(ctx).map((s) => { const q = du.hull(s.craft); return `${s.key}${s.helm ? '*' : ''} ${q.of - q.hits}/${q.of}`; }).join(' ') });
+      if (window.__hulls.at(-1)?.t !== t) window.__hulls.push({ t, at: Math.round(ctx.s.played), angler: Math.round((100 * (k.of - k.taken)) / k.of), of: k.of, where: `${me.x.toFixed(0)},${me.z.toFixed(0)} home ${Math.hypot(me.x - k.home.x, me.z - k.home.z).toFixed(0)} far ${far.toFixed(0)}${beast.wet(ctx, me.x, me.z, 7) ? '' : ' SHORE'}`, ships: foes.shipsSeen(ctx).map((s) => { const q = du.hull(s.craft); return `${s.key}${s.helm ? '*' : ''} ${q.of - q.hits}/${q.of}`; }).join(' ') });
       return out;
     };
     const hand = () => {

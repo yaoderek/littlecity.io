@@ -83,7 +83,7 @@ try {
   await sails;
   if (sails) {
     const h = await page.evaluate(() => window.__hulls ?? []);
-    console.log(h.filter((_, i) => i % 4 === 0 || i === h.length - 1).map((q) => `${q.at}s angler ${q.angler}% of ${q.of} | ${q.ships}`).join('\n'));
+    console.log(h.filter((_, i) => i % 4 === 0 || i === h.length - 1).map((q) => `${q.at}s angler ${q.angler}% of ${q.of} | ${q.where} | ${q.ships}`).join('\n'));
   }
   const log = await page.evaluate(() => window.__log);
   const slow = log.frames.filter((f) => f[0] > 33).map((f) => `${f[0].toFixed(0)}ms ${f[1]}+${f[2].toFixed(1)} @${f[3].toFixed(1)}`), all = log.frames.map((f) => f[0]).sort((a, b) => a - b);

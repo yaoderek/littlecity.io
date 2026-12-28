@@ -134,7 +134,7 @@ export const ANGLER = {
   arc: 1.15,
   // ── the charge ──
   charge: 10.5,
-  wide: 12.5,
+  wide: 10.5,
   past: 24,
   // ── going about ──
   prowl: [3.2, 2.2] as readonly [number, number],
@@ -502,10 +502,9 @@ export default defineRules<AnglerBag, Angler>({
           k.signs = (k.late ? HOLD.aim : HOLD.aim + 1.1) * slow * mad(k);
           go(k, 'aim');
         } else {
-          const lane = layLane(k, her, HOLD.aimc * slow);
-          if (!lane) continue;
-          k.lane = lane;
-          k.signs = HOLD.aimc * slow;
+          const q = layLane(k, her, HOLD.aimc * slow);
+          if (!q) continue;
+          [k.lane, k.signs] = [q.lane, q.signs];
           go(k, 'aimc');
         }
         asked = null;
@@ -517,18 +516,23 @@ export default defineRules<AnglerBag, Angler>({
       }
       return false;
     };
-    const layLane = (k: AnglerNow, her: Ship, signs: number): AnglerNow['lane'] => {
-      const kind = her.craft.kind as CraftKind;
-      for (const lead of [2.2, 1, 0]) {
-        const tx = her.x + way.vx * lead, tz = her.z + way.vz * lead, d = Math.hypot(tx - k.x, tz - k.z) || 1, ux = (tx - k.x) / d, uz = (tz - k.z) / d, long = d + ANGLER.past;
-        let open = true;
-        for (let q = 6; q <= long && open; q += 5) open = wet(ctx, k.x + ux * q, k.z + uz * q, 6);
-        if (!open) continue;
+    /** The lane it will come down: at her, a little to one side if need be, its sign as long as it takes her to sail out of it. */
+    const layLane = (k: AnglerNow, her: Ship, least: number): { lane: NonNullable<AnglerNow['lane']>; signs: number } | null => {
+      const kind = her.craft.kind as CraftKind, from = way.sailing(her), open: { ux: number; uz: number; long: number }[] = [];
+      for (const aside of [0, 5, -5]) for (const past of [ANGLER.past, ANGLER.past / 2]) {
+        const a = Math.atan2(her.x + way.vx * 1.5 - k.x, her.z + way.vz * 1.5 - k.z), d = Math.hypot(her.x - k.x, her.z - k.z), turn = a + Math.atan2(aside, d), ux = Math.sin(turn), uz = Math.cos(turn), long = d + past;
+        let clear = true;
+        for (let q = 6; q <= long && clear; q += 5) clear = wet(ctx, k.x + ux * q, k.z + uz * q, 6);
+        if (!clear) continue;
+        open.push({ ux, uz, long });
+        break;
+      }
+      for (let signs = least; signs <= least + ANGLER.longer; signs += 0.5) for (const { ux, uz, long } of open) {
         const hits = (t: number, h: Readonly<Sailing>): boolean => {
           const q = (t - signs) * ANGLER.charge;
           return q >= 0 && q <= long && hullFrom(kind, h.x, h.z, h.heading, k.x + ux * q, k.z + uz * q) < ANGLER.wide + 0.6;
         };
-        if (waysOut(way.sailing(her), kind, signs + long / ANGLER.charge + 0.1, hits) > 0) return { x0: k.x, z0: k.z, x1: k.x + ux * long, z1: k.z + uz * long, hit: [] };
+        if (waysOut(from, kind, signs + long / ANGLER.charge + 0.1, hits) > 0) return { signs, lane: { x0: k.x, z0: k.z, x1: k.x + ux * long, z1: k.z + uz * long, hit: [] } };
       }
       return null;
     };
