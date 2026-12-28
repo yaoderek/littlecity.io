@@ -41,6 +41,12 @@ export function setGloom(k: number, who = 'harpooners', storm = false, over = k)
   }
   slate = told > 0 ? blue / told : 0;
 }
+let doused = 0;
+/** (Fighting 50) Her own lamps go out with it (0 burning to 1 out): the Angler's dark. */
+export function douseLamps(k: number): void {
+  doused = Math.min(1, Math.max(0, k));
+}
+export const lampsOut = (): number => doused;
 /** How far a storm's cloud has come (0 to 1). */
 export const stormCloud = (): number => cloud;
 /** The sea under it, as the mist's veil lies on it (render/mist.ts mistTone). */

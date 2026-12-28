@@ -29,7 +29,7 @@ export const MISSILE = {
 } as const;
 
 /** What is never beaten in one: the monsters and the great fights. */
-const BOSSES: ReadonlySet<string> = new Set(['kraken', 'serpent', 'colossus', 'cathedral', 'floating-isles', 'harpooners', 'warships-battleship']);
+const BOSSES: ReadonlySet<string> = new Set(['kraken', 'serpent', 'angler', 'colossus', 'cathedral', 'floating-isles', 'harpooners', 'warships-battleship']);
 export const isBoss = (f: Pick<Foe, 'owner' | 'id'>): boolean => BOSSES.has(f.owner) || [...BOSSES].some((b) => f.id.startsWith(`${b}-`));
 
 export interface MissileBag {

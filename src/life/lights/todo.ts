@@ -25,6 +25,8 @@ export interface TodoLine {
    * moment as it goes (the next lighthouse's line, lit). Absent: a row that leaves simply goes.
    */
   isDone?: () => boolean;
+  /** (Fighting 50) The word it is struck through with as it goes, asked once it has left the list, whether she picked it or not. Null: it simply goes. */
+  ends?: () => string | null;
   /** (Wonders 02) The wonder whose waters she is in: before every other row, even the one she chose. */
   first?: boolean;
   /** (Wonders 02) What it gives, beside its small picture (inline SVG). */
