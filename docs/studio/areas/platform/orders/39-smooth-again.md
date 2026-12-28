@@ -1,0 +1,48 @@
+# Platform 39: smooth again
+
+Derek, 2026-12-27, playing v182 on an M5 Mac at 2560x1440 and 1x: "performance isn't looking too great now for some reason, please work on hillclimbing this".
+
+1. Is it the game? The same moments timed in v176, v178 and v182, the processor and the graphics card apart; what got dearer between which.
+2. Then climb: worst first, each measured before and after, no change in how it looks that one would notice.
+3. Agents' headless browsers wait while Derek plays.
+
+**2026-12-27, later: put off.** One review of the finished game, when the work now under way is merged and the Mac is free. Against v176 and v183, worst first,
+then mended: a late town, a fleet of six at sea, a big fight, the Star Fortress and the Iron City, the world map, a flight, night at sea with the new
+water; memory over an hour; opening time; phones.
+
+## Result so far
+**Nothing is mended, and nothing is measured well enough to believe.** No gain to ship.
+
+**Agents' browsers (part 3): done.** `tools/turn.sh gpu` waits while someone plays in Comet, Chrome, Brave, Edge, Arc or Safari on this Mac, 20 minutes at most, then
+browsers go one at a time. The sign, from one `ps`: a page of that browser over 20% of a processor and its graphics process over 10%. Seen while Derek
+played: 50 and 18 or more; a while after: 8 and 12 at most. It cannot tell the game from a long video or another heavy page; that costs a wait. `tools/turn.sh playing` says yes or no.
+
+**How it is timed.** `tools/frame-cost.mjs`: built games by turns, a fresh page for each, from a late save. `page`: the page's thread, all it did a frame, by Chrome's
+own count. `card`: the frame drawn 12 times on end and waited for; the drawing calls are in it, so it is the most the card can have taken. `--free`: nothing holds the
+frames back, the browser's own drawing is in it. `--graphics auto`: the level the machine finds. `--profile`: where the page's time went.
+The late save is Platform 35's (seed 7, chapter 4, 52 minutes) with six ships and three wonders lit written in (`.context/p39/late.json`; `sail.json` has the six at sea).
+
+**One rough look**, v176 against v182, one run each, High, 2 s a scene, NOT alone on the Mac. Milliseconds a frame:
+
+| | Page, v176 | Page, v182 | Card, v176 | Card, v182 |
+|---|---|---|---|---|
+| Late town | 9.1 | 8.8 | 9.3 | 9.3 |
+| A hard fight | 7.0 | 8.5 | 8.8 | 7.4 |
+| Off the Star Fortress | 4.9 | 6.2 | 7.3 | 8.0 |
+| World map open | 6.1 | 5.7 | - | - |
+
+The Star Fortress's two are not the same moment (her ship was sunk in v176's). Sailing is left out: the two builds were in different places. `sail.json` is
+meant to mend that and has not been run. v178 is built and was not timed. The card is not measured with the map open: the tool's way of drawing draws nothing there.
+
+**Suspects, none proven, in the order to look:**
+1. Auto (`src/render/auto.ts`, since v177). It may raise the page's half to Ultra by itself (full detail to 104 columns, not 72; 100 people, not 60), and comes down
+   only when one frame in four has over 12 ms of page work. The sharpness has a governor of its own. So a fast Mac may be kept with little room, and any
+   extra is a late frame. In v176 the page's half was not judged. First to run: `--graphics auto`, v176 against now, and which level it comes to.
+2. The way to the mission (`src/life/lights/sea/chart/goal-way.ts`, Sea 52): up to 1 ms a frame while it is laid, over a chart of a million columns (5 MB of arrays each
+   time), and laid again whenever `voyage.solid` is another object. To see: how often that is with a fleet and wrecks about.
+3. The far land over its memory budget on a long save (order 38): some 14,000 tiles built and let go in two minutes, on the workers. There in v178 too.
+4. The new near sea: islands, stops ashore, life in the water, the towns' dress, wrecks. Look 09's lamps and shades (`composite.ts`). Not looked at.
+5. The Mac itself: other agents' browsers while Derek played. The card stood at 68 and 69% busy in two looks, all programs together.
+
+**For the review.** Builds of v176 and v178 with names kept for the profiler: `.context/p39/d176`, `d178` (`build.sh` makes them; v183 to be added). Bratislava (Look 11) waits to be told
+when timings are done, and wants the page pass's own cost at the helm and over the town.
