@@ -1,5 +1,5 @@
 # The whole game
-! start | A brand-new game from the start | NEW opening film. For sound, click while it is still loading (a click later skips the film).
+! start | A brand-new game from the start | The last wave is NEW. For sound, click while it is still loading (a click later skips the film).
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
