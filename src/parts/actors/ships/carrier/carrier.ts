@@ -188,15 +188,16 @@ function island(b: MeshBuilder): void {
   const eaves = (z: number, l: number, w: number, y0: number, ink: string): void => {
     b.with({ color: BLUE, ink }, () => b.extrude(cut(z, l, w, w * 0.32).map(([px, pz]): [number, number] => [px + x, pz]), y0, y0 + 0.09));
   };
+  // (No wider inboard than x -1.45: a glider's wing passes at -1.43 on its run, level with the house's eaves.)
   // The long house, a blue skirt and a red door; the bridge on it with its gallery; the lamp room over all.
-  b.with({ color: BLUE, ink: 'skirt' }, () => b.extrude(cut(0, 2.3, 0.58, 0.18).map(([px, pz]): [number, number] => [px + x, pz]), y, y + 0.22, { cap: 'none' }));
-  box(0, 2.27, 0.55, y, y + 1.1, 'house');
-  panes(b, x, 0, 0.55, 2.27, y + 0.68, 0.24, 'house');
-  eaves(0, 2.42, 0.68, y + 1.1, 'house-eaves');
-  box(0.75, 1, 0.5, y + 1.19, y + 2.15, 'bridge');
-  panes(b, x, 0.75, 0.5, 1, y + 1.78, 0.32, 'bridge');
-  eaves(0.75, 1.22, 0.7, y + 2.15, 'bridge-eaves');
-  const ring = cut(0.75, 1.16, 0.64, 0.2).map(([px, pz]): Vec3 => [px + x, y + 2.24, pz]);
+  b.with({ color: BLUE, ink: 'skirt' }, () => b.extrude(cut(0, 2.3, 0.5, 0.16).map(([px, pz]): [number, number] => [px + x, pz]), y, y + 0.22, { cap: 'none' }));
+  box(0, 2.27, 0.47, y, y + 1.1, 'house');
+  panes(b, x, 0, 0.47, 2.27, y + 0.68, 0.24, 'house');
+  eaves(0, 2.42, 0.57, y + 1.1, 'house-eaves');
+  box(0.75, 1, 0.45, y + 1.19, y + 2.15, 'bridge');
+  panes(b, x, 0.75, 0.45, 1, y + 1.78, 0.32, 'bridge');
+  eaves(0.75, 1.22, 0.58, y + 2.15, 'bridge-eaves');
+  const ring = cut(0.75, 1.16, 0.53, 0.18).map(([px, pz]): Vec3 => [px + x, y + 2.24, pz]);
   handRail(b, ring, 0.24, RED, 'gallery', true);
   // Her light: a little white lighthouse with a red band, its lamp under a red cap.
   b.at(translation(x, y + 2.24, 0.75), () => {
