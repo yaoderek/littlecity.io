@@ -133,7 +133,7 @@ describe('on any seed', () => {
       expect(way, `to ${m.id}`).not.toBeNull();
       if (process.env.SAY) console.log(`seed ${seed}/${landing} ${m.id}: from ${w.her.x.toFixed(0)},${w.her.z.toFixed(0)} X ${s.x},${s.z} ${s.land ? 'shore' : 'water'}, ${way.length} columns, straight ${Math.hypot(s.x - w.her.x, s.z - w.her.z).toFixed(0)}, dark ${way.filter((p) => !seen(p.x, p.z)).length}, enemy ${Math.min(...shuns.map((o) => Math.hypot(o.x - s.x, o.z - s.z) - o.keep)).toFixed(0)}, ${ms.toFixed(0)} ms`);
       expect(Math.hypot(s.x - s.lie.x, s.z - s.lie.z)).toBeLessThanOrEqual(TREASURE.dig);
-      expect(seen(s.x, s.z), `${m.id} explored`).toBe(false);
+      expect(seen(Math.floor(s.x), Math.floor(s.z)), `${m.id} explored`).toBe(false);
       for (const o of shuns) expect(Math.hypot(o.x - s.x, o.z - s.z), m.id).toBeGreaterThan(o.keep - 14);
       if (landing === LANDING) expect(way.length, m.id).toBeLessThan(LAY.secs[2] * w.pace * 1.1);
       // She sails there, and on from there the way she came.

@@ -11,7 +11,7 @@ export default defineScene({
   make(kit) {
     const u = huntUpTo(kit, 'colours', false);
     if (!u) return kit.look;
-    return helmIn(kit, 'treasure', u.lead.x, u.lead.z, u.spot.lie.x, u.spot.lie.z) ?? kit.look;
+    return helmIn(kit, 'treasure', u.lead.x, u.lead.z, u.spot.lie.x, u.spot.lie.z, 60) ?? kit.look;
   },
   up: (lc) => void lc.sea?.takeHelm(),
 });

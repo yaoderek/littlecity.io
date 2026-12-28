@@ -38,7 +38,7 @@ export interface LayWorld {
 
 export const LAY = {
   /** The voyage to an X, in seconds of her best ship: least, the one looked for, most. */
-  secs: [60, 95, 165],
+  secs: [60, 85, 165],
   /** Columns past the explored water at which it lies, at best: least and most. */
   past: [10, 30],
   /** Nothing of a map so near her home. */
@@ -151,13 +151,15 @@ export function laySpot(w: LayWorld, m: Pick<MapDef, 'id' | 'shore'>): Spot | nu
   /** How ill a cell suits. */
   const ill = (c: Cell): number => {
     const d = far(c, w.her) || 1, side = w.to ? 1 - ((c.x - w.her.x) * w.to.x + (c.z - w.her.z) * w.to.z) / d : hash(w.seed, m.id, Math.round(Math.atan2(c.z, c.x) * 3)) % 7 / 20;
-    return Math.abs(c.len - aim) / aim + 0.55 * side + (c.dark < LAY.past[0] ? 1.6 : Math.max(0, c.dark - LAY.past[1]) / 90) + 0.8 * Math.max(0, c.len / d - 1.15);
+    return Math.abs(c.len - aim) / aim + 0.8 * side + (c.dark < LAY.past[0] ? 1.6 : Math.max(0, c.dark - LAY.past[1]) / 90) + 0.8 * Math.max(0, c.len / d - 1.15);
   };
   let spare: Spot | null = null;
-  // First as it should be; then anywhere she can sail to clear of the enemies; then, shut in by them, anywhere at all.
-  for (const pass of [0, 1, 2]) {
-    const cells = flood(w, most, pass < 2 ? w.shuns : []);
-    const good = cells.filter((c) => far(c, w.home) >= (pass < 2 ? LAY.clear : LAY.clear / 2) && (pass > 1 || c.len >= least) && (pass > 0 || (c.dark > 0 && c.len <= 1.6 * far(c, w.her) && calm(w, c)))).map((c) => ({ c, ill: ill(c) })).sort((a, b) => a.ill - b.ill);
+  // First as it should be; then anywhere new, a shorter sail or a bent one too; then where she has been as well, clear of the
+  // enemies; and, shut in by them, anywhere at all.
+  let cells: Cell[] = [];
+  for (const pass of [0, 1, 2, 3]) {
+    if (pass % 3 === 0) cells = flood(w, most, pass < 3 ? w.shuns : []);
+    const good = cells.filter((c) => far(c, w.home) >= (pass < 3 ? LAY.clear : LAY.clear / 2) && (pass > 1 || (c.dark > 0 && c.len >= (pass ? least * 0.6 : least))) && (pass > 0 || (c.len <= 1.6 * far(c, w.her) && calm(w, c)))).map((c) => ({ c, ill: ill(c) })).sort((a, b) => a.ill - b.ill);
     const tried: Cell[] = [];
     for (const { c } of good) {
       if (tried.length >= LAY.cells) break;
