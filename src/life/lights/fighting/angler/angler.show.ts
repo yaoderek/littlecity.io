@@ -402,10 +402,10 @@ export default defineSystem<State>({
       }),
       addTodos(stage, () => {
         const q = st.api?.bait, k = st.api?.now;
-        if (q?.seen && st.api?.was !== 'turned') {
-          st.last = q;
-          return [{ id: 'angler-bait', text: lines.line(`angler.bait-${q.shape}`), picture: q.shape === 'light' ? 'lighthouse' : q.shape === 'chest' ? 'chest' : 'sail', at: { x: q.x, z: q.z }, ends: () => (st.api?.was === 'turned' ? lines.line(`angler.no-${st.last?.shape ?? 'light'}`) : null) }];
-        }
+        if (q?.seen) st.last = q;
+        // (It stands till the film has given her back the helm: struck through where she sees it.)
+        const turned = st.api?.was === 'turned', held = turned && (!!q || (!!k && (k.phase === 'out' || k.phase === 'loom' || (k.phase === 'bite' && k.attacks === 0 && k.pt < 0.9)))), l = st.last;
+        if (l?.seen && (held || (q && !turned))) return [{ id: 'angler-bait', text: lines.line(`angler.bait-${l.shape}`), picture: l.shape === 'light' ? 'lighthouse' : l.shape === 'chest' ? 'chest' : 'sail', at: { x: l.x, z: l.z }, ends: () => (st.api?.was === 'turned' ? lines.line(`angler.no-${l.shape}`) : null) }];
         return k && !k.ending && k.phase !== 'out' && k.phase !== 'loom' ? [{ id: 'angler', text: lines.line('angler.mission'), picture: 'cannon', at: { x: k.x, z: k.z }, hint: lines.line('angler.hint'), lead: true }] : [];
       }),
       claimMark('angler', () => {
