@@ -195,6 +195,34 @@ describe('the Red Sails’ raiders', () => {
     expect(rp.brigs()).toHaveLength(2 * PAIRS.pairs.filter((p) => !p.yard).length);
   });
 
+  test('(Home 41) her home water is left alone till she has sunk something smaller or has a frigate; the first coming is told before it', () => {
+    // (Her landing's fire lies at 20, 20: x 60 is home water, x 185 is further out.)
+    const pair = (x: number) => ({
+      laid: PAIRS.pairs.map((p) => p.id),
+      pairs: { west: { route: [{ x, z: 60 }, { x, z: 150 }], cove: { x: 190, z: 190 }, water: { x: 100, z: 100, r: 200 }, leg: 0, called: null, beaten: null } },
+      brigs: { 'west-0': { pair: 'west', slot: 0, x, z: 100, heading: 90, taken: 0, sunk: false, mode: 'hunt' }, 'west-1': { pair: 'west', slot: 1, x, z: 108, heading: 90, taken: 0, sunk: false, mode: 'hunt' } },
+    });
+    const at = (x: number, ships: { id: number; kind: string }[], more: Record<string, unknown> = {}) => {
+      const w = fleetSea({ ships, seed: 3, more: [pairs, wreckage], dt: DT, saved: { content: { gun: { fitted: true }, 'red-pair': { ...pair(x + 24), ...more } } } });
+      const rp = contentOf(w.e, pairs)!, fights: number[] = [];
+      let said = -1;
+      for (let t = 0; t < 40; t += DT) {
+        tellHer(w.ctx(), { x, z: 100.5, heading: 270, craft: FIRST });
+        w.run(DT);
+        if (said < 0 && rp.told.some((q) => q.what === 'coming')) said = t;
+        if (rp.pairs.west!.fight) fights.push(t);
+      }
+      return { said, first: fights[0] ?? -1, rp, w };
+    };
+    const home = at(60.5, []);
+    expect([home.said, home.first]).toEqual([-1, -1]);
+    expect(callPair(home.w.ctx(), 60, 100)).toBe(false);
+    for (const o of [at(170.5, []), at(60.5, [{ id: 1, kind: 'frigate' }]), at(60.5, [], { bold: true })]) {
+      expect(o.said).toBeGreaterThanOrEqual(0);
+      expect(o.first - o.said).toBeGreaterThanOrEqual(PAIRS.heed - 1);
+    }
+  });
+
   test.runIf(FULL)('its scenes open as the shell opens them: at her helm in the West Shallows’ channel, the pair laid ahead', () => {
     for (const sc of [pairScene, loneScene]) {
       const r = readyScene(sc.from, 7, 1_700_000_000_000, [], sc);
