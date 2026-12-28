@@ -2035,7 +2035,7 @@ export function startSea(host: SeaHost): Sea {
     const f = contentOf(empire, fleetRules), c = voyage.craft, d = contentOf(empire, duel), l = contentOf(empire, fleetLesson);
     if (!f || !voyage.helm || racing(empire) || d?.sinking || d?.pass || l?.out) return null;
     const now = c.kind === 'first' || c.kind === 'dinghy' ? c.kind : `${c.kind}-${c.ship ?? 0}`;
-    return nextShip(f.ships(), now, voyage.boat, (s) => s.key !== l?.limping && !d?.sinkings.some((k) => k.key === s.key));
+    return nextShip(f.ships(), now, voyage.boat, (s) => s.key !== l?.limping && !d?.sinkings.some((k) => k.key === s.key) && !d?.hull({ kind: s.kind, ship: s.ship === 'first' ? null : s.ship }).sunk);
   };
   /** (2026-12-25) The next ship of hers with her takes the helm where it is (../fighting/command/next). False: none near. */
   const helmOfNext = (key: string | null = null): boolean => {

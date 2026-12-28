@@ -6,6 +6,7 @@
 
 import { contentOf } from '@/empire/lights/shared/content';
 import { hullOf } from '@/empire/voyage/sailing';
+import duel from '@/life/lights/fighting/duel/duel.rules';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import lesson from '@/life/lights/fighting/fleet-lesson/fleet-lesson.rules';
 import lines from '../moor/moor.lines';
@@ -26,9 +27,12 @@ export default defineAct({
     // middle lies on the ships at the pier as she comes in: E sent one of them off, and she took her place). From further off
     // they are, pointed at.
     const mooring = !!w.dock?.();
+    const d = contentOf(w.empire, duel);
     const out: ActTarget[] = [];
     for (const s of f.ships()) {
       if (s.helm || s.lies === 'with' || s.key === limping) continue;
+      // (Sea 56) Going under, or just taken by the Harpooners.
+      if (d?.hull({ kind: s.kind, ship: s.ship === 'first' ? null : s.ship }).sunk) continue;
       const at = f.where(s.ship);
       if (!at || (mooring && s.lies !== 'sea')) continue;
       out.push({ id: `cast-off:${s.ship}`, x: at.x, z: at.z, reach: CAST_REACH, point: true, long: hullOf(s.kind as CraftKind)[0], heading: at.heading });

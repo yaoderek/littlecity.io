@@ -48,14 +48,23 @@ import { bossAt, soundAt } from '../../sound/hooks';
 import { addFoeBar } from '../bar/bar';
 import { hitAt, leanShips, splashAt, warmHits } from '../blast/hit';
 import { shakeView } from '../blast/shake';
+import { eyeAway } from '@/life/lights/sea/missile/eye-away';
+import { drawnHull } from '@/life/lights/ships/fleet.system';
+import { hullOf as firstHull } from '@/life/lights/sea/boat.system';
+import { itemIndex } from '@/parts/actors/ships/items';
+import { lookOf as lookOfShip } from '@/life/lights/ships/director';
+import { onPage } from '@/life/page';
+import { isFilming } from '@/render/sea-storm';
 import { Pool, Signs } from '../wonder-fights/signs';
 import { SALVO } from './blows';
 import { Boarding, deckOfBox, deckOfHers, type Timing } from './boarders.draw';
+import { CountDrawing } from './count.draw';
 import { Dread, leanTo, type Dreaded } from './dread';
 import lines from './harpooners.lines';
-import harpooners, { HOOK, LANCE, MERCHANT_KEY, type Harpooners, type HarpoonersTold, type Hunt, type Pirate } from './harpooners.rules';
+import harpooners, { LANCE, MERCHANT_KEY, type Harpooners, type HarpoonersTold, type Hunt, type Pirate, type Turned } from './harpooners.rules';
 import { HIDDEN, PirateDrawing, wrap, type PirateLook } from './pirate.draw';
 import { Ropes, type Point } from './ropes.draw';
+import { STRIKES, TurnedDrawing } from './turned.draw';
 
 /** Columns from where she looks within which any of it is drawn. */
 const NEAR = 150;
@@ -97,6 +106,9 @@ interface State {
   ropes: Ropes;
   pirates: Map<string, PirateDrawing>;
   others: Map<string, Other>;
+  /** (Sea 56) Ships of hers under black sails, as each last lay (kept a moment after it is won back); and the count. */
+  turned: Map<string, { d: TurnedDrawing; t: Turned }>;
+  count: CountDrawing;
   shafts: Pool;
   irons: Pool;
   stuck: Map<string, Stuck>;
@@ -314,6 +326,14 @@ const THEIRS: Timing = { plank: 1.5, first: 2.2, each: 0.42 };
 /** Their men aboard the ship they have hooked. */
 function boards(st: State, p: Readonly<Pirate>, d: PirateDrawing, hunt: Readonly<Hunt>, dt: number, t: number): void {
   let b = st.boardings.get(p.id);
+  // (Sea 56) The ship is theirs: they stay aboard it (./turned.draw.ts).
+  const theirs = !p.hook && b && !b.fleeing ? st.boarded.get(p.id) : undefined;
+  if (theirs !== undefined && hunt.turned.some((q) => q.pt < 1 && (q.craft.ship === null ? 'first' : `${q.craft.kind}-${q.craft.ship}`) === theirs)) {
+    b!.release();
+    st.boardings.delete(p.id);
+    for (const m of [st.hookFor, st.robbedFor, st.boarded]) m.delete(p.id);
+    return;
+  }
   const on = p.hook?.on ?? null, key = on ?? st.boarded.get(p.id) ?? null, s = shipBy(st, key, hunt);
   if (!b) {
     if (!p.hook || p.hook.robbed || !s) return;
@@ -494,7 +514,7 @@ function sayTold(st: State, h: Harpooners, t: number): void {
       case 'hook':
         soundAt(st.stage, 'rope', at, { gain: 1.3 });
         soundAt(st.stage, 'hit-wood', at, { gain: 0.8, wait: 0.3 });
-        if (tl.her) caption(st, lines.line('harpooners.hook'));
+        if (hunt?.pirates.find((q) => q.id === tl.id)?.hook?.on !== MERCHANT_KEY) caption(st, lines.line(tl.her ? 'harpooners.hook' : 'harpooners.hook-fleet'), true);
         break;
       case 'broadside': {
         const p = hunt?.pirates.find((q) => q.id === tl.id), s = p?.hook ? shipBy(st, p.hook.on, hunt!) : null;
@@ -552,22 +572,21 @@ function sayTold(st: State, h: Harpooners, t: number): void {
         whip(st, at);
         if (tl.her) caption(st, lines.line('harpooners.cut'));
         break;
-      case 'boarded':
-        soundAt(st.stage, 'coin', null, { gain: 1, rate: 0.7 });
-        soundAt(st.stage, 'hit-wood', at, { rate: 0.7 });
-        hitAt(st.fx, st.stage, at.x, SEA_Y + 0.7, at.z);
-        // (Said as they cast off with it: till then they are seen carrying it over.)
-        st.later.push({ in: HOOK.back - 0.5, text: lines.line('harpooners.boarded', { n: tl.n ?? 0 }), ui: 'harpooners', life: SAY, top: true });
-        break;
-      case 'towed':
-        soundAt(st.stage, 'horn', at, { gain: 1, rate: 0.7 });
-        caption(st, lines.line('harpooners.towed'));
+      case 'taken':
+        // Their horn over her own deck, the canvas coming down.
+        soundAt(st.stage, 'horn', at, { gain: 1.6, rate: 0.55 });
+        soundAt(st.stage, 'rope', at, { gain: 1.2, rate: 0.8, wait: 0.2 });
+        soundAt(st.stage, 'creak', at, { gain: 1.2, rate: 0.7, wait: 0.5 });
+        if (tl.her) shakeView(st.stage, 1.4);
+        caption(st, lines.line(tl.home ? 'harpooners.towed' : tl.her ? 'harpooners.taken' : 'harpooners.taken-fleet'));
         break;
       case 'freed':
         st.later.push({ in: 1.4, text: lines.line('harpooners.freed'), ui: 'harpooners-freed', life: 6 });
         break;
       case 'back':
         soundAt(st.stage, 'bell', at);
+        soundAt(st.stage, 'bell', at, { wait: 0.45, rate: 1.12 });
+        soundAt(st.stage, 'splash', at, { gain: 0.8, wait: 0.5 });
         caption(st, lines.line('harpooners.back'));
         break;
       case 'robbed':
@@ -588,7 +607,9 @@ function sayTold(st: State, h: Harpooners, t: number): void {
         st.later.push({ in: 4.2, text: lines.line('harpooners.gift'), ui: 'harpooners-gift', life: 9, top: true });
         break;
       case 'fled':
-        if (!hunt?.pirates.some((p) => p.loot > 0)) aside(st, lines.line('harpooners.lost'));
+        // (Made off with a ship of hers: her chart has it.)
+        if (hunt?.turned.length) caption(st, lines.line('harpooners.towed'));
+        else if (!hunt?.pirates.some((p) => p.loot > 0)) aside(st, lines.line('harpooners.lost'));
         break;
       default:
         break;
@@ -602,6 +623,47 @@ function whip(st: State, at: { x: number; z: number }): void {
   for (let i = 0; i < 3; i++) splashAt(st.fx, st.stage, at.x + Math.sin(i * 2.1) * (0.5 + i * 0.4), at.z + Math.cos(i * 2.1) * (0.5 + i * 0.4), 0.35);
   st.fx.play('dust', dustPuffMesh, 0.7, (u, m) => void fly(at.x, SEA_Y + 0.6 + u * 0.5, at.z, 0.4, 0, 0, Math.max(0.01, 0.4 * (1 - u)), m));
 }
+
+/** (Sea 56) Her own drawing of a ship of hers, if it still stands there. */
+function hersNow(st: State, t: Readonly<Turned>): readonly number[] | null {
+  if (t.craft.ship === null) return firstHull(st.stage)?.m ?? null;
+  return drawnHull(st.stage, t.craft.ship)?.m ?? null;
+}
+/** (Sea 56) Her ships under black sails; one won back drops them where it lies. What the dark is told of them. */
+function drawTurned(st: State, h: Harpooners, dt: number, signals: Signals): Dreaded[] {
+  const out: Dreaded[] = [], now = h.hunt?.turned ?? [];
+  for (const t of now) {
+    let q = st.turned.get(t.id);
+    if (q && q.d.struck !== null) {
+      // (Taken again while its black sails were still falling.)
+      q.d.release();
+      q = undefined;
+    }
+    if (!q) st.turned.set(t.id, (q = { d: new TurnedDrawing(st.stage, t, t.craft.ship === null ? 0 : lookOfShip(t.craft.ship), itemIndex(h.itemOn(t.ship))), t }));
+    q.t = t;
+    q.d.draw(t, t.pt < 4 ? hersNow(st, t) : null, dt, signals);
+    out.push({ id: t.id, x: t.x, z: t.z, long: q.d.long, reds: q.d.reds() });
+  }
+  for (const [id, q] of st.turned) {
+    if (now.some((t) => t.id === id)) continue;
+    const back = !h.captives.some((c) => c.ship === q.t.ship), mine = back ? hersNow(st, q.t) : null;
+    q.d.struck ??= 0;
+    // (Not won back, it has sailed off past her sight: gone at once.)
+    if (!back || q.d.struck > STRIKES + 0.3) {
+      q.d.release();
+      st.turned.delete(id);
+    } else q.d.draw(q.t, mine, dt, signals);
+  }
+  return out;
+}
+/** (Sea 56) The boarders' count over the ship they are on; it waits while a film plays, a card is open or her eye is away. */
+function drawCount(st: State, h: Harpooners, hunt: Readonly<Hunt> | null, away: boolean): void {
+  const c = h.count;
+  h.waits(!!c && (away || isFilming() || cardUp()));
+  const at = c ? shipBy(st, c.on, hunt) : null;
+  if (st.count.draw(c && at && seaOf(st.stage)?.voyage.helm ? c.left : null, at, lines.line('harpooners.count'))) soundAt(st.stage, 'war-drum', null, { gain: 1.3, rate: 1 + 0.07 * (5 - Math.ceil(c?.left ?? 5)) });
+}
+const cardUp = (): boolean => onPage('lc-lights-card') && !!document.querySelector('.lc-lights-card:not([hidden])');
 
 /** Which of them are on her screen now. */
 function tellSeen(st: State, h: Harpooners): void {
@@ -617,7 +679,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.harpooners',
   order: 45,
   create: (ctx) => ({
-    stage: ctx.stage, fx: new Fx(ctx.stage), signs: new Signs(ctx.stage), ropes: new Ropes(ctx.stage, 170), pirates: new Map(), others: new Map(),
+    stage: ctx.stage, fx: new Fx(ctx.stage), signs: new Signs(ctx.stage), ropes: new Ropes(ctx.stage, 170), pirates: new Map(), others: new Map(), turned: new Map(), count: new CountDrawing(),
     shafts: new Pool(ctx.stage, () => harpoonMesh(SHAFT), 6), irons: new Pool(ctx.stage, boardingIronMesh, 12),
     stuck: new Map(), seenTold: new WeakSet(), later: [], clank: 0, clanks: 0, music: -1, joined: '', dread: new Dread(ctx.stage), boardings: new Map(), lean: { roll: 0, pitch: 0, vr: 0, vp: 0 }, foam: 0, bow: 0, drags: 0, boarded: new Map(), hookFor: new Map(), robbedFor: new Map(), unbar: null, untodo: null, m: new Array<number>(16).fill(0),
   }),
@@ -647,6 +709,11 @@ export default defineSystem<State>({
     const pirate = (look: PirateLook): PirateDrawing | null => {
       let d = st.pirates.get(look.id);
       if (look.sunk && (!d || d.sink >= 1)) return null;
+      // (Sized again in its first moment, as her fleet is told of.)
+      if (d && d.size !== look.size) {
+        d.release();
+        d = undefined;
+      }
       if (!d) st.pirates.set(look.id, (d = new PirateDrawing(st.stage, look)));
       live.add(look.id);
       d.draw(look, dt, signals);
@@ -677,6 +744,7 @@ export default defineSystem<State>({
       const m = hunt.merchant;
       if (m && m.state !== 'gone' && far(m.x, m.z) < NEAR) drawOther(st, 'merchant', 'cog', EMPIRE_STYLE.merchant, m, m.way, 1, dt, signals);
     }
+    dreaded.push(...drawTurned(st, h, dt, signals));
     // At their lairs: her ships, stripped of their canvas, and whoever lies by them.
     for (const c of h.captives) {
       if (hunt?.pirates.some((p) => p.tow?.ship === c.ship) || far(c.x, c.z) > NEAR) continue;
@@ -704,6 +772,7 @@ export default defineSystem<State>({
     }
     st.dread.step(hunt, dreaded, v?.helm ? v.boat : null, dt, signals);
     held(st, hunt, dt);
+    drawCount(st, h, hunt, !!empire && eyeAway(empire));
     st.signs.end();
     st.ropes.end();
     st.shafts.end();
@@ -743,16 +812,19 @@ export default defineSystem<State>({
       if (!now || !h.bar || now.ending === 'fled') return null;
       return {
         id: 'harpooners',
-        ships: now.pirates.map((p) => ({
+        ships: [...now.pirates.map((p) => ({
           id: p.id, name: lines.line('harpooners.name'), x: p.x, z: p.z, left: p.of - p.taken, of: p.of, sunk: p.phase === 'sunk', away: p.phase === 'run',
           part: { id: 'winch', left: Math.max(0, p.winch.of - p.winch.taken), of: p.winch.of, gone: p.winch.broken },
-        })),
+        })), ...now.turned.map((t) => ({ id: t.id, name: lines.line('harpooners.captive-mark'), x: t.x, z: t.z, left: t.of - t.taken, of: t.of, sunk: false, away: now.ending !== null }))],
       };
     });
   },
   dispose(st) {
     for (const d of st.pirates.values()) d.release();
     for (const o of st.others.values()) o.body.release();
+    for (const q of st.turned.values()) q.d.release();
+    st.turned.clear();
+    st.count.release();
     st.pirates.clear();
     st.others.clear();
     st.signs.release();

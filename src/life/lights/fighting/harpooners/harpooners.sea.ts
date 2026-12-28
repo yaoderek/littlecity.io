@@ -132,7 +132,16 @@ export function harpoonSea(o: SeaOptions = {}) {
     return false;
   };
   const hull = () => du.hull(craft);
-  return { e, d, h, own: mine2, g, du, fl, her, boat, helm, craft, run, hull, hulls, deep, ctx: () => ctx!, played: () => play, longest: () => longest, mine: () => mineMs };
+  /** (Sea 56) Her hand takes another ship's helm, where it lies. */
+  const takes = (k: CraftKind, ship: number): void => {
+    const at = fl.where(ship);
+    Object.assign(craft, { kind: k, ship });
+    her.kind = k;
+    if (at) Object.assign(boat, { x: at.x, z: at.z, heading: at.heading, speed: 0 });
+    Object.assign(her, { x: boat.x, z: boat.z, heading: boat.heading });
+    tell();
+  };
+  return { e, d, h, own: mine2, g, du, fl, her, boat, helm, craft, run, hull, takes, hulls, deep, ctx: () => ctx!, played: () => play, longest: () => longest, mine: () => mineMs };
 }
 export type HarpoonSea = ReturnType<typeof harpoonSea>;
 
