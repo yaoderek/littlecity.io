@@ -1,7 +1,7 @@
 // The Red Sails' Waters hers (World 08): `?empire=new&ready=red-sails-hers`. WRITTEN: its three outposts taken (the
 // places bag's `taken`) and the Star Fortress's light lit (`relit`), so the region is hers at load (conquered
-// quietly, the save's own: src/life/lights/fighting/conquest). The look is the map over the region: its whole block
-// washed her gold and its name in gold (src/life/lights/places/marks.show.ts).
+// quietly, the save's own: src/life/lights/fighting/conquest). The look is the map over the region: its name in gold
+// and its outposts' gold dots (src/life/lights/places/marks.show.ts).
 
 import { defineScene } from '@/app/ready/scene';
 import { BLOCK, SLOTS } from '@/world/big/chart';
@@ -13,7 +13,7 @@ const OUTPOSTS = ['cinder-point', 'red-gate', 'tallow-rock'];
 export default defineScene({
   id: 'red-sails-hers',
   name: 'The Red Sails’ Waters, hers',
-  sees: 'The map over the Red Sails’ Waters, every outpost taken and the Star Fortress lit: the whole region washed gold, its name in gold, gold dots on its outposts.',
+  sees: 'The map over the Red Sails’ Waters, every outpost taken and the Star Fortress lit: the region’s name in gold, gold dots on its outposts.',
   from: 'voyage',
   make: (kit) => {
     const fort = SLOTS.find((s) => s.id === 'star-fortress')!;

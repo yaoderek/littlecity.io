@@ -17,7 +17,7 @@
 // as the town's other craft do. Her way in is laid round whatever is solid on the water (land, a pier, a quay, a span:
 // the trader's `SeaRoute.round`, Sea 19b), and the Keeper (Sea 18) takes her round or holds her clear of every hull
 // afloat (her boat lying at her berth too); her bow comes round at a boat's rate, she eases up to the sand, heels a
-// little to the wind and out of a turn, and leaves rings of wake. Going, she backs off, comes about as she gathers way
+// little to the wind and out of a turn, and leaves a wake. Going, she backs off, comes about as she gathers way
 // and sails out along her way. A shore for her is never beside a dock (`findLandfall`: a block on the water is no water).
 //
 // Caps: skiffs at sea at once 2 (1 at the rough levels; more wait their turn); people drawn per skiff 6
@@ -29,7 +29,7 @@ import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { SKIFF_SEATS, skiffMesh } from '@/parts/lights/landfall';
 import { hullOf, type Afloat, type HullBox } from '@/empire/voyage/sailing';
 import { Keeper, laneOf } from '@/empire/voyage/keepoff';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { SeaRoute } from './towns/trader';
 import { seaOf } from './sea/show';
 import { rough } from './view';
@@ -410,13 +410,13 @@ function stepSkiff(st: State, k: Skiff, dt: number, seconds: number): void {
   k.heel += (lean - k.heel) * Math.min(1, dt * 2.5);
   const bob = Math.sin(t * 2.1) * 0.02, heel = Math.sin(t * 1.3) * 0.03 + k.heel;
   k.hull.setMatrix(fly(k.x, SEA_Y - 0.02 + bob, k.z, k.yaw, -0.03 * under, heel, 1, M));
-  // Rings of wake behind her as she makes way (none at the rough levels).
+  // A wake as she makes way (none at the rough levels).
   if (!rough() && Math.abs(k.v) > 0.3) {
     k.wake += Math.hypot(k.x - wasX, k.z - wasZ);
     if (k.wake >= 1.4) {
       k.wake = 0;
       const back = k.v > 0 ? -1 : 1;
-      wakeRing(st.stage, k.x + Math.sin(k.yaw) * back * 0.9, k.z + Math.cos(k.yaw) * back * 0.9, 0.25, 1.6, 2);
+      shipWake(st.stage, k.x, k.z, back < 0 ? k.yaw : k.yaw + Math.PI, 2, Math.abs(k.v));
     }
   }
   k.boatman.at(seatAt(k, SKIFF_SEATS.length - 1), k.yaw);

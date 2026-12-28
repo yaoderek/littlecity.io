@@ -12,7 +12,7 @@ import type { Mat4 } from '@/core/mat4';
 import { directionOf } from '@/empire/voyage/sailing';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import { canvasOfTown } from '@/parts/actors/ships/empire/canvas';
@@ -119,7 +119,7 @@ export class AttackShips {
     if (s.mode === 'sunk') d.sink = Math.min(1, d.sink + dt / (s.kind === 'great' ? DOWN * 1.6 : DOWN));
     d.wake -= dt;
     if (d.way > 0.2 && d.wake <= 0 && s.mode !== 'sunk') {
-      wakeRing(this.stage, x - fx * spec.long * 0.45, z - fz * spec.long * 0.45, 0.4, s.kind === 'great' ? 3.6 : 2.4, 1.6);
+      shipWake(this.stage, x, z, Math.atan2(fx, fz), spec.long, d.way);
       d.wake = 0.55;
     }
     const w = signals.wind(x, z), sin = Math.sin(d.yaw), cos = Math.cos(d.yaw);

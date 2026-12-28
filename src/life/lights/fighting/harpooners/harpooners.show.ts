@@ -27,7 +27,7 @@ import { directionOf, drawnHullOf, hullMiddleOf, SKIFF_SCALE } from '@/empire/vo
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
 import { cannonBallMesh } from '@/life/cannon/art';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake, wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { seenOnScreen } from '@/life/lights/sea/eye';
@@ -382,7 +382,7 @@ function drawOther(st: State, key: string, kind: CraftKind, style: number, a: { 
   const scale = kind === 'skiff' ? SKIFF_SCALE : 1, mid = hullMiddleOf((kind === 'first' || kind === 'dinghy' ? 'cog' : kind) as Parameters<typeof hullMiddleOf>[0]);
   o.wake -= dt;
   if (way > 0.3 && o.wake <= 0) {
-    wakeRing(st.stage, a.x - sin * long * 0.44, a.z - cos * long * 0.44, 0.35, 2.3, 1.4);
+    shipWake(st.stage, a.x, a.z, o.yaw, long, way);
     o.wake = 0.5;
   }
   o.body.setAll(sails);

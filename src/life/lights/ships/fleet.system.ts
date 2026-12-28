@@ -19,7 +19,7 @@ import type { Mat4 } from '@/core/mat4';
 import type { ShipKind } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { lifeFocus } from '@/life/focus';
 import { easeInOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
@@ -34,7 +34,7 @@ import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import type { Empire } from '@/empire/lights-api';
 import { guardedBy, HOME } from '@/empire/lights/home/realm';
-import { HULL, hullsWithin, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
+import { drawnHullOf, HULL, hullsWithin, hullMiddleOf, hullOf, type Afloat, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -1066,7 +1066,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   fly(dx, SEA_Y, dz, d.yaw, 0, 0, d.scale, STEADY);
   const top = mulInto(st.m3, STEADY, place(0, mast ? mast.head + 0.3 : 3, 0, 0, 1, 1, 1, st.m2));
   d.top = { x: top[12]!, y: top[13]!, z: top[14]! };
-  // Wake: rings behind her as she makes way.
+  // Her wake as she makes way.
   const moved = hyp(d.x - d.lastX, d.z - d.lastZ);
   d.lastX = d.x;
   d.lastZ = d.z;
@@ -1074,9 +1074,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     d.wake += moved;
     if (d.wake >= 1.2 * capFor(1, 2, 2)) {
       d.wake = 0;
-      // (Sea 40) The ironclad's from her counter, broader.
-      const back = d.kind === 'ironclad' ? 3.6 : 2, wide = d.kind === 'ironclad' ? 1.4 : 1;
-      wakeRing(st.stage, d.x - sin * back * d.scale, d.z - cos * back * d.scale, (0.4 + way * 0.3) * wide, (2.8 + way) * wide, 2.4);
+      shipWake(st.stage, d.x, d.z, d.yaw, drawnHullOf(d.kind)[0] * d.scale, way);
     }
   }
   if (sk === 0 && (d.kind === 'ironclad' || (boat && d.body.rig.funnel))) stepFunnels(st, d, dt, lying, w);

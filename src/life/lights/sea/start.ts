@@ -95,6 +95,7 @@ import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
+import { HELM_PAGE, keepClear } from '@/life/lights/tag/keep-clear';
 import { canvasBox, sizeOf, standing as elementOf, stillBox } from '@/life/lights/boxes';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
@@ -270,6 +271,8 @@ const keysSaid = { seen: false, under: 0, done: false };
 export function resetKeysLine(): void {
   Object.assign(keysSaid, { seen: false, under: 0, done: false });
 }
+/** (Look 09) The tags that may stand over the sea at the helm, the first the one that never gives way (E's own) (what of the page none may lie on: ../tag/keep-clear.ts). */
+const HELM_TAGS = ['sea-act', 'sea-send-home', 'sea-special', 'sea-missile', 'sea-relight', 'sea-repair', 'sea-wonder-name'] as const;
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, how high a hull hides the water behind it (her own with her sail), and the least share of it worth drawing, on the water and on land (in bits on a hillside it is a stray line). */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75, sail: 1.7, least: 0.3, ashore: 0.8 } as const;
 
@@ -1511,8 +1514,8 @@ export function startSea(host: SeaHost): Sea {
     const held = why === 'held' && id ? heldWords(empire, id) : null;
     if (held) sayLack(held);
   });
-  // At the helm, the one thing in reach: a ring drawn on the water round it (through the helm's eye) and one
-  // word above it, in the sea's paper; the ring swells once as it comes to a thing.
+  // At the helm, the one thing in reach: one word above it, in the sea's paper; on a phone, whose word is on its button, a
+  // ring drawn on the water round it (through the helm's eye), that swells once as it comes to a thing.
   const NS = 'http://www.w3.org/2000/svg';
   const ringSvg = document.createElementNS(NS, 'svg');
   ringSvg.setAttribute('class', 'lc-sea-ring');
@@ -1680,6 +1683,7 @@ export function startSea(host: SeaHost): Sea {
     aimDrawn = { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, part, atReach, ticks: filled };
     show.aim = { x: a.x, z: a.z };
   };
+  let helmTags: HTMLElement[] | null = null;
   const wordB = bubble('sea-act', '', () => void doOffer(ringedNow()));
   wordB.el.classList.add('lc-sea-word');
   const setWord = (text: string, can: boolean): void => {
@@ -2495,7 +2499,8 @@ export function startSea(host: SeaHost): Sea {
       const pts = cur && eye ? (bare ? [] : ringPoints(cur, eye, hidden)) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = bare ? '' : ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y);
+        // (Look 09, Derek 2026-12-27: "What the fuck is the yellow outline?") On a phone only, whose word is on its button: else the word's tag points at the thing, and a pale ring on the water, often round her own ship, only puzzled.
+        const d = touch && !bare ? ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y) : '';
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
@@ -2536,6 +2541,8 @@ export function startSea(host: SeaHost): Sea {
         const word = mine && cur?.target.id === `cast-off:${mine.ship}` ? wordB.el : null;
         helmHome.step(dt, mine, over && [Math.max(120, Math.min(W() - 120, over[0])), Math.max(96, over[1])], word);
       }
+      // (Look 09: each of them is placed over its own thing; here they make room for each other.)
+      if (atHelm && voyage.helm) keepClear((helmTags ??= HELM_TAGS.flatMap((ui) => [...layer.querySelectorAll<HTMLElement>(`:scope > .lc-act-tag[data-ui='${ui}']`)])), HELM_PAGE, view.canvas);
       // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
       if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
       drawAim(eye, helming && !flies && !!voyage.helm && weapon === 'guns', dt);

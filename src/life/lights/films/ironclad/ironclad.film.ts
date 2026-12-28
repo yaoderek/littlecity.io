@@ -13,7 +13,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import type { LifeStage, Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake, wakeRing } from '@/life/lights/sea/wake.show';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import type { PoseName } from '@/parts/people/pose';
@@ -142,7 +142,7 @@ class Steamer {
     }
     if (this.wake <= 0) {
       this.wake = 0.5;
-      wakeRing(stage, x - sin * h.long * 0.45, z - cos * h.long * 0.45, 0.45, 2.8, 1.7);
+      shipWake(stage, x, z, Math.atan2(sin, cos), h.long, 1);
     }
     // (Its ram throws the sea aside, one side and the other.)
     if (this.spray <= 0) {

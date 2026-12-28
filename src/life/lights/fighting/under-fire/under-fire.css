@@ -1,5 +1,5 @@
 /* What the helm is told of the guns against her (Fighting 35, ./under-fire.show.ts), in the helm's ink and paper: one
-   short arc at the screen's edge for a shot from off it, and a gun's one "!" as it first sees her. Nothing loops. */
+   cannonball and arrow at the screen's edge for a shot from off it, and a gun's one "!" as it first sees her. Nothing loops. */
 .lc-fired,
 .lc-spotted {
   position: absolute;
@@ -22,6 +22,16 @@
 .lc-fired path {
   fill: none;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lc-fired-ball {
+  fill: #3a2e26;
+  stroke: #fff6dc;
+  stroke-width: 2.5;
+}
+.lc-fired-glint {
+  stroke: #fff6dc;
+  stroke-width: 1.6;
 }
 .lc-fired-under {
   stroke: #3a2e26;

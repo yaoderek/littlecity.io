@@ -10,7 +10,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { fly, place } from '@/life/motion/pose';
 import { seaInk } from '@/parts/actors/kit';
 import { lump, mixColor, mound, tube } from '@/parts/ground/kit';
-import { cached } from '@/parts/lights/art';
+import { cached, lightRound } from '@/parts/lights/art';
 import { bottleMesh, firMesh } from '@/parts/lights/finds';
 import { towerMesh } from '@/parts/lights/lighthouse';
 import { PALETTE, RAMPS } from '@/style/palette';
@@ -253,9 +253,7 @@ export function poolMesh(): MeshData {
   return cached('treasure-pool', () => {
     const b = new MeshBuilder({ ink: 'treasure-pool' });
     b.setPattern(MIST).setColor('#cfeaff').setInk('pool');
-    const pts: [number, number][] = [[0, 0]];
-    for (let i = 0; i <= 28; i++) pts.push([Math.cos((i / 28) * Math.PI * 2), Math.sin((i / 28) * Math.PI * 2)]);
-    lying(b, pts);
+    lightRound(b);
     return b.build();
   });
 }

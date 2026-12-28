@@ -423,6 +423,7 @@ export function createLightsUi(o: {
           glide(a.x, a.z, Math.max(2.2, getCam?.().zoom ?? 2.2));
         },
         take: () => awayOf(view.stage)?.take(),
+        said: () => [...(root?.querySelectorAll<HTMLElement>('.lc-tutor-say') ?? [])].some((n) => !n.hidden && n.textContent === seaLines.line('sea.take-helm')),
         cards: () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(shows).map((n) => n.getBoundingClientRect()),
       })
     : null;

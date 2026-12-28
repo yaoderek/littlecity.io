@@ -368,3 +368,8 @@ export function lyingSoft(b: MeshBuilder, mid: readonly [number, number], outlin
   });
 }
 
+/** (Look 09) A round of light lying on the water, 1 in radius, for a wash (MIST): brightest in its middle, nothing left at its rim. */
+export function lightRound(b: MeshBuilder): void {
+  for (const [r, y] of [[1, 0], [0.62, 0.004]] as const)
+    lyingSoft(b, [0, 0], Array.from({ length: 32 }, (_, i) => [Math.sin((i / 32) * Math.PI * 2) * r, Math.cos((i / 32) * Math.PI * 2) * r] as const), 0.25, y);
+}

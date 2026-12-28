@@ -16,7 +16,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -62,7 +62,7 @@ export const SLOOP_RIG = { deckY: SPEC.sole * S, mastZ: 0, headY: 0, beam: (SPEC
 
 /** Drawings with holes: 0 to the hits before she strikes (the struck one comes after). */
 const UNSTRUCK = SLOOP.hits;
-/** Columns between her wake's rings (a ring each 0.55 s at the first boat's 0.8, as first drawn). */
+/** Columns between her wake's strokes (some each 0.55 s at the first boat's 0.8, as first drawn). */
 const WAKE_EVERY = 1.15;
 
 const lerp = (a: Vec3, c: Vec3, t: number): Vec3 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t];
@@ -321,11 +321,11 @@ export default defineSystem<State>({
             d.jibs[k]!.setMatrix(HIDDEN);
           }
         }
-        // Her wake astern while she has way on: a ring each WAKE_EVERY columns she makes, at any speed.
+        // Her wake astern while she has way on: strokes each WAKE_EVERY columns she makes, at any speed.
         d.wake -= moved * dt;
         if (d.wake <= 0 && d.way > 0.25) {
           d.wake = WAKE_EVERY;
-          wakeRing(st.stage, s.x + fx * SLOOP_RIG.stern * 0.9, s.z + fz * SLOOP_RIG.stern * 0.9, 0.3, 2.3, 1.5);
+          shipWake(st.stage, s.x, s.z, Math.atan2(fx, fz), SLOOP_RIG.bow - SLOOP_RIG.stern, d.way);
         }
         // Her two hands: one at the tiller, one by the mast; struck, they sit.
         const sn = Math.sin(yaw), cs = Math.cos(yaw);

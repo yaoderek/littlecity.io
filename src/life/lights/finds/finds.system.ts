@@ -15,7 +15,7 @@
 //               scaffolding (the game's own mending), the crows fly off, and the mended building is the
 //               player's (the rules pay its discovery)
 //   a beacon    a lighthouse: drawn by ../lighthouses/towers.show.ts; here only where it is tapped and named
-//   a shoal     a patch of darker water with a bar of foam, fish shadows circling under it, a fish leaping now
+//   a shoal     a patch of darker water, fish shadows circling under it, a fish leaping now
 //               and then, two gulls wheeling over it
 //   a bottle    a green corked bottle with a chart in it, bobbing, glinting now and then; picked up (`salvage`)
 //               from the boat it rises out of the water and is gone aboard
