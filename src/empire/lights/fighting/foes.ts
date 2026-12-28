@@ -105,6 +105,8 @@ export interface FoeArms {
    * .still). Left out: a raider's crew.
    */
   drilled?: boolean;
+  /** (Fighting 46) Whose crews take turns with it at one ship of hers besides its owner's own: all of one name (the Iron City's guns and ships). */
+  turns?: string;
   /** (Sea 44) A gun on a swivel: it bears all round, over bow and stern too. Left out: it bears to her sides. */
   round?: boolean;
 }
@@ -232,6 +234,8 @@ interface Registry {
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
   veils: Map<string, () => readonly Veil[]>;
+  /** (Fighting 46) Who says which foes hold their fire now (`holdFoes`). */
+  holds?: (owner: string, f: FoeClaim) => boolean;
   /** (Sea 43) Who says which ships of hers no foe sees (`hideShips`). */
   hidden?: Map<string, (key: string) => boolean>;
   /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. (Platform 33) And what was made of each claim, by its place. */
@@ -240,6 +244,8 @@ interface Registry {
   slow?: Map<string, { share: number; until: number }>;
   /** (Fighting 31) Foes a bell dazed: until when. */
   daze?: Map<string, number>;
+  /** (Home 41) Who is told as a foe takes its last hit. */
+  fell?: ((foe: Foe) => void)[];
   /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
   burn?: Map<string, { until: number; next: number }>;
 }
@@ -274,7 +280,7 @@ function armsOf(f: FoeClaim): Pick<Foe, 'armed' | 'boards' | 'moves' | 'home' | 
   const h = f.home;
   const home = h && typeof h === 'object' && Number.isFinite(h.x) && Number.isFinite(h.z) && finite(h.r, 0) > 0 ? { x: h.x, z: h.z, r: h.r } : null;
   return {
-    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}), ...(a.drilled === true ? { drilled: true } : {}), ...(a.round === true ? { round: true } : {}) },
+    armed: { reach, lay, wait, reload, ...(volley > 1 ? { volley: Math.min(12, volley) } : {}), ...(power > 1 ? { power } : {}), ...(a.drilled === true ? { drilled: true } : {}), ...(typeof a.turns === 'string' ? { turns: a.turns } : {}), ...(a.round === true ? { round: true } : {}) },
     boards: f.boards === true,
     moves: MOVES.includes(f.moves as FoeMoves) ? f.moves! : 'drift',
     home,
@@ -355,7 +361,7 @@ interface Made {
   owner: string;
   id: unknown; x: unknown; z: unknown; r: unknown; hits: unknown; taken: unknown; afloat: unknown; heading: unknown;
   long: unknown; beam: unknown; passes: unknown; bulk: unknown; waits: unknown; place: unknown; muzzle: unknown; prefer: unknown; boards: unknown; moves: unknown; speed: unknown;
-  armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown; drilled: unknown;
+  armed: unknown; reach: unknown; lay: unknown; wait: unknown; reload: unknown; volley: unknown; power: unknown; drilled: unknown; turns: unknown;
   home: unknown; hx: unknown; hz: unknown; hr: unknown;
 }
 
@@ -366,7 +372,7 @@ function said(f: FoeClaim, foe: Foe, owner: string): Made {
     foe, owner,
     id: f.id, x: f.x, z: f.z, r: f.r, hits: f.hits, taken: f.taken, afloat: f.afloat, heading: f.heading,
     long: f.long, beam: f.beam, passes: f.passes, bulk: f.bulk, waits: f.waits, place: f.place, muzzle: f.muzzle, prefer: f.prefer, boards: f.boards, moves: f.moves, speed: f.speed,
-    armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power, drilled: a?.drilled,
+    armed: f.armed, reach: a?.reach, lay: a?.lay, wait: a?.wait, reload: a?.reload, volley: a?.volley, power: a?.power, drilled: a?.drilled, turns: a?.turns,
     home: f.home, hx: h?.x, hz: h?.z, hr: h?.r,
   };
 }
@@ -377,7 +383,7 @@ function same(m: Made, f: FoeClaim, owner: string): boolean {
   if (m.afloat !== f.afloat || m.heading !== f.heading || m.long !== f.long || m.beam !== f.beam || m.passes !== f.passes || m.bulk !== f.bulk || m.waits !== f.waits || m.place !== f.place || m.muzzle !== f.muzzle) return false;
   if (m.prefer !== f.prefer || m.boards !== f.boards || m.moves !== f.moves || m.speed !== f.speed || m.armed !== f.armed || m.home !== f.home) return false;
   const a = f.armed && typeof f.armed === 'object' ? f.armed : null;
-  if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power || m.drilled !== a.drilled)) return false;
+  if (a && (m.reach !== a.reach || m.lay !== a.lay || m.wait !== a.wait || m.reload !== a.reload || m.volley !== a.volley || m.power !== a.power || m.drilled !== a.drilled || m.turns !== a.turns)) return false;
   const h = f.home && typeof f.home === 'object' ? f.home : null;
   return !h || (m.hx === h.x && m.hz === h.z && m.hr === h.r);
 }
@@ -425,7 +431,7 @@ export function foesOf(ctx: Ctx): Foe[] {
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
     const made = sameList(reg, owner, list);
-    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, list[i]!, veiled, seen, made, i));
+    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, heldOr(reg, owner, list[i]!), veiled, seen, made, i));
   }
   return out;
 }
@@ -442,7 +448,7 @@ export function foeBy(ctx: Ctx, owner: string, id: string | null): Foe | undefin
   if (!claim) return undefined;
   const list = listOf(claim), made = sameList(reg, owner, list);
   const i = list.findIndex((f) => soundClaim(f) && (id === null || f.id === id));
-  return i < 0 ? undefined : foeKept(owner, list[i]!, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, i);
+  return i < 0 ? undefined : foeKept(owner, heldOr(reg, owner, list[i]!), reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, i);
 }
 
 /**
@@ -466,7 +472,7 @@ export function foeById(ctx: Ctx, id: string, afloat = false): Foe | undefined {
     }
   }
   if (!ff || fo === null) return undefined;
-  return foeKept(fo, ff, reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, at);
+  return foeKept(fo, heldOr(reg, fo, ff), reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, at);
 }
 
 /** (Platform 14d) The claims as their owners list them now, by owner in order: the tests' old foesOf reads them. */
@@ -538,8 +544,15 @@ export function goneOf(ctx: Ctx, craft: FoeCraft): boolean {
 export function strikeFoe(ctx: Ctx, id: string): boolean {
   const foe = foeById(ctx, id);
   if (!foe) return false;
+  const last = foe.taken < foe.hits && foe.taken + 1 >= foe.hits;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
+  if (last) registryOf(ctx).fell?.forEach((f) => f(foe));
   return true;
+}
+
+/** (Home 41) Told of every foe whose last hit was one of hers or her fleet's. */
+export function onFell(ctx: Ctx, f: (foe: Foe) => void): void {
+  (registryOf(ctx).fell ??= []).push(f);
 }
 
 /** One great blow of `hits` at once, never past what it has left. False: no such foe now. */
@@ -547,7 +560,11 @@ export function blowFoe(ctx: Ctx, id: string, hits: number): boolean {
   const foe = foeById(ctx, id);
   if (!foe) return false;
   const n = Math.min(hits, foe.hits - foe.taken), hands = registryOf(ctx).claims.get(foe.owner)!.hands;
-  if (hands.blow) hands.blow(foe.id, n);
+  if (hands.blow) {
+    const last = n > 0 && foe.taken + n >= foe.hits;
+    hands.blow(foe.id, n);
+    if (last) registryOf(ctx).fell?.forEach((f) => f(foe));
+  }
   else for (let i = 0; i < n; i++) if (!strikeFoe(ctx, id)) break;
   return true;
 }
@@ -741,6 +758,12 @@ export function shipsSeen(ctx: Ctx, all = false): SeenShip[] {
 export function hideShips(ctx: Ctx, name: string, hid: (key: string) => boolean): void {
   (registryOf(ctx).hidden ??= new Map()).set(name, hid);
 }
+
+/** (Fighting 46) A rules (the sieges) says which foes hold their fire and lie where they are now: listed as if they had no gun. */
+export function holdFoes(ctx: Ctx, held: (owner: string, f: FoeClaim) => boolean): void {
+  registryOf(ctx).holds = held;
+}
+const heldOr = (reg: Registry, owner: string, f: FoeClaim): FoeClaim => (reg.holds && f.armed && reg.holds(owner, f) ? { ...f, armed: undefined, moves: undefined, boards: undefined } : f);
 
 /** A rules (the fog power) claims its veils, asked whenever wanted; a second claim of one name replaces the first. */
 export function claimVeils(ctx: Ctx, name: string, list: () => readonly Veil[]): void {

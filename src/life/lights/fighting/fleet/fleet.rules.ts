@@ -74,6 +74,7 @@ import { fireworkOf, type FireworkDid } from '../../sea/firework/firework.rules'
 import { heldOf } from '../kraken/held';
 import { battleOf, dangersOf } from '../mate/danger';
 import { Mate, MATE } from '../mate/mate';
+import { keptOut } from '../siege/siege.rules';
 
 /** (Platform 38) Bits of a way laid in one tick (keepoff.ts `layingWay`), and how far she may sail on from where one being laid begins (columns: her way is shifted by as much). */
 const BITS = 30, ADRIFT = 0.9;
@@ -1328,7 +1329,7 @@ export default defineRules<FleetBag, Fleet>({
       },
       enemyWithin(columns) {
         const hk = helmKey(), at = hk ? whereOf(hk) : null;
-        return !!at && foesOf(ctx).some((f) => f.afloat && f.taken < f.hits && enemy(f) && Math.hypot(f.x - at.x, f.z - at.z) <= columns);
+        return !!at && foesOf(ctx).some((f) => f.afloat && f.taken < f.hits && enemy(f) && !keptOut(ctx, f) && Math.hypot(f.x - at.x, f.z - at.z) <= columns);
       },
       inReach() {
         const mine = afloat()
@@ -1336,7 +1337,7 @@ export default defineRules<FleetBag, Fleet>({
           .map((k) => ({ at: whereOf(k), more: furtherOf(craftOfKey(k).kind) }))
           .filter((p): p is { at: NonNullable<ReturnType<typeof whereOf>>; more: number } => !!p.at);
         return foesOf(ctx)
-          .filter((f) => f.afloat && f.taken < f.hits && (enemy(f) || f.id === focus) && mine.some((p) => reachOf(p.at, f) <= FLEET_GUN.reach + p.more))
+          .filter((f) => f.afloat && f.taken < f.hits && ((enemy(f) && !keptOut(ctx, f)) || f.id === focus) && mine.some((p) => reachOf(p.at, f) <= FLEET_GUN.reach + p.more))
           .map((f) => ({ foe: f.id, x: f.x, z: f.z, r: f.r, hers: f.id === target }));
       },
       ships() {
@@ -1571,7 +1572,8 @@ export default defineRules<FleetBag, Fleet>({
         const ships = afloat();
         const hk = helmKey();
         // (Fighting 19) A town's ship is no foe of her fleet's unless she picks it (T): they fire on enemies by themselves.
-        const all = foesOf(ctx).filter((f) => f.afloat && (enemy(f) || f.id === focus));
+        // (Fighting 46) Nor what keeps out of a siege.
+        const all = foesOf(ctx).filter((f) => f.afloat && ((enemy(f) && !keptOut(ctx, f)) || f.id === focus));
         for (const f of all) {
           const w = foeWas.get(f.id);
           if (w && t > w.t) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: (f.x - w.x) / (t - w.t), vz: (f.z - w.z) / (t - w.t) });
