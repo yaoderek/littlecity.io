@@ -65,7 +65,7 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
   vec4 hit = vec4(0.0);
   float s = 0.4;
   bool dark = uGlow > 0.02;
-  int most = dark ? 8 : 6;          // (by night as far up as a lighthouse's lamp)
+  int most = dark ? 6 : 5;          // (by night as far up as a lighthouse's lamp)
   vec2 size = vec2(textureSize(tColor, 0));
   float side = 1.3 * uBlockPx;
   for (int i = 0; i < most; i++) {
@@ -86,15 +86,15 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
       if (behind > 0.0 && behind < reach) hit = vec4(c.rgb, 1.0 - smoothstep(3.0, 11.0, s));
     }
     // A light is drawn out down the water toward her, in broken bars: near its place in the mirror is near enough. Looked for to
-    // either side as well: a lamp is a few pixels wide, and its light a dash, not a dot.
-    if (dark) for (int k = -1; k < 2; k++) {
-      ivec2 to = ivec2(px.x + int(float(k) * side), px.y);
+    // one side as well, the left and the right by turns: a lamp is a few pixels wide, and its light a dash, not a dot.
+    if (dark) for (int k = 0; k < 2; k++) {
+      ivec2 to = ivec2(px.x + (k == 0 ? 0 : (i & 1) == 0 ? int(side) : -int(side)), px.y);
       vec4 l = k == 0 ? c : texelFetch(tColor, to, 0);
       if (!lampLit(l)) continue;
       float behind = z - farOff(to);
       if (behind > -1.0 - s && behind < 2.0 * reach) lamps = max(lamps, smoothstep(0.1, 0.8, l.a) * (k == 0 ? 1.0 : 0.8) * (1.0 - 0.75 * smoothstep(1.0, 28.0, s)));
     }
-    s *= dark ? 1.7 : 1.66;
+    s *= dark ? 2.05 : 1.8;
   }
   return hit;
 }
@@ -157,11 +157,13 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
     float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, s1) * near1 + 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
     wave = s1 * 0.62 * near1 + s2 * 0.30 * near2;
     // The light caught along the top of a swell, in dabs that ride with it.
+    if (high * near1 > 0.3) {
     vec2 r = p - SWELL * uTime * 2.2;
     vec2 rs = vec2(dot(r, SWELL) * 2.6, dot(r, vec2(-SWELL.y, SWELL.x)) * 0.9);
     float dab = 0.65 * n2(rs + 37.0) + 0.35 * n2(rs * 2.3 + 11.0);
     // (Here and there along it, never the whole length of one.)
     form.z = (high * near1 - 0.86) * 0.6 - 1.1 * (0.60 - dab) - 0.6 * smoothstep(0.62, 0.40, n2(rs * vec2(0.10, 0.22) + 71.0)) - 0.35 * (1.0 - smoothstep(20.0, 42.0, away));   // (nor hard by the eye, where a dab is a sheet)
+    }
   }
 #endif
   if (all_) {
