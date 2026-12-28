@@ -17,6 +17,7 @@ import { eyeToScreen } from '@/life/lights/sea/eye';
 import { edgeOf, FIGHT, touchMargins } from '@/life/lights/sea/fight-view';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView, mapK } from '@/life/lights/view';
+import { offPage } from '@/life/lights/tag/keep-clear';
 import { onPage, seaLayer, theOne } from '@/life/page';
 import { SEA_Y } from '@/core/grid';
 import { canvasBox, stillBox } from '../../boxes';
@@ -24,8 +25,8 @@ import duel, { type DuelBall } from '../duel/duel.rules';
 import { gunsNear, sightOf, type GunSource } from './guns-near';
 import './under-fire.css';
 
-/** Seconds an arc and a "!" stand (as under-fire.css); arcs nearer than this (CSS pixels) are one. */
-const ARC = { life: 0.9, apart: 90 } as const, SPOT = 1.9;
+/** Seconds an arc and a "!" stand (as under-fire.css); arcs nearer than this (CSS pixels) are one; how far one reaches from its middle. */
+const ARC = { life: 0.9, apart: 90, half: 18 } as const, SPOT = 1.9;
 /** Pixels a "!" stands up from its gun. */
 const TALL = 34;
 
@@ -82,7 +83,9 @@ export default defineSystem<State>({
       const at = edgeOf(eye, [b.fromX, SEA_Y + 0.6, b.fromZ], w, h, w < 700 || h < 500 ? touchMargins(w, h).mark : undefined);
       if (!at || st.arcs.some((a) => Math.hypot(a.x - at.x, a.y - at.y) < ARC.apart)) continue;
       const el = put(layer, 'lc-fired', 'fired-on', ARC_ART);
-      el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) rotate(${at.turn.toFixed(1)}deg)`;
+      // (Look 09: a shot from the lower left had its mark under the small map.)
+      const [px, py] = offPage(at.x, at.y, ARC.half, view.canvas);
+      el.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px) rotate(${at.turn.toFixed(1)}deg)`;
       st.arcs.push({ el, x: at.x, y: at.y, age: 0 });
     }
     if (st.arcs.length)

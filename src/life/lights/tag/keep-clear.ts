@@ -62,6 +62,24 @@ const onThePage = (page: string): HTMLElement[] => {
   return found.els;
 };
 
+/** What stands on the page at the helm, and nothing over the sea may lie on. */
+export const HELM_PAGE = '.lc-helm-missions, .lc-helm-chart, .lc-helm-btn, .lc-belt-item, .lc-ht-btn, .lc-treasure-corner, .lc-treasure-tag, .lc-trail-btn, .lc-sea-keys-on, .lc-pass, .lc-foe-bar, .lc-own-bar, .lc-ask';
+
+const standing = (page: string, c: DOMRect): Box[] => {
+  const fixed: Box[] = [];
+  for (const el of onThePage(page)) {
+    const r = stillBox(el);
+    if (r.width > 0) fixed.push({ l: r.left - c.left, r: r.right - c.left, t: r.top - c.top, b: r.bottom - c.top });
+  }
+  return fixed;
+};
+
+/** The nearest place to a point where a mark reaching `half` pixels each way lies on nothing of the helm's page. */
+export function offPage(x: number, y: number, half: number, canvas: Element): [number, number] {
+  const c = canvasBox(canvas), [[dx, dy]] = clearOf([{ l: x - half, r: x + half, t: y - half, b: y + half }], standing(HELM_PAGE, c), c.width, c.height) as [[number, number]];
+  return [x + dx, y + dy];
+}
+
 const AT = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/;
 
 /** The tags of a helm, the first the one that never gives way, and what of the page they keep clear of (selectors); every frame, after all are placed. */
@@ -77,12 +95,8 @@ export function keepClear(tags: readonly HTMLElement[], page: string, canvas: El
     boxes.push({ l: x - w / 2, r: x + w / 2, t: y - LIFT - h, b: y - LIFT });
   }
   if (!up.length) return;
-  const c = canvasBox(canvas), fixed: Box[] = [];
-  for (const el of onThePage(page)) {
-    const r = stillBox(el);
-    if (r.width > 0) fixed.push({ l: r.left - c.left, r: r.right - c.left, t: r.top - c.top, b: r.bottom - c.top });
-  }
-  clearOf(boxes, fixed, c.width, c.height).forEach(([dx, dy], i) => {
+  const c = canvasBox(canvas);
+  clearOf(boxes, standing(page, c), c.width, c.height).forEach(([dx, dy], i) => {
     if (dx || dy) up[i]!.el.style.transform = `translate(${Math.round(up[i]!.x + dx)}px, ${Math.round(up[i]!.y + dy)}px)`;
   });
 }
