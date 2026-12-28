@@ -244,7 +244,7 @@ def breath(st):
 
 def wave(st):
     """Thrown (C), falling (D), and the whole weight of it (G): the tune, by all of them."""
-    t0, l, top, over, f = AT.thrown, AT.lands, AT.top, AT.over, AT.falls
+    t0, l, top, over, f = AT.thrown, AT.lands, AT.top, AT.over, AT.broke
     m = between(t0, l, .5)
     r = top - l
     tune = [('C4', t0, m - t0), ('D4', m, l - m), ('G4', l, r * .40), ('F4', l + r * .40, r * .13), ('Eb4', l + r * .53, r * .13), ('C4', l + r * .66, r * .2), ('D4', l + r * .86, r * .14), ('Bb4', top, over - top + .1), ('Ab4', over + .1, (f - over) * .4), ('G4', over + .1 + (f - over) * .4, f - over - .1 - (f - over) * .4 - .03)]
@@ -277,7 +277,8 @@ def wave(st):
 
 def fall(st):
     """It comes down. Everything, once; then only what rings; the water has the rest."""
-    f, b, t = AT.falls, AT.broke, FILM.touch
+    f, t = AT.broke, FILM.touch
+    b = f + .9
     blow(st, f, 1.0, ('C2', 'G2', 'C3'), ('G3', 'C4', 'G4'), 1.0)
     hit(st, 'gong', f, loud=1, rate=.6, take=1, gain=1.2, hall=.5, long=3)
     hit(st, 'drum-hard', f + .03, loud=1, rate=.6, gain=1.2, hall=.5)
@@ -287,7 +288,7 @@ def fall(st):
     # Under the white water: a low C that thins, and she is set down.
     play(st, 'cellos', b - .2, 'C2', FILM.hers - b, loud=.45, to=.08, gain=.7, attack=.4, release=.9)
     play(st, 'basses', b - .2, 'C2', FILM.hers - b, loud=.4, to=.08, gain=.6, attack=.4, release=.9)
-    choir(st, b + .4, ['C3', 'G3'], t - b - .2, 'oo', loud=.3, to=.08, gain=.5, attack=.7, release=.9)
+    choir(st, b + .2, ['C3', 'G3'], FILM.hers - b - .4, 'oo', loud=.3, to=.08, gain=.5, attack=.7, release=.9)
     hit(st, 'drum', t, loud=.45, rate=.75, gain=.9, take=2, long=.5)
 
 
@@ -346,7 +347,7 @@ BALANCE = dict(night=-1, storm=-1, under=-1, terror=-1.5, breath=0, wave=1.5, fa
 def held_back(x, tail):
     """Where the film stops, what rings stops too (a hall would run on through the silence)."""
     t = np.arange(len(x)) / SR
-    g = np.interp(t, [0, AT.out, AT.out + .35, AT.wind - .3, AT.wind, AT.blow - .13, AT.blow - .05, AT.blow - .004, AT.hang - .02, AT.hang + .2, AT.draw, AT.thrown, AT.lands - .09, AT.lands - .05, AT.lands - .012, AT.lands, AT.falls - .16, AT.falls - .09, AT.falls - .012, AT.falls], [1, 1, .3, .3, 1, 1, tail, 1, 1, tail, .7, 1, 1, .4, .4, 1, 1, tail, tail, 1])
+    g = np.interp(t, [0, AT.out, AT.out + .35, AT.wind - .3, AT.wind, AT.blow - .13, AT.blow - .05, AT.blow - .004, AT.hang - .02, AT.hang + .2, AT.draw, AT.thrown, AT.lands - .09, AT.lands - .05, AT.lands - .012, AT.lands, AT.broke - .16, AT.broke - .09, AT.broke - .012, AT.broke], [1, 1, .3, .3, 1, 1, tail, 1, 1, tail, .7, 1, 1, .4, .4, 1, 1, tail, tail, 1])
     return x * g[:, None].astype(np.float32)
 
 
@@ -379,9 +380,9 @@ def mix():
     s = eq(halled(w, wet=.7, rt=2.2), ('hp', 26))
     # The storm makes room where the tune lies, and steps back while the music strikes.
     s = eq(s, ('peak', 420, -2.5, .6), ('peak', 1800, -2, .7))
-    s *= np.interp(np.arange(len(s)) / SR, [AT.falls - .16, AT.falls - .09, AT.falls - .012, AT.falls], [1, .3, .3, 1])[:, None].astype(np.float32)
-    m *= lin(MUSIC) / np.sqrt(np.mean(m[int(AT.sail * SR):int(AT.falls * SR)] ** 2))
-    s *= lin(STORM) / np.sqrt(np.mean(s[int(AT.sail * SR):int(AT.falls * SR)] ** 2))
+    s *= np.interp(np.arange(len(s)) / SR, [AT.broke - .16, AT.broke - .09, AT.broke - .012, AT.broke], [1, .3, .3, 1])[:, None].astype(np.float32)
+    m *= lin(MUSIC) / np.sqrt(np.mean(m[int(AT.sail * SR):int(AT.broke * SR)] ** 2))
+    s *= lin(STORM) / np.sqrt(np.mean(s[int(AT.sail * SR):int(AT.broke * SR)] ** 2))
     fade = np.interp(np.arange(len(m)) / SR, [0, .05, LONG - 1.6, LONG], [0, 1, 1, 0])[:, None].astype(np.float32)
     m, s = limit(m * fade, -3), limit(s * fade, -4)
     both = limit(m + s, -1.2)
@@ -389,7 +390,7 @@ def mix():
         f = os.path.join(OUT, f'opening-{name}.wav')
         write(f, x)
         print(name, loudness(f))
-    marks = [('night', 0, AT.falter), ('dark', AT.out + .1, AT.wind), ('storm', AT.sail, AT.bolt), ('bolt', AT.bolt, AT.bolt + 1), ('under', AT.under, AT.eye - .6), ('eye', AT.eye, AT.arm), ('blow', AT.blow, AT.coil), ('lift', AT.grip, AT.hang), ('breath', AT.hang + .2, AT.draw), ('wave', AT.lands, AT.top), ('top', AT.top, AT.falls), ('fall', AT.falls, AT.broke), ('water', AT.broke, FILM.touch), ('beach', FILM.touch, TITLE.from_), ('title', TITLE.from_, FILM.length), ('ring', FILM.length, LONG)]
+    marks = [('night', 0, AT.falter), ('dark', AT.out + .1, AT.wind), ('storm', AT.sail, AT.bolt), ('bolt', AT.bolt, AT.bolt + 1), ('under', AT.under, AT.eye - .6), ('eye', AT.eye, AT.arm), ('blow', AT.blow, AT.coil), ('lift', AT.grip, AT.hang), ('breath', AT.hang + .2, AT.draw), ('wave', AT.lands, AT.top), ('top', AT.top, AT.broke), ('fall', AT.broke, AT.broke + .8), ('water', AT.broke + .8, FILM.touch), ('beach', FILM.touch, TITLE.from_), ('title', TITLE.from_, FILM.length), ('ring', FILM.length, LONG)]
     print('RMS dB     ' + ' '.join(f'{k:>7}' for k, _, _ in marks))
     for name, x in (('score', m), ('storm', s), ('both', both)):
         print(f'{name:10} ' + ' '.join(f'{level(x, a, b):7.1f}' for _, a, b in marks))
