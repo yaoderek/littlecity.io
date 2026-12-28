@@ -14,11 +14,11 @@
   "cards": [
     {
       "id": "platform-39",
-      "title": "Performance review",
+      "title": "Performance and memory pass",
       "area": "Performance",
       "ref": "Platform 39",
       "state": "todo",
-      "what": "Starts when all the work above is merged. Every slow place measured against v176 and v183, then mended.",
+      "what": "Next, once the monsters, Harpooners, whirlpool, air guns and ocean are in. Smoothness and memory, worst first, before and after.",
       "links": []
     },
     {

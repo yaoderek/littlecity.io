@@ -46,3 +46,9 @@ meant to mend that and has not been run. v178 is built and was not timed. The ca
 
 **For the review.** Builds of v176 and v178 with names kept for the profiler: `.context/p39/d176`, `d178` (`build.sh` makes them; v183 to be added). Bratislava (Look 11) waits to be told
 when timings are done, and wants the page pass's own cost at the helm and over the town.
+
+**2026-12-28, Derek again: "queue up a performance/memory agent pass after all these are done".** Two halves of equal weight: smoothness and memory.
+Starts when these are merged: the Angler, the Sirens, the Harpooners' boarding, the whirlpool, the air guns and the missile, the ocean (Look 11). The Mac is then
+this order's alone: no other agent builds or opens a browser. Memory: at the start, in a late town, at sea, in and after each of the new fights and a flight, after an hour
+(does it come back down?), the browser's and the graphics card's apart, on the desktop and at a phone's size. What the new things load is let go when they are gone.
+Mended worst first, each with before and after, no change in looks one would notice.
