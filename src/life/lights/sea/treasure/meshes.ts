@@ -243,9 +243,7 @@ export function poolMesh(): MeshData {
   return cached('treasure-pool', () => {
     const b = new MeshBuilder({ ink: 'treasure-pool' });
     b.setPattern(MIST).setColor('#cfeaff').setInk('pool');
-    const pts: [number, number][] = [[0, 0]];
-    for (let i = 0; i <= 28; i++) pts.push([Math.cos((i / 28) * Math.PI * 2), Math.sin((i / 28) * Math.PI * 2)]);
-    lying(b, pts);
+    lightRound(b);
     return b.build();
   });
 }

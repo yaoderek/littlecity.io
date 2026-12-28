@@ -32,7 +32,7 @@ export interface FightMark {
   frame(at: { x: number; y: number; top: number } | null, ships: readonly FightMarkShip[], w: number, h: number, map: boolean, words?: string): void;
 }
 
-export function createFightMark(o: { there: string; helm: string; go(): void; take(): void; cards(): Rect[] }): FightMark {
+export function createFightMark(o: { there: string; helm: string; go(): void; take(): void; cards(): Rect[]; said(): boolean }): FightMark {
   const round = el('button', { class: 'lc-raid-mark', html: ARROW, attrs: { type: 'button', 'data-ui': 'fight-mark-there', 'aria-label': o.there }, on: { click: () => o.go() } });
   const helm = el('button', { class: 'lc-fight-mark-helm', text: o.helm, attrs: { type: 'button', 'data-ui': 'fight-mark-helm', hidden: '' }, on: { click: () => o.take() } });
   const row = el('div', { class: 'lc-fight-mark-pips' });
@@ -42,7 +42,7 @@ export function createFightMark(o: { there: string; helm: string; go(): void; ta
   // (A press on it is never a click on the town.)
   for (const b of [round, helm]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
   const pic = round.firstElementChild as SVGElement;
-  let cards: Rect[] = [], look = 0, sig = '', wide = 0;
+  let cards: Rect[] = [], look = 0, sig = '', wide = 0, said = false;
   const pips = (ships: readonly FightMarkShip[]): void => {
     const s = ships.map((q) => `${q.key}:${q.share.toFixed(2)}:${q.sunk ? 1 : 0}`).join('|');
     if (s === sig) return;
@@ -70,13 +70,15 @@ export function createFightMark(o: { there: string; helm: string; go(): void; ta
       const off = !(at.x >= m && at.x <= w - m && at.y >= m && at.y <= h - m);
       const near = !off && !map;
       if (round.hidden !== near) round.hidden = near;
-      if (helm.hidden === near) helm.hidden = !near;
-      // (On its ship it lies under the cards, ./finds.css; at the edge it keeps off them by itself.)
-      if (box.classList.contains('lc-fight-mark-here') === off) box.classList.toggle('lc-fight-mark-here', !off);
       if (look-- <= 0) {
         look = CARDS_EVERY;
         cards = o.cards();
+        said = o.said();
       }
+      // (Look 09: the guide's hand may say the same words over the same ship: once is enough, and only her hulls stand here.)
+      if (helm.hidden !== (!near || said)) helm.hidden = !near || said;
+      // (On its ship it lies under the cards, ./finds.css; at the edge it keeps off them by itself.)
+      if (box.classList.contains('lc-fight-mark-here') === off) box.classList.toggle('lc-fight-mark-here', !off);
       const e = off ? edgeAt(at.x, at.y, w, h, { left: 40, right: 40, top: 34, bottom: 34 + PIPS }) : { x: at.x, y: Math.max(120, Math.min(at.top, at.y) - OVER), turn: 90 };
       const p = off ? clearOf(e, w, h, cards) : e;
       box.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - (near ? 14 : HALF))}px)`;

@@ -17,7 +17,8 @@ export const BETWEEN_LOOK = {
   coral: ['#ef8f86', '#f3b06a', '#b98fd0', '#6fc4b4'],
   kelp: '#5d7a4e',
   kelpPale: '#86975a',
-  sand: '#f2e4b8',
+  /** (Look 09) Sand as the water over it shows it: a paler, greener sea. (Of its own yellow, the dusk made a fire of it under the waves.) */
+  sand: '#c4eadc',
   buoy: '#d9584a',
   buoyBand: '#f6f1e4',
   rope: '#b99c72',

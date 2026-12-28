@@ -5,8 +5,7 @@ import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { fly, place } from '@/life/motion/pose';
 import { gleamMesh } from '@/life/lights/sea/met/kit/beasts.meshes';
-import { lying } from '@/life/lights/sea/life/sealife.meshes';
-import { cached } from '@/parts/lights/art';
+import { cached, lightRound } from '@/parts/lights/art';
 import { hullBy, out, type Kit, type P3 } from '../draw';
 
 /** A leaf (0) or a petal (1), 1 long, folded a little along its middle. */
@@ -28,7 +27,7 @@ export const greenMesh = (): MeshData =>
   cached('gift-green-pool', () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
     b.setPattern(MIST).setInk('halo').setColor('#c3e3a6');
-    for (const [r, y] of [[1, 0], [0.72, 0.004], [0.45, 0.008]] as const) lying(b, Array.from({ length: 26 }, (_, i) => [Math.sin((i / 26) * Math.PI * 2) * r, Math.cos((i / 26) * Math.PI * 2) * r] as [number, number]), y);
+    lightRound(b);
     return b.build();
   });
 

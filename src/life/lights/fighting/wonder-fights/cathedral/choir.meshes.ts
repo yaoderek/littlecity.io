@@ -7,9 +7,9 @@ import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall, smoothLathe } from '@/gen/soft';
 import { dinghyMesh } from '@/life/lights/sea/meshes';
-import { lying, mix } from '@/life/lights/sea/life/sealife.meshes';
+import { mix } from '@/life/lights/sea/life/sealife.meshes';
 import { tube } from '@/parts/ground/kit';
-import { cached } from '@/parts/lights/art';
+import { cached, lightRound } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 
 const NONE = airborne(PATTERN.none);
@@ -177,7 +177,7 @@ export function poolMesh(): MeshData {
   return cached('choir-pool', () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
     b.setPattern(MIST).setInk('halo').setColor('#ffe08a');
-    for (const [r, y] of [[1, 0], [0.7, 0.004]] as const) lying(b, Array.from({ length: 26 }, (_, i) => [Math.sin((i / 26) * Math.PI * 2) * r, Math.cos((i / 26) * Math.PI * 2) * r] as [number, number]), y);
+    lightRound(b);
     return b.build();
   });
 }

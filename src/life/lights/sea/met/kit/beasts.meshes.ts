@@ -8,7 +8,7 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall, smoothLathe } from '@/gen/soft';
 import { drawTree } from '@/gen/tree/tree.gen';
 import { ball } from '@/parts/actors/kit';
-import { cached } from '@/parts/lights/art';
+import { cached, lightRound, lyingSoft } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 import { sloopMesh } from '../../../fighting/foes/sloop/sloop.show';
 import { bothSides, fin, LIFE_LOOK, loft, lying, mix, smooth, type Rgb } from '../../life/sealife.meshes';
@@ -55,12 +55,12 @@ export const trailMesh = (): MeshData =>
     }
     return b.build();
   });
-/** A round of light on the water, 1 in radius, brightest in the middle (MIST: three rounds, one over another). */
+/** A round of light on the water, 1 in radius, brightest in the middle (MIST). */
 export const haloMesh = (): MeshData =>
   cached('sea36-halo', () => {
     const b = new MeshBuilder({ ink: 'sea36-halo' });
     b.setPattern(MIST).setInk('halo').setColor('#ffd9e6');
-    for (const [r, y] of [[1, 0], [0.74, 0.004], [0.5, 0.008]] as const) lying(b, Array.from({ length: 22 }, (_, i) => [Math.sin((i / 22) * Math.PI * 2) * r, Math.cos((i / 22) * Math.PI * 2) * r] as [number, number]), y);
+    lightRound(b);
     return b.build();
   });
 
@@ -184,7 +184,7 @@ export const crabUnderMesh = (): MeshData =>
   cached('sea36-crab-under', () => {
     const b = new MeshBuilder({ ink: 'sealife-under' });
     b.setColor(LIFE_LOOK.under).setPattern(MIST).setInk('under');
-    lying(b, Array.from({ length: 20 }, (_, i) => [Math.sin((i / 20) * Math.PI * 2) * 1.5, Math.cos((i / 20) * Math.PI * 2) * 1.05] as [number, number]));
+    lyingSoft(b, [0, 0], Array.from({ length: 20 }, (_, i) => [Math.sin((i / 20) * Math.PI * 2) * 1.5, Math.cos((i / 20) * Math.PI * 2) * 1.05] as [number, number]), 0.4);
     return b.build();
   });
 
@@ -370,6 +370,6 @@ export const turtleUnderMesh = (): MeshData =>
   cached('sea36-turtle-under', () => {
     const b = new MeshBuilder({ ink: 'sealife-under' });
     b.setColor(LIFE_LOOK.turtleUnder).setPattern(MIST).setInk('under');
-    lying(b, Array.from({ length: 26 }, (_, i) => [Math.sin((i / 26) * Math.PI * 2) * 3.1, Math.cos((i / 26) * Math.PI * 2) * 3.5] as [number, number]));
+    lyingSoft(b, [0, 0], Array.from({ length: 26 }, (_, i) => [Math.sin((i / 26) * Math.PI * 2) * 3.1, Math.cos((i / 26) * Math.PI * 2) * 3.5] as [number, number]), 0.4);
     return b.build();
   });

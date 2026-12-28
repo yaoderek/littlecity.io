@@ -987,7 +987,7 @@ export class Body {
     if (shade > 0.01) {
       const deep = clamp01(-y / (2.6 * z)), swims = k.turning !== null && Math.hypot(this.vx, this.vz) > 1, r = (3.15 - 0.55 * (swims ? 1 : 0) * deep) * z;
       this.shade!.setMatrix(place(h.x, SEA_Y + 0.006, h.z, swims ? Math.atan2(-this.vx, -this.vz) : h.yaw, r, 1, r * (swims ? 1.25 : 1), this.m1));
-      this.shade!.setParams(1 - (1 - Math.min(0.92, shade)) ** 0.2);
+      this.shade!.setParams(Math.min(0.92, shade));
     } else this.shade!.setMatrix(HIDDEN);
     if (!shown) {
       if (this.shown) {
