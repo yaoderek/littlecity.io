@@ -133,7 +133,11 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   float small = n2(mat2(0.77, 0.64, -0.64, 0.77) * p * 0.15 + vec2(-uTime * 0.02, 53.0));
   float deep = 0.50 * big + 0.32 * mid + 0.18 * small;
   float patch_ = 0.6 * smoothstep(0.28, 0.72, deep) + 0.4 * smoothstep(0.47, 0.545, deep) - 0.5;   // (a wash with an edge here and there)
+#ifdef PERSP
+  float wind = smoothstep(0.50, 0.72, mid);
+#else
   float wind = smoothstep(0.50, 0.72, 0.6 * mid + 0.4 * n2(mat2(0.17, 0.98, -0.98, 0.17) * bent * 0.034 + vec2(uTime * 0.015, 90.0)));
+#endif
 
   // ── form
   vec2 wave = vec2(0.0), chop = vec2(0.0);
@@ -155,7 +159,8 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
     vec3 hand = n2g(q * 0.9 + 5.0);
     q += vec2(hand.x - 0.5, hand.y * 0.3) * 0.7;   // (a hand's edge, not a ruler's)
     vec2 s1 = vec2(0.0), s2 = vec2(0.0);
-    float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, s1) * near1 + 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
+    float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, s1) * near1;
+    if (near2 > 0.0) high += 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
     wave = s1 * 0.62 * near1 + s2 * 0.30 * near2;
     // The light caught along the top of a swell, in dabs that ride with it.
     if (high * near1 > 0.3) {
