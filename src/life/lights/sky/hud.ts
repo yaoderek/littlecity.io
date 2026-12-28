@@ -149,8 +149,8 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       beside += (foot - beside) * 0.14;
       // (Over it, a pin that stands on it; at the edge its point turns the way to fly.)
       // (Never over a phone's bombs, at the right of the foot.)
-      const at = cx + dx * k + beside, most = does.touch && cy + dy * k > q!.h * 0.5 ? q!.w - 150 : q!.w;
-      home.style.transform = `translate(${(Math.min(at, most) - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
+      const across = cx + dx * k + beside, most = does.touch && cy + dy * k > q.h * 0.5 ? q.w - 150 : q.w;
+      home.style.transform = `translate(${(Math.min(across, most) - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
       points.style.transform = `rotate(${(k < 1 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0).toFixed(0)}deg)`;
     },
     remove: () => [clock, bombs, home, learn, ...fears].forEach((e) => e.remove()),
