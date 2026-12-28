@@ -75,7 +75,7 @@ export function chartSource(h: ChartHost): ChartSource {
       return [...(home ? [{ x: home.x, z: home.z }] : []), ...(contentOf(empire, roundsRules)?.lying() ?? [])];
     },
     ships: () => herShips(view.stage, empire, voyage),
-    goals: () => goalsOf(view.stage, voyage.boat),
+    goals: () => goalsOf(),
     areas: () => areasOnMap(empire),
     // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
     hunt() {

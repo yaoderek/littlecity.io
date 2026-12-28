@@ -8,13 +8,11 @@
 // is done the moment that light is lit, so the Missions tick it as it leaves and the next one comes. From chapter 4 on, or
 // from the first light she lights.
 //
-// Ashore it is a stop of the story (./todo.ts `lightStops`); at the helm the guide hands it to the logbook's hook
-// (src/life/lights/todo.ts), which the helm's Missions read. Nothing here is saved.
+// It is a stop of the story (./todo.ts `lightStops`), in town and at the helm. Nothing here is saved.
 
 import type { Empire } from '../api';
 import { heldWords, nameOf } from '@/life/lights/lighthouses/chain';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
-import type { TodoLine } from '@/life/lights/todo';
 import lines from './next-light.lines';
 
 /** The id of the line for light number `n`. */
@@ -37,23 +35,20 @@ export interface NextLight {
 
 type Reads = Pick<Empire, 'chapter' | 'nextLighthouse' | 'lighthouses' | 'relightBlock' | 'lightsLit'>;
 
+/** The line of light number `n`, or null: there is none, or it is lit. */
+export function lightNumbered(e: Pick<Empire, 'lighthouses' | 'relightBlock' | 'lightsLit'>, n: number): NextLight | null {
+  const l = e.lighthouses().find((q) => q.n === n);
+  if (!l || l.state === 'lit') return null;
+  const name = nameOf(l.n), held = heldWords(e, l.id);
+  return { id: `${LIGHT_ID}${l.n}`, n: l.n, at: { x: l.x, z: l.z }, text: chainLines.line('chain.goal', { name }), hint: held ?? lines.line('next-light.sail'), how: held ?? lines.line('next-light.how', { name }) };
+}
+
 /** The goal line now, or null: before chapter 4 (unless she has lit one already), or every light lit. Never throws. */
 export function nextLight(e: Reads): NextLight | null {
   try {
     if (e.chapter < 4 && !litLights(e).size) return null;
-    const next = e.nextLighthouse();
-    const l = next && e.lighthouses().find((q) => q.id === next.id);
-    if (!l) return null;
-    const name = nameOf(l.n);
-    const held = heldWords(e, l.id);
-    return {
-      id: `${LIGHT_ID}${l.n}`,
-      n: l.n,
-      at: { x: l.x, z: l.z },
-      text: chainLines.line('chain.goal', { name }),
-      hint: held ?? lines.line('next-light.sail'),
-      how: held ?? lines.line('next-light.how', { name }),
-    };
+    const next = e.nextLighthouse(), l = next && e.lighthouses().find((q) => q.id === next.id);
+    return l ? lightNumbered(e, l.n) : null;
   } catch {
     return null;
   }
@@ -73,11 +68,4 @@ export function lightDone(id: string, lit: ReadonlySet<number> | undefined): boo
   if (!id.startsWith(LIGHT_ID)) return null;
   const n = Number(id.slice(LIGHT_ID.length));
   return Number.isInteger(n) ? !!lit?.has(n) : null;
-}
-
-/** The line as the helm's Missions list it (the logbook's hook). */
-export function lightTodo(e: Reads): TodoLine | null {
-  const l = nextLight(e);
-  if (!l) return null;
-  return { id: l.id, text: l.text, picture: 'lighthouse', hint: l.hint, keep: true, at: { ...l.at }, isDone: () => lightDone(l.id, litLights(e)) === true };
 }

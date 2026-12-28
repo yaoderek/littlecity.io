@@ -87,7 +87,7 @@ function layerOf(st: State): HTMLElement | null {
 function read(st: State, layer: HTMLElement): void {
   const e = empireOf(st.stage) as unknown as Empire | null, v = seaOf(st.stage)?.voyage;
   st.ships = e && v?.repaired ? herShips(st.stage, e, v) : [];
-  const goals = v ? goalsOf(st.stage, v.boat) : [];
+  const goals = v ? goalsOf() : [];
   const key = goals.map((g) => `${g.id}:${g.text}:${isPicked(g.id) ? 1 : 0}`).join('|');
   if (key === st.key) return void st.pins.forEach((p, i) => (p.goal = goals[i]!));
   st.key = key;
