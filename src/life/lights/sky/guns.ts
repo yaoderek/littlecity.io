@@ -27,7 +27,7 @@ export const GUNNERY = {
   /** How far off they open (columns), seconds between one gun's own salvos and from one gun's to the next with one gun about. */
   reach: { small: 32, big: 36, fort: 40 },
   reload: { small: 2.8, big: 2.4, fort: 3.4 },
-  every: { small: 2.8, big: 2.4, fort: 2.1 },
+  every: { small: 2.8, big: 3, fort: 2.6 },
   /** Between any two salvos at the least, however many guns. */
   least: 0.85,
   /** A shell's speed; seconds from the ring to the shot, and from the ring to the burst, at the least. */
@@ -40,8 +40,9 @@ export const GUNNERY = {
   first: 3.6,
   /** So far over a gun (columns) its aim begins to loosen, and by how much of itself for each column more: high up is where a blimp does its work. */
   high: [24, 0.13],
-  /** A turn held this long begins to be read, and this long it is known: circling is flying straight, to a gunner. */
-  reads: [1.2, 3.2],
+  /** A turn held this long begins to be read, this long and it is read as well as it will be, and so well: a circle is safer than a line, never as safe as weaving. */
+  reads: [4, 12],
+  knows: 0.7,
   /** Shells of a salvo, how far the others burst from the first (columns), and seconds between them. */
   shells: { small: 1, big: 3, fort: 5 },
   spread: { small: 0, big: 3.6, fort: 4.6 },
@@ -50,6 +51,14 @@ export const GUNNERY = {
   hits: 0.5,
   harms: 2.1,
   much: 0.55,
+  /** Of her pieces, what a salvo's nearest burst can take, by the plane and who fires: a gas bag lets much of it out the other side. */
+  takes: {
+    glider: { small: 0.75, big: 0.55, fort: 0.45 },
+    biplane: { small: 0.75, big: 0.55, fort: 0.4 },
+    blimp: { small: 0.4, big: 0.36, fort: 0.21 },
+  },
+  /** How much the rhythm quickens with more guns about (0: not at all, 0.5: by their root). */
+  crowd: 0.55,
   felt: 5.5,
   /** Seconds in the air before the first is laid. */
   from: 2.5,
@@ -57,8 +66,6 @@ export const GUNNERY = {
 } as const;
 /** Half her size, all round, and how high over her place her middle is. */
 const BODY: Readonly<Record<PlaneKind, readonly [number, number]>> = { glider: [0.6, 0], biplane: [0.65, 0.1], blimp: [1.25, 0.9] };
-/** What of a burst does her harm: much of what goes into a gas bag comes out the other side. */
-const TAKES: Readonly<Record<PlaneKind, number>> = { glider: 1, biplane: 1, blimp: 0.55 };
 
 export interface Round {
   n: number;
@@ -169,7 +176,7 @@ export class Gunners {
         const G = GUNNERY, harm = off < G.hits ? 1 : off < G.harms ? G.much * (1 - (off - G.hits) / (G.harms - G.hits)) : 0, k = felt * felt * 7 / Math.max(0.6, d);
         did ??= { harm: 0, x: 0, y: 0, z: 0, shake: 0 };
         // (One salvo is one hit at the most: its worst burst counts, the others only shake her.)
-        const salvo = r.n - r.i, had = this.dealt.get(salvo) ?? 0, takes = harm * TAKES[p.kind];
+        const salvo = r.n - r.i, had = this.dealt.get(salvo) ?? 0, takes = harm * G.takes[p.kind][r.crew];
         if (takes > had) {
           did.harm += takes - had;
           this.dealt.delete(salvo);
@@ -200,10 +207,10 @@ export class Gunners {
     }
     if (!best || this.clock < this.next || this.rounds.length + G.shells[best.crew] > G.most) return;
     const g = best, c = g.crew, near = (k: number): number => k * (0.85 + 0.3 * this.rand());
-    this.next = this.clock + near(Math.max(G.least, G.every[c] / Math.sqrt(about)));
+    this.next = this.clock + near(Math.max(G.least, G.every[c] / about ** G.crowd));
     this.due.set(g.id, this.clock + near(G.reload[c]));
     // A shell's way is as long as to where she will be when it is there.
-    const read = Math.max(0, Math.min(1, (this.holds - G.reads[0]!) / (G.reads[1]! - G.reads[0]!))), leads = G.leads[c] + (1 - G.leads[c]) * read;
+    const read = Math.max(0, Math.min(1, (this.holds - G.reads[0]!) / (G.reads[1]! - G.reads[0]!))) * G.knows, leads = G.leads[c] + (1 - G.leads[c]) * read;
     let far = Math.hypot(g.x - p.x, g.y - p.y, g.z - p.z), bursts = 0, at: [number, number, number] = [p.x, p.y, p.z];
     for (let i = 0; i < 3; i++) {
       bursts = Math.max(G.warns, G.lay + far / G.speed);
