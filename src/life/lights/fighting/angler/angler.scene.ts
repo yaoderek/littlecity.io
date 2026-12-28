@@ -5,7 +5,7 @@ import { atSea } from './angler-bait.scene';
 export default defineScene({
   id: 'angler',
   name: 'The Angler comes',
-  sees: 'At the helm of her frigate, a galleon and a frigate with her, a small lighthouse close ahead: its lamp goes out. Silence. The water goes dark under all her ships, two eyes open in it, the rock is lifted off the sea; the lighthouse hangs from a rod. Then the ring of its teeth: sail out of it. It bites, puts out the light and shows false ones (hit the one that sways), sucks the sea in (sail away, or fire into its mouth), swings its lamp round it. Its lamp, eyes and mouth are weak. At half its health all of it comes up.',
+  sees: 'At the helm of her frigate, a galleon and a frigate with her, a small lighthouse close ahead: its lamp goes out. A breath of silence. The rock is lifted off the sea on a rod, and behind it all of the Angler comes up, till it stands over her masts and roars. Back at her helm it is still there; then it sinks, slowly, and the first bite comes: sail out of the ring of its teeth. Then the dark, its one lamp coming for her (shoot it, or out of its way), and its mouth open to the sea (sail away, or fire into it). Its lamp, eyes and mouth are weak. At half its health all of it comes up again, and it charges.',
   from: 'voyage',
   make: (kit) => atSea(kit, 'turn'),
   up: (lc) => void lc.sea?.takeHelm(),

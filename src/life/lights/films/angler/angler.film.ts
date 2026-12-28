@@ -1,110 +1,90 @@
-// The Angler's turn, the first time (Fighting 50). Owner: Fighting. The light nobody had claimed is on a rod.
+// The Angler comes, the first time (Fighting 51). Owner: Fighting. The light nobody had claimed is on a rod.
 //
-//   to 2.6 s      from high over her quarter, the way she looked at it: its lamp is out. Nothing is heard. The water goes dark, out from
-//                 the rock and under all her ships; two eyes open in it, mild; they see her, and are not
-//   2.6 to 5 s    from low beside her, looking up: the rock is lifted off the sea, leaning, the water falling from under it, and its
-//                 landing breaks off
-//   5 to 7.4 s    the same eye, drawing back over her deck: behind the lamp, what holds it
+// One take. From her helm the eye glides down and back to a low place behind her ship, her ship, the rock and the sky in one
+// picture, and stays there. The lamp gutters and is out; a breath of nothing. The rock stirs, leans, is lifted off the sea, water
+// falling from under it; and behind it what holds it comes up, on and on, the eye only drawing back and looking up to keep
+// it in, till all of it stands over her masts. Its eyes open; it roars. Then the same eye glides back to her helm, and it is
+// there, where it was, as it was.
 //
-// Then her helm again, and the ring already closing round her: she has the bite's whole sign to be out of it in.
-//
-// The one shown is the film's own (../../fighting/angler/acting.ts), held as its rules hold theirs (`holdStep`); they are handed
-// how it lay as the film was left.
+// It watches the very one the fight has (`held`, ../../fighting/angler/angler.rules.ts) and moves it on by the fight's own
+// steps while the world stands still: there is nothing to hand back, and nothing that could jump. Seen again it has one of its own.
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import type { PoseName } from '@/parts/people/pose';
 import { anglerMade, stageAngler, type StagedAngler } from '../../fighting/angler/acting';
-import { go, HOLD, holdStep, lying, type Hold } from '../../fighting/angler/angler.hold';
+import { HOLD, holdStep, introStep, lying } from '../../fighting/angler/angler.hold';
 import lines from '../../fighting/angler/angler.lines';
 import angler from '../../fighting/angler/angler.rules';
-import { toldSounds } from '../../fighting/angler/angler.sounds';
-import { defineFilm } from '../film';
+import { defineFilm, type FilmKit } from '../film';
+import { filmPace } from '../hold';
 import { Crew, herFrame, herShape } from '../her';
 import { pointOf, type Shot } from '../shots';
 
-const CUT = { lift: 2.7, head: 5.1, end: HOLD.loom } as const;
+/** When its head begins to come; when it stands; when it has roared. */
+const HEAD = HOLD.out + HOLD.head + 0.4, STANDS = HOLD.out + HOLD.loom, END = STANDS + HOLD.roar - 0.3;
 /** Seen again, the rock lies so far before her. */
-const OFF = 10;
+const OFF = 13;
 const EASY: readonly PoseName[] = ['stand', 'look'];
 const AWED: readonly PoseName[] = ['cover', 'look'];
+const heldOf = (k: FilmKit) => contentOf(k.empire, angler)?.held ?? null;
 
 export default defineFilm({
   id: 'angler',
   name: () => lines.line('angler.name'),
-  seconds: CUT.end,
-  named: 5.6,
-  still: 6.6,
-  way: { in: 0.9, out: 0.9 },
+  seconds: END,
+  named: STANDS + 0.6,
+  still: STANDS + 1.4,
+  way: { in: 1.8, out: 1.8 },
   due(k) {
-    const now = contentOf(k.empire, angler)?.now;
-    if (!now || now.phase !== 'loom' || now.pt > 0.5 || !k.voyage.helm || !anglerMade(k.stage)) return null;
+    const now = heldOf(k);
+    if (!now || now.phase !== 'out' || now.pt > 0.4 || !k.voyage.helm || !anglerMade(k.stage)) return null;
     const b = k.voyage.boat;
     // (Told from her toward the rock, however she lies.)
     return { x: b.x, z: b.z, heading: headingOf(now.lure.x - b.x, now.lure.z - b.z) };
   },
-  shots(k): readonly Shot[] {
-    const her = herShape(k.stage, k.voyage), half = her.long / 2, up = her.rail(0);
+  shots(k, at): readonly Shot[] {
+    const half = herShape(k.stage, k.voyage).long / 2, now = heldOf(k), d = now ? Math.hypot(now.lure.x - at.x, now.lure.z - at.z) : OFF;
     return [
       {
-        till: CUT.lift,
-        from: { eye: [-7, 15, -half - 13], at: [0, 0, 6], fov: 50 },
-        to: { eye: [-6, 14, -half - 11], at: [0, 0, 8], fov: 50 },
+        till: HEAD,
+        from: { eye: [-6.5, 4.4, -half - 10], at: [0.6, 5.2, d], fov: 48 },
+        to: { eye: [-6.7, 4.2, -half - 10.8], at: [0.6, 5.6, d], fov: 48 },
       },
       {
-        till: CUT.head,
-        into: 1.2,
-        from: { eye: [-5.5, up + 1.6, -half - 4], at: [0.5, 4.5, 11], fov: 54 },
-        to: { eye: [-6, up + 1.4, -half - 5], at: [0.5, 8, 12], fov: 56 },
-      },
-      {
-        till: CUT.end,
-        into: 1.1,
+        till: END,
+        into: STANDS - HEAD - 1,
         move: 'rest',
-        from: { eye: [-7, up + 2.2, -half - 9], at: [0, 9.5, 14], fov: 58 },
-        to: { eye: [-7.5, up + 2.6, -half - 12], at: [0, 9.5, 14], fov: 58 },
+        from: { eye: [-9.4, 4.2, -half - 22], at: [0, 17.4, d + 4], fov: 56 },
+        to: { eye: [-9.7, 4.2, -half - 23], at: [0, 17.6, d + 4], fov: 56 },
       },
     ];
   },
   open(k, f, again) {
-    const rules = contentOf(k.empire, angler), now = again ? null : (rules?.now ?? null), crew = new Crew(k.stage, herShape(k.stage, k.voyage).crew);
-    const p = pointOf(f, [0, 0, OFF]), h: Hold = now
-      ? { phase: 'loom', pt: now.pt, t: now.t, x: now.x, z: now.z, yaw: now.yaw, up: now.up, pitch: now.pitch, jaw: now.jaw, lids: now.lids, angry: now.angry, lure: { ...now.lure }, signs: now.signs, late: false, sweep: null, dive: 0, gloom: now.gloom }
-      : lying(p[0], p[2], Math.atan2(f.x - p[0], f.z - p[2]), HOLD.ahead);
-    if (!now) {
-      go(h, 'loom');
-      h.lure.lit = 0;
-      h.lure.yaw = h.yaw;
-    }
-    const st: StagedAngler = { k: h, shape: now?.shape ?? 'light', dt: 0 };
+    const now = again ? null : heldOf(k), crew = new Crew(k.stage, herShape(k.stage, k.voyage).crew), p = pointOf(f, [0, 0, OFF]);
+    const h = now ?? lying(p[0], p[2], Math.atan2(f.x - p[0], f.z - p[2]), HOLD.ahead);
+    if (!now) h.lure.yaw = h.yaw;
+    const st: StagedAngler = { k: h, shape: contentOf(k.empire, angler)?.now?.shape ?? 'light', dt: 0 };
     stageAngler(k.stage, st);
-    let groaned = false, left = false;
-    const handBack = (): void => {
-      if (left) return;
-      left = true;
-      if (now) rules?.turned(h);
-    };
     return {
       ready: () => anglerMade(k.stage),
       step(t, dt) {
-        st.dt = 0;
-        if (t > 0 && h.pt < HOLD.loom) {
-          st.dt = dt;
-          holdStep(h, dt);
+        st.dt = t > 0 ? dt : 0;
+        if (t > 0) {
+          // (As the world gathers way again its rules take their share of the time, and this the rest.)
+          holdStep(h, dt * (now ? 1 - filmPace() : 1));
+          introStep(h);
         }
-        if (!groaned && again && t > 0) {
-          groaned = true;
-          toldSounds(k.stage, { what: 'loom', at: 0, x: h.x, z: h.z });
-        }
-        crew.step(herFrame(k.stage, k.voyage), t < HOLD.sees ? EASY : AWED, h.lure.x, h.lure.z, dt);
+        crew.step(herFrame(k.stage, k.voyage), t < HEAD ? EASY : AWED, h.lure.x, h.lure.z, dt);
       },
       leave() {
         crew.leave();
-        handBack();
-        if (now) stageAngler(k.stage, null);
       },
-      after: () => !crew.gone,
+      after() {
+        // (She plays: it is its rules' alone.)
+        if (now) stageAngler(k.stage, null);
+        return !crew.gone;
+      },
       close() {
-        handBack();
         stageAngler(k.stage, null);
         crew.release();
       },

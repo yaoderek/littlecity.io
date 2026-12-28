@@ -26,7 +26,7 @@ export function atSea(kit: SceneKit, prep: Prep, shape?: Shape): SceneKit['look'
 export default defineScene({
   id: 'angler-bait',
   name: 'A light nobody has claimed',
-  sees: 'At the helm of her frigate, a galleon and a frigate with her. Off her bow on a little rock stands a small lighthouse, lit, crates and gold afloat round it; it is on the map, and in the Missions with its gold. Pick the gold up. Sail to it and press E.',
+  sees: 'At the helm of her frigate, a galleon and a frigate with her. Off her bow on a little rock stands a small lighthouse, lit, crates and gold afloat round it; it is on the map, and in the Missions with its gold. Pick the gold up, fire at it, run into it: it is a lighthouse on a rock. The word is on it a few seconds off: press E.',
   from: 'voyage',
   make: (kit) => atSea(kit, 'bait'),
   up: (lc) => void lc.sea?.takeHelm(),

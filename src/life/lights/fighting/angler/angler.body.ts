@@ -36,6 +36,8 @@ export interface Held {
   roll: number;
   /** Its mouth: 0 shut to 1 as wide as it goes. */
   jaw: number;
+  /** How far the sea is open down it (0 to 1): only as it drinks. */
+  drinks: number;
   /** Its fins' beat (−1 to 1), its tail's swing. */
   fin: number;
   tail: number;
@@ -49,7 +51,7 @@ export interface Held {
   /** Its lure: the rock's foot (the sea's line on it) in the world, how it leans, whether its lamp burns (0 to 1). Null: torn off. */
   lure: { x: number; y: number; z: number; yaw: number; tilt: number; roll: number; lit: number; shape?: Shape; jetty?: boolean } | null;
 }
-const POURS = 18;
+const POURS = 34;
 /** Those of its side lamps that throw light by night (./angler.meshes.ts `headMesh`'s row, every other one). */
 const DROPS = [0, 2, 4, 6, 8].map((i) => { const u = (9 - i) / 9; return [158 - i * 1.5 - 118 * u * u * (3 - 2 * u) * 0.06, 80 - i * 6.5] as const; });
 /** How far its jaw opens (radians). */
@@ -210,7 +212,7 @@ export class AnglerBody {
   /** How far its throat is open to the sea (0 to 1): as wide as its jaws are, while it lies with its mouth at the water. */
   private gape(p: Held): number {
     const high = (p.y - SEA_Y) / (HEAD.r * SIZE * 1.06), wide = clamp01((p.jaw - 0.12) / 0.6) * clamp01((high + 1.25) / 0.3) * clamp01((0.75 - high) / 0.2);
-    return wide * wide * (3 - 2 * wide);
+    return wide * wide * (3 - 2 * wide) * p.drinks;
   }
   /** Its foam, its dark, the water off it. */
   private water(p: Held, gape: number, seconds: number): void {
@@ -233,8 +235,8 @@ export class AnglerBody {
     this.shade.setParams(0.9 * Math.min(1, cut * 1.6) * (1 - gape));
     this.pours.forEach((h, i) => {
       if (p.wet < 0.03) return h.setMatrix(HIDDEN);
-      const a = 8 + 14 * hash(i, 5), q = onHead(a, -80 + (160 * i) / (POURS - 1), 1.03), wx = m[0]! * q[0] + m[4]! * q[1] + m[8]! * q[2] + m[12]!, wy = m[1]! * q[0] + m[5]! * q[1] + m[9]! * q[2] + m[13]!, wz = m[2]! * q[0] + m[6]! * q[1] + m[10]! * q[2] + m[14]!;
-      const long = Math.max(0, Math.min(wy - SEA_Y, (3 + 6 * hash(i, 6)) * p.wet)), t = 2.4 + 2 * hash(i, 7);
+      const a = 6 + 42 * hash(i, 5), q = onHead(a, -84 + (168 * i) / (POURS - 1), 1.03), wx = m[0]! * q[0] + m[4]! * q[1] + m[8]! * q[2] + m[12]!, wy = m[1]! * q[0] + m[5]! * q[1] + m[9]! * q[2] + m[13]!, wz = m[2]! * q[0] + m[6]! * q[1] + m[10]! * q[2] + m[14]!;
+      const long = Math.max(0, Math.min(wy - SEA_Y, (6 + 15 * hash(i, 6)) * p.wet)), t = 2.2 + 2.6 * hash(i, 7);
       if (long < 0.2) h.setMatrix(HIDDEN);
       else h.setMatrix(place(wx, wy, wz, i, t * (0.4 + 0.6 * p.wet), long, t * (0.4 + 0.6 * p.wet), o));
     });

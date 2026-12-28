@@ -6,6 +6,7 @@ import type { LifeStage } from '@/life/api';
 import type { Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
 import { leanInWhirl } from '../../sea/hostile/whirlpool/lean';
+import type { Crest } from './fights';
 import wonderFights from './wonder-fights.rules';
 
 /** Half a wave's breadth as a hull feels it (columns), and how much of its slope she takes. */
@@ -24,6 +25,10 @@ export const liftedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? 
 const heaves = new WeakMap<LifeStage, Toss>();
 export const heavedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? heaves.set(stage, fn) : heaves.delete(stage));
 
+/** (Fighting 51) Swells running out from something of the sea's own (the Angler, as it comes and goes): drawn by it, felt by every ship. */
+const rings = new WeakMap<LifeStage, () => readonly Crest[]>();
+export const ringsBy = (stage: LifeStage, list: (() => readonly Crest[]) | null): void => void (list ? rings.set(stage, list) : rings.delete(stage));
+
 /** The waves' swell at (x, z) for a ship whose bow points along `yaw` (sin x, cos z), in one object reused every call. */
 export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number): Readonly<Swell> {
   out.heave = out.roll = out.pitch = 0;
@@ -32,7 +37,12 @@ export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number)
   heaves.get(stage)?.(x, z, yaw, out);
   leanInWhirl(x, z, yaw, out);
   const e = empireOf(stage), waves = e ? contentOf(e, wonderFights)?.crests : undefined;
-  if (!waves?.length) return out;
+  if (waves?.length) lift(waves, x, z, yaw);
+  const more = rings.get(stage)?.();
+  if (more?.length) lift(more, x, z, yaw);
+  return out;
+}
+function lift(waves: readonly Crest[], x: number, z: number, yaw: number): void {
   for (const w of waves) {
     const dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz) || 1, s = (d - w.r) / WIDE;
     if (Math.abs(s) > 3) continue;
@@ -43,5 +53,4 @@ export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number)
     out.pitch += slope * along;
     out.roll += slope * across;
   }
-  return out;
 }
