@@ -6,7 +6,7 @@ import { seaTold } from '../../films/ink/sea';
 import { ball } from '../../films/ink/shapes';
 import type { InkStage, Look, Many, Page, Thing } from '../../films/ink/stage';
 import { Strokes } from '../../films/ink/strokes';
-import { profile, wallAt, Water } from '../../films/ink/water';
+import { profile, wallAt, Water, type Wall } from '../../films/ink/water';
 import { Puffs } from './clouds';
 import { boatM, drawBoat, lampOf, ofBoat, type BoatPose } from './crew';
 import { BOLT, EMBER, LAMP, STORM } from './looks';
@@ -158,9 +158,9 @@ export class World {
     const bed = shore ? sands(t) : null;
     if (bed) ink.strand({ uShoreAt: [BAY.x, BAY.z, 1 / BAY.wide, 1 / BAY.long], uStrand: [shore!.strand - shore!.sea, 0, 0, 0], uWater: [bed.up, bed.back, bed.wet, bed.sheet], uWaterK: [bed.foam, bed.damp, day, bed.torn] });
     if (g && q) {
-      const c = b.at, keel = smooth(AT.over, AT.over + 0.4, t) * (1 - smooth(FILM.touch, FILM.touch + 0.5, t)), a = [q, 0] as const;
-      this.water.wall({ ...a[0], keel: [c[0], c[2], b.yaw, keel, c[1]] }, T, 1, true, true);
-      this.water.breaker(q, T, day, eye.eye, b.at);
+      const c = b.at, keel = smooth(AT.over, AT.over + 0.4, t) * (1 - smooth(FILM.touch, FILM.touch + 0.5, t)), on: Wall = { ...q, keel: [c[0], c[2], b.yaw, keel, c[1]] };
+      this.water.wall(on, T, 1, true, true);
+      this.water.breaker(on, T, day, eye.eye, b.at);
       const bow = boatM(b), pale = mix3(hue('#9fb4dc'), hue('#c4dbf5'), day);
       // White water off her bow, to both sides, all the way in; piled on the side it pushes; and up over her as she strikes.
       for (let i = 0; i < 4; i++) {

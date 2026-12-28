@@ -575,6 +575,7 @@ uniform vec4 uWallB;      // how ragged its lip is, how far its ends bend back, 
 uniform vec4 uWall;       // how high, how long its crest is, how far its ends fall away, its chance
 uniform vec4 uAges;       // where along it she is, how far it takes to be the first of the three, the last; 1: it has three
 uniform vec4 uAgesK;      // how old each is; how far out it reaches for its height
+uniform mat4 uM;
 uniform vec4 uKeel;       // her on it: where (x, z), her heading, how much white water there is about her
 uniform vec4 uLet;        // the land on either side of it (x, x), how much that takes of it, how torn its front
 vec2 profOf(float v, int o){
@@ -605,10 +606,11 @@ vec3 wallAt(float u, float v){
     q.y *= 1.0 + 0.16 * uLet.w * (0.55 * sin(x * 0.67 + ph * 0.8 + 0.4) + 0.3 * sin(x * 1.43 - ph * 1.2 + 2.1) + 0.15 * sin(x * 2.9 + ph * 1.7)) * (uWallB.w > 0.5 ? 1.0 - v : 1.0);
     q.x += uLet.w / uWall.x * (0.5 * sin(x * 0.41 + ph * 0.5) + 0.3 * sin(x * 0.93 - ph * 0.8 + 1.7) + 0.2 * sin(x * 1.9 + ph + 0.6)) * (uWallB.w > 0.5 ? 0.0 : 1.0 - v);
   }
+  float z = q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u;
   vec2 heap = vec2(0.0); billow = 0.5;
   if (uAges.w > 0.5) {
     // (Broken, it heaves up in billows, that come over its top and tumble down its front. Not under her.)
-    float old = ageAt(x), on = smoothstep(0.45, 1.2, old) * smoothstep(1.2, 3.2, length(vec2(x - uAges.x, (v - 0.15) * 12.0))), run = uWallB.w > 0.5 ? 1.0 + v : v, big = clamp(tall, 0.6, 14.0);
+    float old = ageAt(x), on = smoothstep(0.45, 1.2, old) * smoothstep(1.2, 3.2, length(vec2(x - uAges.x, (v - 0.15) * 12.0))) * smoothstep(1.3, 3.4, length(vec2(x + uM[3].x, z + uM[3].z) - uKeel.xy)), run = uWallB.w > 0.5 ? 1.0 + v : v, big = clamp(tall, 0.6, 14.0);
     if (on > 0.0) {
       float s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + uT * big * 0.5, l = no3(vec3(x * s, y * s, 0.13)).b, m = no3(vec3(x * s * 2.3, y * s * 2.3 + uT * 0.05, 0.61)).b;
       billow = mix(0.5, clamp(l * 0.75 + m * 0.6 - 0.02, 0.0, 1.0), on);
@@ -616,12 +618,11 @@ vec3 wallAt(float u, float v){
       heap = vec2(0.75, 0.9) * puff * on * big * (uWallB.w > 0.5 ? 1.0 - smoothstep(0.35, 0.8, v) : smoothstep(0.0, 0.24, v)) * mix(1.0, 0.75, smoothstep(2.0, 3.0, old));
     }
   }
-  return vec3(x, q.y * tall, q.x * uWall.x * (1.0 + 0.12 * w * (uWallB.w > 0.5 ? 1.0 - v : v)) + uWallB.x * uWall.x * 0.13 * b * up - (uWallB.y > 0.0 ? uWallB.y : uWall.x * 0.35) * u * u) + vec3(0.0, heap.y, heap.x);
+  return vec3(x, q.y * tall + heap.y, z + heap.x);
 }
 `;
 export const WALL_V = COMMON + WALL_SUM + /* glsl */ `
 layout(location = 0) in vec2 aUV;
-uniform mat4 uM;
 out vec3 vP, vN; out vec2 vUV; out float vAge, vBillow;
 void main(){
   // (Its rows closer together by us, when it is long.)
@@ -814,7 +815,10 @@ void main(){
   }
   if (uNear > 0.5 && uKeel.w > 0.0 && uWallB.w < 0.5) {
     // White water she tears out of it: a collar at her waterline, and what streams from her back up the face.
-    vec2 r = vP.xz - uKeel.xy; float s = sin(uKeel.z), o = cos(uKeel.z); r = vec2(r.x * o - r.y * s, r.x * s + r.y * o); r.y -= max(0.0, vP.y - uKeelY - 0.4) * step(r.y, 0.0);
+    vec2 r = vP.xz - uKeel.xy; float s = sin(uKeel.z), o = cos(uKeel.z); r = vec2(r.x * o - r.y * s, r.x * s + r.y * o); 
+    // (No water within her: over her deck it is cut out in her own shape.)
+    if (length(r / vec2(0.5, 1.45)) < 1.0 && abs(vP.y - uKeelY) < 1.6) discard;
+    r.y -= max(0.0, vP.y - uKeelY - 0.4) * step(r.y, 0.0);
     float torn = no3(vec3(vP.xz * 0.24, uTwo * 0.35)).b * 0.6 + no3(vec3(vP.zx * 0.62, uTwo * 0.5)).b * 0.4 - 0.42, q2 = 0.2 * uKeel.w - (length(r / vec2(0.72, 1.75)) - 1.0) + torn * 1.3;
     float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.3 - 0.085 * max(0.0, -r.y - 1.0) - 0.5 * smoothstep(2.0, 9.0, -r.y);
     if (q2 > 0.0 || (wake > 0.0 && r.y < -0.5 && far > 0.0)) { c = mix(uWallC[4] * vec3(0.62, 0.78, 0.96), uWallC[4], cut(max(q2, min(wake, far * 2.0)) - 0.16, 0.02)); id = 34.0; ink = 0.25; }

@@ -63,8 +63,8 @@ export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number,
 }
 
 /** How far what has broken is heaved up and out at a place of it (./glsl.ts WALL_SUM `heap`): out, up. */
-function heapAt(ink: InkStage, w: Wall, g: Ages, x: number, v: number, behind: boolean, t: number): [number, number] {
-  const [a, c] = agesAt(g, x), old = lerp(lerp(g.age[1], g.age[0], a), g.age[2], c), on = smooth(0.45, 1.2, old) * smooth(1.2, 3.2, Math.hypot(x - g.x, (v - 0.15) * 12));
+function heapAt(ink: InkStage, w: Wall, g: Ages, x: number, v: number, behind: boolean, t: number, at: V3): [number, number] {
+  const [a, c] = agesAt(g, x), old = lerp(lerp(g.age[1], g.age[0], a), g.age[2], c), on = smooth(0.45, 1.2, old) * smooth(1.2, 3.2, Math.hypot(x - g.x, (v - 0.15) * 12)) * (w.keel ? smooth(1.3, 3.4, Math.hypot(at[0] - w.keel[0], at[2] - w.keel[1])) : 1);
   if (on <= 0) return [0, 0];
   const big = clamp(w.tall * letBy(g, x), 0.6, 14), run = behind ? 1 + v : v, s = 0.2 / (0.75 + big * 0.33), y = run * big * 2.2 + t * big * 0.5, l = ink.lumps(x * s, y * s, 0.13), m = ink.lumps(x * s * 2.3, y * s * 2.3 + t * 0.05, 0.61);
   const far = ((Math.sqrt(l) - 0.4) * 0.34 + (Math.sqrt(m) - 0.4) * 0.15) * on * big * (behind ? 1 - smooth(0.35, 0.8, v) : smooth(0, 0.24, v)) * lerp(1, 0.75, smooth(2, 3, old));
@@ -189,22 +189,28 @@ export class Water {
     const N = 3000, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 700, drops = new Float32Array(D * 12);
     const white = mix3(WHITE, hue('#fbfbff'), day), told = { uManyC: white, uManyShade: mix3(hue('#6f8fc4'), hue('#8db4e6'), day), uManyInk: 0.8 };
     /** A point of its own skin, heaved as it is. */
-    const skin = (x: number, v: number, behind = false): V3 => { const p = wallAt(w, [], x / w.long, v, behind), h = heapAt(this.ink, w, g, x, v, behind, t); return [p[0], p[1] + h[1], p[2] + h[0]]; };
+    const skin = (x: number, v: number, behind = false): V3 => { const p = wallAt(w, [], x / w.long, v, behind), h = heapAt(this.ink, w, g, x, v, behind, t, p); return [p[0], p[1] + h[1], p[2] + h[0]]; };
     const ageAt = (x: number): number => { const [a, c] = agesAt(g, x); return lerp(lerp(g.age[1], g.age[0], a), g.age[2], c); };
     const highAt = (x: number): number => { const [a, c] = agesAt(g, x), top = (s: { back: number[][] }): number => Math.max(...s.back.map((p) => p[1]!)); return w.tall * lerp(lerp(top(g.at[1]), top(g.at[0]), a), top(g.at[2]), c) * letBy(g, x); };
     // (Its rolls, one behind another and higher, and where along them a claw is: thickest about her and toward the eye.)
     const wide = Math.max(0, w.tall - 14), lead = from + wide;
     const along = (i: number, k: number): number => { const h = hash(i, k); return h < 0.72 ? g.x - lead + ((lead + 14) * h) / 0.72 : g.x + 14 + (to + wide - 14) * ((h - 0.72) / 0.28) ** 1.3; };
     // (Nothing of it comes between the eye and her: how much of its size what is `r` great may have at a place.)
-    const to_ = sub([her[0], her[1] + 0.7, her[2]], eye), off = Math.hypot(...to_), way = unit(to_);
+    const to_ = sub([her[0], her[1] + 0.7, her[2]], eye), off = Math.hypot(...to_), way = unit(to_), yaw = w.keel?.[2] ?? 0, c = Math.cos(yaw), s = Math.sin(yaw);
     const clear = (p: V3, r: number): number => {
       const d = sub(p, eye), a = d[0] * way[0] + d[1] * way[1] + d[2] * way[2];
-      if (a <= 0 || a > off + 0.4) return 1;
-      return smooth(0.5, 1.15, Math.hypot(d[0] - way[0] * a, d[1] - way[1] * a, d[2] - way[2] * a) / (r * 0.8 + 1.5 * (a / off) + 0.01));
+      // (Nor is any of it within her, over her rail: her own length and breadth, as high as her mast.)
+      const x = p[0] - her[0], y = p[1] - her[1], z = p[2] - her[2], out = y + r < 0.35 || y - r > 3 ? 1 : smooth(0.95, 1.4, Math.hypot((x * c - z * s) / (0.75 + r), (x * s + z * c) / (1.7 + r)));
+      if (a <= 0 || a > off + 0.4) return out;
+      // (Up to her mast's top.)
+      const up = d[1] - way[1] * a, tall = 1.9 * (a / off);
+      return out * smooth(0.5, 1.15, Math.hypot(d[0] - way[0] * a, up > 0 ? Math.max(0, up - tall) : up, d[2] - way[2] * a) / (r * 0.8 + 1.5 * (a / off) + 0.01));
     };
     for (let i = 0; i < N; i++) {
       const x = along(i, 3), age = ageAt(x), high = highAt(x), broken = 1.12 * smooth(1.05, 1.7, age) - 0.06, turns = hash(i, 4) - broken, rank = i % 3;
-      if (high < 0.15) continue;
+      // (As it comes down they give way to billows, and are fewer and greater.)
+      const heavy = smooth(0.05, 0.75, age);
+      if (high < 0.15 || (turns >= 0 && hash(i, 34) < 0.68 * heavy)) continue;
       let p: V3, size: number;
       if (turns < 0) {
         // Broken, there are only a few, small, torn off its edges: the front's, and the top's, where it goes over.
@@ -217,7 +223,7 @@ export class Water {
         // (On its lip: the great ones at its edge, smaller behind; heavier as it falls.)
         // (Down, its outer side is the front of it all: thick with them from the water to its top.)
         const down = smooth(0.7, 1, age), back_ = rank === 2 || hash(i, 33) < 0.6 * down, v = back_ ? lerp(0.01 + 0.24 * hash(i, 6) ** 1.5, 0.004 + 0.27 * hash(i, 6), down) : rank ? 0.955 + 0.03 * hash(i, 6) : 0.99;
-        [p, size] = [skin(x, v, back_), high * (rank === 0 ? 0.17 : 0.12) * (0.55 + 0.7 * hash(i, 7)) * (0.8 + 0.45 * smooth(0.1, 1, age))];
+        [p, size] = [skin(x, v, back_), high * (rank === 0 ? 0.17 : 0.12) * (0.55 + 0.7 * hash(i, 7)) * (0.8 + 0.6 * heavy)];
       }
       // (None is a great smooth thing right before the eye.)
       size = Math.min(size * smooth(0, 0.06, Math.abs(turns)), 0.04 + 0.1 * Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]));
@@ -230,7 +236,7 @@ export class Water {
     const M = 1500, big = new Float32Array(M * 12), small = new Float32Array(M * 12);
     let nb = 0, ns = 0;
     for (let i = 0; i < M; i++) {
-      const x = along(i, 41), age = ageAt(x), high = highAt(x), there = smooth(0.62, 1.1, age + 0.2 * hash(i, 42)) * smooth(0.05, 0.4, high), spent = smooth(2.5, 3.0, age);
+      const x = along(i, 41), age = ageAt(x), high = highAt(x), there = smooth(0.08, 0.7, age + 0.25 * hash(i, 42)) * smooth(0.05, 0.4, high), spent = smooth(2.5, 3.0, age);
       if (there <= 0) continue;
       const life = t * (0.55 + 0.35 * hash(i, 43)) + hash(i, 44), k = life % 1, nth = Math.floor(life) * 7, at = hash(i + nth, 45), s = hash(i + nth, 46), fell = hash(i, 49) - 1.12 * smooth(1, 1.35, age) + 0.06, front = at < 0.42, middle = !front && at < 0.8;
       // (As the lip comes down they are on its outer side; when it is down, in the three rolls.)

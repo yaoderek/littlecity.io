@@ -51,7 +51,10 @@ try {
   });
   await page.goto(`${server.url}/?empire=new&seed=7${flags.from ? `&openingAt=${n('from', 0)}` : ''}`);
   await page.waitForFunction(() => window.__lcOpening?.t > 0, null, { timeout: 120000, polling: 'raf' });
-  if (flags.from) await page.waitForFunction(() => window.__lcOpening.up(), null, { timeout: 60000 }), await page.waitForTimeout(4000);
+  if (flags.from) {
+    await page.waitForFunction(() => window.__lcOpening.up(), null, { timeout: 60000 });
+    await page.waitForTimeout(4000);
+  }
   const log = [];
   while (count < (n('to', 39) - n('from', 0)) * fps) {
     // (A part of it: the film is held, and set to each moment.)
