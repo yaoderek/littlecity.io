@@ -42,11 +42,11 @@ export interface Beat {
   splash?: Vec3;
 }
 export const DEATHS: Record<WarshipKind, readonly Beat[]> = {
-  dart: [{ at: 0, blast: [0, 0.3, -0.3], big: 0.45, shake: 0.3 }, { at: 1.05, splash: [0, 0, 0], big: 0.9 }],
+  dart: [{ at: 0, blast: [0, 0.2, -0.6], big: 0.24, shake: 0.3 }, { at: 1.35, splash: [0, 0, 0], big: 0.9 }],
   gunboat: [
-    { at: 0, blast: [0, 0.5, -0.4], big: 0.7, shake: 0.6, breaks: true },
+    { at: 0, blast: [0, 0.4, -0.4], big: 0.36, shake: 0.6, breaks: true },
     { at: 0.05, off: 'gun', how: 'low' },
-    { at: 2.7, splash: [0, 0, 0.5], big: 1 },
+    { at: 3.2, splash: [0, 0, 0.5], big: 1 },
   ],
   cruiser: [
     { at: 0, blast: [0, 1.4, 4.15], big: 0.6, shake: 0.5 },
@@ -108,15 +108,15 @@ export function poseOf(kind: WarshipKind, t: number, side: number): End {
   const top = WARSHIPS[kind].top;
   switch (kind) {
     case 'dart': {
-      const u = Math.min(1, t / 1.05);
-      return { drop: -2.3 * 4 * u * (1 - u) + 1.4 * falls(t, 1.05, 2.6), pitch: 2.9 * u ** 0.8, roll: side * 0.9 * u };
+      const u = Math.min(1, t / 1.35);
+      return { drop: -3.3 * 4 * u * (1 - u) + 1.4 * falls(t, 1.35, 2.8), pitch: 2.9 * u ** 0.8, roll: side * 0.9 * u };
     }
     case 'gunboat':
       return {
         ...AFLOAT,
         halves: [
-          { about: 0.9, pitch: 1.25 * ease(t, 0, 1.5), roll: side * 0.3 * ease(t, 0, 2), drop: 2.6 * falls(t, 1.3, 3.5) },
-          { about: -1.2, pitch: -1.05 * ease(t, 0.05, 1.7), roll: -side * 0.4 * ease(t, 0, 2), drop: 2.6 * falls(t, 1.1, 3.3) },
+          { about: 0.9, pitch: 1.3 * ease(t, 0.1, 1.9), roll: side * 0.3 * ease(t, 0, 2), drop: 2.8 * falls(t, 1.9, 3.8) },
+          { about: -1.2, pitch: -1.15 * ease(t, 0.15, 2), roll: -side * 0.4 * ease(t, 0, 2), drop: 2.8 * falls(t, 1.7, 3.6) },
         ],
       };
     case 'cruiser':
