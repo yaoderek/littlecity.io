@@ -23,7 +23,7 @@ const JOINTS = 16;
 /** It is this many times as large as its meshes; its lure is the size of a lighthouse. */
 export const SIZE = 1.45;
 /** Its throat (columns): how wide the sea goes down it, how far before its hinge. */
-const THROAT = { r: 10.5, ahead: 8.5 } as const;
+const THROAT = { r: 12.5, ahead: 8 } as const;
 
 /** How it is held. Lengths in world units, angles in radians. */
 export interface Held {
@@ -217,7 +217,7 @@ export class AnglerBody {
     tellThroat(deep);
     // (Where the sea cuts it: a ball about its hinge, and its long back behind while it lies level.)
     const r = HEAD.r * SIZE * 1.06, up = (p.y - SEA_Y) / r, cut = Math.sqrt(Math.max(0, 1 - up * up)), level = Math.max(0, Math.cos(p.pitch)), back = HEAD.back * SIZE * 0.72 * level * cut;
-    const front = r * cut * (1 + 0.55 * p.jaw) * (1 - gape) - 4 * gape, half = (front + Math.max(back, r * cut)) / 2, off = front - half, w = HEAD.wide * SIZE * 1.04 * cut;
+    const front = r * cut * (1 + 0.55 * p.jaw) * (1 - gape) - 9 * gape, half = (front + Math.max(back, r * cut)) / 2, off = front - half, w = HEAD.wide * SIZE * 1.04 * cut;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), x = p.x + s * off, z = p.z + c * off;
     this.foam.forEach((h, i) => {
       if (p.foam < 0.02 || cut < 0.05) return h.setMatrix(HIDDEN);

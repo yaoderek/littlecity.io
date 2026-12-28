@@ -2,11 +2,12 @@
 /* global requestAnimationFrame, performance, setTimeout */
 // (Fighting 50) The Angler as it is played: one of its scenes in the game's own page, headless, pictures at set moments and every
 // frame's length with what it was doing.
-//   tools/turn.sh gpu node tools/angler-play.mjs --ready angler --shots 0.5,2,4 [--next suck,flail] [--at night] [--do claim@3] [--label a] [--steer 0.3]
+//   tools/turn.sh gpu node tools/angler-play.mjs --ready angler --shots 0.5,2,4 [--next suck,flail] [--at night] [--do claim@3] [--label a] [--captain 0.9]
 // `--phase bite:2,suck:3`: a picture so many seconds into the first of each phase. Pictures: .context/tmp/angler-play/<label>/.
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchBrowser, openPage } from './lib/browser.mjs';
+import { captain, openCtx } from './angler-captain.mjs';
 import { parseArgs, ROOT, startServer } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2));
@@ -17,7 +18,7 @@ const [width, height] = String(flags.size ?? '1440x900').split('x').map(Number),
 const server = await startServer();
 const browser = await launchBrowser([]);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'angler'}${flags.at ? `&at=${flags.at}` : ''}`, { width, height });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'angler'}${flags.at ? `&at=${flags.at}` : ''}`, { width, height, before: flags.captain ? openCtx : null });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
   await page.evaluate(({ next, act }) => {
     const log = (window.__log = { frames: [], phases: [], told: [], t0: performance.now(), hull: [] });
@@ -54,7 +55,10 @@ try {
   const t0 = Date.now(), now = () => (Date.now() - t0) / 1000, left = [...shots], want = [...phases];
   const keys = String(flags.keys ?? '').split(',').filter(Boolean);
   for (const k of keys) await page.keyboard.down(k);
+  let over = false;
+  const sails = flags.captain ? captain(page, Number(flags.captain), () => !over).catch((e) => console.log('CAPTAIN', String(e).slice(0, 400))) : null;
   while (now() < long && (left.length || want.length || flags.long)) {
+    if (flags.captain && (await page.evaluate(() => { const g = window.__log.phases; return g.length > 3 && g.at(-1)[1] === '-'; }))) break;
     if (left.length && now() >= left[0]) {
       const s = left.shift();
       await page.screenshot({ path: path.join(OUT, `t${s}.jpg`), type: 'jpeg', quality: 90 });
@@ -70,6 +74,12 @@ try {
       }
     }
     await new Promise((r) => setTimeout(r, 40));
+  }
+  over = true;
+  await sails;
+  if (sails) {
+    const h = await page.evaluate(() => window.__hulls ?? []);
+    console.log(h.filter((_, i) => i % 4 === 0 || i === h.length - 1).map((q) => `${q.at}s angler ${q.angler}% of ${q.of} | ${q.ships}`).join('\n'));
   }
   const log = await page.evaluate(() => window.__log);
   const slow = log.frames.filter((f) => f[0] > 33).map((f) => `${f[0].toFixed(0)}ms ${f[1]}+${f[2].toFixed(1)} @${f[3].toFixed(1)}`), all = log.frames.map((f) => f[0]).sort((a, b) => a - b);
