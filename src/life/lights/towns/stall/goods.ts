@@ -50,11 +50,14 @@ export const ITEMS_PAY: Readonly<Record<ItemId, number>> = {
 };
 
 const round = (n: number): number => (n < 100 ? Math.max(5, Math.round(n / 5) * 5) : Math.round(n / 10) * 10);
+/** Never on a stall: the glider flies from a runway, not from a ship (Flight 01). */
+export const NEVER: readonly GearId[] = ['glider'];
+
 const MADE: readonly GearId[] = ['firework', 'spear'];
 
 /** What she asks for one of the Shop's items, unlocked by her or not; a lot of `STALL.lot` for rockets and spears. */
 export const askFor = (id: GearId, open: boolean): number => round((GEAR[id].price * (MADE.includes(id) ? STALL.lot : 1) + (open ? 0 : GEAR[id].unlock)) * STALL.off);
-/** What she pays for one piece of it, or 0: it is not a thing that is sold (a dye, the lanterns, the glider). */
+/** What she pays for one piece of it, or 0: it is not a thing that is sold (a dye, the lanterns). */
 export const payFor = (id: GearId): number => (GEAR[id].price > 0 ? round(GEAR[id].price * (MADE.includes(id) ? STALL.made : STALL.piece)) : 0);
 export const ownPay = (id: OwnId): number => round(OWN[id].price * STALL.piece);
 /** What a thing she sold costs to have back. */

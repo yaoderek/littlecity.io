@@ -4,7 +4,7 @@ State: the price table (`src/life/lights/towns/stall/goods.ts`), the pictures (`
 
 ## The stall
 Four things, drawn large, the price under each; under them "Sell your finds", a click each. What is on a ship is not offered there: it is taken off first. What she has already never lies on the stall. The apples and the Blocks for gold go; "Trade" means the ships' routes only, and her sign says "Trader".
-One of the four is on the gold cloth every time while any is left: a thing only traders have (first visit: the Racing pennant). The others: a Shop item she has not, at three quarters of the Shop's price; sometimes plans, a treasure map, three rockets or spears.
+One of the four is on the gold cloth every time while any is left: a thing only traders have (first visit: the Racing pennant). The others: a Shop item she has not, at three quarters of the Shop's price; sometimes plans, a treasure map, three rockets or spears. Never the glider: it moves from ships to a runway (Flight 01; `NEVER`).
 
 | Only traders have it, once, for all her ships, no slot | Buy | Sell | From water |
 |---|---|---|---|
