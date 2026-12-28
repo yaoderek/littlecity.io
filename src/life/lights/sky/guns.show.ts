@@ -146,7 +146,8 @@ export default defineSystem<State>({
       const beat = 1 + (0.05 + 0.13 * k * k) * Math.max(0, Math.sin(st.clock * RING.beats * (1.4 + 3.2 * k) * 2)), opens = Math.min(1, r.t / 0.13);
       const off = Math.hypot(r.bx - eye[0], r.by - eye[1], r.bz - eye[2]), wide = Math.max(RING.least, Math.min(5, off * (RING.to + (RING.from - RING.to) * (1 - k ** 1.25)))) * beat * opens;
       const h = r.i === 0 ? st.jaws[jaw++] : st.ringlets[small++];
-      if (h) faces(st, h, r.bx, r.by, r.bz, eye, r.i === 0 ? wide : wide * RING.small, r.i === 0 ? 1.9 * k * k : -1.2 * k);
+      // (The small ones only once the great one has closed off them, so that the way between is seen.)
+      if (h) faces(st, h, r.bx, r.by, r.bz, eye, r.i === 0 ? wide : wide * RING.small * Math.max(0, Math.min(1, (k - 0.32) / 0.14)), r.i === 0 ? 1.9 * k * k : -1.2 * k);
       const at = mouth(st, r), dx = r.bx - at[0], dy = r.by - at[1], dz = r.bz - at[2], l = Math.hypot(dx, dy, dz) || 1, yaw = Math.atan2(dx, dz), up = Math.atan2(dy, Math.hypot(dx, dz));
       if (r.t < r.fires) {
         if (r.i > 0) continue;

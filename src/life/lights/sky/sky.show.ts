@@ -41,6 +41,7 @@ import { fallingOn, flyingOn, type Aloft } from './pilot';
 import planesRules, { PLANE_LIST } from './planes.rules';
 import lines from './sky.lines';
 import { deckNow } from './hook';
+import { DeckSlides } from './slides';
 import { MOORED, onStrip, parkedOn, STRIP, stripsOf, type Strip } from './strip';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -95,6 +96,8 @@ interface State {
   blasts: { x: number; y: number; z: number; power: number; drawn: boolean; till: number }[];
   spin: number;
   clock: number;
+  /** Her planes sliding off a carrier that goes down. */
+  slides: DeckSlides;
   m: number[];
   q: number[];
 }
@@ -133,7 +136,10 @@ function readies(st: State, k: PlaneKind): void {
 }
 /** The whole plane at a pose, her propellers turned. */
 function draws(st: State, k: PlaneKind, x: number, y: number, z: number, yaw: number, pitch: number, bank: number, turns: number, big = 1): number[] {
-  const d = drawnOf(st, k), body = fly(x, y, z, yaw, pitch, bank, big, st.m);
+  return drawsAt(st, k, fly(x, y, z, yaw, pitch, bank, big, st.m), turns);
+}
+function drawsAt(st: State, k: PlaneKind, body: number[], turns: number): number[] {
+  const d = drawnOf(st, k);
   d.whole?.setMatrix(body);
   d.props.forEach((h, i) => {
     const at = PLANES[k].props[i]!.at;
@@ -271,7 +277,7 @@ function heard(st: State, o: Aloft): void {
 export default defineSystem<State>({
   id: 'lights.sky',
   order: 48,
-  create: (ctx) => ({ stage: ctx.stage, shape: null, fx: new Fx(ctx.stage), drawn: {}, hung: [], falling: [], tracers: [], raft: null, raftDown: 0, ring: null, todo: [], readied: new Set(), world: null, strips: [], of: null, phase: null, bits: [], bombs: 0, hurt: 0, fired: 0, struck: 0, lifts: 0, blasts: [], spin: 0, clock: 0, m: [...HIDDEN], q: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, shape: null, fx: new Fx(ctx.stage), drawn: {}, hung: [], falling: [], tracers: [], raft: null, raftDown: 0, ring: null, todo: [], readied: new Set(), world: null, strips: [], of: null, phase: null, bits: [], bombs: 0, hurt: 0, fired: 0, struck: 0, lifts: 0, blasts: [], spin: 0, clock: 0, slides: new DeckSlides(), m: [...HIDDEN], q: [...HIDDEN] }),
   sync(st, next) {
     st.shape = next.shape;
   },
@@ -289,8 +295,10 @@ export default defineSystem<State>({
       st.strips = stripsOf(world);
       setOwnMarks(st.strips.map((s, i) => ({ id: `runway:${i}`, ...onStrip(s, STRIP.long / 2), art: 'runway' as const, name: lines.line('sky.runway') })));
     }
+    const slid = st.clock + dt;
+    st.slides.step(st.stage, dt, slid, !!deckNow(st.stage), (k, m) => (m ? drawsAt(st, k, m, 0.4) : hides(st.drawn[k])), (x, z) => splashAt(st.fx, st.stage, x, z, 0.8));
     const o = flyingOn(st.stage), strip = o?.strip ?? deckNow(st.stage) ?? st.strips[0];
-    if (!strip && !o && !st.readied.size) {
+    if (!strip && !o && !st.readied.size && !st.slides.any(slid)) {
       // (Nowhere to stand any more: her carrier went down, and she has no runway.)
       for (const d of Object.values(st.drawn)) hides(d);
       return;
@@ -303,6 +311,7 @@ export default defineSystem<State>({
     let shed = 0;
     for (const k of PLANE_LIST) {
       if (o?.kind === k) continue;
+      if ((!strip?.deck || strip.y < -30) && st.slides.has(k, st.clock)) continue;
       const d = st.drawn[k], out = rules.out === k && !(strip?.deck && k === 'blimp'), room = strip?.deck ? k === 'blimp' || shed < 2 : !shed && k !== 'blimp', here = !!strip && rules.has(k) && rules.waits(k) <= 0 && (out || (room && rules.out !== null));
       // (On a deck there is room beside the one that flies; in the hangar's mouth there is not.)
       const aside = strip?.deck && o && out;
@@ -319,12 +328,13 @@ export default defineSystem<State>({
       if (s.deck && k === 'blimp') {
         // (Her nose in the mast's cup, her tail aft.)
         const at = onStrip(s, MOORED.along - PLANES.blimp.nose - 0.05, MOORED.side);
-        draws(st, k, at.x, s.y + RUNWAY_FLOOR + MOORED.up - 0.72, at.z, yaw + sways, 0, sways, 0.4);
+        st.slides.stands(k, draws(st, k, at.x, s.y + RUNWAY_FLOOR + MOORED.up - 0.72, at.z, yaw + sways, 0, sways, 0.4), st.clock);
         continue;
       }
       const lot = s.deck && (!out || aside) ? parkedOn(shed ? 0 : 2) : null, at = onStrip(s, lot?.along ?? (out ? STRIP.stand : 0.9), lot?.side ?? 0);
       if (!out || aside) shed++;
-      draws(st, k, at.x, floor + (k === 'blimp' ? 0.06 + sways : 0), at.z, yaw + (lot?.turn ?? 0), 0, sways, 0.4);
+      const body = draws(st, k, at.x, floor + (k === 'blimp' ? 0.06 + sways : 0), at.z, yaw + (lot?.turn ?? 0), 0, sways, 0.4);
+      if (s.deck) st.slides.stands(k, body, st.clock);
     }
     st.falling.forEach((h, i) => {
       const f = fallingOn(st.stage)[i];

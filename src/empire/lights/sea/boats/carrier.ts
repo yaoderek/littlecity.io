@@ -20,5 +20,5 @@ export const carrier: BoatDef = {
   engine: true,
   steady: 0.15,
   deck: true,
-  down: 6,
+  down: 6.5,
 };
