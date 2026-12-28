@@ -44,6 +44,8 @@ import { areasOnMap } from '@/life/lights/sea/areas/names';
 import { nameHome, writtenLarge } from '@/render/mapmarks';
 import { besideMark, labelChoice, placeFound, publishLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { onPage } from '@/life/page';
+import { mapWhirlReach } from '@/render/map-whirls';
+import { whirlName, whirlsFound } from '@/life/lights/sea/hostile/whirlpool/on-map';
 
 /** Seconds between two reads of which places are marked. */
 const READ = 0.3;
@@ -69,6 +71,9 @@ interface Mark {
   area: boolean;
   /** Ranked as (src/render/maplabels.ts RANK). */
   rank: number;
+  /** (Look 12b) A whirlpool's reach (columns): the map paints it, its name stands beside it, no dot. */
+  r?: number;
+  /** Where its name was last put ('': hidden; 'new': not yet, so one with no room from the first is hidden too). */
   shown: string;
 }
 
@@ -111,7 +116,8 @@ function read(st: State, layer: HTMLElement): void {
   // (Sea 49) The areas discovered, each name large over its middle; the town, the fort or the house of that name says it no more.
   const areas = areasOnMap(empire);
   writtenLarge(areas?.named.map((a) => a.name) ?? []);
-  const key = `${areas?.count ?? ''}+${areas?.charted.length ?? 0}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${[...hers].join(',')}`;
+  const whirls = whirlsFound(seen);
+  const key = `${whirls.length}~${areas?.count ?? ''}+${areas?.charted.length ?? 0}${dock ? 'races|' : ''}` + list.map((p) => `${p.id}:${over(p) ? 1 : 0}`).join('|') + `/${[...hers].join(',')}`;
   if (key === st.key) return;
   st.key = key;
   for (const m of st.marks) m.el.remove();
@@ -134,7 +140,7 @@ function read(st: State, layer: HTMLElement): void {
       el.prepend(ring);
     }
     layer.append(el);
-    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, area: true, rank: RANK.area, shown: '' });
+    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, area: true, rank: RANK.area, shown: 'new' });
   }
   layer.querySelector('.lc-area-count')?.remove();
   if (areas) {
@@ -154,7 +160,17 @@ function read(st: State, layer: HTMLElement): void {
     const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
     label.textContent = raceLines.line('race.dock');
     layer.append(el);
-    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, area: false, rank: RANK.town, shown: '' });
+    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, area: false, rank: RANK.town, shown: 'new' });
+  }
+  for (const p of whirls) {
+    const el = document.createElement('div');
+    el.dataset.ui = 'whirl-mark';
+    el.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0';
+    el.innerHTML = '<span class="lc-chain-label" style="left:0;top:0;transform:none;font-weight:500;opacity:0.95"></span>';
+    const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
+    label.textContent = whirlName(p.id);
+    layer.append(el);
+    st.marks.push({ id: `whirl:${p.id}`, x: p.x - 0.5, z: p.z - 0.5, el, label, w: 0, h: 0, area: false, rank: RANK.town, r: p.r, shown: 'new' });
   }
   for (const p of list) {
     const el = document.createElement('div');
@@ -174,14 +190,17 @@ function read(st: State, layer: HTMLElement): void {
     const tg = el.querySelector('.lc-place-tag');
     if (tg && tag) tg.textContent = t(tag);
     layer.append(el);
-    st.marks.push({ id: p.id, x: p.x, z: p.z, el, label: el.querySelector<HTMLElement>('.lc-chain-label'), w: 0, h: 0, area: false, rank: p.signature ? RANK.town : RANK.place, shown: '' });
+    st.marks.push({ id: p.id, x: p.x, z: p.z, el, label: el.querySelector<HTMLElement>('.lc-chain-label'), w: 0, h: 0, area: false, rank: p.signature ? RANK.town : RANK.place, shown: 'new' });
   }
 }
 
+/** Half a mark's own box: its dot's, or a whirlpool's as the map paints it (`k`: CSS pixels a column). */
+const halfOf = (m: Mark, k: number): number => (m.r === undefined ? DOT / 2 + 2 : mapWhirlReach(m.r, k) * k);
+
 /** A mark's name's places (CSS pixels, about the screen): a place's beside its dot, an area's over its middle, a row or two up or down. */
-function placesOf(m: Mark, x: number, y: number): Box[] {
+function placesOf(m: Mark, x: number, y: number, half: number): Box[] {
   if (m.area) return [0, 1, -1, 2, -2].map((k) => ({ x: x - m.w / 2, y: y - m.h / 2 + k * (m.h + 4), w: m.w, h: m.h }));
-  return besideMark({ x: x - DOT / 2 - 2, y: y - DOT / 2 - 2, w: DOT + 4, h: DOT + 4 }, m.w, m.h, 1);
+  return besideMark({ x: x - half, y: y - half, w: 2 * half, h: 2 * half }, m.w, m.h, 1);
 }
 
 export default defineSystem<State>({
@@ -209,6 +228,7 @@ export default defineSystem<State>({
     // (World 16) Each name laid with the map's others: handed to the board, placed where it was laid last frame.
     const asks: LabelAsk[] = [], boxes: Box[] = [];
     const W = view.canvas?.clientWidth ?? 1e5, H = view.canvas?.clientHeight ?? 1e5;
+    const eye = view as Parameters<typeof seenOnScreen>[0], [ox, oy] = seenOnScreen(eye, [0, 0, 0]), [ux, uy] = seenOnScreen(eye, [1, 0, 0]), k0 = Math.hypot(ux - ox, uy - oy);
     for (const m of st.marks) {
       const [x, y] = seenOnScreen(view as Parameters<typeof seenOnScreen>[0], [m.x + 0.5, 0, m.z + 0.5]);
       m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
@@ -219,8 +239,8 @@ export default defineSystem<State>({
         if (m.w === 0) continue;
       }
       if (x < -200 || y < -60 || x > W + 200 || y > H + 60) continue;
-      const at = placesOf(m, x, y);
-      if (!m.area) boxes.push({ x: x - DOT / 2 - 2, y: y - DOT / 2 - 2, w: DOT + 4, h: DOT + 4 });
+      const half = halfOf(m, k0), at = placesOf(m, x, y, half);
+      if (!m.area) boxes.push({ x: x - half, y: y - half, w: 2 * half, h: 2 * half });
       asks.push({ id: m.id, rank: m.rank, at });
       const k = labelChoice(m.id);
       const b = k === undefined ? null : at[k];

@@ -127,7 +127,7 @@ export interface ChartSource {
   /** (Sea 49) The areas discovered, and their count. Read a few times a second. */
   areas?(): AreasOnMap | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. (Home 31: `reach` columns from her, the world map's all.) */
-  still(reach?: number): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[] };
+  still(reach?: number): { lights: readonly { x: number; z: number; lit: boolean; name?: string }[]; places: readonly ChartDot[]; /** (Look 12b) The whirlpools found, for their names: the map paints them itself. */ whirls?: readonly { x: number; z: number; r: number; name: string }[] };
 }
 
 export interface HelmChart {
