@@ -37,7 +37,7 @@ const STRAY = 5, BY = 9;
 const placeOf = (id: string): string => id.slice('wgun-'.length).replace(/-\d+$/, '');
 
 /** Owners of foes that sail alone, the duel moving them: held here. */
-const LONE: ReadonlySet<string> = new Set(['sloop', 'longship', 'harpooners', 'hulk', 'warship', 'route-raid']);
+const LONE: ReadonlySet<string> = new Set(['sloop', 'longship', 'harpooners', 'warships', 'hulk', 'warship', 'route-raid']);
 
 export interface SiegeNow {
   /** The wonder's slot. */

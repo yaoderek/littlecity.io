@@ -1,0 +1,640 @@
+// The enemy's squadrons of every size (Fighting 47): darts, gunboats, a ship of the line, a cruiser, a battleship. Pure.
+// Owner: Fighting. What each does and who sails together: ./plan.ts. Drawn by ./squadrons.show.ts.
+//
+//   come    smoke or red sails far off, crossing her sea. They see her within MEET.notice columns with no land between
+//   fight   each sails as its kind does (./plan.ts). A blow lies on the water before it falls: a round where every ball comes
+//           down, set where she will be if she sails on. One blow at a time on any ship of hers, whoever's, and on hers at the
+//           helm never one she could not sail out of (../../serpent/dodge.ts), nor from a ship off her screen (`seen`)
+//   places  a turret, a bridge, a funnel, a mast each take hits of their own (`passes`: a ball on it strikes the hull with it),
+//           and go: a turret is silent, without its bridge a ship lays its guns slower, without a funnel or a mast it sails slower
+//   run     she sailed off without a shot that told (MEET.water), into a harbour or out of their sight: they turn for home. Turning
+//           away early always works
+//   sunk    it leaves its gold (PAY.warships)
+//
+// Solid as every raider is: steered by ../helmsman round land and every hull. Its turrets turn at the drawing's own speed
+// (plan `turns`), so what she sees them do is what they do.
+//
+// When: the deck (../../../sea/met/deck) deals one thing at a time; these keep a clock of their own of open sea sailed
+// (`bag.clock`, MEET.every), far from home. Whose: the Iron Fleet's in its own waters, else mostly the Red Sails'.
+//
+// Its bag (`state.content.warships`): squadrons met and won, the clock, what she was told once. A fight is not saved.
+
+import { rand } from '@/core/rand';
+import { atHelmOf, goneOf, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { reloadOf } from '@/empire/lights/fighting/tuning';
+import { PAY } from '@/empire/lights/sea/pay';
+import type { CraftKind } from '@/empire/lights/sea/tuning';
+import { defineRules } from '@/empire/lights/shared/content';
+import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
+import { WARSHIPS, type WarGun, type WarshipKind, type WarshipSide } from '@/parts/actors/ships/warships/plan';
+import { SLOTS } from '@/world/big/chart';
+import { dealNow, joinDeck, type Her } from '../../../sea/met/deck/deck.rules';
+import { bagOf, fightNear, gunsAboard, harbour, num, TAU, toward, whole, wildWater } from '../../../sea/met/kit/beast';
+import { boxOfShip, hullLeft, hurtShip } from '../../duel/duel.rules';
+import { roundOn } from '../../harpooners/blows';
+import { hullFrom, waysOut } from '../../serpent/dodge';
+import { gunsOn, shipsNow, slowness, Told, Way, wrap, type Ship } from '../../wonder-fights/fights';
+import { leaveWreck } from '../../wreckage/wreckage.rules';
+import { helmsman, type Steered } from '../helmsman';
+import { strengthOf } from '../muster';
+import { BIG, hitsOf, KINDS, partShare, squadronFor, type Fires } from './plan';
+
+export const MEET = {
+  /** Seconds of open sea sailed between two squadrons (by the seed), and what a save that has met none has already. */
+  every: [560, 780] as readonly [number, number],
+  begun: 260,
+  /** Seconds of play before the first. */
+  hour: 2400,
+  /** Columns from home: the small ones', the great ones'. */
+  home: 110,
+  homeBig: 170,
+  /** From her as they appear; it is seen by them this near; how long they sail by. */
+  from: 60,
+  notice: 46,
+  passes: 45,
+  /** Columns from where she last struck one of them past which they let her go; from her, at which they do at once. */
+  water: 48,
+  lost: 60,
+  /** Gone past this, or this long after turning for home and well off. */
+  gone: 62,
+  /** Seconds within which her guns are counted. */
+  counts: 4,
+  /** Seconds of calm on a ship after a blow, before the next is laid on it. */
+  calm: 0.9,
+  /** Seconds a ball is in the air. */
+  flies: 1.2,
+  room: 0.6,
+  kept: 8,
+  /** Columns from the Iron City within which the sea is its fleet's. */
+  iron: 330,
+} as const;
+
+export type WarPhase = 'come' | 'fight' | 'run' | 'sunk';
+export interface WarFall {
+  x: number;
+  z: number;
+  r: number;
+  /** Seconds after the rounds were laid it falls. */
+  at: number;
+  /** The gun of the plan, and which of its barrels (−1: all of them). */
+  gun: number;
+  barrel: number;
+  fired: boolean;
+  down: boolean;
+}
+export interface WarBlow {
+  pt: number;
+  on: string;
+  fires: Fires;
+  falls: WarFall[];
+  struck: Record<string, number>;
+}
+export interface WarTurret {
+  /** From its own bow toward port (radians), and how high. */
+  yaw: number;
+  raise: number;
+}
+export interface War extends Steered<WarshipKind> {
+  id: string;
+  i: number;
+  side: WarshipSide;
+  phase: WarPhase;
+  pt: number;
+  way: number;
+  taken: number;
+  of: number;
+  hitAt: number;
+  guns: WarTurret[];
+  parts: Record<string, { taken: number; of: number }>;
+  gone: string[];
+  blow: WarBlow | null;
+  light: WarBlow | null;
+  /** Seconds of play at which its guns, and its small ones, are loaded. */
+  ready: number;
+  lightReady: number;
+  /** Which way round her it goes, and when it turns about; a dart's run in or out. */
+  round: 1 | -1;
+  aboutAt: number;
+  out: number;
+  after: string | null;
+}
+export interface Squadron {
+  n: number;
+  t: number;
+  side: WarshipSide;
+  at: { x: number; z: number };
+  roused: boolean;
+  ships: War[];
+  ending: 'won' | 'fled' | null;
+  endAt: number;
+}
+export interface WarTold {
+  what: 'sail' | 'horn' | 'blow' | 'gun' | 'ball' | 'splash' | 'part' | 'hit' | 'sunk' | 'won' | 'fled';
+  at: number;
+  x: number;
+  z: number;
+  id?: string;
+  kind?: WarshipKind;
+  part?: string;
+  gun?: number;
+  barrel?: number;
+  her?: boolean;
+  first?: boolean;
+}
+export type WarPrep = 'darts' | 'gunboats' | 'firstrate' | 'cruiser' | 'battleship';
+const PREPS: Readonly<Record<WarPrep, readonly [WarshipSide, readonly WarshipKind[]]>> = {
+  darts: ['red', ['dart', 'dart', 'dart']],
+  gunboats: ['iron', ['gunboat', 'gunboat']],
+  firstrate: ['red', ['firstrate', 'gunboat', 'dart', 'dart']],
+  cruiser: ['iron', ['cruiser', 'gunboat', 'gunboat']],
+  battleship: ['iron', ['battleship', 'gunboat', 'gunboat']],
+};
+interface Bag {
+  met: number;
+  won: number;
+  clock: number;
+  known: string[];
+  prep?: WarPrep;
+}
+
+export interface Warships {
+  readonly now: Readonly<Squadron> | null;
+  readonly met: number;
+  readonly won: number;
+  readonly told: readonly WarTold[];
+  once(what: string): boolean;
+  /** The drawing says whether a ship is on her screen now (left unsaid: it is). */
+  seen(id: string, on: boolean): void;
+  prepare(what: WarPrep): void;
+}
+
+export const WAR_PREFIX = 'warships-';
+/** A gun of her fleet's counts this many of one she fires by hand. */
+const FLEET_GUNS = 1.4;
+/** Armed, so her fleet engages it; the duel never fires for it. */
+const ARMS = { reach: 0.01, lay: 99, wait: 1e9, reload: 99 } as const;
+
+interface Mark extends Pick<Ship, 'x' | 'z' | 'heading' | 'key'> {
+  craft: FoeCraft;
+  helm: boolean;
+  box: HullBox;
+  vx: number;
+  vz: number;
+}
+
+/** A point of a ship's own frame (x to port, z ahead) on the water. */
+export function onShip(p: { x: number; z: number; heading: number }, x: number, z: number): { x: number; z: number } {
+  const [fx, fz] = directionOf(p.heading);
+  return { x: p.x + fx * z + fz * x, z: p.z + fz * z - fx * x };
+}
+export const yawOf = (heading: number): number => {
+  const [fx, fz] = directionOf(heading);
+  return Math.atan2(fx, fz);
+};
+
+export default defineRules<Bag, Warships>({
+  name: 'warships',
+  read(saved) {
+    const o = bagOf(saved), met = whole(o.met);
+    return {
+      met, won: whole(o.won), clock: Math.max(0, num(o.clock, met ? 0 : MEET.begun)),
+      known: Array.isArray(o.known) ? o.known.filter((k): k is string => typeof k === 'string') : [],
+      ...(typeof o.prep === 'string' && o.prep in PREPS ? { prep: o.prep as WarPrep } : {}),
+    };
+  },
+  install({ ctx, bag, seed }) {
+    const s = ctx.s;
+    const told = new Told<WarTold>();
+    const tell = (what: WarTold['what'], at: { x: number; z: number }, more: Partial<WarTold> = {}): void => {
+      told.add({ what, at: s.played, x: at.x, z: at.z, ...more });
+      told.forget(s.played, MEET.kept);
+    };
+    const once = (what: string): boolean => {
+      if (bag.known.includes(what)) return false;
+      bag.known.push(what);
+      return true;
+    };
+    let now: Squadron | null = null;
+    let claims: FoeClaim[] = [];
+    let marks: Mark[] = [];
+    /** Nothing more is laid on a ship before this (seconds of play), by its key. */
+    const free = new Map<string, number>();
+    const off = new Set<string>();
+    const way = new Way();
+    const ways = new Map<string, { x: number; z: number }>();
+    const dims = Object.fromEntries((Object.keys(WARSHIPS) as WarshipKind[]).map((k) => [k, { long: WARSHIPS[k].long, beam: WARSHIPS[k].beam }])) as Record<WarshipKind, { long: number; beam: number }>;
+    const helm = helmsman<WarshipKind>(ctx, dims, MEET.room);
+    const afloat = (): War[] => (now ? now.ships.filter((p) => p.phase !== 'sunk') : []);
+    const herMark = (): Mark | undefined => marks.find((m) => m.helm);
+
+    const landBetween = (a: { x: number; z: number }, b: { x: number; z: number }): boolean => {
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 1.5);
+      for (let i = 1; i < n; i++) if (!helm.wet(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return true;
+      return false;
+    };
+    const look = (dt: number, her: Readonly<Her>): void => {
+      const ships = shipsNow(ctx);
+      way.step(ships.find((o) => o.helm), Math.max(dt, 1e-3), { x: 0, z: 0 });
+      marks = [];
+      for (const o of ships) {
+        if (o.craft.kind === 'dinghy') continue;
+        const w = ways.get(o.key), vx = o.helm ? way.vx : w && dt > 0 ? (o.x - w.x) / dt : 0, vz = o.helm ? way.vz : w && dt > 0 ? (o.z - w.z) / dt : 0;
+        ways.set(o.key, { x: o.x, z: o.z });
+        const at = o.helm ? { x: her.x, z: her.z, heading: her.heading } : { x: o.x, z: o.z, heading: o.heading }, sound = Math.hypot(vx, vz) < 8;
+        marks.push({ ...at, key: o.key, craft: o.craft, helm: o.helm, box: boxOfShip({ ...at, craft: o.craft }), vx: sound ? vx : 0, vz: sound ? vz : 0 });
+      }
+    };
+    /** The guns that meet them, as balls to her long gun's reload: her fleet fires by itself, and sooner. */
+    const ballsOf = (): number => {
+      let n = 0;
+      for (const o of marks) n += (gunsOn(ctx, o.craft) * (o.helm ? 1 : FLEET_GUNS)) / (reloadOf(o.craft.kind, 7) / 7);
+      return Math.max(1, n);
+    };
+    const partsOf = (kind: WarshipKind, of: number): War['parts'] => {
+      const out: War['parts'] = {};
+      for (const h of WARSHIPS[kind].hits) {
+        const k = partShare(kind, h.part);
+        if (k > 0) out[h.part] = { taken: 0, of: Math.max(2, Math.round(of * k)) };
+      }
+      return out;
+    };
+    const set = (p: War, phase: WarPhase): void => {
+      p.phase = phase;
+      p.pt = 0;
+    };
+    /** A ball's blow: it may sink her ship at the helm, which her hand steers; never one of her fleet. */
+    const hurt = (m: Mark, n: number): void => {
+      const h = hullLeft(ctx, m.craft), most = m.helm ? n : h ? h.of - h.hits - 1 : 0;
+      if (most > 0) hurtShip(ctx, m.craft, Math.min(n, most));
+    };
+
+    // ── its guns ──
+
+    const has = (p: War, part: string): boolean => p.gone.includes(part);
+    /** How far off its rest a gun would stand to bear on a point (radians), and that it can. */
+    const bears = (p: War, g: WarGun, to: { x: number; z: number }): { rel: number; can: boolean } => {
+      const a = onShip(p, g.at[0], g.at[2]), rel = wrap(Math.atan2(to.x - a.x, to.z - a.z) - yawOf(p.heading));
+      return { rel, can: Math.abs(wrap(rel - g.faces)) <= (g.arc || (p.kind === 'dart' ? 0.3 : 0.62)) };
+    };
+    const small = (p: War, g: WarGun): boolean => p.kind === 'battleship' && g.at[0] !== 0;
+    /** Its turrets follow whom it fights, or the round each has laid, as fast as they turn. */
+    const turnGuns = (p: War, m: Mark | undefined, dt: number): void => {
+      WARSHIPS[p.kind].guns.forEach((g, i) => {
+        if (!g.arc || has(p, g.part)) return;
+        const q = p.guns[i]!, own = (small(p, g) ? p.light : p.blow)?.falls.find((f) => f.gun === i && !f.down), to = own ?? (p.phase === 'fight' ? m : undefined);
+        const want = to ? Math.max(-g.arc, Math.min(g.arc, wrap(bears(p, g, to).rel - g.faces))) : 0;
+        // (Turned about its rest, never through its own bridge.)
+        const at = wrap(q.yaw - g.faces);
+        q.yaw = wrap(g.faces + at + Math.sign(want - at) * Math.min(Math.abs(want - at), g.turns * dt));
+        q.raise = toward(q.raise, to ? Math.min(g.raise[1], 0.04 + Math.hypot(to.x - p.x, to.z - p.z) * 0.012) : 0.05, 2, dt);
+      });
+    };
+    /** The guns that lie on a point now and may fire this blow. */
+    const laid = (p: War, light: boolean, to: { x: number; z: number }): number[] => {
+      const out: number[] = [];
+      WARSHIPS[p.kind].guns.forEach((g, i) => {
+        if (has(p, g.part) || small(p, g) !== light) return;
+        const b = bears(p, g, to);
+        if (b.can && (!g.arc || Math.abs(wrap(p.guns[i]!.yaw - b.rel)) < 0.4)) out.push(i);
+      });
+      return out;
+    };
+    /** Its rounds about where she will be. */
+    const fallsAt = (p: War, f: Fires, guns: readonly number[], to: { x: number; z: number; heading: number }, sign: number): WarFall[] => {
+      const [fx, fz] = directionOf(to.heading), one = { r: f.r, fired: false, down: false };
+      if (p.kind === 'firstrate') return Array.from({ length: 9 }, (_, i) => ({ ...one, x: to.x + fx * (i - 4) * f.apart, z: to.z + fz * (i - 4) * f.apart, at: sign + i * f.ripple, gun: guns[0]!, barrel: i }));
+      // (The first on her, one ahead of her and one behind, each a little to a side.)
+      const along = [0, 1, -1, 2], side = [0, 0.35, -0.35, 0];
+      return guns.slice(0, 4).map((gun, i) => ({ ...one, x: to.x + (fx * along[i]! - fz * side[i]!) * f.apart, z: to.z + (fz * along[i]! + fx * side[i]!) * f.apart, at: sign + i * f.ripple, gun, barrel: -1 }));
+    };
+    const lay = (p: War, m: Mark, light = false): boolean => {
+      const k = KINDS[p.kind], f = light ? k.light! : k.fires, D = Math.hypot(m.x - p.x, m.z - p.z);
+      if (D > f.reach || D < f.least || off.has(p.id) || s.played < (free.get(m.key) ?? -Infinity)) return false;
+      const guns = laid(p, light, m);
+      if (!guns.length || landBetween(p, m)) return false;
+      const kind = m.craft.kind as CraftKind;
+      let sign = f.sign * slowness(kind) * (has(p, 'bridge') ? 1.3 : 1);
+      for (let i = 0; i < 3; i++, sign += 0.4) {
+        const to = m.helm ? way.ahead(m, sign) : { x: m.x + m.vx * sign, z: m.z + m.vz * sign, heading: m.heading };
+        const falls = fallsAt(p, f, guns, to, sign), end = falls[falls.length - 1]!.at;
+        if (m.helm) {
+          const out = waysOut(way.sailing(m), kind, end + 0.1, (q, o) => falls.some((c) => Math.abs(q - c.at) <= 0.06 && hullFrom(kind, o.x, o.z, o.heading, c.x, c.z) < c.r + m.box.beam / 2));
+          // (Two ways out, or it is told longer; one, at the longest.)
+          if (out < (i < 2 ? 2 : 1)) continue;
+        }
+        free.set(m.key, s.played + end + MEET.calm);
+        const b: WarBlow = { pt: 0, on: m.key, fires: f, falls, struck: {} };
+        if (light) p.light = b;
+        else p.blow = b;
+        tell('blow', p, { id: p.id, kind: p.kind, her: m.helm, ...(m.helm && !light && BIG.has(p.kind) ? { first: once(`blow-${p.kind}`) } : {}) });
+        return true;
+      }
+      return false;
+    };
+    const stepBlow = (p: War, b: WarBlow, dt: number): boolean => {
+      b.pt += dt;
+      for (const f of b.falls) {
+        // (Its turret shot away, or itself sunk, before it fired: that round never comes.)
+        if (!f.fired && (p.phase === 'sunk' || has(p, WARSHIPS[p.kind].guns[f.gun]!.part))) {
+          f.down = true;
+          continue;
+        }
+        if (!f.fired && b.pt >= f.at - MEET.flies) {
+          f.fired = true;
+          tell('gun', f, { id: p.id, kind: p.kind, gun: f.gun, barrel: f.barrel });
+        }
+        if (f.down || b.pt < f.at) continue;
+        f.down = true;
+        const m = marks.find((o) => !goneOf(ctx, o.craft) && roundOn(o.box, f.x, f.z, f.r * 0.85));
+        if (m) {
+          const of = hullLeft(ctx, m.craft)?.of ?? 4, n = Math.max(1, Math.round(of * b.fires.share)), had = b.struck[m.key] ?? 0;
+          if (had === 0 || had + n <= of * b.fires.most) {
+            b.struck[m.key] = had + n;
+            hurt(m, n);
+          }
+        }
+        tell(m ? 'ball' : 'splash', f, { id: p.id, kind: p.kind, her: m?.helm === true });
+      }
+      return b.falls.every((f) => f.down);
+    };
+
+    // ── its way ──
+
+    const choose = (p: War): Mark | undefined => {
+      let best: Mark | undefined, bd = Infinity;
+      for (const m of marks) {
+        if (goneOf(ctx, m.craft)) continue;
+        const d = Math.hypot(m.x - p.x, m.z - p.z) * (m.helm ? 0.7 : 1) * (p.after === m.key ? 0.85 : 1);
+        if (d < bd) [best, bd] = [m, d];
+      }
+      p.after = best?.key ?? null;
+      return best;
+    };
+    const paceNow = (p: War): number => KINDS[p.kind].pace * p.gone.reduce((k, g) => (g.startsWith('funnel') ? k * 0.72 : g.startsWith('mast') ? k * 0.82 : k), 1);
+    const sail = (p: War, m: Mark | undefined, dt: number, her: Readonly<Her>): void => {
+      const k = KINDS[p.kind], pace = paceNow(p);
+      if (p.phase === 'come' || !m) helm.steer(p.id, p, p.heading, pace * 0.7, k.turn, dt);
+      else if (p.phase === 'run') helm.steer(p.id, p, headingOf(p.x - her.x, p.z - her.z), pace, k.turn, dt);
+      else {
+        const to = headingOf(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - p.x, m.z - p.z), swing = Math.sin((s.played * TAU) / k.beat + p.i * 2.1) * k.weaves;
+        let want: number;
+        if (p.kind === 'dart') {
+          // In on her swinging, past her, and out again: never two breaths on one course.
+          if (p.out > 0) {
+            p.out -= dt;
+            want = to + 180 + p.round * 42 + swing;
+            if (D > 17) p.out = 0;
+          } else {
+            const t = Math.min(1.5, D / pace), ahead = headingOf(m.x + m.vx * t - p.x, m.z + m.vz * t - p.z);
+            want = ahead + (D > 6.5 ? swing : 0) + (D < 5 ? p.round * 60 : 0);
+            if (D < 4.2) [p.out, p.round] = [3.4, p.round === 1 ? -1 : 1];
+          }
+        } else {
+          if (s.played >= p.aboutAt) {
+            if (p.aboutAt > 0) p.round = p.round === 1 ? -1 : 1;
+            p.aboutAt = s.played + (p.kind === 'gunboat' ? 5 : 26) + rand(seed, p.id, Math.floor(s.played)) * (p.kind === 'gunboat' ? 5 : 14);
+          }
+          // Round her at its own distance: nearer it opens out, farther it closes.
+          want = to + p.round * Math.max(18, Math.min(150, 90 - (D - k.stands) * (BIG.has(p.kind) ? 9 : 13))) + swing;
+        }
+        helm.steer(p.id, p, want, pace, k.turn, dt);
+      }
+      p.way = toward(p.way, helm.ways.get(p.id) ?? 0, 3, dt);
+    };
+
+    const reclaim = (): void => {
+      claims = [];
+      const h = now;
+      if (!h) return;
+      for (const p of h.ships) {
+        if (p.phase === 'sunk') continue;
+        const d = dims[p.kind];
+        claims.push({ id: p.id, x: p.x, z: p.z, r: Math.max(0.5, d.beam / 2), hits: p.of, taken: p.taken, afloat: true, heading: p.heading, long: d.long, beam: d.beam, moves: 'drift', ...(h.roused ? { armed: ARMS } : {}) });
+        for (const q of WARSHIPS[p.kind].hits) {
+          const part = p.parts[q.part];
+          if (!part || has(p, q.part)) continue;
+          claims.push({ id: `${p.id}-${q.part}`, ...onShip(p, q.at[0], q.at[2]), r: q.r * 0.75, hits: part.of, taken: part.taken, afloat: true, heading: p.heading, passes: true });
+        }
+      }
+    };
+    const rouse = (p: War): void => {
+      const h = now!;
+      if (h.roused) return;
+      h.roused = true;
+      h.at = { x: p.x, z: p.z };
+      const her = herMark();
+      if (her) h.at = { x: her.x, z: her.z };
+      for (const q of h.ships) if (q.phase === 'come') set(q, 'fight');
+      tell('horn', p, { id: p.id, kind: p.kind });
+    };
+    const struck = (id: string): void => {
+      const h = now, p = h?.ships.find((q) => id === q.id || id.startsWith(`${q.id}-`));
+      if (!h || !p || p.phase === 'sunk') return;
+      rouse(p);
+      const part = id.slice(p.id.length + 1);
+      if (part) {
+        const q = p.parts[part];
+        if (!q || has(p, part)) return;
+        if (++q.taken >= q.of) {
+          p.gone.push(part);
+          tell('part', onShip(p, WARSHIPS[p.kind].hits.find((x) => x.part === part)!.at[0], WARSHIPS[p.kind].hits.find((x) => x.part === part)!.at[2]), { id: p.id, kind: p.kind, part });
+        }
+        ctx.emit('changed', null);
+        return;
+      }
+      p.taken++;
+      p.hitAt = s.played;
+      // (While she fights them it is where she is: it is her running they tire of.)
+      const mine = herMark();
+      if (mine) h.at = { x: mine.x, z: mine.z };
+      tell('hit', p, { id: p.id, kind: p.kind });
+      if (p.taken >= p.of) {
+        const over = h.ships.every((q) => q === p || q.phase === 'sunk'), pay = PAY.warships[p.kind];
+        set(p, 'sunk');
+        for (let i = 0; i < pay.pieces; i++) {
+          const at = onShip(p, (rand(seed, p.id, i, 'side') - 0.5) * (dims[p.kind].beam + 1), pay.pieces > 1 ? (i / (pay.pieces - 1) - 0.5) * dims[p.kind].long * 0.9 : 0);
+          leaveWreck(ctx, helm.wet(at.x, at.z) ? at.x : p.x, helm.wet(at.x, at.z) ? at.z : p.z, { gold: pay.gold, blocks: pay.blocks });
+        }
+        tell('sunk', p, { id: p.id, kind: p.kind });
+        if (over) {
+          bag.won++;
+          h.ending = 'won';
+          h.endAt = h.t;
+          tell('won', p, { kind: h.ships[0]!.kind });
+        }
+      }
+      ctx.emit('changed', null);
+    };
+    ctx.claimFoes('warships', () => claims, struck, {
+      moved(id, x, z, heading) {
+        const p = now?.ships.find((q) => q.id === id);
+        if (p && p.phase !== 'sunk') Object.assign(p, { x, z, heading });
+      },
+    });
+
+    const end = (): void => {
+      now = null;
+      claims = [];
+      free.clear();
+      off.clear();
+      ways.clear();
+      bag.clock = 0;
+    };
+    const giveUp = (): void => {
+      const h = now!;
+      if (h.ending) return;
+      h.ending = 'fled';
+      h.endAt = h.t;
+      for (const p of afloat()) set(p, 'run');
+      const p = afloat()[0];
+      if (p && h.roused) tell('fled', p, { id: p.id, kind: p.kind });
+    };
+    const make = (n: number, i: number, kind: WarshipKind, side: WarshipSide, x: number, z: number, heading: number): War => {
+      const of = hitsOf(kind, ballsOf());
+      return {
+        id: `${WAR_PREFIX}${kind}-${n}-${i}`, i, kind, side, x, z, heading: ((heading % 360) + 360) % 360, phase: 'come', pt: 0, way: KINDS[kind].pace * 0.7, taken: 0, of, hitAt: -99,
+        guns: WARSHIPS[kind].guns.map((g) => ({ yaw: g.faces, raise: 0.05 })), parts: partsOf(kind, of), gone: [], blow: null, light: null, ready: 0, lightReady: 0,
+        round: i % 2 ? 1 : -1, aboutAt: 0, out: 0, after: null,
+      };
+    };
+    const step = (dt: number, her: Readonly<Her>): boolean => {
+      const h = now;
+      if (!h) return false;
+      h.t += dt;
+      look(dt, her);
+      if (h.t < MEET.counts)
+        for (const p of h.ships) {
+          const of = hitsOf(p.kind, ballsOf());
+          if (p.taken === 0 && of > p.of) [p.of, p.parts] = [of, partsOf(p.kind, of)];
+        }
+      const near = afloat().reduce((d, p) => Math.min(d, Math.hypot(p.x - her.x, p.z - her.z)), Infinity), safe = harbour(ctx, her.x, her.z, her) || her.docked;
+      if (!h.roused && !h.ending) {
+        const p = afloat().find((q) => Math.hypot(q.x - her.x, q.z - her.z) < MEET.notice && !landBetween(q, her));
+        if (p && !safe) rouse(p);
+        else if (h.t > MEET.passes) giveUp();
+      }
+      if (h.roused && !h.ending && (safe || near > MEET.lost || Math.hypot(her.x - h.at.x, her.z - h.at.z) > MEET.water)) giveUp();
+      for (const p of h.ships) {
+        p.pt += dt;
+        // (What is in the air comes down though its ship is sunk.)
+        if (p.blow && stepBlow(p, p.blow, dt)) [p.blow, p.ready] = [null, s.played + KINDS[p.kind].fires.load * (has(p, 'bridge') ? 1.25 : 1)];
+        if (p.light && stepBlow(p, p.light, dt)) [p.light, p.lightReady] = [null, s.played + KINDS[p.kind].light!.load];
+        if (p.phase === 'sunk') continue;
+        const m = p.phase === 'fight' ? choose(p) : undefined;
+        turnGuns(p, m, dt);
+        sail(p, m, dt, her);
+        reclaim();
+        if (p.phase !== 'fight' || !m) continue;
+        // (Laid on hers at the helm, or, that one not free, on the nearest of her fleet in its reach.)
+        const by = [m, ...marks.filter((o) => o !== m && !goneOf(ctx, o.craft)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))];
+        if (!p.blow && s.played >= p.ready && by.some((o) => lay(p, o)) && p.kind === 'dart') [p.out, p.round] = [3.2, p.round === 1 ? -1 : 1];
+        if (KINDS[p.kind].light && !p.light && s.played >= p.lightReady) by.some((o) => lay(p, o, true));
+      }
+      if (h.ending) {
+        for (const p of afloat()) if (Math.hypot(p.x - her.x, p.z - her.z) > MEET.gone) h.ships.splice(h.ships.indexOf(p), 1);
+        const over = h.t - h.endAt;
+        if ((h.ending === 'won' && over > 12) || (h.ending === 'fled' && (!afloat().length || (over > 70 && near > 34)))) {
+          end();
+          return false;
+        }
+      }
+      reclaim();
+      return true;
+    };
+
+    const ironHome = SLOTS.find((q) => q.id === 'iron-city');
+    /** Whose ships, and which: by where she is, her strength and the seed. */
+    const comes = (her: Readonly<Her>): { side: WarshipSide; ships: readonly WarshipKind[] } | null => {
+      const strength = strengthOf(ctx), theirs = !!ironHome && Math.hypot(her.x - ironHome.x, her.z - ironHome.z) < MEET.iron;
+      const side: WarshipSide = strength >= 12 && rand(seed, 'warships', bag.met, 'side') < (theirs ? 0.85 : 0.25) ? 'iron' : 'red';
+      const ships = squadronFor(side, strength, rand(seed, 'warships', bag.met, 'lighter') < 0.35 ? 1 : 0);
+      if (!ships) return null;
+      const far = Math.hypot(her.x - her.home.x, her.z - her.home.z);
+      return far < MEET.homeBig && ships.some((k) => BIG.has(k)) ? { side: 'red', ships: squadronFor('red', Math.min(strength, 12))! } : { side, ships };
+    };
+    const openAt = (x: number, z: number, r: number): boolean => {
+      for (let dz = -r; dz <= r; dz += 2) for (let dx = -r; dx <= r; dx += 2) if (dx * dx + dz * dz <= r * r && !helm.wet(x + dx, z + dz)) return false;
+      return true;
+    };
+    const spot = (her: Readonly<Her>): { x: number; z: number } | null => {
+      for (let i = 0; i < 16; i++) {
+        const a = rand(seed, 'warships', bag.met, i, 'from') * TAU, x = Math.floor(her.x + Math.sin(a) * MEET.from) + 0.5, z = Math.floor(her.z + Math.cos(a) * MEET.from) + 0.5;
+        if (openAt(x, z, 14) && wildWater(ctx, x, z, her, MEET.home)) return { x, z };
+      }
+      return null;
+    };
+    const begin = (at: { x: number; z: number }, her: Readonly<Her>): void => {
+      const prep = bag.prep;
+      delete bag.prep;
+      bag.met++;
+      look(0, her);
+      const who = prep ? { side: PREPS[prep][0], ships: PREPS[prep][1] } : (comes(her) ?? { side: 'red' as const, ships: ['dart'] as const });
+      const h: Squadron = (now = { n: bag.met, t: 0, side: who.side, at: { x: her.x, z: her.z }, roused: false, ships: [], ending: null, endAt: 0 });
+      const [fx, fz] = directionOf(her.heading), from = prep === 'battleship' ? 32 : prep === 'darts' ? 30 : 26;
+      const place = prep ? (helm.openNear(her.x + fx * from * 0.86 - fz * from * 0.5, her.z + fz * from * 0.86 + fx * from * 0.5, 6) ?? at) : at;
+      const course = headingOf(her.x - place.x, her.z - place.z) + (rand(seed, 'warships', bag.met, 'course') < 0.5 ? -1 : 1) * (prep ? 60 : 24), [cx, cz] = directionOf(course);
+      let back = 0, last = 0;
+      who.ships.forEach((kind, i) => {
+        // (The great ones in a line; the small ones on either side of the first.)
+        const quick = !BIG.has(kind), side = quick ? (i % 2 ? 1 : -1) * (3 + dims[who.ships[0]!].beam + Math.floor(i / 2) * 2.6) : 0;
+        if (!quick) back += i ? (last + dims[kind].long) / 2 + 4 : 0;
+        if (!quick) last = dims[kind].long;
+        const lead = quick ? 2 - Math.floor(i / 2) * 3 : -back;
+        const q = helm.openNear(place.x - cz * side + cx * lead, place.z + cx * side + cz * lead, quick ? 2 : 6) ?? place;
+        h.ships.push(make(h.n, i, kind, who.side, q.x, q.z, course));
+      });
+      if (!prep) tell('sail', h.ships[0]!, { id: h.ships[0]!.id, kind: h.ships[0]!.kind });
+      reclaim();
+    };
+    const clearNow = (her: Readonly<Her>): boolean => {
+      const craft = atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null };
+      return her.kind !== 'dinghy' && gunsAboard(ctx, craft) > 0 && !fightNear(ctx, her) && !goneOf(ctx, craft);
+    };
+    let tryIn = 0;
+    joinDeck(ctx, {
+      name: 'warships',
+      fight: true,
+      own: true,
+      may: () => true,
+      begin,
+      step,
+      cut: end,
+      always(dt, her) {
+        if (now || !her.helm || !(dt > 0) || !wildWater(ctx, her.x, her.z, her, MEET.home)) return;
+        bag.clock += dt;
+        tryIn -= dt;
+        if (tryIn > 0) return;
+        tryIn = 2;
+        const due = MEET.every[0] + rand(seed, 'warships', bag.met, 'due') * (MEET.every[1] - MEET.every[0]);
+        if (bag.clock < due || s.played < MEET.hour || !clearNow(her) || !comes(her)) return;
+        const at = spot(her);
+        if (at) dealNow(ctx, 'warships', at, her, 12);
+      },
+    });
+
+    return {
+      api: {
+        get now() {
+          return now;
+        },
+        get met() {
+          return bag.met;
+        },
+        get won() {
+          return bag.won;
+        },
+        get told() {
+          return told.list;
+        },
+        once,
+        seen(id, on) {
+          if (on) off.delete(id);
+          else off.add(id);
+        },
+        prepare(what) {
+          bag.prep = what;
+        },
+      },
+    };
+  },
+});

@@ -42,8 +42,13 @@ export function aroundHer(sh: { x: number; z: number }, her: { x: number; z: num
   return headingOf(her.x + Math.sin(a) * stand - sh.x, her.z + Math.cos(a) * stand - sh.z);
 }
 
-/** The places of a hull that must lie on water, in parts of its length and beam. */
-const ALONG = [-0.5, -0.25, 0, 0.25, 0.5] as const, ACROSS = [-0.5, 0, 0.5] as const;
+/** The places of a hull that must lie on water, in parts of its length and beam; (Fighting 47) a long one's no farther apart than 2.5 columns. */
+const ALONG = [-0.5, -0.25, 0, 0.25, 0.5] as const;
+const alongOf = (long: number): readonly number[] => {
+  const n = Math.ceil(long / 2.5);
+  return n <= 4 ? ALONG : Array.from({ length: n + 1 }, (_, i) => i / n - 0.5);
+};
+const ACROSS = [-0.5, 0, 0.5] as const;
 
 /** A ship the helmsman steers: its kind, where it lies and its bow (moved in place). */
 export interface Steered<K extends string> {
@@ -82,7 +87,7 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
     const { long, beam } = dims[kind], w = sea();
     if (!w) return false;
     const [fx, fz] = directionOf(h);
-    for (const a of ALONG)
+    for (const a of alongOf(long))
       for (const b of ACROSS) if (!w(Math.floor(x + fx * a * long - fz * b * beam), Math.floor(z + fz * a * long + fx * b * beam))) return false;
     return true;
   };
