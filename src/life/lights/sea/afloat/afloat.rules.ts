@@ -15,6 +15,7 @@ import { GEAR_FX, hasRare } from '@/empire/lights/sea/gear';
 import { AFLOAT, at, stageOf } from '@/empire/lights/sea/pay';
 import { mayGo } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf } from '@/empire/voyage/sailing';
 import { rand } from '@/core/rand';
 import { coin, wet } from '../met/kit/beast';
@@ -120,6 +121,18 @@ export function lotAt(seed: number, i: number, j: number, wetAt: Wet): Lot | nul
   return { id, pieces: [{ what: k < 0.38 ? 'barrels' : k < 0.62 || k > 0.72 ? 'crates' : 'rowboat', x, z }] };
 }
 
+/** (Fighting 50) What another's rules lay on the water (the Angler's bait): the very same things, drawn, paid and taken as any; whoever laid it keeps count of what was taken. */
+interface Laid {
+  list: () => readonly { n: number; piece: Piece }[];
+  took: (n: number) => void;
+}
+const laid = new WeakMap<Ctx, Map<string, Laid>>();
+export function layAfloat(ctx: Ctx, name: string, list: Laid['list'], took: Laid['took']): void {
+  let m = laid.get(ctx);
+  if (!m) laid.set(ctx, (m = new Map()));
+  m.set(name, { list, took });
+}
+
 interface AfloatBag {
   /** Square → which of its pieces are taken (bits), and when the last was (seconds of play). */
   took: Record<string, [number, number]>;
@@ -174,6 +187,7 @@ export default defineRules<AfloatBag, Afloat>({
             if (!(mask & (1 << n)) && Math.hypot(piece.x - x, piece.z - z) < AFLOAT_AT.near) near.push({ id, n, piece });
           });
         }
+      for (const [id, l] of laid.get(ctx) ?? []) for (const { n, piece } of l.list()) if (Math.hypot(piece.x - x, piece.z - z) < AFLOAT_AT.near) near.push({ id, n, piece });
       near.sort((a, b) => Math.hypot(a.piece.x - x, a.piece.z - z) - Math.hypot(b.piece.x - x, b.piece.z - z));
       // (Those far off are looked at no more, but come back all the same.)
       for (const [id, [, when]] of Object.entries(bag.took)) {
@@ -199,7 +213,9 @@ export default defineRules<AfloatBag, Afloat>({
         if (!got.length) return;
         near = near.filter((q) => !got.includes(q));
         for (const { id, n, piece } of got) {
-          bag.took[id] = [(bag.took[id]?.[0] ?? 0) | (1 << n), Math.floor(s.played)];
+          const by = laid.get(ctx)?.get(id);
+          if (by) by.took(n);
+          else bag.took[id] = [(bag.took[id]?.[0] ?? 0) | (1 << n), Math.floor(s.played)];
           const gold = coin(ctx, piece.x, piece.z, Math.max(1, at(AFLOAT, stageOf(s, piece.x, piece.z)) * SHARE[piece.what] * (hasRare(s.content.shop, 'luckycoin') ? GEAR_FX.luckycoin : 1)));
           taken = [...taken.slice(-7), { piece, gold }];
         }

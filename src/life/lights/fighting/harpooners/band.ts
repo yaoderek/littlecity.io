@@ -59,12 +59,22 @@ export const worthOf = (kind: PirateKind, guns: number): number => {
   return Math.round(Math.min(most, one + more * Math.max(0, guns - 1)));
 };
 
-/** (27b, Derek: "a ship no bigger than hers") How long each is, at the least, against the longest ship it hunts. */
-const OVER: Readonly<Record<PirateKind, number>> = { hunter: 1.45, big: 1.6, flagship: 1.9 };
+/**
+ * (27b, Derek: "a ship no bigger than hers"; Sea 56: "why are they tiny … they had like this mega ship with a skull on it")
+ * How long each is (columns) against the longest ship it hunts: `more` over `times` its length, never past `most`. Added
+ * more than multiplied: from the helm's high eye a hull is read by its length on the water, so a cog's hunter must loom
+ * as a galleon's does, and a carrier's flagship must still find room to turn.
+ */
+const OVER: Readonly<Record<PirateKind, { times: number; more: number; most: number }>> = {
+  hunter: { times: 1.15, more: 3.4, most: 24 },
+  big: { times: 1.25, more: 7, most: 28 },
+  flagship: { times: 1.3, more: 13, most: 34 },
+};
 
 /** A kind's size (against the frigate drawn at 1) when it hunts ships of which the longest is `long` columns. */
 export function sizeFor(kind: PirateKind, long: number): number {
-  return Math.max(KINDS[kind].scale, (long * OVER[kind]) / hullOfKind(kind, 1).long);
+  const { times, more, most } = OVER[kind];
+  return Math.max(KINDS[kind].scale, Math.min(most, long * times + more) / hullOfKind(kind, 1).long);
 }
 
 /** A kind's hull as drawn (columns) at a size: length, beam, how far ahead of its drawing's origin its middle lies, and its bow gun ahead of that middle. */

@@ -78,3 +78,23 @@ crossed the fortress at 26 to 31 up with 2.2 of its 6 left. The planes' script h
 **Also mended:** a burst's and a wounded plane's smoke looked like boulders (finer, burning in its folds, torn sooner). On a phone the pin home and
 the edge's red point stood on the bombs' button.
 
+### Afterwards: the harm eased (Flight 01, 2026-12-28)
+
+The table above killed a glider flying straight over one frigate in 7 s: too hard for "vaguely threatening". Bursts take less (one table by plane
+and gun, `GUNNERY.takes`), salvos come a little slower, and a held circle is read later and never wholly. The lead, the scatter, the shove and the
+smoke are as they were. These numbers replace those above (straight / circling / weaving; 120 is the longest flown):
+
+| At 11 to 16 up | Glider | Biplane | Blimp |
+|---|---|---|---|
+| One sloop | 19 / 54 / 120 | 20 / 120 / 120 | 82 / 120 / 94 |
+| One frigate | 14 / 29 / 120 | 20 / 50 / 120 | 55 / 58 / 59 |
+| Three frigates | 12 / 23 / 120 | 15 / 48 / 120 | 33 / 38 / 40 |
+| Star Fortress | 12 / 16 / 120 | 15 / 23 / 120 | 32 / 33 / 47 |
+
+- At 24 up nearly the same; at 33 up frigates are hardly a danger, and the fortress is as below (blimp 35 / 37 / 47).
+- The blimp crosses the fortress in about 17 s, so it has two crossings. It is too slow for a circle to help it much.
+
+**Look's missile and the carrier's end, seen after the merge.** The merge broke nothing. The carrier's six seconds are as Look drew them: blast, broken
+back, planes sliding off, the stern last, the blimp adrift. The missile hid behind its own smoke for its first moments (from before the merge: at
+launch the eye drops back further than where the puffs are laid). Its smoke is now not drawn close before the eye.
+

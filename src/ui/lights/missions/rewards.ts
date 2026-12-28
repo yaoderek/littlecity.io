@@ -7,6 +7,7 @@ import { AREA, at as ofStage, PAY, stageWith, towerPay, waterAt, type Stage } fr
 import { contentOf } from '@/empire/lights/shared/content';
 import greyNavy from '@/life/lights/fighting/foes/grey-navy/grey-navy.rules';
 import squadrons from '@/life/lights/fighting/foes/squadrons/squadrons.rules';
+import angler from '@/life/lights/fighting/angler/angler.rules';
 import harpooners from '@/life/lights/fighting/harpooners/harpooners.rules';
 import townAttack from '@/life/lights/fighting/town-attack/town-attack.rules';
 import towers from '@/life/lights/fighting/towers/towers.rules';
@@ -144,6 +145,9 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
     }
     case 'harpooners-captive':
       return item(paint('ship'), 'missions.get-back');
+    case 'angler':
+    case 'angler-bait':
+      return [{ gold: contentOf(e, angler)?.pays ?? 0 }];
     case 'kraken':
     case 'serpent': {
       const m = PAY.monsters[id];

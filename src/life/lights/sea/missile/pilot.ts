@@ -105,6 +105,8 @@ export interface Flown {
   n: number;
   /** (Fighting 49) How large it is drawn: a little more, the further back the eye. */
   big?: number;
+  /** Whose eye is behind it: its own smoke is small so near. */
+  eye?: readonly [number, number, number];
 }
 
 const flowns = new WeakMap<LifeStage, Flown>();
@@ -490,6 +492,7 @@ export function createPilot(host: PilotHost): Pilot {
           fov: joinFrom.fov + (to.fov - joinFrom.fov) * k,
           roll: roll * k,
         };
+        on.eye = last!.eye;
         // (Its clock run out sets it off where it is: ./timer.ts.)
         if (hit || shot || f.fuel <= 0 || (click && on.t > 0.3)) goOff(hit);
         return last;

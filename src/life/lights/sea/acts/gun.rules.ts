@@ -58,6 +58,7 @@ import { itemGuns } from '@/empire/lights/sea/items';
 import { upHigh } from '../../fighting/blast/aim-gun';
 import type { Face } from '../../fighting/blast/solid';
 import { FALL_Y, LOB, MUZZLE_Y, raise, shotOf, SHOT } from '../../fighting/blast/arc';
+import { CLOSE, closeOf, striking } from '../../fighting/harpooners/close';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
 
 /** Every weapon in the slot, the longest reach first (found by file name). */
@@ -282,6 +283,8 @@ export default defineRules<GunBag, Gun>({
     const seen = new Map<string, { x: number; z: number; t: number; vx: number; vz: number }>();
     /** When each gun (craft, weapon and side) is loaded again (seconds of play). */
     const loaded = new Map<string, number>();
+    /** When each last fired: (Sea 56) with boarders on a ship of hers it is loaded CLOSE.reload after that. */
+    const firedAt = new Map<string, number>();
     let balls: Ball[] = [];
     /** (Slice 02) A ball whose arc meets a standing block comes down there, sooner: a blast, and every hull within SHOT.ships of it is hit. */
     const onBlocks = (b: Ball, toY = FALL_Y, past = false): Ball => {
@@ -348,13 +351,19 @@ export default defineRules<GunBag, Gun>({
       if (g !== LONG) return `${c}:${g.name}`;
       return broadside(h.craft.kind) ? `${c}-${offBow(h, f).side}` : c;
     };
-    const isLoaded = (g: GunKind, h: GunHer, f: { x: number; z: number }): boolean => (loaded.get(gunKey(g, h, f)) ?? 0) <= s.played + 1e-6;
+    const isLoaded = (g: GunKind, h: GunHer, f: { x: number; z: number }): boolean => waitOf(g, h, f) <= 1e-6;
     /** Seconds till this gun is loaded aiming at a point (0: loaded). */
-    const waitOf = (g: GunKind, h: GunHer, p: { x: number; z: number }): number => Math.max(0, (loaded.get(gunKey(g, h, p)) ?? 0) - s.played);
+    const waitOf = (g: GunKind, h: GunHer, p: { x: number; z: number }): number => {
+      const key = gunKey(g, h, p), wait = Math.max(0, (loaded.get(key) ?? 0) - s.played);
+      return wait > 0 && closeOf(ctx) ? Math.min(wait, Math.max(0, (firedAt.get(key) ?? -Infinity) + CLOSE.reload - s.played)) : wait;
+    };
     /** Her hand at a point: held inside her longest reach from her middle, and the weapon that fires there. */
     const aimAt = (p: { x: number; z: number; y?: number }): (GunAim & { g: GunKind | null; d: number }) | null => {
       if (!her || !fresh() || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
       const h = her;
+      // (Sea 56) Boarded, their hull lies against hers: whatever she points at, her guns are in its side.
+      const by = closeOf(ctx)?.at;
+      if (by) p = by;
       const arms = armsOf(h.craft);
       const more = moreOf(h.craft);
       const far = (arms[0]?.reach ?? LONG.reach) + more;
@@ -537,7 +546,9 @@ export default defineRules<GunBag, Gun>({
             shotLanded(ctx, b.x, b.z, { block: b.y !== undefined && !b.stone, meant: b.meant === true });
             const struck = foes.filter((f) => touches(f, c)).map((f) => f.id);
             const g = kindOf(b.gun ?? LONG.name) ?? LONG;
+            striking(ctx, true);
             for (const id of struck) hit(g, id, b.fx);
+            striking(ctx, false);
             const own = ownStruck(c);
             for (const o of own) hurtShip(ctx, o.craft, 1);
             const sank = struck.some(sunkNow) || own.some((o) => goneOf(ctx, o.craft));
@@ -606,6 +617,7 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
           }
           bag.shots++;
+          firedAt.set(gunKey(g, h, a), t);
           // (Fighting 23 §5) Swivel guns: her reload shorter.
           loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
           return true;

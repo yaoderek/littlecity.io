@@ -8,6 +8,7 @@
 // The bag is `state.content['wonder-gifts']` (src/life/lights/fighting/wonder-gifts/wonder-gifts.rules.ts keeps it). A new item is a
 // file here and a line in ITEMS.
 import type { ItemDef } from './define';
+import { anglersLamp } from './anglers-lamp';
 import { drownedBell } from './drowned-bell';
 import { krakensArm } from './krakens-arm';
 import { livingHeart } from './living-heart';
@@ -17,7 +18,7 @@ import { TREASURE_ITEMS } from './treasures';
 
 export type { ItemDef } from './define';
 
-export const ITEMS = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'krakens-arm': krakensArm, 'serpents-crest': serpentsCrest, ...TREASURE_ITEMS } as const satisfies Record<string, ItemDef>;
+export const ITEMS = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'krakens-arm': krakensArm, 'serpents-crest': serpentsCrest, 'anglers-lamp': anglersLamp, ...TREASURE_ITEMS } as const satisfies Record<string, ItemDef>;
 export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as readonly ItemId[];
 export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id);

@@ -8,7 +8,7 @@ const OFF = 74;
 export default defineScene({
   id: 'plane-fortress',
   name: 'Planes over the Star Fortress',
-  sees: 'At the helm of her aircraft carrier by day, the Star Fortress ahead: J, K and L fly her planes at it. Near it its cannons turn to her, glint, and lay curtains of five bursts, red rings closing where each will go off: fly between them. A straight line lasts about ten seconds; the blimp crosses it once from high up and drops its bombs.',
+  sees: 'At the helm of her aircraft carrier by day, the Star Fortress ahead: J, K and L fly her planes at it. Near it its cannons turn to her, glint, and lay curtains of five bursts, red rings closing where each will go off: fly between them. A straight line lasts about fifteen seconds; the blimp has time for two crossings with its bombs.',
   from: 'launch',
   make(kit) {
     const w = (kit.st.g.plan.wonders ?? []).find((v) => v.id === 'star-fortress' && v.built);

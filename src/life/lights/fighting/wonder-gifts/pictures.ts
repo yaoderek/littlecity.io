@@ -51,6 +51,14 @@ const ART: Readonly<Partial<Record<ItemId, string>>> = {
     `<path d="M12 33c0 7 5 12 12 13 7-1 12-6 12-13z" fill="#4fae9c" ${INK}/>` +
     `<path d="M15 36.500c1.500 2.500 4.500 2.500 6 0 1.500 2.500 4.500 2.500 6 0 1.500 2.500 4.500 2.500 6 0M18 40.500c1.500 2.300 4.500 2.300 6 0 1.500 2.300 4.500 2.300 6 0" fill="none" stroke="#1f6a68" stroke-width="1.500" stroke-linecap="round"/>` +
     `<path d="M9 31.500c8 3.500 22 3.500 30 0l-1 4c-7.500 3-20.500 3-28 0z" fill="#f2c04a" ${INK}/><circle cx="24" cy="35.300" r="2.500" fill="#fff6cf" stroke="#3a2f2a" stroke-width="1.200"/>`,
+  // The little lighthouse on its bit of rock, hung from a bent rod, its light round it.
+  'anglers-lamp':
+    `<circle cx="24" cy="24" r="21" fill="#ffe9b0"/>` +
+    `<path d="M5 42C4 20 12 5 26 5c6 0 9 3 9 7" fill="none" stroke="#3a2f2a" stroke-width="6.4" stroke-linecap="round"/><path d="M5 42C4 20 12 5 26 5c6 0 9 3 9 7" fill="none" stroke="#7a7d5e" stroke-width="3.4" stroke-linecap="round"/>` +
+    `<circle cx="33" cy="19" r="9" fill="#ffcf4a" opacity=".55"/>` +
+    `<path d="M22 38c1-3 5-4 11-4s10 1 11 4c0 4-4 7-11 7s-11-3-11-7z" fill="#9a9084" ${INK}/><path d="M23 37c2-3 18-3 20 0-3 2-17 2-20 0z" fill="#86a656" ${INK}/>` +
+    `<path d="M29.500 22h7l1.500 14.500H28z" fill="#fff6e6" ${INK}/><path d="M29.200 26.500h7.700l.4 4.200h-8.600z" fill="#dc5a40"/>` +
+    `<path d="M30.500 16h5v6h-5z" fill="#ffd75a" ${INK}/><path d="M29 16l4-4.500 4 4.500z" fill="#dc5a40" ${INK}/>`,
 };
 
 export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${(ART[id] ?? `<g transform="scale(2)" fill="none" stroke="#3a2f2a" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">${WORN_ART[id as keyof typeof WORN_ART]}</g>`).replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;

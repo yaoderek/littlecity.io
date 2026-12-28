@@ -19,6 +19,7 @@ import { hullBy, out, type Kit, type P3 } from './draw';
 import { drawChain, drawIsle, footOf, puffs } from './floating-isles/isle.draw';
 import { anchorMesh } from './floating-isles/isle.meshes';
 import type { Giving } from './gift';
+import { lampItemMesh } from './angler/lamp.meshes';
 import { armItemMesh } from './kraken/arms.meshes';
 import { crestItemMesh } from './serpent/crest.meshes';
 import { greenMesh, leaves } from './world-tree/leaf.draw';
@@ -41,7 +42,8 @@ export function drawItem(k: Kit, item: ItemId, x: number, y: number, z: number, 
     // (It is not quite dead: it flexes.)
     const w = 1 + 0.04 * Math.sin(k.t * 2.6);
     k.cast.put('item-arm', armItemMesh, mulInto(k.m, fly(x, y, z, yaw, lean, 0.1 * Math.sin(k.t * 1.9), 1.5 * size, k.m2), fly(0, 0, 0, 0, 0, 0, w, k.m3)));
-  } else if (item === 'serpents-crest') k.cast.put('item-crest', crestItemMesh, fly(x, y - 0.1 * size, z, yaw, lean, 0, 1.1 * size, k.m));
+  } else if (item === 'anglers-lamp') k.cast.put('item-lamp', lampItemMesh, fly(x, y - 0.1 * size, z, yaw, lean, 0, 1.15 * size, k.m));
+  else if (item === 'serpents-crest') k.cast.put('item-crest', crestItemMesh, fly(x, y - 0.1 * size, z, yaw, lean, 0, 1.1 * size, k.m));
   else {
     fly(x, y + 0.95 * size, z, yaw, lean, 0, size, k.m);
     k.cast.put('bell', choirBellMesh, k.m, 1, 0, 0, 0);

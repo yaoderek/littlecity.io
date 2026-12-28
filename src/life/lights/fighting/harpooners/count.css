@@ -1,0 +1,27 @@
+/* (Sea 56) The boarders' count (./count.draw.ts): the race's own big number (../../sea/race/race.css), in their red, over the
+   ship they are on, and under it the one thing to do. */
+.lc-boarded {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--lc-font);
+  font-weight: 800;
+  line-height: 1;
+  color: #c8362f;
+  -webkit-text-stroke: 12px var(--lc-card);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.lc-boarded[hidden] { display: none; }
+.lc-boarded-n { font-size: 124px; }
+.lc-boarded-say { margin-top: 2px; font-size: 30px; white-space: nowrap; color: var(--lc-ink); -webkit-text-stroke-width: 8px; }
+.lc-boarded-beat { animation: lc-boarded-beat 0.34s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes lc-boarded-beat { from { scale: 1.8; opacity: 0.2; } }
+@media (max-height: 560px) {
+  .lc-boarded-n { font-size: 84px; }
+  .lc-boarded-say { font-size: 22px; }
+}

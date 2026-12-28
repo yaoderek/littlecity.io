@@ -328,7 +328,7 @@ export default defineSystem<State>({
     // The trail stays in the sky: each puff opens behind it, hangs, and thins away at the end.
     // (Platform 37) A film has no place for it: hers by the serpent's head was half hidden behind it.
     let kept = 0;
-    const film = filmLaid();
+    const film = filmLaid(), eye = o?.phase === 'flight' ? o.eye : undefined;
     for (const p of st.trail) {
       const age = film ? Infinity : st.clock - p.born, life = p.turn < TRAIL.near ? 5 : TRAIL.life, thins = p.turn < TRAIL.near ? 3 : 7;
       if (age > life) {
@@ -339,9 +339,11 @@ export default defineSystem<State>({
       st.trail[kept++] = p;
       if (age > TRAIL.grow && age < life - thins) {
         if (p.set) continue;
-        p.set = true;
+        p.set = !eye;
       }
-      const s = p.big * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (life - age) / thins);
+      // (Gathering speed it leaves the eye behind, and a puff would open between them: none hides it.)
+      const by = eye ? Math.max(0, Math.min(1, (Math.hypot(p.x - eye[0], p.y - eye[1], p.z - eye[2]) - 6) / 7)) : 1;
+      const s = p.big * by * (0.16 + 0.84 * easeOut(Math.max(0, age - 0.05) / TRAIL.grow)) * Math.min(1, (life - age) / thins);
       p.h.setMatrix(place(p.x, p.y, p.z, p.turn * 1.7, s, s * 0.9, s, st.m));
     }
     st.trail.length = kept;

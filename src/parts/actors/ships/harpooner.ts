@@ -101,6 +101,21 @@ function lantern(b: MeshBuilder, x: number, y: number, z: number, up: number, si
   b.with({ color: RED, pattern: PATTERN.glow, ink: `${ink}-light` }, () => ball(b, x, h + 0.19 * size, z, r * 0.86, 0.155 * size, r * 0.86, 8, 6));
 }
 
+/** (Sea 56) Their horned skull by itself, a unit great, to be hung on the stem of a ship they have taken. */
+export const skullMesh = (): MeshData =>
+  cached('harpooners:skull', () => {
+    const b = new MeshBuilder({ ink: 'taken-skull' });
+    skull(b, 1);
+    return b.build();
+  });
+/** (Sea 56) One of their red lanterns by itself, to be hung on a ship they have taken (its foot at the origin). */
+export const redLanternMesh = (): MeshData =>
+  cached('harpooners:lantern', () => {
+    const b = new MeshBuilder({ ink: 'red-lantern' });
+    lantern(b, 0, 0, 0, 0.5, 1.1, 'taken');
+    return b.build();
+  });
+
 /** The flagship's own, over the rest: two more lanterns at its quarters, and a row of tusks down each rail. In the hull's frame. */
 export function flagshipMesh(hull: ShipHull): MeshData {
   return cached('harpooners:flagship', () => {

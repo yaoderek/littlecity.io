@@ -14,14 +14,12 @@
 // reaches over the ground (`gJx`, `gJy`), which on flat ground is the same thing.
 
 import { HASH_CELLS } from './baked-noise';
+import { PAGE_GRASS, PAGE_LAWN, PAGE_SEA } from './page-ground-marks';
 import { SHEET_AT } from './sheets';
 import { SEASON_OPEN, SEASON_UNIFORMS } from './season';
+import { WHIRL_SEA } from './whirl';
 
-/**
- * What the town pass leaves in the colour's alpha (of 255) for the page to shade: open water; the land's grass (its edge 1:
- * all grass, its border with the sand elsewhere); a piece's own (no border at all). Under any glow.
- */
-export const PAGE_SEA = 1, PAGE_GRASS = 2, PAGE_LAWN = 3;
+export { PAGE_GRASS, PAGE_LAWN, PAGE_SEA };
 
 /** (World 10) The Empire's sea by its depth. */
 export const SEA_BY_DEPTH = /* glsl */ `
@@ -131,13 +129,12 @@ float waveMarks(vec2 p, vec2 r, float C, float j, float seed, float lenA, float 
   return (1.0 - smoothstep(w - fw, w + fw, abs(lp.y - wav))) * smoothstep(len, len - taper, abs(lp.x)) * smoothstep(0.25, 0.7, life);
 }`;
 
-/** (Sea 30) Whirlpools and rough water. */
+/** (Sea 30) Rough water. */
 export const SEA_WILD = /* glsl */ `
-// (Sea 30) A hostile sea (render/sea-wild.ts): each whirlpool's eye (x, z), reach and way round (w 0: none told), and
-// each patch of rough water's middle, radius and strength (w 0: none). Drawn in the sea's own colours: the water of a
-// whirlpool turns and sinks to a dark eye, foam arms winding in; rough water heaves in long swells, darker in the
-// troughs, spindrift torn off the crests. Both lay their own foam, and the sea's usual small marks give way to it.
-uniform vec4 uSeaSwirl[4];
+// (Sea 30) A hostile sea (render/sea-wild.ts): each patch of rough water's middle, radius and
+// strength (w 0: none). Drawn in the sea's own colours: it heaves in long swells, darker in the troughs, spindrift torn
+// off the crests, and lays its own foam; the sea's usual small marks give way to it. (Look 12: a whirlpool is a hole in
+// the sea with its own water: ./whirl.ts.)
 uniform vec4 uSeaRough[4];
 ${SHEET_AT}
 // What seaWild found at the last point: foam to lay (0 to 1), and how much of the sea's usual marks to keep.
@@ -199,50 +196,6 @@ vec3 seaWild(vec3 c, vec2 xz){
       }
       gWildCalm *= 1.0 - 0.7 * wet;
     }
-  }
-  // Whirlpools: the water turning round and in, the bowl darkening to its eye.
-  for (int i = 0; i < 4; i++) {
-    vec4 p = uSeaSwirl[i];
-    if (p.w == 0.0) continue;
-    vec2 v = xz - p.xy;
-    float d = length(v);
-    if (d >= p.z) continue;
-    float u = 1.0 - d / p.z;
-    float a = atan(v.y, v.x);
-    // The bowl: the water sinking toward the eye, darker and deeper blue the further down, its far wall catching the
-    // light and its near wall in shade; the eye itself a deep indigo hole.
-    float bowl = smoothstep(0.0, 1.0, u);
-    float side = dot(normalize(v + vec2(1e-4)), normalize(uLight.xz + vec2(1e-4)));
-    vec3 deep = uSeaDeep * vec3(0.5, 0.55, 0.78);
-    c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.0, 0.45, u) * 0.8);
-    c = mix(c, deep, pow(bowl, 1.3) * 0.85);
-    c *= 1.0 - 0.35 * bowl * bowl * side;
-    float eyeR = max(1.3, p.z * 0.075);
-    float eye = 1.0 - smoothstep(eyeR * 1.1, eyeR * 2.9, d);
-    c = mix(c, uSeaDeep * vec3(0.13, 0.15, 0.3), eye);
-    // Foam arms winding in (log spirals), turning; a second, finer set turning faster near the eye. They tighten as
-    // they near it and fade out at the rim into the sea.
-    float turn = p.w * uTime;
-    float wind = log(d + 0.8);
-    float arm1 = fract((a + turn * 0.5) * 4.0 / 6.2831853 + wind * 1.35 * p.w + n2(xz * 0.3) * 0.16);
-    float arm2 = fract((a + turn * 1.2) * 7.0 / 6.2831853 + wind * 2.1 * p.w + n2(xz * 0.6) * 0.1);
-    float w1 = 0.06 + 0.16 * u, w2 = 0.05 + 0.1 * u;
-    // (Look 03: each arm a painted stroke with an edge, ragged along its length, over a faint wash of itself. They
-    // were soft all through, and read as airbrushed haze.)
-    float d1 = min(arm1, 1.0 - arm1), d2 = min(arm2, 1.0 - arm2);
-    float rag = 0.75 + 0.5 * n2(vec2(a * 5.0 + turn * 1.5, d * 0.5));
-    float f1 = max(1.0 - smoothstep(w1 * 0.42 * rag, w1 * 0.5 * rag, d1), 0.3 * (1.0 - smoothstep(0.0, w1 * 1.2, d1)));
-    float f2 = 1.0 - smoothstep(w2 * 0.4 * rag, w2 * 0.5 * rag, d2);
-    float broken = smoothstep(0.25, 0.55, n2(vec2(a * 2.5 + turn * 0.6, d * 0.7)));
-    float arms = max(f1 * (0.6 + 0.4 * broken), f2 * smoothstep(0.3, 0.75, u) * broken * 0.85);
-    // Foam thickest in the turning middle; thin at the rim (it fades into the sea), none down the eye.
-    float body = smoothstep(0.0, 0.35, u) * (1.0 - eye);
-    // The lip of the eye: a ring of white water churning round it.
-    float lip = (1.0 - smoothstep(0.0, eyeR * 0.5, abs(d - eyeR * 3.0))) * (0.65 + 0.35 * n2(vec2(a * 4.0 + turn * 2.0, 0.0)));
-    // The water between the arms: streaked along the turn, a little paler on the lit wall.
-    c = mix(c, c * 1.25, (1.0 - smoothstep(0.0, 0.5, min(arm1, 1.0 - arm1))) * 0.35 * body * max(side, 0.0));
-    gWildFoam = max(gWildFoam, max(arms * body, lip) * fade(0.25));
-    gWildCalm = min(gWildCalm, smoothstep(0.08, 0.0, u));
   }
   return c;
 }`;
@@ -395,13 +348,14 @@ ${TONE}
 ${SEASON_OPEN}
 ${GRASS_LOOK}
 
+${WHIRL_SEA}
 /** Open water at vW: surface.ts's, away from any shore. */
 vec3 openWater(bool plain){
   vec3 c = seaByDepth(uSea, vW.xz);
   if (plain) return c * uSeaKeep;
   float m = n2(vW.xz * 0.32 + vec2(uTime * 0.03, 0.0));
   c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.5, 0.8, m) * 0.45);
-  c = seaWild(c, vW.xz);
+  c = whirlSea(seaWild(c, vW.xz), vW.xz);
   c *= uSeaKeep;
   vec2 r2 = normalize(uCamRight.xz);
   float fw = span(vec2(-r2.y, r2.x)) * 1.2;
@@ -565,8 +519,9 @@ vec4 pageGround(vec2 uv, bool hidden){
 /** What the page is told of the ground: the surface's own uniforms, by name (render/index.ts shares them). */
 export const PAGE_GROUND_UNIFORMS = [
   'uLight', 'uPx', 'uHatch', 'uHatchSpacing', 'uPencil', 'uSand', 'uCamRight', 'uSea', 'uSeaDeep', 'uFoam', 'uSeaKeep', 'uSeaY', 'uFlowerA', 'uFlowerB', 'uFlowerC',
-  'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaSwirl', 'uSeaRough', 'uSheet', 'uSheetWay',
+  'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaRough', 'uSheet', 'uSheetWay',
   'tHeight', 'tShade', 'uMap', 'uMapRange', 'uGround', 'uSlope', 'uCast',
+  'uWhirl',
   'uFine', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
 ] as const;
 
