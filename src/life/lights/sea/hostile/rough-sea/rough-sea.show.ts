@@ -28,6 +28,8 @@ import { boltMesh } from '@/life/lights/opening/sea-art';
 import { splash } from '@/life/lights/sea/life/splash';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { soundAt } from '@/life/lights/sound/hooks';
+import { contentOf } from '@/empire/lights/shared/content';
+import { empireOf } from '@/life/lights/empire';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { addTodos } from '@/life/lights/todo';
 import { appView } from '@/life/lights/view';
@@ -41,7 +43,8 @@ import { GREAT, roughSeaOf, stagedStorm, type SeaSeen } from './acting';
 import { BOLT, boltHaloMesh, boltPose, skyBoltMesh } from './bolt';
 import lines from './rough-sea.lines';
 import { clearSheets, noSheets, stepSheets, type Sheets } from './sheets';
-import { STORM, type Strike } from './rough-sea.rules';
+import roughRules, { STORM, takes, type Strike } from './rough-sea.rules';
+import { GreatSeaDrawn } from './great-sea';
 
 /** The weather leaned on: at the heart of rough water, and in a storm (cloud, rain, wind); seconds to ease. */
 export const SKY = { rough: { cloud: 0.75, rain: 0, gust: 0.55 }, storm: { cloud: 1, rain: 1, gust: 1 }, ease: 2.5 } as const;
@@ -89,6 +92,10 @@ interface State {
   farIn: number;
   struck: WeakSet<Strike>;
   stormSaid: number;
+  /** (Sea 51) The great wave as drawn; the last one told, and the last one said to have struck her. */
+  great: GreatSeaDrawn | null;
+  seaSaid: number;
+  seaMet: number;
   inStorm: boolean;
   roughSaidAt: number;
   wasRough: boolean;
@@ -120,8 +127,9 @@ function faceOf(x: number, z: number): number {
 const OUT_EVERY = 8;
 
 /** Which way clear water lies from her bow, as a line. */
-function outWord(heading: number, from: { x: number; z: number }, storm: { x: number; z: number }): string {
-  const rel = turnFrom(heading, headingOf(from.x - storm.x, from.z - storm.z));
+function outWord(heading: number, from: { x: number; z: number }, storm: { x: number; z: number }, wind: { x: number; z: number }): string {
+  // (Sea 51: down the wind is the quicker way.)
+  const l = Math.hypot(from.x - storm.x, from.z - storm.z) || 1, rel = turnFrom(heading, headingOf((from.x - storm.x) / l + wind.x * 0.5, (from.z - storm.z) / l + wind.z * 0.5));
   const a = Math.abs(rel);
   const way = a <= 50 ? 'ahead' : a >= 130 ? 'astern' : rel > 0 ? 'port' : 'starboard';
   return lines.line(`rough-sea.out.${way}`);
@@ -148,6 +156,9 @@ export default defineSystem<State>({
     farIn: 5,
     struck: new WeakSet(),
     stormSaid: 0,
+    great: null,
+    seaSaid: 0,
+    seaMet: 0,
     inStorm: false,
     roughSaidAt: -Infinity,
     wasRough: false,
@@ -229,6 +240,28 @@ export default defineSystem<State>({
       w.rain = Math.max(w.rain, st.sky.rain);
       w.gust = Math.max(w.gust, st.sky.gust);
       w.flash = Math.max(w.flash, flash);
+    }
+
+    // ── (Sea 51) a great wave: it runs down the wind as the wind is drawn; told as it stands up ──
+    const e = empireOf(st.stage), rules = e ? contentOf(e, roughRules) : null, sea = film ? null : (rules?.sea ?? null);
+    if (rules && at && !film) {
+      const wind = storm ? st.sheets.told : signals.wind(at.x, at.z);
+      rules.blows(wind.dirX, wind.dirZ);
+    }
+    st.great ??= new GreatSeaDrawn(st.stage);
+    st.great.step(sea, dt);
+    if (sea && helm && v && sea.n !== st.seaSaid) {
+      st.seaSaid = sea.n;
+      const side = turnFrom(v.boat.heading, headingOf(-sea.dirX, -sea.dirZ));
+      sayAtSea({ ui: 'rough-sea-wave', text: lines.line(takes(v.boat.heading, sea.dirX, sea.dirZ) < 0.1 ? 'rough-sea.wave.hold' : side > 0 ? 'rough-sea.wave.port' : 'rough-sea.wave.starboard'), x: 0, y: 0, z: 0, life: 4.5 }, st.stage);
+      soundAt(st.stage, 'thunder-far', null, { gain: 0.5, rate: 0.7 });
+    }
+    if (sea && helm && v && sea.met !== null && sea.n !== st.seaMet) {
+      st.seaMet = sea.n;
+      const b = v.boat, half = hullOf(v.craft.kind)[0] / 2, [dx, dz] = directionOf(b.heading);
+      soundAt(st.stage, 'splash-big', { x: b.x, z: b.z }, { gain: 0.6 + 0.6 * sea.met });
+      for (const k of sea.met > 0.5 ? [-0.8, -0.3, 0.3, 0.8] : [1]) splash(st.fx, st.stage, b.x + dx * half * k, b.z + dz * half * k, 1.1 + sea.met * 0.5);
+      if (sea.met > 0.5) sayAtSea({ ui: 'rough-sea-thrown', text: lines.line('rough-sea.wave.side'), x: 0, y: 0, z: 0, life: 3.5 }, st.stage);
     }
 
     // ── spray over her bow in rough water (her first boat throws her own: ../../boat.system.ts) ──
@@ -320,7 +353,7 @@ export default defineSystem<State>({
     // (Fighting 46) Asked anew every OUT_EVERY seconds only: it changed its words with every turn of her helm.
     st.outFor += dt;
     if (!inStorm || !storm || !v) [st.out, st.outFor] = [null, Infinity];
-    else if (st.outFor >= OUT_EVERY) [st.out, st.outFor] = [outWord(v.boat.heading, v.boat, storm), 0];
+    else if (st.outFor >= OUT_EVERY) [st.out, st.outFor] = [outWord(v.boat.heading, v.boat, storm, { x: st.sheets.told.dirX, z: st.sheets.told.dirZ }), 0];
     st.untodo ??= addTodos(st.stage, () => {
       const s = r.storm;
       return st.out && s ? [{ id: 'storm', text: lines.line('rough-sea.mission'), picture: 'weather-storm', at: { x: s.x, z: s.z }, hint: st.out, lead: true }] : [];
@@ -337,6 +370,7 @@ export default defineSystem<State>({
     st.untodo?.();
     setGloom(0, 'storm');
     st.bank.release();
+    st.great?.release();
     tellWild('rough', []);
     clearSheets(st.sheets);
   },

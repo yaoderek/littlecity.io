@@ -14,6 +14,8 @@ export interface HighFoe {
   afloat: boolean;
   muzzle?: number;
   long?: number;
+  /** (Wonders 01) A great thing: her aim within so many columns of its middle is on it. */
+  bulk?: number;
 }
 
 /** A gun standing on something (its claim has a muzzle and no hull), not one at a ship's rail. */
@@ -29,7 +31,7 @@ export function gunOnRay(foes: readonly HighFoe[], o: readonly number[], d: read
     const v = [f.x - o[0]!, f.muzzle! - o[1]!, f.z - o[2]!];
     const t = (v[0]! * d[0]! + v[1]! * d[1]! + v[2]! * d[2]!) / len;
     if (t <= 0) continue;
-    const off = Math.sqrt(Math.max(0, v[0]! ** 2 + v[1]! ** 2 + v[2]! ** 2 - t * t)) / Math.max(ON_GUN.r, t * ON_GUN.share);
+    const off = Math.sqrt(Math.max(0, v[0]! ** 2 + v[1]! ** 2 + v[2]! ** 2 - t * t)) / Math.max(f.bulk ?? ON_GUN.r, t * ON_GUN.share);
     if (off < least) [best, least] = [f, off];
   }
   return best ? { x: best.x, y: best.muzzle!, z: best.z } : null;

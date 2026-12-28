@@ -18,9 +18,9 @@ export const LONG_RUN = {
   /** A gust is caught within this far of its middle, by each boat once. */
   gust: 2.3,
   /** Rock from its ledge to the water, seconds; a boat under it is slowed this long. */
-  falls: 0.95, hurt: 1,
+  falls: 0.95, hurt: 1.8,
   /** A wave: how fast it spreads, how long it lives, how wide its front is, and the push at its front. */
-  wave: { speed: 8.5, life: 2.4, wide: 2.6, push: 13 },
+  wave: { speed: 8.5, life: 2.4, wide: 2.6, push: 17 },
 } as const;
 
 /** How much of the sloop's pace and of her handiness each kind has. */

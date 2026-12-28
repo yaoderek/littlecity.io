@@ -1,14 +1,15 @@
-// The Drowned Cathedral's fight as it is seen (Fighting 25), drawn from its rules (./cathedral.rules.ts) and nothing else.
+// The Drowned Cathedral's fight as it is seen (Wonders 01; Fighting 25), drawn from its rules (./cathedral.rules.ts) and nothing else.
 //
-//   the nave     seen into from the helm as into a doll's house: what of it stands between the eye and its water is not drawn
-//                (`stage.seeInto`), a low stub of the wall apart.
-//   the bells    green bronze in oak frames in the windows' feet, always there. The light comes down from the spire on one, it
-//                swings, glows and tolls its own note; rung, it keeps a glow. A broken ring of foam on the water is where to sail.
-//   the choir    rises out of the sea before the west front; draws breath (their reach fills on the water, chevrons run to
+//   the bell     great, green bronze, hung out from the spire on an arm of old oak, over the open sea: always there. Hanging still
+//                it glows, glints and tolls softly: shoot it. Struck, it swings wide, tolls three times, and rings of sound run
+//                out over the water. A ball bursts on it, and never goes through (../../blast/solid.ts).
+//   the choir    rises out of the sea under the bell; draws breath (their reach fills on the water, chevrons run to
 //                them), sings (arms wide), falls quiet. Hushed, one goes down in a splash and a little light goes up.
 //   the boats    a ghost's rowing boat with a lantern, a red ring under it; shot or spent, it goes to mist.
 //   the fog      stands about the walls while it is awake and lifts when it is won.
-//   words        few: ./cathedral.lines.ts. The bar is the three verses.
+//   the nave     seen into from the helm as into a doll's house, should she sail in: what of it stands between the eye and
+//                its water is not drawn (`stage.seeInto`), a low stub of the wall apart.
+//   words        few: ./cathedral.lines.ts. The bar is the three rings.
 
 import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -19,30 +20,33 @@ import { bankMesh, gleamMesh, lanternMesh } from '@/life/lights/sea/met/kit/beas
 import { Cast } from '@/life/lights/sea/met/kit/cast';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { bossAt, soundAt } from '@/life/lights/sound/hooks';
-import { addTodos } from '@/life/lights/todo';
-import { easeInOut, easeOut } from '@/life/motion/ease';
+import { easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
-import { rayMesh } from '@/parts/lights/lighthouse';
 import { powderSmokeMesh } from '@/parts/lights/battle';
 import { addFoeBar, type BarFoe } from '../../bar/bar';
 import { hitAt } from '../../blast/hit';
+import { standSolid } from '../../blast/solid';
 import { claimFlesh, type FleshHit } from '../../kraken/flesh';
 import { clamp01, toward } from '../fights';
 import { Signs } from '../signs';
 import { spray } from '../water';
 import cathedral, { CHOIR_FIGHT, OWNER, type Choir, type ChoirNow, type ChoirTold } from './cathedral.rules';
 import lines from './cathedral.lines';
-import { choirBellMesh, frameMesh, ghostBoatMesh, goldMesh, HANGS, markMesh, oarMesh, poolMesh, singerMesh } from './choir.meshes';
-import { BELLS, DOOR, inNave, MIDDLE, NAVE, SINGERS, SPIRE, X0 } from './place';
+import { armMesh, choirBellMesh, ghostBoatMesh, glintMesh, goldMesh, oarMesh, singerMesh } from './choir.meshes';
+import { BELL, CHOIR, DOOR, MIDDLE, NAVE, SINGERS } from './place';
 
-const NEAR = 170;
-/** The drowned rock's top, where the bells stand. */
-const ROCK = 0.8;
-/** Each bell's note (a five-note scale, low by the crossing). */
+const NEAR = 170, SOLID = 'cathedral-bell';
+/** The peal's notes (a five-note scale). */
 const NOTES = [0.75, 0.84, 0.95, 1.12, 1.27] as const;
-const LAST = 1.2;
+/** Seconds between its soft tolls while it waits, and how far off they are heard (columns). */
+const CALLS = 5, HEARD = 62;
+/** Its great shape for a ball: [radius, height] over its lip (choirBellMesh's). */
+const LIP = BELL.top - 1.78 * BELL.size;
+const SHAPE = [[0.97, 0], [0.7, 0.68], [0.57, 1.28], [0.26, 1.58], [0.1, 1.62]].map(([r, h]) => [r! * BELL.size, h! * BELL.size] as const);
+/** Seconds a ring of sound runs, how far, and between one and the next. */
+const SOUND = { life: 2.6, far: 30, apart: 0.75, n: 3 } as const;
 /** What it draws, made one a frame as she comes, before any is wanted. */
-const MADE = [frameMesh, choirBellMesh, () => singerMesh(false), () => singerMesh(true), ghostBoatMesh, oarMesh, lanternMesh, gleamMesh, goldMesh, poolMesh, markMesh, rayMesh, () => bankMesh(0), () => bankMesh(1)] as const;
+const MADE = [armMesh, choirBellMesh, glintMesh, () => singerMesh(false), () => singerMesh(true), ghostBoatMesh, oarMesh, lanternMesh, gleamMesh, goldMesh, () => bankMesh(0), () => bankMesh(1)] as const;
 /** The fog's banks: rings about the church (how far out from its walls, how many, how broad and high, their drift). */
 const BANKS = [[36, 13, 25, 11, 0.006], [25, 13, 17, 5.6, -0.009], [15.5, 9, 11, 2.6, 0.012]] as const;
 
@@ -52,12 +56,12 @@ interface State {
   signs: Signs;
   cast: Cast;
   seen: WeakSet<ChoirTold>;
-  /** How far the walls are seen into, how thick the fog, how bright the beam, and where it points (0 to 1). */
+  /** How far the walls are seen into, how thick the fog, how bright the bell. */
   into: number;
   fog: number;
-  beam: number;
-  aim: { x: number; y: number; z: number };
-  glow: number[];
+  glow: number;
+  /** When it last tolled by itself. */
+  called: number;
   /** How far each singer is up (0 to 1), and how wide it sings. */
   up: number[];
   motes: { x: number; y: number; z: number; t: number }[];
@@ -65,7 +69,6 @@ interface State {
   made: number;
   boss: number;
   api: Choir | null;
-  untodo: (() => void) | null;
   unbar: (() => void) | null;
   m: number[];
   m2: number[];
@@ -75,63 +78,44 @@ const grid = (): number[] => new Array<number>(16).fill(0);
 const fighting = (k: Readonly<ChoirNow>): boolean => k.phase !== 'asleep' && k.phase !== 'won' && k.phase !== 'peal';
 const choirUp = (k: Readonly<ChoirNow>): boolean => k.phase === 'rise' || k.phase === 'sign' || k.phase === 'sing' || k.phase === 'rest';
 
-/** The bar: the three verses, each a third bells and the rest its singers. */
+/** The bar: the three rings. */
 export function barOfChoir(api: Choir | null, name: string): BarFoe | null {
   const k = api?.now;
-  if (!api || !k || !(fighting(k) || (k.phase === 'peal' && k.pt < LAST))) return null;
-  const n = CHOIR_FIGHT.verses.length, of = api.of * SINGERS.length * 1.5;
-  const parts = Array.from({ length: n }, (_, i) => {
-    const bells = k.order.length ? k.rung / k.order.length : 0, sung = k.singers.reduce((a, c) => a + c, 0) / SINGERS.length;
-    const done = k.phase === 'peal' || i < k.verse || (i === k.verse && k.phase === 'sink') ? 1 : i > k.verse ? 0 : bells / 3 + (sung * 2) / 3;
-    return { id: `verse-${i}`, left: (1 - done) * of, of, gone: done >= 1 };
-  });
-  return { id: 'cathedral', prefix: `${OWNER}-`, name, x: MIDDLE.x, z: MIDDLE.z, parts, last: null, act: null };
+  if (!api || !k || !(fighting(k) || (k.phase === 'peal' && k.pt < 1.2))) return null;
+  const parts = Array.from({ length: CHOIR_FIGHT.rings }, (_, i) => ({ id: `ring-${i}`, left: i < k.rings ? 0 : 1, of: 1, gone: i < k.rings }));
+  return { id: 'cathedral', prefix: `${OWNER}-`, name, x: BELL.x, z: BELL.z, parts, last: null, act: null };
 }
 
-function drawBells(st: State, k: Readonly<ChoirNow>, t: number, dt: number): void {
-  for (const b of BELLS) {
-    st.cast.put('frame', frameMesh, place(b.hx, ROCK, b.hz, 0, 1, 1, 1, st.m));
-    const rung = k.order.slice(0, k.rung).includes(b.i) && (k.phase === 'show' || k.phase === 'ring' || choirUp(k));
-    const since = k.t - k.tolled[b.i]!, off = k.t - k.clanked[b.i]!, peal = k.phase === 'peal' ? Math.min(1, k.pt / 0.8) * clamp01((CHOIR_FIGHT.peal - k.pt) / 1.5) : 0;
-    let swing = since < 5 ? 0.55 * Math.exp(-since * 0.75) * Math.sin(since * 5.2) : 0;
-    if (off < 0.8) swing += 0.09 * (1 - off / 0.8) * Math.sin(off * 46);
-    swing += 0.6 * peal * Math.sin(t * 4.6 + b.i * 1.1) + 0.025 * Math.sin(t * 0.9 + b.i * 2);
-    const m = fly(b.hx, ROCK + HANGS, b.hz, 0, swing, 0, 1, st.m);
-    st.cast.put('bell', choirBellMesh, m, 1, 0, 0, 0);
-    const want = Math.max(k.lit === b.i ? 1 : 0, since < 1.6 ? 1 - since / 2.6 : 0, rung ? 0.42 : 0, peal * 0.8);
-    st.glow[b.i] = toward(st.glow[b.i]!, want, want > st.glow[b.i]! ? 9 : 2.5, dt);
-    const g = st.glow[b.i]!;
-    if (g > 0.02) {
-      const at = ROCK + HANGS - 1;
-      st.cast.put('gold', goldMesh, place(b.hx, at, b.hz, 0, 1.7 + 0.5 * g, 1.8 + 0.5 * g, 1.7 + 0.5 * g, st.m), 0.62 * g);
-      st.cast.put('gold', goldMesh, place(b.hx, at, b.hz, 0, 1.15, 1.25, 1.15, st.m), 0.5 * g);
+function drawBell(st: State, k: Readonly<ChoirNow>, won: boolean, t: number, dt: number, her: { x: number; z: number }): void {
+  st.cast.put('arm', armMesh, place(BELL.x, BELL.top, BELL.z, 0, 1, 1, 1, st.m));
+  const rang = k.t - k.rang, struck = k.t - k.struck, called = t - st.called, peal = k.phase === 'peal' ? Math.min(1, k.pt / 0.6) * clamp01((CHOIR_FIGHT.peal - k.pt) / 2) : 0;
+  let swing = 0.03 * Math.sin(t * 0.9);
+  if (rang < 12) swing += 0.62 * Math.exp(-rang * 0.36) * Math.sin(rang * 3.1);
+  if (struck < 1.2 && struck < rang) swing += 0.05 * (1 - struck / 1.2) * Math.sin(struck * 30);
+  if (called < 5) swing += 0.13 * Math.exp(-called * 0.7) * Math.sin(called * 2.8);
+  swing += 0.5 * peal * Math.sin(t * 3.1);
+  // (It swings along the arm's side, clear of the spire: seen from the way in, from side to side.)
+  st.cast.put('bell', choirBellMesh, fly(BELL.x, BELL.top, BELL.z, 0, swing, 0, BELL.size, st.m), 1, 0, 0, 0);
+  const waits = !won && k.ready && k.phase !== 'peal', beat = 0.5 + 0.5 * Math.sin(t * 2.4);
+  st.glow = toward(st.glow, rang < 1.5 ? 1 : waits ? 0.5 + 0.3 * beat : 0.9 * peal, rang < 1.5 ? 12 : 3, dt);
+  const g = st.glow;
+  if (g > 0.02) {
+    const y = BELL.y - 3.4 * Math.sin(swing) ** 2 * 0.5, z = BELL.z - 3.6 * Math.sin(swing);
+    st.cast.put('gold', goldMesh, place(BELL.x, y, z, 0, 5.2 + 1.2 * g, 5 + 1.2 * g, 5.2 + 1.2 * g, st.m), 0.5 * g);
+    st.cast.put('gold', goldMesh, place(BELL.x, y, z, 0, 4, 3.9, 4, st.m), 0.4 * g);
+  }
+  // Glints run over it on the side she sees.
+  if (waits || rang < 2) {
+    const yaw = Math.atan2(her.x - BELL.x, her.z - BELL.z), sx = Math.cos(yaw), sz = -Math.sin(yaw);
+    for (let j = 0; j < 4; j++) {
+      const u = (t * 0.55 + j * 0.25) % 1, n = Math.floor(t * 0.55 + j * 0.25), across = [-1.9, 1.3, -0.4, 2.1][(n + j * 3) & 3]!, up = [1.6, -0.9, 0.7, -2.1][(n * 3 + j) & 3]!, size = 2.4 * Math.sin(u * Math.PI) ** 2;
+      if (size < 0.05) continue;
+      st.cast.put('glint', glintMesh, fly(BELL.x + sx * across + Math.sin(yaw) * 3.5, BELL.y + up, BELL.z + sz * across + Math.cos(yaw) * 3.5, yaw, 0, u * 0.8, size, st.m), 1);
     }
-    // Where to sail.
-    if (k.phase !== 'show' && k.phase !== 'ring') continue;
-    const beat = k.phase === 'ring' && !rung ? 1 + 0.035 * Math.sin(t * 2.6 + b.i) : 1, r = CHOIR_FIGHT.rings * beat;
-    if (!rung) st.cast.put('mark', markMesh, place(b.x, SEA_Y + 0.055, b.z, t * 0.16 * b.side, r, 1, r, st.m));
-    if (g > 0.05) st.cast.put('pool', poolMesh, place(b.x, SEA_Y + 0.04, b.z, 0, CHOIR_FIGHT.rings * 1.05, 1, CHOIR_FIGHT.rings * 1.05, st.m), 0.75 * g);
   }
 }
 
-function drawBeam(st: State, k: Readonly<ChoirNow>, dt: number, t: number): void {
-  const to = k.lit !== null ? BELLS[k.lit]! : null, won = k.phase === 'peal';
-  st.beam = toward(st.beam, to ? 1 : won ? 0.8 * clamp01((CHOIR_FIGHT.peal - k.pt) / 2) : 0, to ? 10 : 4, dt);
-  if (to) {
-    const rate = 1 - Math.exp(-9 * dt), y = ROCK + HANGS - 1.2;
-    // (A new light starts on its bell; one that is on goes over to the next.)
-    if (st.beam < 0.12) Object.assign(st.aim, { x: to.hx, y, z: to.hz });
-    else [st.aim.x, st.aim.y, st.aim.z] = [st.aim.x + (to.hx - st.aim.x) * rate, st.aim.y + (y - st.aim.y) * rate, st.aim.z + (to.hz - st.aim.z) * rate];
-  } else if (won) Object.assign(st.aim, { x: SPIRE.x - 11 + 9 * Math.cos(t * 0.8), y: SEA_Y, z: SPIRE.z + 5 * Math.sin(t * 0.8) });
-  if (st.beam < 0.02) return;
-  const dx = st.aim.x - SPIRE.x, dy = st.aim.y - SPIRE.top, dz = st.aim.z - SPIRE.z, flat = Math.hypot(dx, dz), long = Math.hypot(flat, dy);
-  const turn = fly(SPIRE.x, SPIRE.top, SPIRE.z, Math.atan2(dx, dz), Math.atan2(dy, flat), 0, 1, st.m2);
-  // (Past the bell by a third: a beam dies toward its end.)
-  st.cast.put('beam', rayMesh, mulInto(st.m, turn, place(0, 0, 0, 0, 19, 19, long * 1.3, st.m3)), 0.95 * st.beam, 0, -1);
-  st.cast.put('gold', goldMesh, place(SPIRE.x, SPIRE.top, SPIRE.z, 0, 2.6, 2.6, 2.6, st.m), 0.7 * st.beam);
-}
-
-function drawChoir(st: State, k: Readonly<ChoirNow>, t: number, dt: number): void {
+function drawChoir(st: State, k: Readonly<ChoirNow>, t: number, dt: number, her: { x: number; z: number }): void {
   for (const q of SINGERS) {
     const gone = k.singers[q.i]! >= 1, here = choirUp(k) && !gone, i = q.i;
     const want = here ? (k.phase === 'rise' ? easeOut(clamp01((k.pt - 0.22 * Math.abs(i - 2) - 0.2) / 1.7)) : 1) : 0;
@@ -142,7 +126,7 @@ function drawChoir(st: State, k: Readonly<ChoirNow>, t: number, dt: number): voi
     const S = 1.42 * q.tall, sings = k.phase === 'sing' && here, breath = k.phase === 'sign' ? clamp01(k.pt / CHOIR_FIGHT.sign) : 0;
     const hit = Math.max(0, 1 - (k.t - k.hitAt[i]!) / 0.45);
     const y = SEA_Y - 4.3 * S * (1 - u) * 0.75 + 0.07 * Math.sin(t * 1.3 + i) + 0.16 * breath, sway = sings ? 0.09 * Math.sin(t * 2.2 + i * 0.5) : 0.03 * Math.sin(t * 0.9 + i);
-    const m = fly(q.x, y, q.z, Math.PI / 2 - 0.13 * (i - 2), (sings ? 0.1 : 0.05 * breath) + 0.2 * hit * Math.sin(k.t * 40), sway + 0.12 * hit, S * (1 + 0.05 * breath), st.m);
+    const m = fly(q.x, y, q.z, Math.atan2(her.x - q.x, her.z - q.z), (sings ? 0.1 : 0.05 * breath) + 0.2 * hit * Math.sin(k.t * 40), sway + 0.12 * hit, S * (1 + 0.05 * breath), st.m);
     st.cast.put(sings ? 'sings' : 'waits', () => singerMesh(sings), m);
     st.cast.put('pale', gleamMesh, place(q.x, SEA_Y + 2.2 * S, q.z, 0, 1.9, 2.5, 1.9, st.m), (sings ? 0.3 : 0.14) * u);
   }
@@ -184,24 +168,20 @@ function drawFog(st: State, t: number, her: { x: number; z: number } | null): vo
 function drawSigns(st: State, k: Readonly<ChoirNow>, her: { x: number; z: number } | null, t: number): void {
   const g = st.signs;
   g.begin();
-  // In where the pillars fell.
-  if ((k.phase === 'wake' || k.phase === 'call') && her && !inNave(her.x, her.z)) for (let j = 0; j < 5; j++) {
-    const u = (t * 0.28 + j / 5) % 1, x = X0 + 62 - 24 * u, z = NAVE.z - 0.5 - 3.4 * easeInOut(clamp01((u - 0.45) / 0.4));
-    g.chevron(x, z, -Math.PI / 2 - (u > 0.45 && u < 0.85 ? 0.35 : 0), 1.5 * Math.sin(u * Math.PI) ** 0.5);
+  // The rings of sound, out over the water from under the bell.
+  const rang = k.t - k.rang;
+  for (let j = 0; j < SOUND.n; j++) {
+    const u = (rang - j * SOUND.apart) / SOUND.life;
+    if (u > 0 && u < 1) g.arc(BELL.x, BELL.z, 3 + (SOUND.far - 3) * easeOut(u), j * 0.4, j * 0.4 + Math.PI * 2, 40, 0.75 * Math.min(1, (1 - u) * 2.5));
   }
-  if (k.phase === 'sign' || k.phase === 'sing') {
-    const e = k.phase === 'sing' ? 1 : clamp01(k.pt / CHOIR_FIGHT.sign), R = CHOIR_FIGHT.reach, z0 = NAVE.z0 + 0.35, z1 = NAVE.z1 - 0.35, x0 = NAVE.x0 + 0.3;
-    // Their reach: it fills from them out to its edge.
-    const edge = x0 + (R - x0) * easeOut(clamp01(e * 1.15));
-    for (let j = 0; j < 4; j++) {
-      const a = x0 + ((R - x0) * j) / 4, b = Math.min(edge, x0 + ((R - x0) * (j + 1)) / 4);
-      if (b > a) g.wash(a, NAVE.z, b, NAVE.z, z1 - z0, 0.35 + 0.4 * e);
-    }
-    for (let j = 0; j < 11; j++) g.stroke(R, z0 + ((z1 - z0) * j) / 11, R, z0 + ((z1 - z0) * (j + 0.7)) / 11, 2.4);
-    // And the song's way: chevrons running to them all down the nave.
-    for (let j = 0; j < 9; j++) {
-      const lane = (j % 3) - 1, u = (t * (k.phase === 'sing' ? 0.55 : 0.3) + j / 9 + lane * 0.11 + 1) % 1, x = NAVE.x1 - 1 - (NAVE.x1 - R - 1) * u;
-      g.chevron(x, NAVE.z + lane * 3.6, -Math.PI / 2, (k.phase === 'sing' ? 1.25 : 0.8 * e) * Math.sin(u * Math.PI) ** 0.5);
+  if (her && (k.phase === 'sign' || k.phase === 'sing')) {
+    const e = k.phase === 'sing' ? 1 : clamp01(k.pt / CHOIR_FIGHT.sign), R = CHOIR_FIGHT.reach;
+    // Their reach fills from them out to its edge; and the song's way: chevrons running to them past her.
+    g.round(CHOIR.x, CHOIR.z, R, e * 0.99);
+    const dx = her.x - CHOIR.x, dz = her.z - CHOIR.z, d = Math.hypot(dx, dz) || 1, yaw = Math.atan2(-dx, -dz), far = Math.min(d + 5, CHOIR_FIGHT.hears);
+    if (d < CHOIR_FIGHT.hears + 2) for (let j = 0; j < 9; j++) {
+      const lane = (j % 3) - 1, u = (t * (k.phase === 'sing' ? 0.55 : 0.3) + j / 9 + lane * 0.11 + 1) % 1, r = far - (far - R) * u;
+      g.chevron(CHOIR.x + (dx / d) * r - (dz / d) * lane * 3.4, CHOIR.z + (dz / d) * r + (dx / d) * lane * 3.4, yaw, (k.phase === 'sing' ? 1.25 : 0.8 * e) * Math.sin(u * Math.PI) ** 0.5);
     }
   }
   for (const b of k.boats) if (!b.gone && b.t > 0.3) g.arc(b.x, b.z, 1.75, b.t * 0.6, b.t * 0.6 + Math.PI * 2, 12, 0.6);
@@ -232,7 +212,10 @@ function puff(st: State, x: number, y: number, z: number, size: number, life: nu
 }
 
 function sayTold(st: State, api: Choir): void {
-  const k = api.now, stage = st.stage, church = { x: MIDDLE.x, z: MIDDLE.z };
+  const stage = st.stage, k = api.now, b = seaOf(stage)?.voyage.boat;
+  // (A great bell is heard from far: from her own side of the way to it.)
+  const d = b ? Math.hypot(BELL.x - b.x, BELL.z - b.z) || 1 : 1, near = b ? Math.min(1, 8 / d) : 1;
+  const church = b ? { x: b.x + (BELL.x - b.x) * near, z: b.z + (BELL.z - b.z) * near } : { x: BELL.x, z: BELL.z };
   for (const tl of api.told) {
     if (st.seen.has(tl)) continue;
     st.seen.add(tl);
@@ -241,22 +224,15 @@ function sayTold(st: State, api: Choir): void {
         caption(st, lines.line('cathedral.wake'));
         for (let i = 0; i < 3; i++) soundAt(stage, 'bell', church, { rate: 0.6, wait: i * 1.1, gain: 1.2 });
         break;
-      case 'show':
-        if (tl.first) caption(st, lines.line('cathedral.show'), true);
+      case 'ring':
+        [1, 0.8, 0.6].forEach((gain, i) => soundAt(stage, 'bell', church, { rate: 0.5, wait: i * SOUND.apart, gain: 1.7 * gain }));
+        soundAt(stage, 'bell', church, { rate: 0.75, gain: 0.7, wait: 0.04 });
+        soundAt(stage, 'hit-stone', church, { rate: 0.6, gain: 1 });
+        for (let i = 0; i < 16; i++) st.motes.push({ x: BELL.x + 3.4 * Math.sin(i * 2.4), y: BELL.y - 2 + (i % 5), z: BELL.z + 3.4 * Math.cos(i * 2.4), t: -0.06 * i });
+        if (!api.won) caption(st, lines.line(k.rings === 1 ? 'cathedral.two' : 'cathedral.one'));
         break;
-      case 'shown':
-        soundAt(stage, 'bell', tl, { rate: NOTES[tl.bell ?? 0], gain: 0.8 });
-        break;
-      case 'bell': {
-        const b = BELLS[tl.bell ?? 0]!;
-        soundAt(stage, 'bell', tl, { rate: NOTES[b.i], gain: 1.5 });
-        st.motes.push({ x: b.hx, y: ROCK + HANGS, z: b.hz, t: 0 });
-        break;
-      }
-      case 'wrong':
-        soundAt(stage, 'hit-stone', tl, { rate: 0.7, gain: 0.8 });
-        soundAt(stage, 'bell', tl, { rate: 0.5, gain: 0.5 });
-        caption(st, lines.line('cathedral.wrong'), true);
+      case 'sounds':
+        soundAt(stage, 'bell', church, { rate: 0.62, gain: 0.7 });
         break;
       case 'boats':
         if (tl.first) caption(st, lines.line('cathedral.boats'), true);
@@ -295,15 +271,10 @@ function sayTold(st: State, api: Choir): void {
         st.motes.push({ x: tl.x, y: SEA_Y + 2.6, z: tl.z, t: 0 });
         soundAt(stage, 'whale', tl, { rate: 0.7, gain: 0.9 });
         break;
-      case 'verse':
-        caption(st, lines.line(k.verse === 1 ? 'cathedral.two' : 'cathedral.one'));
-        soundAt(stage, 'bell', church, { rate: 1.12 });
-        soundAt(stage, 'bell', church, { rate: 1.5, wait: 0.3 });
-        break;
       case 'won':
         caption(st, lines.line('cathedral.won'));
-        for (let i = 0; i < 14; i++) soundAt(stage, 'bell', BELLS[i % 5]!, { rate: NOTES[(i * 2) % 5], wait: 0.15 + i * 0.42, gain: 1 });
-        for (let i = 0; i < 9; i++) st.motes.push({ x: NAVE.x0 + 2 + i * 2, y: SEA_Y + 0.4, z: NAVE.z + 4 * Math.sin(i * 2.4), t: -0.3 * i });
+        for (let i = 0; i < 12; i++) soundAt(stage, 'bell', church, { rate: NOTES[(i * 2) % 5], wait: 1.4 + i * 0.42, gain: 1 });
+        for (let i = 0; i < 9; i++) st.motes.push({ x: CHOIR.x - 6 + i * 2, y: SEA_Y + 0.4, z: CHOIR.z + 5 * Math.sin(i * 2.4), t: -0.3 * i });
         break;
       default:
         break;
@@ -311,16 +282,14 @@ function sayTold(st: State, api: Choir): void {
   }
 }
 
-const hintOf = (k: Readonly<ChoirNow>): 'cathedral.in' | 'cathedral.ring' | 'cathedral.fire' => (k.phase === 'wake' || k.phase === 'call' ? 'cathedral.in' : choirUp(k) || k.phase === 'sink' ? 'cathedral.fire' : 'cathedral.ring');
-
 export default defineSystem<State>({
   id: 'lights.fighting.cathedral',
   order: 46,
   create: (ctx) => {
     const stage = ctx.stage;
     const st: State = {
-      stage, fx: new Fx(stage), signs: new Signs(stage), cast: new Cast(stage), seen: new WeakSet(), into: 0, fog: 0, beam: 0, aim: { x: SPIRE.x, y: 0, z: SPIRE.z }, glow: BELLS.map(() => 0), up: SINGERS.map(() => 0),
-      motes: [], made: 0, boss: -1, api: null, untodo: null, unbar: null, m: grid(), m2: grid(), m3: grid(),
+      stage, fx: new Fx(stage), signs: new Signs(stage), cast: new Cast(stage), seen: new WeakSet(), into: 0, fog: 0, glow: 0, called: -99, up: SINGERS.map(() => 0),
+      motes: [], made: 0, boss: -1, api: null, unbar: null, m: grid(), m2: grid(), m3: grid(),
     };
     st.unbar = addFoeBar(stage, () => barOfChoir(st.api, lines.line('cathedral.name')));
     return st;
@@ -334,7 +303,8 @@ export default defineSystem<State>({
     const k = api?.now, sea = seaOf(st.stage), her = sea?.voyage.boat ?? null;
     if (!api || !k || !her || !api.there || Math.hypot(her.x - MIDDLE.x, her.z - MIDDLE.z) > NEAR) {
       if (st.into > 0) st.stage.seeInto?.(null);
-      st.into = st.fog = st.beam = 0;
+      st.into = st.fog = 0;
+      standSolid(SOLID, null);
       st.cast.clear();
       st.signs.begin();
       st.signs.end();
@@ -345,10 +315,10 @@ export default defineSystem<State>({
       MADE[st.made++]!();
       return;
     }
-    st.untodo ??= addTodos(st.stage, () => (st.api && fighting(st.api.now) ? [{ id: 'cathedral', text: lines.line('cathedral.mission'), picture: 'cannon', at: st.api.now.phase === 'call' ? { x: DOOR.x, z: DOOR.z } : { x: MIDDLE.x, z: MIDDLE.z }, hint: lines.line(hintOf(st.api.now)), siege: true }] : []));
+    standSolid(SOLID, { x: BELL.x, z: BELL.z, foot: LIP, outline: SHAPE });
     sayTold(st, api);
     if (fighting(k)) {
-      const done = (k.verse + k.singers.reduce((a, c) => a + c, 0) / SINGERS.length) / CHOIR_FIGHT.verses.length;
+      const done = k.rings / CHOIR_FIGHT.rings;
       if (st.boss !== done) bossAt(st.stage, 'cathedral', { nearly: done });
       st.boss = done;
     } else if (st.boss >= 0) {
@@ -364,9 +334,13 @@ export default defineSystem<State>({
     else if (was > 0) st.stage.seeInto?.(null);
     st.fog = toward(st.fog, fighting(k) ? 1 : 0, 0.7, dt);
     st.cast.begin();
-    drawBells(st, k, t, dt);
-    drawBeam(st, k, dt, t);
-    drawChoir(st, k, t, dt);
+    if (!api.won && k.ready && t - st.called > CALLS) {
+      st.called = t;
+      const d = Math.hypot(BELL.x - her.x, BELL.z - her.z), u = Math.min(1, 9 / (d || 1));
+      if (d < HEARD) soundAt(st.stage, 'bell', { x: her.x + (BELL.x - her.x) * u, z: her.z + (BELL.z - her.z) * u }, { rate: 0.5, gain: 0.55 });
+    }
+    drawBell(st, k, api.won, t, dt, her);
+    drawChoir(st, k, t, dt, her);
     drawBoats(st, k);
     drawFog(st, t, her);
     drawMotes(st, dt);
@@ -376,12 +350,12 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.stage.seeInto?.(null);
+    standSolid(SOLID, null);
     st.cast.release();
     st.signs.release();
     st.fx.release();
     if (st.boss >= 0) bossAt(st.stage, 'cathedral', null);
     st.unbar?.();
-    st.untodo?.();
     claimFlesh(st.stage, null, null, 'cathedral');
   },
 });

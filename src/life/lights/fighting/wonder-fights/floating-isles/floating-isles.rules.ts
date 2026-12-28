@@ -23,6 +23,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
+import lines from './floating-isles.lines';
 import { claimFight, clamp01, ease, healthFor, matches, Rest, shipsNow, slowness, strike, Told, Way, type Ship } from '../fights';
 import { claimDangers, type Danger } from '../../mate/danger';
 import { between, pose, round, type Pose } from './flight';
@@ -366,7 +367,9 @@ export default defineRules<IslesBag, Isles>({
       if (h) wave(`${OWNER}-wave-${h.x}`, h.x, h.z, (t) => w.from + (t - falls) * w.pace);
       return out;
     });
-    claimFight(ctx, { slot: 'floating-isles', won: () => bag.won, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: v.x, z: v.z, r: v.r, high: crestOf(v.r) })) });
+    // (Wonders 02) Marked asleep too: the chains still up, where they meet the sea.
+    const marks = () => RING.filter((h) => !broken(h.i) && h.i !== now.falling).map((h) => ({ id: `${OWNER}-chain-${h.i}`, x: h.x, y: 2.2, z: h.z }));
+    claimFight(ctx, { slot: 'floating-isles', won: () => bag.won, marks, says: () => lines.line('isles.mission'), hint: () => lines.line('isles.hint'), count: () => ({ n: Math.min(F.need, RING.filter((h) => broken(h.i)).length), of: F.need }), lightsAfter: F.rises, awake, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: v.x, z: v.z, r: v.r, high: crestOf(v.r) })) });
 
     /** She can lay herself end on before the wave of an isle that comes down `signs` from now is on her. */
     const rideable = (her: Ship, h: { x: number; z: number }, signs: number): boolean => {

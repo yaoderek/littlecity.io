@@ -15,6 +15,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': 'The whirlpool dragged your ship under',
     'whirlpool.caught': 'The whirlpool has one of your ships! Sail clear and she can follow',
     'whirlpool.taken': 'The whirlpool took one of your ships',
+    'whirlpool.held': 'The whirlpool has you: sail hard away from its eye',
+    'whirlpool.thrown': 'Too light to swallow: the whirlpool threw your boat out again',
   },
   zh: {
     'whirlpool.name.maw': '巨口',
@@ -27,6 +29,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': '漩涡把你的船拖下去了',
     'whirlpool.caught': '漩涡卷住了你的一艘船！驶开，它才能跟上来',
     'whirlpool.taken': '漩涡吞掉了你的一艘船',
+    'whirlpool.held': '漩涡抓住你了：全速驶离中心',
+    'whirlpool.thrown': '船太轻了，漩涡又把它甩了出来',
   },
   es: {
     'whirlpool.name.maw': 'La Fauce',
@@ -39,6 +43,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': 'El remolino hundió tu barco',
     'whirlpool.caught': '¡El remolino tiene uno de tus barcos! Aléjate y podrá seguirte',
     'whirlpool.taken': 'El remolino se tragó uno de tus barcos',
+    'whirlpool.held': 'El remolino te arrastra: navega a toda vela lejos del ojo',
+    'whirlpool.thrown': 'Demasiado ligero para tragarlo: el remolino escupió tu barco',
   },
   fr: {
     'whirlpool.name.maw': 'La Gueule',
@@ -51,6 +57,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': 'Le tourbillon a englouti ton navire',
     'whirlpool.caught': 'Le tourbillon tient un de tes navires ! Éloigne-toi et il pourra te suivre',
     'whirlpool.taken': 'Le tourbillon a englouti un de tes navires',
+    'whirlpool.held': 'Le tourbillon t’entraîne : fuis son œil à pleines voiles',
+    'whirlpool.thrown': 'Trop léger pour être avalé : le tourbillon a recraché ton bateau',
   },
   pt: {
     'whirlpool.name.maw': 'A Goela',
@@ -63,6 +71,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': 'O redemoinho afundou o seu navio',
     'whirlpool.caught': 'O redemoinho prendeu um dos seus navios! Afaste-se e ele poderá segui-lo',
     'whirlpool.taken': 'O redemoinho engoliu um dos seus navios',
+    'whirlpool.held': 'O redemoinho apanhou-o: navegue a toda a vela para longe do olho',
+    'whirlpool.thrown': 'Leve demais para engolir: o redemoinho cuspiu o seu barco',
   },
   ja: {
     'whirlpool.name.maw': '大口',
@@ -75,6 +85,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': '渦潮に船が引き込まれた',
     'whirlpool.caught': '渦潮に船が一隻つかまった！離れればついて来られる',
     'whirlpool.taken': '渦潮に船を一隻のまれた',
+    'whirlpool.held': '渦につかまった：中心から全速で離れて',
+    'whirlpool.thrown': '軽すぎて飲み込めず、渦が船をはじき出した',
   },
   ko: {
     'whirlpool.name.maw': '아가리',
@@ -87,6 +99,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': '소용돌이가 배를 끌고 들어갔어요',
     'whirlpool.caught': '소용돌이가 배 한 척을 붙잡았어요! 빠져나가면 따라올 수 있어요',
     'whirlpool.taken': '소용돌이가 배 한 척을 삼켰어요',
+    'whirlpool.held': '소용돌이에 붙잡혔어요: 중심에서 전속력으로 벗어나세요',
+    'whirlpool.thrown': '너무 가벼워서 소용돌이가 배를 다시 뱉어냈어요',
   },
   de: {
     'whirlpool.name.maw': 'Der Schlund',
@@ -99,6 +113,8 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': 'Der Strudel hat dein Schiff hinabgezogen',
     'whirlpool.caught': 'Der Strudel hat eines deiner Schiffe! Segle frei, dann kann es folgen',
     'whirlpool.taken': 'Der Strudel hat eines deiner Schiffe verschlungen',
+    'whirlpool.held': 'Der Strudel hat dich: mit vollen Segeln weg von seinem Auge',
+    'whirlpool.thrown': 'Zu leicht zum Verschlucken: der Strudel hat dein Boot wieder ausgespuckt',
   },
   tr: {
     'whirlpool.name.maw': 'Ağız',
@@ -111,5 +127,7 @@ export default defineLines('whirlpool', {
     'whirlpool.lost': 'Girdap gemini dibe çekti',
     'whirlpool.caught': 'Girdap gemilerinden birini yakaladı! Uzaklaş ki o da peşinden gelebilsin',
     'whirlpool.taken': 'Girdap gemilerinden birini yuttu',
+    'whirlpool.held': 'Girdap seni yakaladı: merkezinden tam yol uzaklaş',
+    'whirlpool.thrown': 'Yutulmayacak kadar hafif: girdap tekneni geri fırlattı',
   },
 });

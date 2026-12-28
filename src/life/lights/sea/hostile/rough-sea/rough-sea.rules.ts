@@ -19,7 +19,17 @@
 // storm at most). Each
 // strike has its tell, STORM.tell seconds (the air crackles, a glow at the masthead), then the bolt: STORM.hits hull
 // hits (the duel's, `hurtShip`: her sails torn, and at her last she sinks). Out of it she is safe. It ends when its
-// time is up, or once she is STORM.left columns clear of it. Its bag (`state.content.rough-sea`): when the last storm
+// time is up, or once she is STORM.left columns clear of it.
+//
+// (Sea 51, Derek: "for sure a bit too weak") What a careless captain feels, and one who reacts does not:
+//   the wind      a storm shoves her the way it blows (BLOW: steady, and more in gusts): slower than any ship of hers
+//                 sails, so she always gets out, quickest down the wind.
+//   great seas    in a storm, and in the heart of rough water, a great wave comes down the wind at her (SEAS), seen and
+//                 told seconds before. End on, bow or stern, she rides over it. Side on it throws her: carried off, her bow
+//                 swung round, and in a storm a hit. One at a time, never over land.
+//   gently        both less toward home (GENTLE); a storm keel, a paddle steamer, the Upside-Down City's light and a star
+//                 kite spare her as they do from rough water; the first boat's last hit is never the weather's.
+// Its bag (`state.content.rough-sea`): when the last storm
 // ended (seconds of play) and the strikes counted; the storm itself is not saved (closing the game, it is gone).
 
 import { keyX, keyZ } from '@/core/grid';
@@ -28,8 +38,13 @@ import { atHelmOf, goneOf, shipsSeen, type FoeCraft } from '@/empire/lights/figh
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { itemOf } from '@/empire/lights/sea/items';
+import { boatOf } from '@/empire/lights/sea/boats';
+import { keelShare } from '@/empire/lights/sea/gear';
+import { craftUpKey } from '@/empire/lights/sea/upgrades';
+import { powerOf } from '@/empire/lights/lighthouses/powers';
+import { directionOf } from '@/empire/voyage/sailing';
 import { siegeOf } from '../../../fighting/siege/siege.rules';
-import { hurtShip } from '../../../fighting/duel/duel.rules';
+import { hullLeft, hurtShip } from '../../../fighting/duel/duel.rules';
 
 export const ROUGH = {
   /** The patches' anchors (columns, World 10's chart): open deep water in the outer seas, every one far from home. */
@@ -73,15 +88,64 @@ export const STORM = {
   first: 14,
   every: 30,
   spread: 14,
-  /** The tell before a bolt, seconds; hits a bolt does; one time in `helm` it strikes her own ship when others are in it, and never twice in a storm. */
+  /** The tell before a bolt, seconds; the share of her whole hull a bolt takes (a hit at least); one time in `helm` it strikes her own ship when others are in it, and never twice in a storm. */
   tell: 3.2,
-  hits: 1,
+  hits: 0.15,
   helm: 0.5,
   /** She is this many columns clear of its edge: it ends for her. */
   left: 70,
   /** Seconds a told strike is kept for the drawing. */
   kept: 4,
 } as const;
+
+/** The storm's wind on her ship: columns a second it carries her, and as much more at a gust's height; seconds from gust to gust. */
+export const BLOW = { steady: 0.45, gust: 0.8, every: 9 } as const;
+
+export const SEAS = {
+  /** Seconds to the first and between two (at least, and up to so many more by the seed): in a storm; in rough water this rough. */
+  storm: { first: 9, every: 13, spread: 5 },
+  rough: { first: 10, every: 20, spread: 10, at: 0.6 },
+  /** It stands up this many columns up the wind of her, runs so fast, and is gone this far past her. */
+  from: 26,
+  pace: 4.8,
+  past: 12,
+  /** Half its length, and how high it stands (columns; in rough water, in a storm). */
+  half: 17,
+  high: { rough: 1.3, storm: 2 },
+  /** The share of her length that must lie along its way: `rides` or more, she rides it unharmed; `beam` or less, she has all of it. */
+  rides: 0.7,
+  beam: 0.4,
+  /** Side on: columns a second it carries her at first and degrees a second it swings her, over `for` seconds; the share of her hull it takes in a storm (a hit at least). */
+  shove: 5,
+  swing: 42,
+  for: 1.8,
+  hits: 0.12,
+} as const;
+
+/** Columns from home: no blow and no great sea nearer than `none`, all of them from `all` on. */
+export const GENTLE = { none: 160, all: 260 } as const;
+
+/** A great wave on its way: its crest a line across (dirX, dirZ), `at` columns along that way from (x, z), where she was as it stood up. */
+export interface GreatSea {
+  n: number;
+  x: number;
+  z: number;
+  dirX: number;
+  dirZ: number;
+  at: number;
+  high: number;
+  storm: boolean;
+  /** What it did as it met her: she rode it, or how much of it she took (over 0 to 1). Null: not yet, or it missed her. */
+  met: number | null;
+  /** Seconds of play as it met her. */
+  when: number;
+}
+
+/** How much of a great sea she takes, by the way her bow points: 0 end on to 1 side on. */
+export function takes(heading: number, dirX: number, dirZ: number): number {
+  const [x, z] = directionOf(heading), along = Math.abs(x * dirX + z * dirZ);
+  return 1 - smooth((along - SEAS.beam) / (SEAS.rides - SEAS.beam));
+}
 
 /** A patch of rough water now. */
 export interface RoughPatchNow {
@@ -137,6 +201,12 @@ export interface RoughSea {
   stormAt(x: number, z: number): number;
   /** Strikes told in the last few seconds (a tell, and its bolt once fallen). */
   readonly strikes: readonly Strike[];
+  /** The great wave on its way, or null. */
+  readonly sea: Readonly<GreatSea> | null;
+  /** What the wind and a great wave do to her ship at a point now: columns a second, and degrees a second to port. */
+  shoveAt(x: number, z: number): { vx: number; vz: number; turn: number };
+  /** The way the wind blows there, as it is drawn: the next great wave runs that way. */
+  blows(dirX: number, dirZ: number): void;
   /** Storms met and strikes counted, for the tests and the show. */
   readonly storms: number;
   readonly struck: number;
@@ -219,6 +289,9 @@ export default defineRules<Bag, RoughSea>({
     let hadHer = 0;
     const strikes: Strike[] = [];
     let driftX = 0, driftZ = 0;
+    const a0 = rand(seed, 'rough', 'wind') * Math.PI * 2;
+    let windX = Math.cos(a0), windZ = Math.sin(a0);
+    let sea: GreatSea | null = null, seaIn = Infinity, seaN = 0;
 
     const patches = (): RoughPatchNow[] => {
       const t = s.played;
@@ -248,6 +321,55 @@ export default defineRules<Bag, RoughSea>({
     /** Home: the landing's fire (else the first home). */
     const home = (): { x: number; z: number } | null =>
       s.fire.x !== null && s.fire.z !== null ? { x: s.fire.x, z: s.fire.z } : ctx.firstHome === null ? null : { x: keyX(ctx.firstHome), z: keyZ(ctx.firstHome) };
+    const gentle = (x: number, z: number): number => {
+      const h = home();
+      return h ? smooth((Math.hypot(x - h.x, z - h.z) - GENTLE.none) / (GENTLE.all - GENTLE.none)) : 1;
+    };
+    /** The share of the weather she feels (what carries her asks the same of ../carry.ts). */
+    const feels = (c: FoeCraft): number =>
+      itemOf(s.content, c) === 'kite' ? 0 : (powerOf(s, 'calm') ?? 1) * (boatOf(c.kind)?.steady ?? 1) * keelShare(s.content.shop, craftUpKey(c));
+    /** The weather's blow on a ship of hers: a share of her whole hull; never the first boat's last. */
+    const batter = (c: FoeCraft, share: number): void => {
+      const h = hullLeft(ctx, c), n = Math.max(1, Math.round((h?.of ?? 1) * share)), left = h ? h.of - h.hits : n;
+      const most = c.kind === 'first' ? Math.min(n, left - 1) : n;
+      if (most > 0) hurtShip(ctx, c, most);
+    };
+    /** Open water from where a great sea would stand up to past her, as wide as she needs. */
+    const open = (x: number, z: number): boolean => {
+      if (!ctx.isWater) return true;
+      for (let d = -SEAS.from; d <= SEAS.past; d += 2) for (const e of [-1, -0.5, 0, 0.5, 1]) if (!ctx.isWater(Math.floor(x + windX * d + windZ * SEAS.half * e), Math.floor(z + windZ * d - windX * SEAS.half * e))) return false;
+      return true;
+    };
+    const stepSea = (dt: number, her: { x: number; z: number; heading: number; craft: FoeCraft } | null): void => {
+      if (sea) {
+        const w = sea, run = her ? (her.x - w.x) * w.dirX + (her.z - w.z) * w.dirZ : 0, was = w.at;
+        w.at += SEAS.pace * dt;
+        if (her && w.met === null && was <= run && w.at > run && Math.abs((her.x - w.x) * w.dirZ - (her.z - w.z) * w.dirX) < SEAS.half * 0.8) {
+          const k = takes(her.heading, w.dirX, w.dirZ), share = feels(her.craft);
+          [w.met, w.when] = [k < 0.1 ? 0 : k, s.played];
+          if (w.storm && k > 0.5 && share > 0.5) batter(her.craft, SEAS.hits);
+        }
+        // (Gone once well past where it met her, or where she was.)
+        const end = Math.max(SEAS.past, w.met === null ? Math.min(run, 30) + 4 : 0);
+        if (w.at > end && s.played - w.when > SEAS.for) sea = null;
+        return;
+      }
+      if (!her || siegeOf(ctx) || storm?.phase === 'gathering') {
+        seaIn = Infinity;
+        return;
+      }
+      const raging = !!storm && storm.t < STORM.rage - 8 && stormAt(her.x, her.z) > 0.6;
+      const kind = raging ? SEAS.storm : roughAt(her.x, her.z) >= SEAS.rough.at ? SEAS.rough : null;
+      if (!kind || gentle(her.x, her.z) < 0.5) {
+        seaIn = Infinity;
+        return;
+      }
+      if (seaIn === Infinity) seaIn = kind.first;
+      if ((seaIn -= dt) > 0) return;
+      seaN++;
+      seaIn = kind.every + rand(seed, 'great-sea', seaN) * kind.spread;
+      if (open(her.x, her.z)) sea = { n: seaN, x: her.x, z: her.z, dirX: windX, dirZ: windZ, at: -SEAS.from, high: raging ? SEAS.high.storm : SEAS.high.rough, storm: raging, met: null, when: s.played };
+    };
     const begin = (her: { x: number; z: number }, patch: RoughPatchNow | null, at: { x: number; z: number } | null): void => {
       const px = patch ? patch.x : her.x, pz = patch ? patch.z : her.z;
       const x = at ? at.x : her.x + (px - her.x) * STORM.toward, z = at ? at.z : her.z + (pz - her.z) * STORM.toward;
@@ -276,6 +398,7 @@ export default defineRules<Bag, RoughSea>({
         while (strikes.length && strikes[0]!.bolt !== null && now - strikes[0]!.bolt > STORM.kept) strikes.shift();
         if (bag.held && now >= bag.held.until) delete bag.held;
         const her = atHelmOf(ctx);
+        stepSea(dt, her ? { x: her.x, z: her.z, heading: her.heading, craft: her.craft ?? { kind: 'first', ship: null } } : null);
         let changed = false;
         if (!storm) {
           if (!her) {
@@ -348,7 +471,7 @@ export default defineRules<Bag, RoughSea>({
           if (sh && !goneOf(ctx, sh.craft)) {
             [k.x, k.z] = [sh.x, sh.z];
             // (Sea 45: a star kite takes it, and she none.)
-            if (itemOf(ctx.s.content, sh.craft) !== 'kite') hurtShip(ctx, sh.craft, STORM.hits);
+            if (itemOf(ctx.s.content, sh.craft) !== 'kite') batter(sh.craft, STORM.hits);
             bag.struck++;
             changed = true;
           }
@@ -386,6 +509,30 @@ export default defineRules<Bag, RoughSea>({
         },
         get strikes() {
           return strikes;
+        },
+        get sea() {
+          return sea;
+        },
+        shoveAt(x, z) {
+          const out = { vx: 0, vz: 0, turn: 0 }, near = gentle(x, z);
+          if (storm?.phase === 'raging') {
+            const g = Math.max(0, Math.sin((storm.t / BLOW.every) * Math.PI * 2)), k = stormAt(x, z) * near * (BLOW.steady + BLOW.gust * g * g);
+            [out.vx, out.vz] = [windX * k, windZ * k];
+          }
+          if (sea?.met) {
+            const u = (s.played - sea.when) / SEAS.for;
+            if (u >= 0 && u < 1) {
+              const k = sea.met * (1 - u) * (1 - u);
+              out.vx += sea.dirX * SEAS.shove * k;
+              out.vz += sea.dirZ * SEAS.shove * k;
+              out.turn += (sea.n % 2 ? 1 : -1) * SEAS.swing * k;
+            }
+          }
+          return out;
+        },
+        blows(x, z) {
+          const l = Math.hypot(x, z);
+          if (l > 0.01) [windX, windZ] = [x / l, z / l];
         },
         get storms() {
           return bag.storms;

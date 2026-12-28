@@ -7,7 +7,7 @@ import type { LifeStage } from '@/life/api';
 import { roughSeaOf } from './acting';
 
 /** At the worst: radians she pitches and rolls, columns she heaves. Two uneven beats each, set by where she lies. */
-export const ROUGH_SWELL = { pitch: 0.12, roll: 0.16, heave: 0.3 } as const;
+export const ROUGH_SWELL = { pitch: 0.17, roll: 0.25, heave: 0.42 } as const;
 
 /** How rough the water is at a point now (0 calm to 1), for a drawing. */
 export function roughHere(stage: LifeStage, x: number, z: number): number {

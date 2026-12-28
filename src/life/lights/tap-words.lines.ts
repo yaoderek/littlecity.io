@@ -6,6 +6,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('tap', {
   en: {
+    'tap.wonder-task.light-hint': 'Sail up to it and tap Light',
     'tap.firecracker.keys': 'Left thumb: steer · tap: burst · tap again: the next one',
     'tap.firework.first': 'The crew saved you a firework rocket: tap it',
     'tap.firework.keys': 'Left thumb: steer · tap: burst',
@@ -31,7 +32,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': 'Sail to the pier, tap the button.',
     'tap.next-light.sail': 'Sail to it and tap Light.',
     'tap.next-light.how': 'Take the helm, sail to {name} and tap Light.',
-    'tap.wonder-guns.light': 'Its guns are down: sail to its light and tap Light',
     'tap.fleet-lesson.target': 'Tap the longship: your fleet goes for it',
     'tap.fleet-lesson.swap': 'Tap here for the other ship’s helm',
     'tap.target.teach': 'Fire at a ship: your fleet joins in',
@@ -44,6 +44,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} gold to {town}’s pier and tap Sorry!',
   },
   zh: {
+    'tap.wonder-task.light-hint': '驶到近旁，点“点亮”',
     'tap.firecracker.keys': '左拇指转向 · 点一下炸开 · 再点放下一支',
     'tap.firework.first': '船员给你留了一支烟花火箭：点它',
     'tap.firework.keys': '左拇指转向 · 点一下炸开',
@@ -69,7 +70,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': '驶到码头，点按钮。',
     'tap.next-light.sail': '驶到它旁边，点“点燃”。',
     'tap.next-light.how': '去掌舵，驶到{name}，点“点燃”。',
-    'tap.wonder-guns.light': '它的炮都哑了：驶向它的灯，点“点燃”',
     'tap.fleet-lesson.target': '点一下长船：你的船队会去打它',
     'tap.fleet-lesson.swap': '点这里，去掌另一艘船的舵',
     'tap.target.teach': '向一艘船开火：你的船队会一起打',
@@ -82,6 +82,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '带 {gold} 金币到{town}的码头，点“道歉”。',
   },
   es: {
+    'tap.wonder-task.light-hint': 'Acércate y toca Encender',
     'tap.firecracker.keys': 'Pulgar izquierdo: girar · toque: estalla · otro toque: el siguiente',
     'tap.firework.first': 'La tripulación te guardó un cohete de feria: tócalo',
     'tap.firework.keys': 'Pulgar izquierdo: girar · toque: estalla',
@@ -107,7 +108,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': 'Navega hasta el muelle y toca el botón.',
     'tap.next-light.sail': 'Navega hasta él y toca Encender.',
     'tap.next-light.how': 'Toma el timón, navega hasta {name} y toca Encender.',
-    'tap.wonder-guns.light': 'Sus cañones han caído: navega hasta su luz y toca Encender',
     'tap.fleet-lesson.target': 'Toca el barco vikingo: tu flota irá a por él',
     'tap.fleet-lesson.swap': 'Toca aquí para el timón del otro barco',
     'tap.target.teach': 'Dispara a un barco: tu flota se suma',
@@ -120,6 +120,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Lleva {gold} de oro al muelle de {town} y toca Perdón.',
   },
   fr: {
+    'tap.wonder-task.light-hint': 'Approche-toi et touche Allumer',
     'tap.firecracker.keys': 'Pouce gauche : diriger · touche : éclate · touche encore : la suivante',
     'tap.firework.first': 'L’équipage vous a gardé une fusée d’artifice : touchez-la',
     'tap.firework.keys': 'Pouce gauche : diriger · toucher : éclate',
@@ -145,7 +146,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': 'Va jusqu’au quai et touche le bouton.',
     'tap.next-light.sail': 'Navigue jusqu’à lui et touche Allumer.',
     'tap.next-light.how': 'Prends la barre, navigue jusqu’à {name} et touche Allumer.',
-    'tap.wonder-guns.light': 'Ses canons sont tombés : va jusqu’à sa lumière et touche Allumer',
     'tap.fleet-lesson.target': 'Touche le drakkar : ta flotte l’attaque',
     'tap.fleet-lesson.swap': 'Touche ici pour la barre de l’autre navire',
     'tap.target.teach': 'Tire sur un navire : ta flotte te suit',
@@ -158,6 +158,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Apporte {gold} or à la jetée de {town} et touche Pardon.',
   },
   pt: {
+    'tap.wonder-task.light-hint': 'Aproxime-se e toque em Acender',
     'tap.firecracker.keys': 'Polegar esquerdo: virar · toque: explode · outro toque: o próximo',
     'tap.firework.first': 'A tripulação guardou um foguete de festa para você: toque nele',
     'tap.firework.keys': 'Polegar esquerdo: virar · toque: explode',
@@ -183,7 +184,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': 'Navegue até o cais e toque no botão.',
     'tap.next-light.sail': 'Navegue até ele e toque em Acender.',
     'tap.next-light.how': 'Pegue o leme, navegue até {name} e toque em Acender.',
-    'tap.wonder-guns.light': 'Os canhões caíram: navegue até a luz e toque em Acender',
     'tap.fleet-lesson.target': 'Toque no barco viking: sua frota vai atrás dele',
     'tap.fleet-lesson.swap': 'Toque aqui para o leme do outro navio',
     'tap.target.teach': 'Atire num navio: sua frota ajuda',
@@ -196,6 +196,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Leve {gold} de ouro ao cais de {town} e toque em Desculpa.',
   },
   ja: {
+    'tap.wonder-task.light-hint': '近くまで行って「ともす」をタップ',
     'tap.firecracker.keys': '左の親指：操縦・タップ：開く・もう一度：次の一発',
     'tap.firework.first': '船員が花火ロケットをとっておいてくれた：タップ',
     'tap.firework.keys': '左の親指：操縦・タップ：開く',
@@ -221,7 +222,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': '桟橋まで行ってボタンをタップ。',
     'tap.next-light.sail': 'そばまで行って「ともす」をタップ。',
     'tap.next-light.how': '舵をとって{name}まで行き、「ともす」をタップ。',
-    'tap.wonder-guns.light': '大砲はすべて沈黙した：灯のもとへ行って「ともす」をタップ',
     'tap.fleet-lesson.target': '海賊船をタップ：艦隊が向かう',
     'tap.fleet-lesson.swap': 'ここをタップして、もう1隻の舵をとろう',
     'tap.target.teach': '船を撃とう：艦隊も続く',
@@ -234,6 +234,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} ゴールドを持って{town}の桟橋へ行き、「ごめん」をタップ。',
   },
   ko: {
+    'tap.wonder-task.light-hint': '가까이 가서 불 밝히기를 누르세요',
     'tap.firecracker.keys': '왼쪽 엄지: 조종 · 탭: 터뜨리기 · 한 번 더: 다음 로켓',
     'tap.firework.first': '선원들이 불꽃 로켓을 하나 남겨 뒀어요: 눌러 보세요',
     'tap.firework.keys': '왼손 엄지: 조종 · 탭: 터뜨리기',
@@ -259,7 +260,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': '부두로 가서 버튼을 누르세요.',
     'tap.next-light.sail': '그곳까지 가서 ‘점등’을 누르세요.',
     'tap.next-light.how': '키를 잡고 {name}까지 가서 ‘점등’을 누르세요.',
-    'tap.wonder-guns.light': '대포가 모두 잠잠해졌어요: 등불로 가서 ‘점등’을 누르세요',
     'tap.fleet-lesson.target': '롱십을 누르세요: 함대가 공격해요',
     'tap.fleet-lesson.swap': '여기를 눌러 다른 배의 키를 잡으세요',
     'tap.target.teach': '배를 쏘세요: 함대도 함께 쏴요',
@@ -272,6 +272,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': '{gold} 골드를 가지고 {town} 부두로 가서 사과를 탭하세요.',
   },
   de: {
+    'tap.wonder-task.light-hint': 'Fahr heran und tipp auf Anzünden',
     'tap.firecracker.keys': 'Linker Daumen: lenken · tippen: platzen · noch mal tippen: die nächste',
     'tap.firework.first': 'Die Crew hat dir eine Feuerwerksrakete aufgehoben: antippen',
     'tap.firework.keys': 'Linker Daumen: lenken · Tippen: platzen',
@@ -297,7 +298,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': 'Segle zum Steg und tippe auf den Knopf.',
     'tap.next-light.sail': 'Segle hin und tippe auf Entzünden.',
     'tap.next-light.how': 'Übernimm das Steuer, segle zu {name} und tippe auf Entzünden.',
-    'tap.wonder-guns.light': 'Die Kanonen sind gefallen: Fahr zum Licht und tippe auf Entzünden',
     'tap.fleet-lesson.target': 'Tippe auf das Drachenboot: Deine Flotte greift an',
     'tap.fleet-lesson.swap': 'Tippe hier für das Ruder des anderen Schiffs',
     'tap.target.teach': 'Feuere auf ein Schiff: Deine Flotte macht mit',
@@ -310,6 +310,7 @@ export default defineLines('tap', {
     'tap.town-step.sorry': 'Bring {gold} Gold zum Steg von {town} und tippe auf Verzeih.',
   },
   tr: {
+    'tap.wonder-task.light-hint': 'Yanına git ve Yak’a dokun',
     'tap.firecracker.keys': 'Sol başparmak: yön ver · dokun: patlat · bir daha dokun: sıradaki',
     'tap.firework.first': 'Tayfa sana bir havai fişek sakladı: dokun',
     'tap.firework.keys': 'Sol başparmak: yön ver · dokun: patlat',
@@ -335,7 +336,6 @@ export default defineLines('tap', {
     'tap.town-step.helm-pier': 'İskeleye git ve düğmeye dokun.',
     'tap.next-light.sail': 'Yanına git ve Yak’a dokun.',
     'tap.next-light.how': 'Dümene geç, {name} yanına git ve Yak’a dokun.',
-    'tap.wonder-guns.light': 'Topları sustu: ışığına git ve Yak’a dokun',
     'tap.fleet-lesson.target': 'Uzun gemiye dokun: filon ona saldırır',
     'tap.fleet-lesson.swap': 'Öteki geminin dümeni için buraya dokun',
     'tap.target.teach': 'Bir gemiye ateş et: filon da katılır',

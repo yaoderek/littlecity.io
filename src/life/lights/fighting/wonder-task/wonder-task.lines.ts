@@ -1,0 +1,88 @@
+// What to do at a wonder, in all nine languages (Wonders 02): the Missions' first row while she is in its waters, and what
+// she lacks if she cannot yet. "Light it" is the chain's own (../../lighthouses/chain.lines.ts); a wonder with a fight of
+// its own says its own words, and `count` puts how far she is after them.
+import { defineLines } from '@/i18n/content';
+
+export default defineLines('wonder-task', {
+  en: {
+    'wonder-task.light-hint': 'Sail up to it and press E',
+    'wonder-task.guns': 'Destroy its {of} guns',
+    'wonder-task.guns-left': 'Destroy its guns: {n} of {of}',
+    'wonder-task.count': '{what}: {n} of {of}',
+    'wonder-task.asleep': 'Light {of} wonders first: {n} of {of}',
+    'wonder-task.no-guns': 'Bring a ship with guns',
+    'wonder-task.too-small': 'Bring a bigger ship with guns',
+  },
+  zh: {
+    'wonder-task.light-hint': '驶到近旁，按 E',
+    'wonder-task.guns': '摧毁它的{of}门大炮',
+    'wonder-task.guns-left': '摧毁它的大炮：{n}/{of}',
+    'wonder-task.count': '{what}：{n}/{of}',
+    'wonder-task.asleep': '先点亮{of}座奇观：{n}/{of}',
+    'wonder-task.no-guns': '带一艘有炮的船来',
+    'wonder-task.too-small': '带一艘更大、有炮的船来',
+  },
+  es: {
+    'wonder-task.light-hint': 'Acércate y pulsa E',
+    'wonder-task.guns': 'Destruye sus {of} cañones',
+    'wonder-task.guns-left': 'Destruye sus cañones: {n} de {of}',
+    'wonder-task.count': '{what}: {n} de {of}',
+    'wonder-task.asleep': 'Enciende antes {of} maravillas: {n} de {of}',
+    'wonder-task.no-guns': 'Trae un barco con cañones',
+    'wonder-task.too-small': 'Trae un barco más grande con cañones',
+  },
+  fr: {
+    'wonder-task.light-hint': 'Approche-toi et appuie sur E',
+    'wonder-task.guns': 'Détruis ses {of} canons',
+    'wonder-task.guns-left': 'Détruis ses canons : {n} sur {of}',
+    'wonder-task.count': '{what} : {n} sur {of}',
+    'wonder-task.asleep': 'Allume d’abord {of} merveilles : {n} sur {of}',
+    'wonder-task.no-guns': 'Viens avec un navire armé de canons',
+    'wonder-task.too-small': 'Viens avec un plus grand navire armé de canons',
+  },
+  pt: {
+    'wonder-task.light-hint': 'Aproxime-se e aperte E',
+    'wonder-task.guns': 'Destrua os {of} canhões',
+    'wonder-task.guns-left': 'Destrua os canhões: {n} de {of}',
+    'wonder-task.count': '{what}: {n} de {of}',
+    'wonder-task.asleep': 'Acenda antes {of} maravilhas: {n} de {of}',
+    'wonder-task.no-guns': 'Traga um navio com canhões',
+    'wonder-task.too-small': 'Traga um navio maior com canhões',
+  },
+  ja: {
+    'wonder-task.light-hint': '近くまで行って E を押そう',
+    'wonder-task.guns': '大砲{of}門を壊す',
+    'wonder-task.guns-left': '大砲を壊す：{n}/{of}',
+    'wonder-task.count': '{what}：{n}/{of}',
+    'wonder-task.asleep': '先に驚異を{of}つともす：{n}/{of}',
+    'wonder-task.no-guns': '大砲のある船で来よう',
+    'wonder-task.too-small': '大砲のあるもっと大きな船で来よう',
+  },
+  ko: {
+    'wonder-task.light-hint': '가까이 가서 E를 누르세요',
+    'wonder-task.guns': '대포 {of}문을 부수세요',
+    'wonder-task.guns-left': '대포 부수기: {n}/{of}',
+    'wonder-task.count': '{what}: {n}/{of}',
+    'wonder-task.asleep': '먼저 불가사의 {of}곳을 밝히세요: {n}/{of}',
+    'wonder-task.no-guns': '대포가 있는 배를 가져오세요',
+    'wonder-task.too-small': '대포가 있는 더 큰 배를 가져오세요',
+  },
+  de: {
+    'wonder-task.light-hint': 'Fahr heran und drück E',
+    'wonder-task.guns': 'Zerstör die {of} Kanonen',
+    'wonder-task.guns-left': 'Zerstör die Kanonen: {n} von {of}',
+    'wonder-task.count': '{what}: {n} von {of}',
+    'wonder-task.asleep': 'Entzünde erst {of} Wunder: {n} von {of}',
+    'wonder-task.no-guns': 'Komm mit einem Schiff mit Kanonen',
+    'wonder-task.too-small': 'Komm mit einem größeren Schiff mit Kanonen',
+  },
+  tr: {
+    'wonder-task.light-hint': 'Yanına git ve E’ye bas',
+    'wonder-task.guns': '{of} topunu yok et',
+    'wonder-task.guns-left': 'Toplarını yok et: {n}/{of}',
+    'wonder-task.count': '{what}: {n}/{of}',
+    'wonder-task.asleep': 'Önce {of} harikayı yak: {n}/{of}',
+    'wonder-task.no-guns': 'Topu olan bir gemi getir',
+    'wonder-task.too-small': 'Topu olan daha büyük bir gemi getir',
+  },
+});

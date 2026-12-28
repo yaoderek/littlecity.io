@@ -7,7 +7,7 @@
 //     before anything worse; a cog or a galleon rides it (water.ts);
 //   - her sight closed to SQUALL.sight columns;
 //   - gusts that set her sideways, the way the squall goes, up to SQUALL.set columns a second (deepest at its
-//     middle; half for a cog or a galleon).
+//     middle; 0.6 of it for a cog or a galleon; a third of it near home).
 // It ends SQUALL.astern columns astern of her (or SQUALL.lost columns off however it lies, steered round and
 // left behind, or as its middle comes into lit water). One time in two (by the seed) it leaves a spar adrift
 // where it passed nearest her: sailing within SQUALL.reach of it picks it up for SQUALL.blocks blocks.
@@ -33,8 +33,10 @@ export const SQUALL = {
   rings: 12,
   /** Her sight under it (columns). */
   sight: 8,
-  /** The sideways set at its deepest (columns a second). */
-  set: 0.4,
+  /** The sideways set at a gust's height, at its deepest (columns a second); this near home (columns) a third of it, whole from `all` on. */
+  set: 1.1,
+  gentle: 90,
+  all: 200,
   /** It ends this many columns astern; or this far off however it lies. */
   astern: 25,
   lost: 45,
@@ -145,9 +147,10 @@ export default defineRules<SquallBag, Squall>({
         const k = depth(her.x, her.z);
         const under = Math.hypot(her.x - now.x, her.z - now.z) < R;
         const len = Math.hypot(now.vx, now.vz) || 1;
-        // (Gusts: between 70% and all of it, rising and falling over a few seconds.)
-        const gust = 0.85 + 0.15 * Math.sin(t * 1.3 + n);
-        const set = her.kind === 'dinghy' ? 0 : SQUALL.set * k * gust * (ridesRough(her.kind) ? 0.5 : 1);
+        // (Gusts: between 40% and all of it, rising and falling over a few seconds.)
+        const gust = 0.7 + 0.3 * Math.sin(t * 1.3 + n);
+        const off = Math.hypot(her.x - her.home.x, her.z - her.home.z), near = 1 / 3 + (2 / 3) * Math.min(1, Math.max(0, (off - SQUALL.gentle) / (SQUALL.all - SQUALL.gentle)));
+        const set = her.kind === 'dinghy' ? 0 : SQUALL.set * k * gust * near * (ridesRough(her.kind) ? 0.6 : 1);
         return { patches: squallPatches(now.x, now.z), set: { x: (now.vx / len) * set, z: (now.vz / len) * set }, sight: under ? SQUALL.sight : null };
       },
       always(_dt, her) {
