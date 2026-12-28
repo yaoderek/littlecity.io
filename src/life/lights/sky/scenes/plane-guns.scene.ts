@@ -10,7 +10,7 @@ import { stripsOf } from '../strip';
 export default defineScene({
   id: 'plane-guns',
   name: 'Planes under fire',
-  sees: 'Her biplane on the strip, the card open: Fly (F). Three grey frigates lie in the water near by. Their deck guns glint and turn to her. A red ring closes ahead of her where the shells will burst: turn or change height, and they burst behind. A burst near costs a little, a hit costs a piece; flying straight brings her down in about ten seconds.',
+  sees: 'Her biplane on the strip, the card open: Fly (F). Three grey frigates lie in the water near by. Their deck guns glint and turn to her. A red ring closes ahead of her where the shells will burst: turn or change height, and they burst behind. A burst near costs a little, a hit costs a piece; flying straight brings her down in about fifteen seconds.',
   from: 'shipyard-town',
   make(kit) {
     const look = runwayTown(kit, ['biplane', 'glider', 'blimp'], { gold: 3000, blocks: 120 }), s = stripsOf(kit.st.b.world)[0], h = kit.st.g.terrain.height;
