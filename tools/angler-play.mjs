@@ -48,7 +48,7 @@ try {
       continue;
     }
     if (want.length) {
-      const k = await page.evaluate(() => (window.__lc.angler?.now ? [window.__lc.angler.now.phase, window.__lc.angler.now.pt] : null));
+      const k = await page.evaluate(() => { const g = window.__log, l = g.phases.at(-1); return l ? [l[1], (performance.now() - g.t0) / 1000 - l[0]] : null; });
       const i = k ? want.findIndex(([p, s]) => p === k[0] && k[1] >= Number(s)) : -1;
       if (i >= 0) {
         const [[p, s]] = want.splice(i, 1);

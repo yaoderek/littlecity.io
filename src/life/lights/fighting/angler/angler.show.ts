@@ -44,7 +44,6 @@ import { ISLE, jettyMesh } from './bait.meshes';
 import angler, { ANGLER, type Angler, type AnglerNow, type AnglerTold, type Attack, type Lying, type Part } from './angler.rules';
 import { music, toldSounds } from './angler.sounds';
 
-const TAU = Math.PI * 2;
 const mat = (): number[] => new Array<number>(16).fill(0);
 const hash = (a: number, b: number): number => {
   const x = Math.sin(a * 91.7 + b * 47.3) * 43758.5453;

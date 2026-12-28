@@ -20,7 +20,7 @@ export function lampPoint(rig: ShipRig): Vec3 {
 
 /** The lighthouse on its bit of rock, its lamp at `p`, `s` its size. */
 export function drawLamp(b: MeshBuilder, p: Vec3, s: number): void {
-  const [x, y, z] = p, at = (h: number): Vec3 => [x, y + h * s, z], put = (color: string, pattern: number, ink: string, run: () => void): void => b.with({ color, pattern, ink }, run);
+  const [x, y, z] = p, at = (h: number): Vec3 => [x, y + h * s, z], put = (color: string, pattern: number, ink: string, run: () => void): void => void b.with({ color, pattern, ink }, run);
   put(ROCK, PATTERN.none, 'lamp-rock', () => {
     lump(b, x, y - 0.86 * s, z, 0.4 * s, 0.2 * s, 0.38 * s, { seg: 10, rings: 5 });
     lump(b, x + 0.2 * s, y - 0.96 * s, z - 0.08 * s, 0.22 * s, 0.18 * s, 0.24 * s, { seg: 8, rings: 5 });
