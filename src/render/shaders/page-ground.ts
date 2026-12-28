@@ -567,7 +567,7 @@ export const PAGE_GROUND_UNIFORMS = [
   'uLight', 'uPx', 'uHatch', 'uHatchSpacing', 'uPencil', 'uSand', 'uCamRight', 'uSea', 'uSeaDeep', 'uFoam', 'uSeaKeep', 'uSeaY', 'uFlowerA', 'uFlowerB', 'uFlowerC',
   'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaSwirl', 'uSeaRough', 'uSheet', 'uSheetWay',
   'tHeight', 'tShade', 'uMap', 'uMapRange', 'uGround', 'uSlope', 'uCast',
-  'uFine', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
+  'uFine', 'uSeaLook', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
 ] as const;
 
 /** The shader with the ground left to the page (the town pass), or shading it (the page). */

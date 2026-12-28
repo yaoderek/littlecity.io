@@ -30,6 +30,7 @@ import { MIST_GLSL } from '../mist';
 import { DAY_SKY, DAY_SKY_TONES } from './day-sky';
 import { MIST_PAGE, MOTTLE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
+import { SEA_LOOK } from './sea-look';
 
 /** A triangle that covers the screen. */
 export const screenVertex = /* glsl */ `
@@ -263,6 +264,9 @@ ${DAY_SKY}
 #if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
 #define PAGE_LOOK
 ${PAGE_GROUND_LOOK}
+#ifdef LIGHT_MIST
+${SEA_LOOK}
+#endif
 #undef PX
 #undef CSS
 #endif
@@ -759,6 +763,15 @@ void main(){
 #else
   g = mix(g, col, glow);
 #endif
+  // (Look 11) The sea with its swells, its depth and the light on it, by night in its own blue (./sea-look.ts): what carries the
+  // sea's ink at the sea's level, and nothing that lies on it.
+  float seaK = 0.0;
+#if defined(PAGE_LOOK) && defined(CLOUDED)
+  if (uSeaLook >= 0.0 && !whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
+    seaK = 1.0;
+    g = seaLook(col, g, rayM, clamp(uGlow, 0.0, 1.0));
+  }
+#endif
   if (uGlow > 0.01 && uHalo > 0.0) {
     // A warm halo round anything lit: two rings of taps on the glow channel.
     float h = 0.0;
@@ -911,7 +924,7 @@ void main(){
     float night = clamp(uGlow, 0.0, 1.0);
     // (Platform 33) Well inside the light there is no cloud, no bank and no rim: only the moon on the water.
     float claimSeen = 1.0, claimLit = 1.0;
-    if (gMistEdge < MIST_LIT && bg < 0.5) g += night * water * (g * 0.35 + vec3(0.02, 0.04, 0.09));
+    if (gMistEdge < MIST_LIT && bg < 0.5) g += night * water * (1.0 - seaK) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     else {
     Cloud c;
 #ifdef MIST_LOW
@@ -982,7 +995,7 @@ void main(){
     }
 #endif
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
-    g += night * water * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
+    g += night * water * (1.0 - seaK) * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.
