@@ -19,11 +19,16 @@ export const tossedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? 
 const walls = new WeakMap<LifeStage, Toss>();
 export const liftedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? walls.set(stage, fn) : walls.delete(stage));
 
+/** (Sea 51) A storm's great wave, under whatever ship is there. */
+const heaves = new WeakMap<LifeStage, Toss>();
+export const heavedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? heaves.set(stage, fn) : heaves.delete(stage));
+
 /** The waves' swell at (x, z) for a ship whose bow points along `yaw` (sin x, cos z), in one object reused every call. */
 export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number): Readonly<Swell> {
   out.heave = out.roll = out.pitch = 0;
   tosses.get(stage)?.(x, z, yaw, out);
   walls.get(stage)?.(x, z, yaw, out);
+  heaves.get(stage)?.(x, z, yaw, out);
   const e = empireOf(stage), waves = e ? contentOf(e, wonderFights)?.crests : undefined;
   if (!waves?.length) return out;
   for (const w of waves) {

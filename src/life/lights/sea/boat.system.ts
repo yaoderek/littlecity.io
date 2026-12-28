@@ -712,11 +712,13 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   st.heavy += ((v.helm ? Math.max(v.heavy, roughHere(st.stage, b.x, b.z)) : 0) - st.heavy) * Math.min(1, dt * 0.7);
   st.low += ((v.helm ? v.taking : 0) - st.low) * Math.min(1, dt * 0.8);
   const hv = st.heavy;
-  const toss = (k: number): number => Math.max(-TOSS, Math.min(TOSS, k));
+  // (Sea 51) In rough water and storms half as much again.
+  const wild = 1 + 0.5 * (v.helm ? roughHere(st.stage, b.x, b.z) : 0), most = TOSS * wild;
+  const toss = (k: number): number => Math.max(-most, Math.min(most, k));
   // (Heavy with water she pitches less.)
-  const hPitch = hv * (1 - 0.65 * st.low) * (Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03);
-  const hRoll = hv * (Math.sin(seconds * 0.83 + 0.7) * 0.07 + Math.sin(seconds * 1.71 + 2) * 0.026);
-  const hHeave = hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
+  const hPitch = wild * hv * (1 - 0.65 * st.low) * (Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03);
+  const hRoll = wild * hv * (Math.sin(seconds * 0.83 + 0.7) * 0.07 + Math.sin(seconds * 1.71 + 2) * 0.026);
+  const hHeave = wild * hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
   // (Fighting 12) Going down: she heels hard over, settles by the stern, and is under in the duel's three seconds.
   const sink = rigOf(st.stage).sink ?? 0, under = sink * sink;
   // (Slice 05b) An upgrade's moment kicks her hull (../ships/dress.ts).

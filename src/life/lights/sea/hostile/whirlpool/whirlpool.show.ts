@@ -47,7 +47,7 @@ interface State {
 function ringOf(p: Whirlpool, k: number): { d: number; w: number } {
   const d = k === 0 ? eyeOf(p) * 3 : p.r * 0.42;
   const u = 1 - d / p.r;
-  return { d, w: (POOL.swirl * u ** 1.1) / d };
+  return { d, w: (POOL.swirl * u ** 0.7) / d };
 }
 
 const nameOf = (id: string): string => lines.line(`whirlpool.name.${id}` as 'whirlpool.name.maw');
@@ -107,7 +107,7 @@ export default defineSystem<State>({
     for (const t of wp.told) {
       if (st.heard.has(t)) continue;
       st.heard.add(t);
-      const key = t.what === 'caught' ? 'whirlpool.caught' : t.helm ? 'whirlpool.lost' : 'whirlpool.taken';
+      const key = t.what === 'held' ? 'whirlpool.held' : t.what === 'thrown' ? 'whirlpool.thrown' : t.what === 'caught' ? 'whirlpool.caught' : t.helm ? 'whirlpool.lost' : 'whirlpool.taken';
       sayAtSea({ ui: `whirlpool-${t.what}`, text: lines.line(key), x: t.x, y: SEA_Y + 2, z: t.z, life: SHOWN.say }, st.stage);
     }
     // The Missions at the helm: keep clear, while her ship is near one.
