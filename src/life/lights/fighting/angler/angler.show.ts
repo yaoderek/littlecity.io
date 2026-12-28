@@ -207,7 +207,7 @@ function drawLift(st: State, k: Readonly<Hold>, t: number, dt: number): void {
   // (Sheets and streaks of it, each falling: quicker and longer as it falls, gone at the sea.)
   const high = Math.max(0.1, l.y - 0.4), falls = Math.sqrt(high / 5);
   for (let i = 0; i < 66; i++) {
-    const u = (t / (falls + 0.25) + hash(i, 5)) % 1, n = Math.floor(t / (falls + 0.25) + hash(i, 5)), a = (i % 11) * 0.571 + 0.5 * hash(i, n), r = ISLE.r * (0.62 + 0.36 * hash(i, 7)), fell = u * (falls + 0.25), top = Math.min(high, 5 * fell * fell), long = Math.min(high - top, 0.5 + 3.4 * fell), w = (1.6 + 2.4 * hash(i, 8)) * thin * on * (1 - 0.45 * u);
+    const u = (t / (falls + 0.25) + hash(i, 5)) % 1, n = Math.floor(t / (falls + 0.25) + hash(i, 5)), a = (i % 11) * 0.571 + 0.5 * hash(i, n), r = ISLE.r * (0.62 + 0.36 * hash(i, 7)), fell = u * (falls + 0.25), top = Math.min(high, 5 * fell * fell), long = Math.min(high - top, 0.5 + 3.4 * fell), w = (1.1 + 1.7 * hash(i, 8)) * thin * on * (1 - 0.45 * u);
     if (w > 0.1 && long > 0.08) st.cast.put(`angler-pour-${i % 3}`, () => pourMesh(i % 3), place(l.x + Math.sin(a) * r, y - top, l.z + Math.cos(a) * r, i, w, long, w, st.m));
   }
   if (Math.floor(p * 5) !== Math.floor((p - dt) * 5)) {

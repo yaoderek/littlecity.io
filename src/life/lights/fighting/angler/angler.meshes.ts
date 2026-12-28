@@ -582,7 +582,7 @@ export function gulletMesh(): MeshData {
     skin(b, (u, v) => {
       const a = v * TAU, r = 1.02 - u;
       return [Math.sin(a) * r, 0.02 - 0.02 * u, Math.cos(a) * r];
-    }, rows, seg, 1, (_, u) => mixColor(mixColor('#1d3f48', '#0b1118', smooth(0.02, 0.45, u)), '#040307', smooth(0.4, 0.8, u)));
+    }, rows, seg, -1, (_, u) => mixColor(mixColor('#1d3f48', '#0b1118', smooth(0.02, 0.45, u)), '#040307', smooth(0.4, 0.8, u)));
     // White over the teeth, and in five long arms of foam winding down.
     b.setPattern(airborne(PATTERN.foam)).setInk('foam').setColor(PALETTE.foam);
     const at = (a: number, r: number): Vec3 => [Math.sin(a) * r, 0.045, Math.cos(a) * r];
@@ -620,7 +620,7 @@ export function pourMesh(n: number): MeshData {
     const b = new MeshBuilder({ ink: 'angler-pour' });
     b.setPattern(airborne(PATTERN.foam)).setInk('pour');
     const rows = 7;
-    rod(b, Array.from({ length: rows + 1 }, (_, i) => [0.05 * Math.sin(i * 2 + n), -i / rows, 0.02 * i] as Vec3), Array.from({ length: rows + 1 }, (_, i) => (0.02 + 0.05 * Math.sin((i / rows) * Math.PI) ** 0.6) * (1 + 0.25 * Math.sin(i * 2.6 + n))), 7, (i) => mixColor(PALETTE.foam, PALETTE.sea, 0.02 + 0.14 * (i % 2)));
+    rod(b, Array.from({ length: rows + 1 }, (_, i) => [0.018 * Math.sin(i * 2 + n), -i / rows, 0.01 * i] as Vec3), Array.from({ length: rows + 1 }, (_, i) => (0.02 + 0.05 * Math.sin((i / rows) * Math.PI) ** 0.6) * (1 + 0.25 * Math.sin(i * 2.6 + n))), 7, (i) => mixColor(PALETTE.foam, PALETTE.sea, 0.02 + 0.14 * (i % 2)));
     return b.build();
   });
 }
