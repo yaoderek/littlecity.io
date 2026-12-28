@@ -125,6 +125,8 @@ export interface DressFocus {
   turn?(large: boolean, far: number): boolean;
   /** (Platform 35) With `turn`: how far off (columns) a shape is made at all now; what lies further waits till this says more. */
   farthest?(): number;
+  /** (Platform 35) Whether the island may be warmed now (its tables are 20 MB, for the land tools only). */
+  warm?(): boolean;
 }
 let dressFocus: DressFocus | null = null;
 /** Hands the resolver a focus to dress by (null: every district, as before). */
@@ -1048,7 +1050,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           spent.full = undefined;
         }
         if (!warmed && focus && !near && !working && (waiting.size === 0 || shapesSettled) && grown.length === 0) {
-          if (!warming && df?.turn && !df.turn(true, 0)) return null;
+          if (!warming && (df?.warm?.() === false || (df?.turn && !df.turn(true, 0)))) return null;
           warming ??= warmIslandSteps(shape.world, base);
           if (warming.next().done) {
             warmed = true;

@@ -237,6 +237,8 @@ interface Registry {
   slow?: Map<string, { share: number; until: number }>;
   /** (Fighting 31) Foes a bell dazed: until when. */
   daze?: Map<string, number>;
+  /** (Home 41) Who is told as a foe takes its last hit. */
+  fell?: ((foe: Foe) => void)[];
   /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
   burn?: Map<string, { until: number; next: number }>;
 }
@@ -533,8 +535,15 @@ export function goneOf(ctx: Ctx, craft: FoeCraft): boolean {
 export function strikeFoe(ctx: Ctx, id: string): boolean {
   const foe = foeById(ctx, id);
   if (!foe) return false;
+  const last = foe.taken < foe.hits && foe.taken + 1 >= foe.hits;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
+  if (last) registryOf(ctx).fell?.forEach((f) => f(foe));
   return true;
+}
+
+/** (Home 41) Told of every foe whose last hit was one of hers or her fleet's. */
+export function onFell(ctx: Ctx, f: (foe: Foe) => void): void {
+  (registryOf(ctx).fell ??= []).push(f);
 }
 
 /** One great blow of `hits` at once, never past what it has left. False: no such foe now. */
@@ -542,7 +551,11 @@ export function blowFoe(ctx: Ctx, id: string, hits: number): boolean {
   const foe = foeById(ctx, id);
   if (!foe) return false;
   const n = Math.min(hits, foe.hits - foe.taken), hands = registryOf(ctx).claims.get(foe.owner)!.hands;
-  if (hands.blow) hands.blow(foe.id, n);
+  if (hands.blow) {
+    const last = n > 0 && foe.taken + n >= foe.hits;
+    hands.blow(foe.id, n);
+    if (last) registryOf(ctx).fell?.forEach((f) => f(foe));
+  }
   else for (let i = 0; i < n; i++) if (!strikeFoe(ctx, id)) break;
   return true;
 }

@@ -269,6 +269,8 @@ export interface TownAttack {
   readonly ended: number;
   /** (Fighting 42) Her fleet came home with a raid due in this many seconds (said once in a game); null: not on this page. */
   readonly rest: number | null;
+  /** (Home 41) Her first raid's sails were seen: seconds till it may be here, and where from. Null: not (yet) in this sitting. */
+  readonly sails: { left: number; x: number; z: number } | null;
   /** (Fighting 40) Ships her town's own guns have sunk since the page opened. */
   readonly got: number;
   /** The middle of her town, while one is on. */
@@ -353,7 +355,7 @@ export default defineRules<TownAttackBag, TownAttack>({
     return { n: Math.max(0, Math.floor(num(o.n, 0))), siege: num(o.siege, -99), next: KINDS.includes(o.next as AttackKind) ? (o.next as AttackKind) : null, ...(o.lone === true ? { lone: true } : {}), loot: readLoot(o.loot) };
   },
   install({ ctx, bag, seed }) {
-    let a: Attack | null = null, last: Attack | null = null, ended = 0, got = 0, rest: number | null = null;
+    let a: Attack | null = null, last: Attack | null = null, ended = 0, got = 0, rest: number | null = null, sails: TownAttack['sails'] = null;
     let town: TownSeen | null = null, spots: Station[] = [], world = ctx.world;
     let hurt = new Map<CellKey, number>();
     let loads = new Map<string, number>();
@@ -960,6 +962,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       ready: (count) => bag.next !== null || count >= 1,
       fleet: () => fleetIs(ctx),
       rests: (seconds) => void (rest = seconds),
+      sighted: (left, from) => void (sails = { left, x: from.x, z: from.z }),
       wants: ({ count, soft, dark, small }) => {
         if (bag.next !== null) return true;
         // (Fighting 42) No ship to fight them and no gun either: one longship lands.
@@ -1010,6 +1013,9 @@ export default defineRules<TownAttackBag, TownAttack>({
       },
       get rest() {
         return rest;
+      },
+      get sails() {
+        return sails;
       },
       get got() {
         return got;
