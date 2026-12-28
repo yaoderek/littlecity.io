@@ -49,12 +49,12 @@ import { HUNG, PERCHES, RING, ROOM, TEETH, turned, VOICES } from './place';
 
 /** Where they may lie, the one wanted most first: open water ROOM about, clear of every place, light, wonder and whirlpool (the test). Ids are saved: add at the end, never change one. */
 export const SPOTS: readonly { id: string; x: number; z: number }[] = [
-  // (The last three lie nearer a guarded wonder: only when the rest is seen.)
+  // (The first has the most open water about it; the last three lie nearer guarded places: only when the rest is seen.)
+  { id: 'far-south', x: 412, z: 808 },
   { id: 'north-east', x: 560, z: 244 },
   { id: 'low-south', x: 576, z: 776 },
-  { id: 'far-south', x: 412, z: 808 },
-  { id: 'west', x: 244, z: 728 },
   { id: 'corner', x: 944, z: 220 },
+  { id: 'west', x: 244, z: 728 },
   { id: 'far-west', x: 100, z: 756 },
   { id: 'south', x: 440, z: 616 },
   { id: 'east', x: 692, z: 400 },
@@ -251,6 +251,8 @@ export default defineRules<Bag, Sirens>({
     let claims: FoeClaim[] = [], heardTo = 0, scraped = -Infinity;
     const way = new Way(), set = { x: 0, z: 0 }, thrown = new Map<string, { x: number; z: number; till: number }>(), rested = new Map<string, number>();
     let swing = 0;
+    /** What her fleet keeps outside of. */
+    let round: FoeClaim['round'];
     const r = (...q: (string | number)[]): number => rand(seed, 'sirens', bag.won, met, ...q);
     const tell = (what: SirensTold['what'], x: number, z: number, more: Partial<SirensTold> = {}): void => told.add({ what, at: s.played, x, z, ...more });
 
@@ -477,9 +479,11 @@ export default defineRules<Bag, Sirens>({
     /** She rears, and nothing of it is loose yet. */
     const breathing = (k: SirensNow, i: number): boolean => !!k.act && k.act.by.includes(i) && k.at < k.act.sign;
     const reclaim = (k: SirensNow | null): void => {
+      const a = at();
+      if (a && (round?.x !== a.x || round.z !== a.z)) round = { x: a.x, z: a.z, r: RING + 2 };
       claims = !k || k.phase === 'won' || k.phase === 'hush' ? [] : up(k).map((i): FoeClaim => {
         const q = k.sirens[i]!;
-        return { id: id(i), x: q.x, z: q.z, r: 2.6, hits: Math.ceil(q.of), taken: Math.min(Math.floor(q.taken), Math.ceil(q.of) - 1), afloat: true, passes: true, muzzle: q.y, bulk: 2.6 };
+        return { id: id(i), x: q.x, z: q.z, r: 2.6, hits: Math.ceil(q.of), taken: Math.min(Math.floor(q.taken), Math.ceil(q.of) - 1), afloat: true, passes: true, muzzle: q.y, bulk: 2.6, ...(round ? { round } : {}) };
       });
     };
     const hurtSiren = (k: SirensNow, i: number, n: number, own = false): void => {

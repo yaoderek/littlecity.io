@@ -1,13 +1,16 @@
 // The Sirens (Sea 55): every place they may have is open water clear of all else; a save gets them only in water it has not
 // seen, once and for good; and they and the Angler never come together.
 import { expect, test } from 'vitest';
-import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
+import { foesOf, strikeFoe, tellHer } from '@/empire/lights/fighting/foes';
 import { shotHeard } from '@/empire/lights/fighting/shaken';
 import '@/life/lights/towns/grow';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { lureFree, lureOut, lureOver, LURES } from '@/empire/lights/shared/lures';
 import { CHART_SIZE } from '@/world/big/chart';
 import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
+import { contentOf } from '@/empire/lights/shared/content';
+import { fleetSea } from '../../fighting/fleet/fleet.sea';
+import deck from '../met/deck/deck.rules';
 import { WHIRLPOOLS } from '../hostile/whirlpool/whirlpool.rules';
 import { ROOM } from './place';
 import sirens, { sirensAt, SPOTS } from './sirens.rules';
@@ -93,4 +96,26 @@ test('beaten, they pay once, let every ship go, and the rocks are quiet after', 
   expect([s.a.won, won, s.a.now, s.a.sings]).toEqual([1, 1, null, false]);
   expect(pieces).toBeGreaterThan(0);
   expect((s.ctx().s.content.sirens as { last: number }).last).toBeGreaterThan(0);
+});
+
+test('her ships come round the rocks to a Siren on the far one, never in among them', () => {
+  const w = fleetSea({ ships: ['frigate', 'galleon', 'frigate'].map((kind, i) => ({ id: i + 1, kind })), more: [deck as never, sirens as never], saved: { gold: 9 } });
+  w.f.moor(20.5, 20.5);
+  const a = contentOf(w.e, sirens)!, d = contentOf(w.e, deck)!, her = { x: 100, z: 76, heading: 90, craft: { kind: 'frigate', ship: 1 as number | null } };
+  a.prepare('last', 100, 100);
+  w.f.lay(2, 108, 76, 90);
+  w.f.lay(3, 92, 76, 90);
+  let nearest = Infinity, was = Infinity;
+  w.run(45, (t) => {
+    tellHer(w.ctx(), her);
+    d.step(0.1, { x: her.x, z: her.z, heading: her.heading, kind: 'frigate', helm: true, home: { x: 40, z: 40 }, docked: false, wind: { x: 1, z: 0 }, dark: () => 40 } as never);
+    const foe = foesOf(w.ctx()).find((f) => f.owner === 'sirens');
+    if (foe && was === Infinity && t > 4) {
+      w.f.focus(foe.id);
+      was = foe.taken;
+    }
+    for (const id of [2, 3]) nearest = Math.min(nearest, Math.hypot(w.f.where(id)!.x - 100, w.f.where(id)!.z - 100));
+  });
+  expect(a.won > 0 || foesOf(w.ctx()).find((f) => f.owner === 'sirens')!.taken > was + 20).toBe(true);
+  expect(nearest).toBeGreaterThan(15);
 });

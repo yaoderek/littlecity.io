@@ -38,11 +38,11 @@ export function drawShell(b: MeshBuilder, p: Vec3, s: number): void {
     put(i % 2 ? BAND : SHELL, `horn${i % 2}`, () => tube(b, [from, to], [0.12 * k * s, 0.015 * s], { seg: 7, capEnd: true }));
   }
   // The mouth: a wide lip rolled back, waved at its edge, rose within and dark at the throat.
-  const m = 22, rim: Vec3[] = [], inner: Vec3[] = [];
+  const m = 32, rim: Vec3[] = [], inner: Vec3[] = [];
   for (let i = 0; i <= m; i++) {
     const a = (i / m) * Math.PI * 2, w = 0.62 + 0.05 * Math.sin(a * 5) + 0.14 * Math.max(0, Math.cos(a + 0.6));
     rim.push(at(-0.02 + 0.05 * Math.sin(a * 5 + 1), w, a));
-    inner.push(at(0.3, 0.36, a));
+    inner.push(at(0.3, 0.4, a));
   }
   put(LIP, 'lip', () => tube(b, rim, 0.07 * s, { seg: 7 }));
   const face: Vec3 = [0, 0.3, 0.95];
@@ -51,7 +51,7 @@ export function drawShell(b: MeshBuilder, p: Vec3, s: number): void {
     put(SHELL, 'cup', () => b.quad(inner[i]!, inner[i + 1]!, rim[i + 1]!, rim[i]!, { edge: [0, 0, 0.6, 0.6] }));
   }
   const throat = at(0.24, 0, 0);
-  put(THROAT, 'throat', () => lump(b, throat[0], throat[1], throat[2], 0.35 * s, 0.34 * s, 0.1 * s, { seg: 14, rings: 6 }));
+  put(THROAT, 'throat', () => lump(b, throat[0], throat[1], throat[2], 0.46 * s, 0.44 * s, 0.12 * s, { seg: 18, rings: 6 }));
 }
 
 function hull(b: MeshBuilder, rig: ShipRig): void {
@@ -59,10 +59,11 @@ function hull(b: MeshBuilder, rig: ShipRig): void {
   drawShell(b, mouth, 0.98 * q);
   // What it lies on: a bed of coral over her stemhead.
   for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2, foot: Vec3 = [Math.cos(a) * 0.3 * q, y1 - 0.12, z1 - 0.35 * q + Math.sin(a) * 0.42 * q], top: Vec3 = [foot[0] * 1.9, y1 + (0.5 + 0.35 * pick(i, 2)) * q, foot[2] + Math.sin(a) * 0.22 * q];
-    b.with({ color: CORAL, pattern: PATTERN.none, ink: `coral${i % 2}` }, () => {
-      tube(b, [foot, [foot[0] * 1.35, y1 + 0.2 * q, foot[2]], top], [0.12 * q, 0.08 * q, 0.045 * q], { seg: 7, capEnd: true });
-      tube(b, [[foot[0] * 1.35, y1 + 0.2 * q, foot[2]], [foot[0] * 1.5, y1 + 0.55 * q, foot[2] - 0.22 * q]], [0.065 * q, 0.035 * q], { seg: 6, capEnd: true });
+    const a = (i / 9) * Math.PI * 2, foot: Vec3 = [Math.cos(a) * 0.34 * q, y1 - 0.12, z1 - 0.35 * q + Math.sin(a) * 0.46 * q], tall = (0.34 + 0.24 * pick(i, 2)) * q;
+    const out = (up: number, far: number, aside: number): Vec3 => [foot[0] + Math.cos(a) * far * q - Math.sin(a) * aside * q, foot[1] + up, foot[2] + Math.sin(a) * far * q + Math.cos(a) * aside * q];
+    b.with({ color: i % 3 ? CORAL : LIP, pattern: PATTERN.none, ink: `coral${i % 2}` }, () => {
+      tube(b, [foot, out(tall * 0.5, 0.05, 0.03), out(tall, 0.16, -0.04)], [0.09 * q, 0.065 * q, 0.035 * q], { seg: 7, capEnd: true });
+      for (const side of [-1, 1]) tube(b, [out(tall * 0.4, 0.04, 0.02), out(tall * 0.62, 0.1, side * 0.13), out(tall * (0.9 + 0.2 * pick(i, side + 4)), 0.14, side * 0.2)], [0.055 * q, 0.045 * q, 0.025 * q], { seg: 6, capEnd: true });
     });
   }
   for (const s of [1, -1]) {

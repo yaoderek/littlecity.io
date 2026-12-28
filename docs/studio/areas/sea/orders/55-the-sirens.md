@@ -19,7 +19,7 @@ From 37 columns, or her first ball. Every act is begun with a Siren rearing, win
 | Two together | duet: two rings from two rocks that cross |
 | The last, alone | all but duet and lullaby, faster |
 
-A ball as she draws breath counts twice; enough of them choke the song off. As each falls her voice leaves the music (`src/life/lights/sound/song.ts`: the parts are locked together to the sample). Won: the fog lifts, the wrecks' gold is hers, her ships wake.
+A ball as she draws breath counts twice; enough of them choke the song off. As each falls her voice leaves the music (`src/life/lights/sound/song.ts`: the parts are locked together to the sample). Her ships fight her from outside the rocks and sail round them to one on the far side (`round` in `FoeClaim`, `stationRound` in the fleet). Won: the fog lifts, the wrecks' gold is hers, her ships wake.
 
 ## The prize: the Sirens' Shell
 A conch on her bow, a folded wing along each side, pearl and rose. G: one enemy ship within 38 columns, the one she points at or the nearest, leaves its line and comes dreaming to her for 11 s, firing wide; rests 24 s. Her hull 0.85. A trader pays 6,000.

@@ -7,8 +7,8 @@ import { directionOf } from '@/empire/voyage/sailing';
 import { helmScene } from '../../fighting/foes/grey-navy/grey-patrol.scene';
 import sirens, { type Prep } from './sirens.rules';
 
-/** Open water, one of their own places (./sirens.rules.ts SPOTS, 'low-south'). */
-export const SIRENS_SCENE = { x: 576, z: 776 } as const;
+/** Open water, one of their own places (./sirens.rules.ts SPOTS, 'far-south'). */
+export const SIRENS_SCENE = { x: 412, z: 808 } as const;
 
 /** Her frigate at the helm, a galleon and a second frigate with her, the rocks `off` columns ahead; `prep` as ./sirens.rules.ts's `prepare`. */
 export function atSea(kit: SceneKit, prep: Prep, off: number): SceneKit['look'] {

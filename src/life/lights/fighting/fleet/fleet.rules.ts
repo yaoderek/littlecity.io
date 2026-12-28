@@ -105,6 +105,8 @@ export const FLEET = {
   box: 24,
   /** (Sea 19d) Seconds she makes no way before her way is laid again from where she lies. */
   relay: 1.5,
+  /** (Sea 55) Her way round a foe's rocks: the arc to its next point (radians). */
+  rounds: 0.6,
   /** (Fighting 32) Columns nearer her foe a ship goes that has no room to turn her side to it where she lies. */
   closer: 4,
   /** Seconds the things to draw (falls, what happened) stay readable. */
@@ -1195,6 +1197,7 @@ export default defineRules<FleetBag, Fleet>({
       for (let i = 1; i < mates.length; i++) along.push(along[i - 1]! + (mates[i - 1]!.long + mates[i]!.long) / 2 + FLEET.room);
       const i = mates.findIndex((m) => m.k === key);
       const open = (x: number, z: number): boolean => water(x, z) && N8.every(([a, b]) => water(x + a * 1.5, z + b * 1.5));
+      if (f.round) return stationRound(key, f.round, f, stand, mates, open);
       // (Slice 02) A foe on land (a wonder's gun tower): the open water round it that she can reach from where she
       // lies (the way over water, `fieldTo`, laid from her), fewest steps first. Never the tower itself, and never
       // water she cannot come to (a harbour behind it), else her way is sought round land each tick and never found.
@@ -1222,6 +1225,28 @@ export default defineRules<FleetBag, Fleet>({
       for (const r of [stand, stand - 1.5, stand + 1.5, stand - 3]) {
         const a = base + (along[i]! - along[along.length - 1]! / 2) / r;
         const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
+        if (open(x, z)) return { x, z };
+      }
+      return null;
+    }
+    /**
+     * (Sea 55) Her station on a foe among rocks (`round`: the Sirens): on the round outside them, within reach of it, her own side of it
+     * first; from behind it, the next point of her way along the round. Two of them never want the same.
+     */
+    function stationRound(key: string, c: NonNullable<Foe['round']>, f: Foe, stand: number, mates: readonly { k: string; long: number }[], open: (x: number, z: number) => boolean): { x: number; z: number } | null {
+      const p = hyp(f.x - c.x, f.z - c.z), goal = Math.atan2(f.z - c.z, f.x - c.x), s1 = stand + 1.5;
+      const wide = p < 0.5 ? Math.PI : Math.acos(Math.max(-1, Math.min(1, (c.r * c.r + p * p - s1 * s1) / (2 * c.r * p))));
+      const offOf = (k: string): number => {
+        const o = whereOf(k)!, a = Math.atan2(o.z - c.z, o.x - c.x) - goal;
+        return Math.atan2(Math.sin(a), Math.cos(a));
+      };
+      const all = mates.map((m) => ({ ...m, off: offOf(m.k) })).sort((a, b) => a.off - b.off || (a.k < b.k ? -1 : 1));
+      const want = all.map((m) => Math.max(-wide, Math.min(wide, m.off)));
+      for (let i = 1; i < all.length; i++) want[i] = Math.max(want[i]!, want[i - 1]! + ((all[i - 1]!.long + all[i]!.long) / 2 + FLEET.room) / c.r);
+      const over = Math.max(0, want[want.length - 1]! - wide), i = all.findIndex((m) => m.k === key), mine = all[i]!.off;
+      const next = goal + mine + Math.max(-FLEET.rounds, Math.min(FLEET.rounds, want[i]! - over - mine));
+      for (const more of [0, 1.5, 3]) {
+        const x = c.x + Math.cos(next) * (c.r + more), z = c.z + Math.sin(next) * (c.r + more);
         if (open(x, z)) return { x, z };
       }
       return null;
