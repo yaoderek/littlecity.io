@@ -1,15 +1,10 @@
 /* The Missions at the helm (Fighting 15, ./helm-missions.show.ts): the Missions card itself (`lc-card lc-missions`,
-   its title and its lines, src/ui/lights/logbook.css), top right where it stands ashore, with only the fight's
+   its title and its lines, src/ui/lights/logbook.css), in the frame's column (../../frame/helm-column.ts), with only the fight's
    missions; a small tuck button on its title folds it to the title alone, a tap on that brings it back. */
 .lc-helm-missions {
-  position: absolute;
-  right: calc(14px + env(safe-area-inset-right));
-  top: calc(14px + env(safe-area-inset-top));
   font-family: var(--lc-font);
   color: var(--lc-ink);
   pointer-events: auto;
-  /* (Over the pins and pointers of ships behind it.) */
-  z-index: 2;
 }
 .lc-helm-missions[hidden] { display: none; }
 .lc-helm-missions.lc-helm-tucked { width: auto; min-width: 0; cursor: pointer; }
@@ -40,10 +35,14 @@
 .lc-helm-missions .lc-logbook-row { grid-template-columns: minmax(0, 1fr); cursor: default; }
 .lc-helm-missions .lc-logbook-row.lc-helm-goes { cursor: pointer; }
 .lc-helm-missions .lc-logbook-row.lc-helm-goes:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
+.lc-helm-gives { display: flex; align-items: center; gap: 6px; margin: 3px 0 2px; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.lc-helm-gives svg { flex: none; }
 .lc-helm-hint { font-size: 12px; font-weight: 700; line-height: 1.25; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
 
 /* (Look 04) A phone: one line beside the way out (the first mission's name), 44 px to a finger; a tap opens the card. */
 .lc-helm-missions.lc-helm-missions-touch {
+  position: absolute;
+  z-index: 2;
   left: calc(66px + env(safe-area-inset-left));
   right: auto;
   top: calc(12px + env(safe-area-inset-top));
@@ -56,7 +55,7 @@
 .lc-helm-missions-touch.lc-helm-tucked .lc-logbook-list { display: block; min-width: 0; }
 .lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row { display: none; padding: 0; background: none; opacity: 1; }
 .lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row:first-child { display: block; }
-.lc-helm-missions-touch.lc-helm-tucked .lc-helm-hint { display: none; }
+.lc-helm-missions-touch.lc-helm-tucked .lc-helm-hint, .lc-helm-missions-touch.lc-helm-tucked .lc-helm-gives { display: none; }
 .lc-helm-missions-touch.lc-helm-tucked .lc-logbook-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--lc-ink); }
 .lc-helm-missions-touch .lc-helm-tuck { display: none; }
 /* (The helm's caption has the same place, while it is up.) */

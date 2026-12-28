@@ -12,6 +12,7 @@ import { key, keyX, keyZ } from '@/core/grid';
 import { craftKey, enemy, foesOf, goneOf, leadOf, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
+import { inSight, watched } from '@/empire/lights/shared/births';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { craftSea } from '@/empire/voyage/solid';
 import { hurtShip } from '../../../fighting/duel/duel.rules';
@@ -104,6 +105,24 @@ export function coin(ctx: Ctx, x: number, z: number, gold: number): number {
   const n = Math.max(0, Math.round(gold));
   if (n > 0) ctx.payGold(n, key(Math.max(0, Math.floor(x)), 0, Math.max(0, Math.floor(z))), 'salvage');
   return n;
+}
+
+/** (Sea 52) What came into being out of her sight is told of as she comes to see it, or it to be by her. */
+export class Hail {
+  private due = false;
+  private t = 0;
+  begin(): void {
+    [this.due, this.t] = [true, 0];
+  }
+  /** True once: now. `tall`: how high it stands. */
+  now(ctx: Ctx, dt: number, her: Readonly<{ x: number; z: number }>, x: number, z: number, tall: number): boolean {
+    if (!this.due) return false;
+    const d = Math.hypot(x - her.x, z - her.z), near = d < 32;
+    if (near) this.t += dt;
+    if (!(near && (!watched(ctx) || this.t > 4)) && !(d < 70 && inSight(ctx, x, z, tall))) return false;
+    this.due = false;
+    return true;
+  }
 }
 
 /** Her way (columns a second, smoothed) and her turn (degrees a second), read off where she is told to be. */

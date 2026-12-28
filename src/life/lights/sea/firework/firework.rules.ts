@@ -160,7 +160,7 @@ export default defineRules<FireworkBag, Firework>({
       },
       burst(p, from = 'shop') {
         const T = FIREWORK.tubes, tube = from !== 'shop', part = from === 'alone' ? T.alone : 1;
-        const list = (foesOf(ctx) as Foe[]).filter(enemy).map((f) => ({ f, d: f.afloat ? Math.hypot(away(f, p.x, p.z), Math.max(0, p.y - SEA_Y - 2)) : Math.hypot(f.x - p.x, f.z - p.z, (f.muzzle ?? p.y) - p.y) })).sort((a, b) => a.d - b.d);
+        const list = (foesOf(ctx) as Foe[]).filter(enemy).map((f) => ({ f, d: f.bulk && f.muzzle !== undefined ? Math.max(0, Math.hypot(f.x - p.x, f.z - p.z, f.muzzle - p.y) - f.bulk) : f.afloat ? Math.hypot(away(f, p.x, p.z), Math.max(0, p.y - SEA_Y - 2)) : Math.hypot(f.x - p.x, f.z - p.z, (f.muzzle ?? p.y) - p.y) })).sort((a, b) => a.d - b.d);
         // (A foe it ran into is what it touched: afloat its hull, ashore the gun on the tower whose wall it met.)
         const hit = list.find(({ f, d }) => (f.afloat ? p.struck === 'hull' || p.struck === 'block' || p.struck === 'sea' ? d <= FIREWORK.on : false : p.struck === 'block' && d <= FIREWORK.gunOn))?.f ?? null;
         const near: string[] = [], now = s.played;

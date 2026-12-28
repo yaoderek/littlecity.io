@@ -21,9 +21,7 @@ import { t } from '@/i18n';
 import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
 import type { AreasOnMap } from '../areas/names';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } from './her-ships';
-import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
-import { ROUTE } from '../treasure/route';
-import { trailButton, trailOn } from '../treasure/trail-toggle';
+import { inkCross, inkRoute, PITCH } from '../treasure/ink';
 import type { homeButton } from '../../fighting/fleet/home-acts';
 import { ask, askClose, unask } from '../../ask/ask';
 import { boatTurn, chartMarks, type ChartSource } from './chart';
@@ -92,9 +90,6 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   const how = document.createElement('p');
   how.className = 'lc-world-map-how';
   how.textContent = lines.line(o.touch ? 'chart.how-touch' : 'chart.how');
-  const trail = trailButton(() => draw());
-  disc.append(trail);
-  trail.addEventListener('pointerup', (e) => e.stopPropagation());
   // (Sea 47) A ship clicked: her name and, when it is to be had, her helm.
   const tag = document.createElement('div');
   tag.className = 'lc-card lc-world-map-ship';
@@ -189,9 +184,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, S, S);
     const her = src.her(), [hx, hy] = at(her.x, her.z);
-    const race = src.hunt?.() ?? null, some = !!race && !race.gate && !!(race.route || race.x || race.lead), hunt = some && !trailOn() ? null : race;
-    if (trail.hidden === some) trail.hidden = !some;
-    if (hunt?.route) inkRoute(g, hunt.route.pts, hunt.route.at, (x, z, out) => ([out[0], out[1]] = at(x, z)), 2.4, ROUTE.pitch * k);
+    const hunt = src.hunt?.() ?? null;
+    if (hunt?.route) inkRoute(g, hunt.route, 0, (x, z, out) => ([out[0], out[1]] = at(x, z)), 2.4, PITCH * k);
     // The map's own marks, those close together as one (as the town's map has them), then the lights it has none for.
     const names: { id: string; name: string; box: Box; rank: number }[] = [];
     const boxes: Box[] = [{ x: hx - 10, y: hy - 10, w: 20, h: 20 }];
@@ -213,7 +207,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         g.beginPath();
         g.arc(x, y, PX.ring, 0, Math.PI * 2);
         g.lineWidth = 2;
-        g.strokeStyle = GOLD;
+        g.strokeStyle = RED;
         g.stroke();
       }
       g.beginPath();
@@ -233,11 +227,9 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       boxes.push(box);
       if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
     }
-    const x = hunt?.x ?? hunt?.lead;
-    if (x) {
-      const [sx, sy] = at(x.x, x.z);
-      if (hunt?.x) inkCross(g, sx, sy, 9);
-      else inkScroll(g, sx, sy, 9);
+    if (hunt?.x) {
+      const [sx, sy] = at(hunt.x.x, hunt.x.z);
+      inkCross(g, sx, sy, 9);
     }
     // (Sea 47) Her ships, and the missions' pins: a pin's tip on its place, or over the mark that stands there.
     fleet = gathered(src.ships(), at, [hx, hy]);
@@ -430,9 +422,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       el.hidden = false;
       size();
       font ||= `600 ${PX.name}px ${getComputedStyle(document.documentElement).getPropertyValue('--lc-font').trim() || 'ui-rounded, system-ui, sans-serif'}`;
-      // (On a hunt it opens wide enough for the X.)
-      const goal = trailOn() ? src.hunt?.()?.x : null, wide = goal ? Math.max(Math.abs(goal.x - her.x), Math.abs(goal.z - her.z)) * 2 + 60 : 0;
-      look = keptLook({ x: her.x, z: her.z, span: Math.max(look?.span ?? WORLD.first, wide) });
+      look = keptLook({ x: her.x, z: her.z, span: look?.span ?? WORLD.first });
       slide();
       [paintIn, drawIn] = [0, 0];
       asks();

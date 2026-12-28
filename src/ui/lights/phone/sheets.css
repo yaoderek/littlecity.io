@@ -44,8 +44,8 @@
   background: color-mix(in srgb, var(--lc-ink) 32%, transparent);
 }
 /* What stood on the world steps back under a sheet. */
-.lc-touch.lc-sheeted :is(.lc-tray, .lc-tutor, .lc-lights-side > .lc-card:not(.lc-missions), .lc-phone-fold, .lc-corner-right) { visibility: hidden; pointer-events: none; }
-.lc-touch .lc-lights-side.lc-lights-side-away { visibility: visible; opacity: 1; }
+.lc-touch.lc-sheeted :is(.lc-tray, .lc-tutor, .lc-lights-side > .lc-card:not(.lc-missions), .lc-corner-left) { visibility: hidden; pointer-events: none; }
+.lc-touch .lc-lights-side > .lc-missions.lc-lights-side-away { visibility: visible; opacity: 1; }
 
 /* The words: a title of one line, the list scrolling under it. */
 .lc-touch .lc-lights-card > strong { flex: none; font-size: 17px; line-height: 1.25; margin: 0 44px 8px 0; }

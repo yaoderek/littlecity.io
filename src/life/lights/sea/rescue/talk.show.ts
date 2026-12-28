@@ -13,6 +13,7 @@ import { SEA_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
 import type { EyePose } from '@/render/api';
 import { headingOf } from '@/empire/voyage/sailing';
+import births from '../../births/births.rules';
 import { empireOf } from '../../empire';
 import { ask, unask } from '../../ask/ask';
 import askLines from '../../ask/ask.lines';
@@ -249,6 +250,7 @@ export default defineSystem<State>({
       t.t = 0;
     }
     if (t.beat === 'new' && t.t >= NEW.most) over(st);
+    barrels(st, false);
     // She comes alongside, her way off her.
     g.glide += dt;
     b.speed = 0;
@@ -270,19 +272,25 @@ export default defineSystem<State>({
   dispose: (st) => stop(st, true),
 });
 
+/** (Sea 52) The barrels float by from the first moment of the talk its view does not show them; at the latest as it ends. */
+function barrels(st: State, now: boolean): void {
+  const g = st.going, t = talkOf(st.stage), show = seaOf(st.stage), empire = empireOf(st.stage), r = empire ? contentOf(empire, rescue) : null;
+  if (!g || !show || !r || !empire || t.yes === null || !t.gun || r.barrels.length) return;
+  const at = barrelsBy(show.voyage.solid, g.to ?? show.voyage.boat, g.lay.high, RESCUE.barrels), eyes = contentOf(empire, births);
+  if (now || !at.some((p) => eyes?.inSight(p.x, p.z, 1))) r.layBarrels(at);
+}
+
 /** It is over: the helm is hers, and with a new cannon the barrels to try it on (how to fire it: ./call.show.ts). */
 function stop(st: State, gone = false): void {
   const g = st.going, t = talkOf(st.stage);
   if (!g) return;
+  if (!gone) barrels(st, true);
   st.going = null;
   g.free();
   g.el.remove();
   document.documentElement.classList.remove('lc-filming');
-  const show = seaOf(st.stage), empire = empireOf(st.stage), r = empire ? contentOf(empire, rescue) : null;
+  const empire = empireOf(st.stage), r = empire ? contentOf(empire, rescue) : null;
   // (She left the helm in the middle of it: what they give is hers all the same.)
   if (t.yes !== null) r?.give();
-  if (!gone && show && r && t.yes !== null && t.gun) {
-    r.layBarrels(barrelsBy(show.voyage.solid, show.voyage.boat, g.lay.high, RESCUE.barrels));
-  }
   Object.assign(t, { beat: null, t: 0, yes: t.yes === null ? null : Math.max(t.yes, 99) });
 }

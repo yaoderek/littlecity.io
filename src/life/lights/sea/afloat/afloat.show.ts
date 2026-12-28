@@ -16,14 +16,15 @@ import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { splash } from '@/life/lights/sea/life/splash';
 import { dinghyMesh } from '@/life/lights/sea/meshes';
 import { barrelMesh } from '@/life/lights/sea/rescue/meshes';
-import { glintMesh as starMesh } from '@/life/lights/sea/treasure/haul';
+import { glintMesh as starMesh } from '@/life/lights/sea/treasure/glint';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { capFor, facingCamera } from '@/life/lights/view';
 import { fly } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
 import { coinMesh } from '@/parts/lights/coins';
 import { crateMesh } from '@/parts/lights/towns';
-import afloat, { type AfloatKind, type AfloatTaken } from './afloat.rules';
+import { seaOf } from '@/life/lights/sea/show';
+import afloat, { AFLOAT_AT, outOfHaze, type AfloatKind, type AfloatTaken } from './afloat.rules';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 type Look = 'barrel' | 'crate' | 'boat' | 'coin' | 'glint';
@@ -60,13 +61,15 @@ interface State {
   fx: Fx;
   pool: Map<Look, InstanceHandle[]>;
   said: WeakSet<AfloatTaken>;
+  /** How far what is drawn reaches now (columns). */
+  far: number;
   m: Mat4;
 }
 
 export default defineSystem<State>({
   id: 'lights.sea.afloat',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), pool: new Map(), said: new WeakSet(), m: new Array<number>(16).fill(0) }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), pool: new Map(), said: new WeakSet(), far: AFLOAT_AT.near, m: new Array<number>(16).fill(0) }),
   update(st, dt, signals) {
     const e = empireOf(st.stage), api = e && contentOf(e, afloat);
     if (!api) return;
@@ -82,16 +85,22 @@ export default defineSystem<State>({
       }
       own[k].setMatrix(m);
     };
-    for (const { piece: p } of api.near.slice(0, capFor(24, 18, 14))) {
+    // (Sea 52) Each comes up with distance, from nothing at the furthest of what is drawn: none is ever suddenly there.
+    const her = seaOf(st.stage)?.voyage.boat, cap = capFor(44, 28, 20), off = (p: { x: number; z: number }): number => (her ? Math.hypot(p.x - her.x, p.z - her.z) : 0);
+    const last = api.near[cap], reach = last ? Math.min(AFLOAT_AT.near, off(last.piece)) : AFLOAT_AT.near;
+    st.far += Math.max(-12 * dt, Math.min(6 * dt, reach - st.far));
+    for (const { piece: p } of api.near.slice(0, cap)) {
+      const seen = outOfHaze(off(p), st.far);
+      if (seen < 0.02) continue;
       const own = rand(Math.floor(p.x), Math.floor(p.z), 'afloat'), turn = own * 6.28, c = Math.cos(turn), s = Math.sin(turn);
       MADE[p.what].forEach(([look, ox, oz, yaw, up, size], i) => {
         const wave = Math.sin(t * 1.5 + own * 9 + i * 1.7), x = p.x + ox * c + oz * s, z = p.z + oz * c - ox * s;
-        if (look === 'coin') draw(look, fly(x, SEA_Y + up + 0.08 * wave, z, t * 1.4 + own * 6, Math.PI / 2, 0, size, st.m));
-        else draw(look, fly(x, SEA_Y + up + 0.04 * wave, z, turn + yaw + 0.1 * Math.sin(t * 0.4 + own * 7), 0.07 * wave, 0.09 * Math.sin(t * 1.1 + i + own * 5), size, st.m));
+        if (look === 'coin') draw(look, fly(x, SEA_Y + up + 0.08 * wave, z, t * 1.4 + own * 6, Math.PI / 2, 0, size * seen, st.m));
+        else draw(look, fly(x, SEA_Y + up + 0.04 * wave, z, turn + yaw + 0.1 * Math.sin(t * 0.4 + own * 7), 0.07 * wave, 0.09 * Math.sin(t * 1.1 + i + own * 5), size * seen, st.m));
       });
       // The glint: a quick star over it every few seconds, each in its own time.
       const g = (t / 3.4 + own * 3) % 1;
-      if (g < 0.2) draw('glint', facingCamera(p.x, SEA_Y + 1.15, p.z, 0.95 * Math.sin((g / 0.2) * Math.PI) + 0.001, st.m));
+      if (g < 0.2 && seen > 0.3) draw('glint', facingCamera(p.x, SEA_Y + 1.15, p.z, 0.95 * Math.sin((g / 0.2) * Math.PI) + 0.001, st.m));
     }
     for (const [look, own] of st.pool) for (let k = n.get(look) ?? 0; k < own.length; k++) own[k]!.setMatrix(HIDDEN);
     for (const got of api.taken) {

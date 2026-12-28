@@ -34,6 +34,9 @@ import { RaidLedger, reportOf, type Outcome, type RaidReport } from './ledger';
 export type { RaidReport } from './ledger';
 import { mooredColumns, wrecksBy } from './moored';
 import { clearOfWrecks } from './voyage';
+import { contentOf } from '@/empire/lights/shared/content';
+import births from '../births/births.rules';
+import { empireOf } from '../empire';
 import { clearLandOf } from '../shore/clear';
 import { atHelm } from '../at-helm/at-helm';
 import { hushPassing } from '../tag/passing';
@@ -259,6 +262,8 @@ function sendNext(st: State, f: Fleet): boolean {
   let hold = 0;
   let tail = 0;
   const made: Raid[] = [];
+  // (Fighting 48: their sails come up out of her sight.)
+  const now = empireOf(st.stage), eyes = now ? contentOf(now, births) : null;
   // (Stage 3 join: they land only on the player's own shore, within a few columns of land the player's light
   // clears; never a survivor town's, which once drew them when the player's town had no beach to walk up from.)
   const own = clearLandOf(st.stage);
@@ -272,7 +277,7 @@ function sendNext(st: State, f: Fleet): boolean {
     keepOff: f.lying,
     route: (site, extra) => {
       // (Fighting 26b: her way in keeps clear of what the site was planned clear of: the ships lying there, the longships before her.)
-      const way = clearOfWrecks(site, (more) => raidField(shape, [...extra, ...more]), wrecksBy(st.stage, shape, f.centre.x, f.centre.z), from, e.landsIn, f.keep ? seenWay(e.landsIn) : undefined);
+      const way = clearOfWrecks(site, (more) => raidField(shape, [...extra, ...more]), wrecksBy(st.stage, shape, f.centre.x, f.centre.z), from, e.landsIn, f.keep ? seenWay(e.landsIn) : undefined, eyes ? (x, z) => eyes.inSight(x, z) : undefined);
       hold = way.hold;
       tail = way.tail;
       return way.site;

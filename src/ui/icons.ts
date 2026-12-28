@@ -507,6 +507,8 @@ const DRAWINGS: Record<string, string> = {
   turn: `<path stroke-width="2.8" d="M37.6 27.4 Q35.4 37.6 24.4 37.8 Q11.8 37 11.4 24.6 Q12 12.4 24 11.4 Q31 11.4 35.4 16.6"/><path stroke-width="2.8" d="M36.6 7.6 L36.2 17.4 L26.6 17.2"/>`,
   redo: `<path stroke-width="2.6" d="M30.6 13.4 L39.2 21 L30.2 28.4"/><path stroke-width="2.6" d="M38.4 21 L20 20.8 Q9.4 21.4 9.4 29.6 Q9.6 37.2 19 37.2 L26.4 37.2"/>`,
   // Fly mode: a pair of wings, spread, three feathers each.
+  compass:
+    '<circle cx="24" cy="24" r="17"/><path d="M24 9.4 L29.4 24 L18.6 24 Z" fill="#d2573e"/><path d="M24 38.6 L29.4 24 L18.6 24 Z" fill="#fffaf0"/>',
   wings:
     `<path d="M22.4 22.6 Q14.6 11.8 3.8 12.6 Q5.4 17.4 9.6 19.2 Q6.2 20.6 6.8 24.2 Q10.2 26.6 13.6 25 Q12.2 29.4 15.4 31.6 Q20 31.4 22.4 27.4 Z" fill="${C.white}"/>` +
     `<path d="M25.6 22.6 Q33.4 11.8 44.2 12.6 Q42.6 17.4 38.4 19.2 Q41.8 20.6 41.2 24.2 Q37.8 26.6 34.4 25 Q35.8 29.4 32.6 31.6 Q28 31.4 25.6 27.4 Z" fill="${C.white}"/>` +

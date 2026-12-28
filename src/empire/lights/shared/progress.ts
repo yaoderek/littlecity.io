@@ -19,7 +19,7 @@ export function installProgress(ctx: Ctx): void {
       shipyard: ctx.yardList.length + ctx.boatyards.length > 0,
       launched: s.launchedEver,
       beaconsRelit: s.relit.length,
-      traded: s.traded,
+      visited: s.traded || s.trader.calls > 0 || s.raid.count > 0,
       raidAnswered: s.raid.answered,
     });
   }

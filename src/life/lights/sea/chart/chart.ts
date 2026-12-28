@@ -11,7 +11,7 @@
 //               is. North up read worse: every look round had to be turned in the head before a turn of the wheel
 //   her ship    the map's own boat (src/render/mapmarks.ts), in the middle, pointing her way
 //   her fleet   (Sea 47) every ship of hers near, the same boat smaller; those close together one mark with their number (./her-ships.ts)
-//   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in her gold
+//   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in the same red (its crosshair's on the water)
 //   the marks   home, her lights and the dead ones, met towns and forts, as the map draws them (its own drawings,
 //               small), and the places the map marks (a guarded one red, then gold once it is hers)
 //   missions    (Sea 47) a gold pin at each mission's place, or, the first few while they are further than the chart
@@ -34,8 +34,7 @@ import type { ChartAsk, ChartPicture } from '@/render/chart-window';
 import { drawPin, PIN_BOX, tipTo, type Goal } from './goals';
 import type { AreasOnMap } from '../areas/names';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip } from './her-ships';
-import { inkCross, inkRoute, inkScroll } from '../treasure/ink';
-import { ROUTE } from '../treasure/route';
+import { inkCross, inkRoute, PITCH } from '../treasure/ink';
 import lines from './chart.lines';
 import './chart.css';
 
@@ -59,7 +58,7 @@ const SHOWN = new Set<MarkArt>(['home', 'light', 'beacon', 'beacon-lit', 'town',
 /** (Sea 47) Missions held on the rim at most (the Missions' own lines at the helm). */
 const RIM_GOALS = 3;
 
-/** (Sea 42) Points of a treasure's route drawn on the chart: past any reach of it. */
+/** (Sea 42) Points of a race's way drawn on the chart: past any reach of it. */
 const NEAR_LINE = 200;
 
 /** CSS pixels a column on the chart. */
@@ -93,7 +92,7 @@ export interface ChartDot {
   z: number;
   /** Her gold (her fleet, a place she took), the foes' red, or ink (a place marked). */
   tone: 'gold' | 'red' | 'ink';
-  /** Her fleet's target: her gold ring round it. */
+  /** Her fleet's target: a red ring round it, as its crosshair on the water. */
   ringed?: boolean;
   /** (Lighthouses 10) Past the rim it still shows, small, on the rim the way it lies (Wreckers' Rock's power). */
   rim?: boolean;
@@ -119,10 +118,10 @@ export interface ChartSource {
   /** The foes she has seen: dots. Read every frame (they move). */
   dots(): readonly ChartDot[];
   /**
-   * (Sea 42) The treasure map in hand: its route's line from the point abreast of her, and its X; or where the next map
-   * lies. Left out, or null: none. Read every frame.
+   * (Sea 42) The X of the treasure map in hand; (Sea 44) in a race, the way yet to sail of this lap and the next gate.
+   * Read every frame.
    */
-  hunt?(): { route: { readonly pts: readonly { x: number; z: number }[]; readonly at: number } | null; x: { x: number; z: number } | null; lead: { x: number; z: number } | null; /** (Sea 44) The next gate of a race. */ gate?: { x: number; z: number } | null } | null;
+  hunt?(): { route: readonly { x: number; z: number }[] | null; x: { x: number; z: number } | null; gate: { x: number; z: number } | null };
   /** (Sea 49) The areas discovered, and their count. Read a few times a second. */
   areas?(): AreasOnMap | null;
   /** What stands still: her lighthouses and the dead ones she has seen, and the places the map marks (dots). Read a few times a second. (Home 31: `reach` columns from her, the world map's all.) */
@@ -328,7 +327,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
     for (const d of dots) held.of(d.x, step).of(d.z, step).of(d.tone.charCodeAt(0)).of(d.ringed ? 1 : 0);
     // (Sea 42) The treasure map's line and X.
     const hunt = src.hunt?.() ?? null;
-    held.of(hunt?.route ? hunt.route.at : -1).of(hunt?.route ? hunt.route.pts.length : 0).of(hunt?.x ? hunt.x.x + hunt.x.z * 1024 : 0).of(hunt?.lead ? hunt.lead.x + hunt.lead.z * 1024 : 0).of(hunt?.gate ? hunt.gate.x + hunt.gate.z * 1024 : 0);
+    held.of(hunt?.route?.length ?? 0).of(hunt?.x ? hunt.x.x + hunt.x.z * 1024 : 0).of(hunt?.gate ? hunt.gate.x + hunt.gate.z * 1024 : 0);
     if ((anywayIn -= dt) <= 0) {
       anywayIn = 1;
       held.forget();
@@ -349,16 +348,13 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
       const [sx, sy] = onChart(x - her.x, z - her.z, yaw, k);
       return [R + sx, R + sy];
     };
-    // (Sea 42) The treasure's route lies on the map itself, under every mark; its X (or the next map) on it, held on the
-    // rim, smaller, the way it lies while it is further than the chart reaches.
+    // (Sea 44) A race's way lies on the map itself, under every mark; (Sea 42) the treasure's X where it is (further off, its
+    // mission's pin on the rim says the way).
     if (hunt) {
-      if (hunt.route) inkRoute(g, hunt.route.pts.length - hunt.route.at > NEAR_LINE ? hunt.route.pts.slice(0, hunt.route.at + NEAR_LINE) : hunt.route.pts, hunt.route.at, (x, z, out) => ([out[0], out[1]] = at(x, z)), 2 * m1, ROUTE.pitch * k);
-      const goal = hunt.x ?? hunt.lead;
-      if (goal) {
-        const [sx, sy] = at(goal.x, goal.z), far = Math.hypot(sx - R, sy - R), on = far <= R - 9;
-        const q = on ? 1 : (R - 10) / far, gx = R + (sx - R) * q, gy = R + (sy - R) * q, r = (on ? 7 : 5.5) * m1;
-        if (hunt.x) inkCross(g, gx, gy, r);
-        else inkScroll(g, gx, gy, r);
+      if (hunt.route) inkRoute(g, hunt.route.length > NEAR_LINE ? hunt.route.slice(0, NEAR_LINE) : hunt.route, 0, (x, z, out) => ([out[0], out[1]] = at(x, z)), 2 * m1, PITCH * k);
+      if (hunt.x) {
+        const [sx, sy] = at(hunt.x.x, hunt.x.z);
+        if (Math.hypot(sx - R, sy - R) <= R - 9) inkCross(g, sx, sy, 7 * m1);
       }
       if (hunt.gate) {
         const [sx, sy] = at(hunt.gate.x, hunt.gate.z), far = Math.hypot(sx - R, sy - R), q = far <= R - 9 ? 1 : (R - 10) / far;
@@ -408,7 +404,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         g.strokeStyle = PAPER;
         g.lineWidth = 3.4;
         g.stroke();
-        g.strokeStyle = GOLD;
+        g.strokeStyle = RED;
         g.lineWidth = 1.8;
         g.stroke();
       }

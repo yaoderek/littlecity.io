@@ -9,7 +9,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, hullMiddleOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { drawingOf } from '@/life/lights/ships/director';
 import { fly } from '@/life/motion/pose';
@@ -79,7 +79,7 @@ export default defineSystem<State>({
       if (s.sunk) d.sink = Math.min(1, d.sink + dt / DOWN);
       d.wake -= dt;
       if (moved > 0.01 && d.wake <= 0 && !s.sunk) {
-        wakeRing(st.stage, d.x - fx * 2.4, d.z - fz * 2.4, 0.4, 2.6, 1.6);
+        shipWake(st.stage, d.x, d.z, Math.atan2(fx, fz), 5.4, 0.7);
         d.wake = 0.5;
       }
       swellAt(t, 0.31, 3.2, 0.8, d.swell);

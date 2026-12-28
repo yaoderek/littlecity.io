@@ -9,7 +9,7 @@ import treasureLines from './treasure.lines';
 const lines = defineLines('titem', {
   en: {
     'titem.slot': 'Special item · one a ship',
-    'titem.colours': 'Every town she sails up to is your friend',
+    'titem.colours': 'Wins over one town she sails up to, then rests 20 minutes',
     'titem.fireflies': 'You see much further at night',
     'titem.stripes': 'She sails faster',
     'titem.parrot': 'It robs every ship you hit and brings you the gold',
@@ -21,7 +21,7 @@ const lines = defineLines('titem', {
   },
   zh: {
     'titem.slot': '特别宝物 · 每船一件',
-    'titem.colours': '她驶近的每座城镇都是你的朋友',
+    'titem.colours': '让她驶近的一座城镇成为朋友，然后歇 20 分钟',
     'titem.fireflies': '夜里能看得远得多',
     'titem.stripes': '她跑得更快',
     'titem.parrot': '你打中哪艘船，它就去偷来金币',
@@ -33,7 +33,7 @@ const lines = defineLines('titem', {
   },
   es: {
     'titem.slot': 'Objeto especial · uno por barco',
-    'titem.colours': 'Cada pueblo al que se acerca es tu amigo',
+    'titem.colours': 'Se gana a un pueblo al que se acerca y descansa 20 minutos',
     'titem.fireflies': 'De noche ves mucho más lejos',
     'titem.stripes': 'Navega más rápido',
     'titem.parrot': 'Roba a cada barco que alcanzas y te trae el oro',
@@ -45,7 +45,7 @@ const lines = defineLines('titem', {
   },
   fr: {
     'titem.slot': 'Objet spécial · un par navire',
-    'titem.colours': 'Chaque ville qu’il approche est ton amie',
+    'titem.colours': 'Gagne l’amitié d’une ville qu’il approche, puis se repose 20 minutes',
     'titem.fireflies': 'Tu vois bien plus loin la nuit',
     'titem.stripes': 'Il va plus vite',
     'titem.parrot': 'Il vole chaque navire que tu touches et te rapporte l’or',
@@ -57,7 +57,7 @@ const lines = defineLines('titem', {
   },
   pt: {
     'titem.slot': 'Item especial · um por navio',
-    'titem.colours': 'Toda cidade de que ele se aproxima é sua amiga',
+    'titem.colours': 'Conquista a amizade de uma cidade de que ele se aproxima e descansa 20 minutos',
     'titem.fireflies': 'À noite você enxerga muito mais longe',
     'titem.stripes': 'Ele navega mais rápido',
     'titem.parrot': 'Rouba cada navio que você acerta e traz o ouro',
@@ -69,7 +69,7 @@ const lines = defineLines('titem', {
   },
   ja: {
     'titem.slot': '特別な品 · 1隻に1つ',
-    'titem.colours': '近づいた町は、どこも友だちになる',
+    'titem.colours': '近づいた町ひとつと友だちになり、そのあと20分休む',
     'titem.fireflies': '夜でもずっと遠くまで見える',
     'titem.stripes': '船が速くなる',
     'titem.parrot': '弾を当てた船から金貨を盗んできてくれる',
@@ -81,7 +81,7 @@ const lines = defineLines('titem', {
   },
   ko: {
     'titem.slot': '특별한 물건 · 배마다 하나',
-    'titem.colours': '다가가는 마을마다 친구가 돼요',
+    'titem.colours': '다가간 마을 하나와 친구가 되고, 20분 동안 쉬어요',
     'titem.fireflies': '밤에 훨씬 멀리 보여요',
     'titem.stripes': '배가 더 빨라져요',
     'titem.parrot': '맞힌 배마다 금화를 훔쳐다 줘요',
@@ -93,7 +93,7 @@ const lines = defineLines('titem', {
   },
   de: {
     'titem.slot': 'Besonderes Stück · eins je Schiff',
-    'titem.colours': 'Jede Stadt, die es ansteuert, ist dein Freund',
+    'titem.colours': 'Gewinnt eine Stadt, die es ansteuert, zum Freund und ruht dann 20 Minuten',
     'titem.fireflies': 'Nachts siehst du viel weiter',
     'titem.stripes': 'Es segelt schneller',
     'titem.parrot': 'Er beklaut jedes Schiff, das du triffst, und bringt dir das Gold',
@@ -105,7 +105,7 @@ const lines = defineLines('titem', {
   },
   tr: {
     'titem.slot': 'Özel eşya · gemi başına bir',
-    'titem.colours': 'Yanaştığı her kasaba dostun olur',
+    'titem.colours': 'Yanaştığı bir kasabayı dost eder, sonra 20 dakika dinlenir',
     'titem.fireflies': 'Geceleri çok daha uzağı görürsün',
     'titem.stripes': 'Daha hızlı gider',
     'titem.parrot': 'Vurduğun her gemiyi soyar, altını sana getirir',

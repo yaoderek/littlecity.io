@@ -116,7 +116,8 @@ import { blockIcon } from './block-icon';
 import { COIN } from './count';
 import { discoveryName } from './names';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
-import { SHIP_ART } from '@/life/lights/sea/chart/ship-art';
+import { createPlaces, paint, type PlaceId } from '@/life/lights/frame/places';
+import frameLines from '@/life/lights/frame/frame.lines';
 import { canvasBox, holds, shows } from '@/life/lights/boxes';
 import { myTurn } from '@/life/standing';
 
@@ -179,10 +180,8 @@ export const ONE_THING_CLASSES: readonly string[] = ['lc-toast', 'lc-toasts', 'l
  * wheat by a Mill, is picked up two by two (four squares); scrolling sizes it as before.
  */
 const START_LENGTH: Partial<Record<ItemId, number>> = { garden: 2, plaza: 2 };
-/** (Slice 01b) Frames between looks at the keys' line beside the build bar. */
-const KEYS_EVERY = 20;
-/** The least room left of the build bar the key hints wrap in (px): two of them side by side. */
-const KEYS_LEAST = 100;
+/** Frames between looks at the cards open. */
+const CARDS_EVERY = 20;
 /** Below this zoom (or once the flat map starts to take over) the view is a map: the tray and the extras step back. */
 const MAP_ZOOM = 0.5;
 /**
@@ -204,6 +203,10 @@ export interface LightsUi {
   readonly almanac: Almanac;
   /** (Look 04) The town laid out for a finger: the folded corner, the Missions' round button, the sheets. */
   readonly phone: Phone;
+  /** (Home 42) The interface's own acts behind the frame's Map and Home. */
+  goes(acts: { map(): void; home(): void }): void;
+  /** (Home 42) The tools beside the bar's tabs: undo and redo (and turn) in their painted pictures. */
+  tools(undo: HTMLElement, redo: HTMLElement, turn: HTMLElement): HTMLElement;
   /** (Home 18) What a building will make, and a block works' card (null without a view). */
   readonly works: WorksUi | null;
   /** (Fighting 48) Her runway: F takes the plane on it up (null without a view). */
@@ -220,6 +223,8 @@ export interface LightsUi {
   readonly guide: Guide | null;
   /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
   openTrader(): void;
+  /** (Sea 53) The trader's card is open. */
+  trading(): boolean;
   /**
    * Stage 3: what the map draws of chapter 4 (the shell hands it to `view.setMist`): the survivor towns (met:
    * banner and name; not: smoke) and where a raid under way came from.
@@ -261,7 +266,7 @@ export interface LightsUi {
   /** (Home 33) The shipyard's card (the shell's), on the yard of this key. */
   openYard?: (key: string) => boolean;
   /** (Home 31) The ship menu (ship, shop, fleet, trade), the shell's: whether she has a ship, and opened on its last tab or put away. */
-  shipMenu?: { ready(): boolean; toggle(): void; close(): void };
+  shipMenu?: { ready(): boolean; toggle(): void; close(): void; readonly asked?: boolean };
   /** (Sea 28) A click at (x, y) on a pale square of the shipyard's part, the piece in hand: every cell of the part to lay (../guide). */
   partRun?(x: number, y: number): CellKey[] | null;
   /**
@@ -309,7 +314,7 @@ export interface LightsUi {
 }
 
 /** What the raid's marker keeps off (Fighting 26b): the bar, the cards and buttons round the screen, the guide's note. */
-const RAID_MARK_CLEAR = '.lc-card, .lc-btn, .lc-tray, .lc-tutor-note, .lc-lights-side, [data-ui="helm-missions"], [data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="chart"]';
+const RAID_MARK_CLEAR = '.lc-card, .lc-btn, .lc-tray, .lc-tutor-note, .lc-lights-side, [data-ui="helm-missions"], .lc-helm-column, [data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="chart"]';
 
 /** (Home 06b7) A pointer this many canvas pixels from where the town took a tap has moved on: its preview shows again. */
 const HUSH_PX = 3;
@@ -424,6 +429,7 @@ export function createLightsUi(o: {
           glide(a.x, a.z, Math.max(2.2, getCam?.().zoom ?? 2.2));
         },
         take: () => awayOf(view.stage)?.take(),
+        said: () => [...(root?.querySelectorAll<HTMLElement>('.lc-tutor-say') ?? [])].some((n) => !n.hidden && n.textContent === seaLines.line('sea.take-helm')),
         cards: () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(shows).map((n) => n.getBoundingClientRect()),
       })
     : null;
@@ -499,26 +505,6 @@ export function createLightsUi(o: {
       for (const n of all) if (n.classList.contains('lc-waits') !== taken && n.matches(g.hide)) n.classList.toggle('lc-waits', taken);
       if (wants) taken = true;
     }
-  };
-  // (Slice 01b) The keys' line never lies over the build bar: it wraps in the room left of the bar.
-  let keysIn = 0;
-  const fitKeys = (): void => {
-    if (!root || ++keysIn < KEYS_EVERY) return;
-    keysIn = 0;
-    const keys = root.querySelector<HTMLElement>('.lc-keys');
-    const bar = root.querySelector<HTMLElement>('.lc-tray-card');
-    if (!keys) return;
-    const b = bar?.getBoundingClientRect();
-    const k = keys.getBoundingClientRect();
-    const room = b && b.width > 0 ? Math.floor(b.left - k.left - 14) : 0;
-    // (Platform 37) A wide bar in a narrow window leaves no such room, and the keys lay over the count of Blocks: then they stand over the bar's tabs.
-    const over = !!b && b.width > 0 && room < KEYS_LEAST;
-    const want = room > 0 && !over ? `${room}px` : '', up = over ? `${Math.ceil(window.innerHeight - (bar!.closest('.lc-tray') ?? bar!).getBoundingClientRect().top + 8)}px` : '';
-    if (keys.style.maxWidth !== want) keys.style.maxWidth = want;
-    if (keys.style.bottom !== up) keys.style.bottom = up;
-    // (There a new block's name rises through them: they are away while it does.)
-    const away = over && root.querySelector('.lc-new-block-said') ? 'hidden' : '';
-    if (keys.style.visibility !== away) keys.style.visibility = away;
   };
   /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
   const heldWas = new Map<string, number>();
@@ -679,7 +665,20 @@ export function createLightsUi(o: {
     logbook.open();
   };
   // (Slice 04b) The Almanac: its button from the step that asks for it (or once anything is found).
+  const place = (id: PlaceId, name: Parameters<typeof frameLines.line>[0], tip: string, key: string | undefined, ui: string, act: () => void) => ({ id, name: frameLines.line(name), tip, ...(key ? { key } : {}), ui, act });
+  const places = createPlaces(
+    [
+      place('book', 'frame.book', frameLines.line('frame.book-tip'), undefined, 'almanac-open', () => almanac.toggle()),
+      place('ship', 'frame.fleet', chartLines.line('chart.ships'), 'B', 'ship-menu', () => api.shipMenu?.toggle()),
+      place('map', 'frame.map', chartLines.line('chart.open'), 'M', 'town-map', () => goes?.map()),
+      place('home', 'frame.home', t('Home island'), 'H', 'nav-home', () => goes?.home()),
+    ],
+    { touch: phone.on },
+  );
+  /** What the map's and home's pictures do: the interface's own acts (../interface.ts). */
+  let goes: { map(): void; home(): void } | null = null;
   const almanac: Almanac = createAlmanac(empire, {
+    button: places.button('book')!,
     pencil: (entry) => {
       // (Look 04) On a phone the sheet lies over the ground it pencils on: it goes.
       if (phone.on) almanac.close();
@@ -758,12 +757,8 @@ export function createLightsUi(o: {
         look: (x, z) => glide(x, z, 3),
       })
     : null;
-  // (In a corner card of its own, as the left corner's buttons stand: the same card, the same round button.)
-  // (Home 31; Derek, 2026-12-24: "ship, shop, fleet and trade in one place, always on screen") The ship menu's button beside
-  // the Almanac's, the same round button; at the helm its twin stands by the chart (src/life/lights/sea/chart/helm-buttons.ts).
-  const shipButton = el('button', { class: 'lc-btn lc-round lc-ship-menu', html: `<span class="lc-btn-icon">${SHIP_ART}</span>`, attrs: { type: 'button', 'data-ui': 'ship-menu', title: `${chartLines.line('chart.ships')} (B)`, 'aria-label': chartLines.line('chart.ships') }, on: { click: () => api.shipMenu?.toggle() } });
-  const shipCard = el('div', { class: 'lc-card lc-almanac-card lc-ship-menu-card', attrs: { hidden: '' } }, [shipButton]);
-  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [phone.missions, shipCard, el('div', { class: 'lc-card lc-almanac-card' }, [almanac.button]), logbook.el]);
+  // (Home 42) The column on the right: the count, the places and the Missions; the same at the helm (src/life/lights/frame).
+  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [places.el, phone.missions, logbook.el]);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
   // stars), with what it paid under the name. The coins for its gold go to the count by itself
   // (src/life/lights/discovery.system.ts, `pourGold`); a tap on the words opens the Almanac.
@@ -961,7 +956,7 @@ export function createLightsUi(o: {
   /** (Fighting 30) No attack sets out while she reads a card (looked at now and then). */
   let cardsIn = 0, reading = false;
   const holdCards = (): void => {
-    if (!root || ++cardsIn < KEYS_EVERY) return;
+    if (!root || ++cardsIn < CARDS_EVERY) return;
     cardsIn = 0;
     let open = false;
     for (const c of root.getElementsByClassName('lc-lights-card')) open ||= shows(c as HTMLElement);
@@ -974,7 +969,7 @@ export function createLightsUi(o: {
     only(c);
     c.open();
   };
-  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage), coming: () => goldComing(view.stage) } : {}) });
+  const count = createCount(empire, { openGold: () => toggle(gold), openAsks: () => openLog(), playable, ...(view ? { aboard: () => aboardOn(view.stage), coming: () => goldComing(view.stage) } : {}), blocks: () => (view ? shownBlocks.shown : empire().blocks) });
   // (Home 06c) "While you were away": a paper tag under the count, in its column.
   const awayTag = createAwayTag();
   count.el.append(awayTag.el);
@@ -1111,6 +1106,11 @@ export function createLightsUi(o: {
     logbook,
     almanac,
     phone,
+    goes: (acts) => void (goes = acts),
+    tools(undo, redo, turn) {
+      for (const [b, name] of [[undo, 'undo'], [redo, 'redo']] as const) b.querySelector('.lc-btn-icon')!.innerHTML = paint(name);
+      return el('div', { class: 'lc-card lc-tray-tools', attrs: { 'data-ui': 'tray-tools' } }, [turn, undo, redo]);
+    },
     works,
     runway,
     handGame,
@@ -1125,6 +1125,7 @@ export function createLightsUi(o: {
       almanac.close();
       towns.openTrader();
     },
+    trading: () => towns?.open === 'trader',
     mapTowns() {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
@@ -1437,8 +1438,10 @@ export function createLightsUi(o: {
         else if (almanacAway && !map && zoom > ALMANAC_BACK * far) almanacAway = false;
       }
       almanac.away(almanacAway);
-      const noShips = !(api.shipMenu?.ready() ?? false);
-      if (shipCard.hidden !== noShips) shipCard.hidden = noShips;
+      const here: PlaceId[] = almanac.here ? ['book'] : [];
+      if (api.shipMenu?.ready()) here.push('ship');
+      if (goes) here.push('map', 'home');
+      places.show(here, map ? 'map' : almanac.isOpen ? 'book' : api.shipMenu?.asked ? 'ship' : null);
       towns?.frame(map);
       works?.frame({ map, free: !pieceHeld() });
       market?.frame({ map, free: !pieceHeld() });
@@ -1520,7 +1523,6 @@ export function createLightsUi(o: {
         lightsTray.paint();
       }
       if (myTurn(++framed)) oneThing();
-      fitKeys();
       // The open card follows the Empire a few times a second.
       if (++refreshIn >= 15) {
         refreshIn = 0;
@@ -1528,14 +1530,14 @@ export function createLightsUi(o: {
         logbook.refresh();
         almanac.refresh();
         // (Slice 04b) A card open over the column on the right (the gold's, a dock's, a town's…): the column steps aside.
-        let over = false;
-        const sr = side.getBoundingClientRect();
-        if (sr.height > 0 || side.classList.contains('lc-lights-side-away'))
-          for (const c of root?.querySelectorAll<HTMLElement>('.lc-lights-card:not([hidden])') ?? []) {
-            const r = c.getBoundingClientRect();
-            if (r.width > 0 && r.left < sr.right && r.right > sr.left && r.top < sr.bottom && r.bottom > sr.top) over = true;
-          }
-        side.classList.toggle('lc-lights-side-away', over);
+        // (Home 42: the places stay, but for a card that lies on them.)
+        const cards = [...(root?.querySelectorAll<HTMLElement>('.lc-lights-card:not([hidden])') ?? [])].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
+        const under = (n: HTMLElement): boolean => {
+          if (!cards.length) return false;
+          const q = n.getBoundingClientRect();
+          return q.height > 0 && cards.some((r) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top);
+        };
+        for (const n of [logbook.el, places.el]) n.classList.toggle('lc-lights-side-away', under(n));
       }
     },
     get quietHand() {

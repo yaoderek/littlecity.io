@@ -16,6 +16,7 @@ import '../../wonders/make';
 import gun from '../../sea/acts/gun.rules';
 import conquest from '../conquest/conquest.rules';
 import duel from '../duel/duel.rules';
+import wonderTask from '../wonder-task/wonder-task.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import wreckage from '../wreckage/wreckage.rules';
 import wonderFights from './wonder-fights.rules';
@@ -38,7 +39,7 @@ export function fightSea<A>(rules: ContentRules<never, A> | object, o: FightSeaO
   let ctx: Ctx | null = null;
   const mine = rules as { name: string; install(kit: { ctx: Ctx }): unknown };
   const spy = { ...mine, install: (kit: { ctx: Ctx }) => ((ctx = kit.ctx), mine.install(kit)) };
-  const content = [duel, wreckage, gun, wonderGuns, conquest, wonderFights, spy] as never[];
+  const content = [duel, wreckage, gun, wonderGuns, conquest, wonderFights, wonderTask, spy] as never[];
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
   const yard = [kind, ...consorts].map((k, i) => ({ id: 9 + i, kind: k === 'first' ? 'cog' : k, state: 'idle', startedAt: 0, yard: 'y', route: null }));
   const e = createEmpire(seed, { ...base, chapter: 3, boatRepaired: true, ships: yard, content: { gun: { fitted: true, shots: 0 }, ...o.content }, ...o.saved }, 0, content);

@@ -14,7 +14,7 @@ import { hullFrom } from '../../../fighting/serpent/dodge';
 import { leaveWreck } from '../../../fighting/wreckage/wreckage.rules';
 import { joinDeck } from '../deck/deck.rules';
 import { laneTo, runLane, swim, Teller, type Lane, type Swimmer, type Told } from '../kit/acts';
-import { bagOf, BEAST, clamp01, coin, fightNear, grow, gunsAboard, harbour, helmCraft, nibble, TAU, Way, wet, whole, wildWater, wrap } from '../kit/beast';
+import { bagOf, BEAST, clamp01, coin, fightNear, grow, gunsAboard, Hail, harbour, helmCraft, nibble, TAU, Way, wet, whole, wildWater, wrap } from '../kit/beast';
 
 export const SHARK = {
   n: [2, 4] as readonly [number, number],
@@ -82,7 +82,8 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
   read: (v) => ({ met: whole(bagOf(v).met), beaten: whole(bagOf(v).beaten) }),
   install({ ctx, bag, seed }) {
     const teller = new Teller<SharkTold['what']>(ctx), way = new Way();
-    let now: Pack | null = null, claims: FoeClaim[] = [], still = 0;
+    let now: Pack | null = null, claims: FoeClaim[] = [], still = 0, lost: number = SHARK.lost;
+    const hail = new Hail();
     const alive = (f: Shark): boolean => f.phase !== 'dead' && f.phase !== 'gone';
     const reclaim = (): void => {
       claims = now && now.going === null ? now.all.filter(alive).map((f) => ({ id: `sharks-${now!.n}-${f.i}`, x: f.x, z: f.z, r: SHARK.r, hits: SHARK.hits, taken: f.taken, afloat: true, heading: headingOf(Math.sin(f.yaw), Math.cos(f.yaw)), passes: true })) : [];
@@ -118,6 +119,9 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
     joinDeck(ctx, {
       name: 'sharks',
       fight: true,
+      still: true,
+      tall: 1.6,
+      wide: SHARK.wreck,
       may(at, her, prepared) {
         if (her.kind === 'dinghy' || gunsAboard(ctx, helmCraft(ctx, her)) < 1 || !wildWater(ctx, at.x, at.z, her, BEAST.near) || !wet(ctx, at.x, at.z, 6)) return false;
         return prepared === true || !fightNear(ctx, her);
@@ -133,7 +137,8 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
         });
         still = 0;
         now = { n: bag.met, t: 0, all, wreck: { x: at.x, z: at.z, yaw: r('yaw') * TAU }, strong, dir, round: false, wait: 1.5, sinks: null, going: null };
-        teller.tell('up', at.x, at.z, { first: bag.met === 1 });
+        lost = Math.max(SHARK.lost, Math.hypot(at.x - her.x, at.z - her.z) + 15);
+        hail.begin();
         reclaim();
       },
       step(dt, her) {
@@ -141,6 +146,7 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
         if (!k) return false;
         k.t += dt;
         const craft = helmCraft(ctx, her), w = k.wreck, off = Math.hypot(her.x - w.x, her.z - w.z), up = k.all.filter(alive);
+        if (hail.now(ctx, dt, her, w.x, w.z, 1.6)) teller.tell('up', w.x, w.z, { first: bag.met === 1 });
         // The wreck gives way to her as she noses into it.
         const close = hullFrom(her.kind, her.x, her.z, her.heading, w.x, w.z);
         if (close < 1.7) {
@@ -149,7 +155,7 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
         }
         if (!k.round && off < SHARK.minds) k.round = true;
         if (k.round && off > SHARK.leash) k.round = false;
-        if (k.going === null && (off > SHARK.lost || k.t > SHARK.most || harbour(ctx, her.x, her.z, her) || fightNear(ctx, her)) && up.length) {
+        if (k.going === null && (off > lost || k.t > SHARK.most || harbour(ctx, her.x, her.z, her) || fightNear(ctx, her)) && up.length) {
           k.going = 0;
           k.sinks ??= 0;
           for (const f of up) f.lane = null;
@@ -228,6 +234,12 @@ export default defineRules<{ met: number; beaten: number }, Sharks>({
       cut() {
         now = null;
         reclaim();
+      },
+      off() {
+        if (!now || now.going !== null) return;
+        now.going = 0;
+        now.sinks ??= 0;
+        for (const f of now.all) f.lane = null;
       },
       always(dt, her) {
         way.step(dt, her);

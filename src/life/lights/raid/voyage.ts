@@ -64,8 +64,10 @@ function nearestReachable(g: Graph, x: number, z: number): Pt | null {
  * sail is held on the horizon first. A boats raid, or one with no way from the mist, is left as it was.
  * `seen` (Fighting 03b, a raid kept to its plan): the way in is cut to its last `seen` cells, off the landing
  * shore in sight, and `tail` is the seconds from its end to the keel on the sand (spinning about, rowing in).
+ * `sees` (Fighting 48): whether she has a place in her sight now: the way in begins further out, out of it, as far as the
+ * time there is lets it; it leaves all the way out.
  */
-export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number; z: number }, landsIn: number, seen?: number): { site: RaidSite; hold: number; tail: number } {
+export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number; z: number }, landsIn: number, seen?: number, sees?: (x: number, z: number) => boolean): { site: RaidSite; hold: number; tail: number } {
   const turn = site.voyage.turn, beached = site.beached;
   if (site.kind !== 'landing' || !beached) return { site, hold: 0, tail: 0 };
   const r = site.hull.halfBeam + 0.22;
@@ -82,16 +84,22 @@ export function outOfTheMist(site: RaidSite, field: SeaField, from: { x: number;
   const rowIn = Math.hypot(beached.x - turn.x, beached.z - turn.z);
   const spin = turnOf(pathAt(way, way.length).yaw, beached.yaw);
   const most = Math.max(MIN_WAY, seen ?? (landsIn - landingSeconds(0, spin, rowIn)) * RAID.sail);
-  way = tailOf(way, most);
+  const all = way, time = (landsIn - landingSeconds(0, spin, rowIn)) * RAID.sail;
+  way = tailOf(all, most);
+  for (let m = most + 3; sees && way.length < all.length && m <= time + 2; m += 3) {
+    const [x, z] = way.points[0]!;
+    if (!sees(x, z)) break;
+    way = tailOf(all, Math.min(m, Math.max(most, time)));
+  }
   const tail = landingSeconds(0, spin, rowIn) - 2.2;
   const hold = Math.max(0, landsIn - landingSeconds(way.length, spin, rowIn));
   // Away the way it came: back into the mist.
-  const leave = pathOf([...way.points].reverse());
+  const leave = pathOf([...(sees ? all : way).points].reverse());
   return { site: { ...site, voyage: { arrive: way, turn, leave } }, hold, tail };
 }
 
 /** (Platform 37) `outOfTheMist` clear of the wrecks too, where such a way is (`wrecks`: their columns); else as the land alone lets it. */
-export function clearOfWrecks(site: RaidSite, field: (more: readonly number[]) => SeaField, wrecks: readonly number[], from: { x: number; z: number }, landsIn: number, seen?: number): ReturnType<typeof outOfTheMist> {
-  const way = wrecks.length ? outOfTheMist(site, field(wrecks), from, landsIn, seen) : null;
-  return way && way.site !== site ? way : outOfTheMist(site, field([]), from, landsIn, seen);
+export function clearOfWrecks(site: RaidSite, field: (more: readonly number[]) => SeaField, wrecks: readonly number[], from: { x: number; z: number }, landsIn: number, seen?: number, sees?: (x: number, z: number) => boolean): ReturnType<typeof outOfTheMist> {
+  const way = wrecks.length ? outOfTheMist(site, field(wrecks), from, landsIn, seen, sees) : null;
+  return way && way.site !== site ? way : outOfTheMist(site, field([]), from, landsIn, seen, sees);
 }

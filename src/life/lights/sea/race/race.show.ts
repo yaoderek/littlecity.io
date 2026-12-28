@@ -8,7 +8,7 @@ import type { Mat4 } from '@/core/mat4';
 import { directionOf, drawingOf, hullGap, hullOf, mastheadOf, type HullBox } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake, wakeRing } from '@/life/lights/sea/wake.show';
 import { hitAt, joltShip, splashAt } from '@/life/lights/fighting/blast/hit';
 import { lookingFrom } from '@/life/lights/fighting/sight';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
@@ -226,7 +226,7 @@ function drawBoats(st: State, r: RaceShown, dt: number, t: number, signals: Sign
     b.man.update(dt);
     if ((b.wake -= dt) <= 0 && way > 0.12 && sunk < 0 && !isLong(r.run)) {
       b.wake = 0.32;
-      wakeRing(st.stage, boat.x - fx * 1.9, boat.z - fz * 1.9, 0.3, 2.6, 1.5);
+      shipWake(st.stage, boat.x, boat.z, Math.atan2(fx, fz), 4.2, way);
     }
   });
 }

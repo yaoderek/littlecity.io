@@ -86,3 +86,5 @@ Asks:
 - **Sea** (`helm.ts`): `announce(title, seconds)`, so a conquest can hold longer than 2.6 s.
 - **Platform** (`src/render`): a native "hers" mark on the map. My wash is an overlay on the sea layer, and its rim crosses the map's own name label ("The Colossus").
 - **Platform:** the "Drawing your town" loader sketch stays in the middle of the screen in the `colossus-guns` scenes.
+
+(Look 09, 2026-12-27: the gold wash over what is won is gone from the map. Derek: "What the fuck is the yellow outline?")

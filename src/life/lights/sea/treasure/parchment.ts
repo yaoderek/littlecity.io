@@ -1,28 +1,26 @@
-// The treasure map itself (Sea 42): a torn piece of old chart, drawn once from the real world round its route, that unrolls
+// The treasure map itself (Sea 42): a torn piece of old chart, drawn once from the real world between her and its X, that unrolls
 // over the sea when it is found and again whenever she asks for it. Owner: Sea.
 //
 //   the paper    parchment with a torn edge, foxed and creased; the land of the world itself in a darker wash with an inked
 //                shore and the old engravers' fine water lines round it; hills and firs where the land is high or low
-//   the ink      the dashed route from where she was, a little ship at its start, what it goes by ringed, the red X, and
-//                beside the X a small drawing that hints at it (a palm, a watchtower, red sails, a tentacle, a moon …)
+//   the ink      a little ship where she was when it was opened, the red X, and beside it a small drawing (a palm, a rock, torn
+//                sails, a moon …); the lookouts between, a small tower each
 //   the great    four quarters: those she has lie together, the rest is missing, torn away
 //   under it     what the maps gave her, each a small paper button: worn, or put away. By the number keys or a click
 //
 // Drawn on one small canvas as it opens, never again while it is open. It says only what it is.
 
 import type { Hint, P } from './maps';
-import { inkCross, inkRoute } from './ink';
+import { inkCross } from './ink';
 import { INK, PARCHMENT } from './inks';
-import { ROUTE } from './route';
 import { rand } from '@/core/rand';
 
 export const PAPER = { w: 520, h: 360, pad: 34 } as const;
 
 export interface MapPicture {
-  /** The route's line, and its X. */
-  pts: readonly P[];
+  /** Her, and its X: the piece of the world shown has both. Null: only a wide piece round the X (the great map's quarters). */
+  her: P | null;
   x: P;
-  by: readonly P[];
   hint: Hint;
   /** The lookouts on this piece of the world: a little tower each, so she knows it is guarded. */
   watched: readonly P[];
@@ -113,7 +111,7 @@ export function chartInto(img: ImageData, f: { x: number; z: number; k: number }
     }
 }
 
-const HINTS: Record<Hint, (g: CanvasRenderingContext2D) => void> = {
+const HINTS: Record<Hint | 'tower', (g: CanvasRenderingContext2D) => void> = {
   palm(g) {
     g.beginPath();
     g.moveTo(-2, 16);
@@ -149,17 +147,6 @@ const HINTS: Record<Hint, (g: CanvasRenderingContext2D) => void> = {
     g.moveTo(-13, -15); g.lineTo(1, -15); g.lineTo(0, -3); g.lineTo(-3, -6); g.lineTo(-6, -1); g.lineTo(-9, -5); g.lineTo(-13, -2); g.closePath();
     g.moveTo(2, -11); g.lineTo(13, -11); g.lineTo(13, 0); g.lineTo(9, -3); g.lineTo(6, 1); g.lineTo(3, -2); g.closePath();
     g.fill();
-    g.stroke();
-  },
-  tentacle(g) {
-    g.beginPath();
-    g.moveTo(-8, 16); g.bezierCurveTo(-9, 0, 2, 2, 3, -8); g.bezierCurveTo(4, -18, -8, -18, -7, -10); g.bezierCurveTo(-6, -5, 0, -7, -1, -11);
-    g.stroke();
-  },
-  arch(g) {
-    g.beginPath();
-    g.moveTo(-17, 15); g.quadraticCurveTo(-16, -15, 0, -16); g.quadraticCurveTo(15, -16, 17, 15); g.lineTo(9, 15); g.quadraticCurveTo(9, -5, 0, -5); g.quadraticCurveTo(-8, -5, -8, 15); g.closePath();
-    g.moveTo(-6, 19); g.quadraticCurveTo(0, 15, 6, 19);
     g.stroke();
   },
   rock(g) {
@@ -200,7 +187,7 @@ const HINTS: Record<Hint, (g: CanvasRenderingContext2D) => void> = {
   },
 };
 
-/** The little ship the route begins at. */
+/** The little ship where she is. */
 function ship(g: CanvasRenderingContext2D): void {
   g.beginPath();
   g.moveTo(-9, 3); g.lineTo(9, 3); g.quadraticCurveTo(6, 9, 0, 9); g.quadraticCurveTo(-6, 9, -9, 3);
@@ -236,7 +223,7 @@ export function drawParchment(canvas: HTMLCanvasElement, m: MapPicture | null, s
   const g = canvas.getContext('2d');
   if (!g) return;
   const seed = m?.seed ?? 11;
-  /** (Pieces of the great map: the land and the hint, its route not drawn before it is whole.) */
+  /** (Pieces of the great map: the land and the hint, no X before it is whole.) */
   const pieces = quarters !== null && quarters < 4;
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.save();
@@ -262,7 +249,7 @@ export function drawParchment(canvas: HTMLCanvasElement, m: MapPicture | null, s
   g.lineWidth = 1.5;
   g.lineCap = g.lineJoin = 'round';
   if (m) {
-    const f = frameOf(m.pts, m.x, w, h, PAPER.pad + 14);
+    const f = frameOf(m.her ? [m.her] : [{ x: m.x.x - 250, z: m.x.z - 170 }, { x: m.x.x + 250, z: m.x.z + 170 }], m.x, w, h, PAPER.pad + 14);
     const pic = document.createElement('canvas');
     pic.width = canvas.width;
     pic.height = canvas.height;
@@ -282,10 +269,10 @@ export function drawParchment(canvas: HTMLCanvasElement, m: MapPicture | null, s
       to(p.x, p.z, o);
       return o;
     };
-    const line = m.pts.filter((_, i) => i % 6 === 0).map(spot);
+    const line = m.her ? [spot(m.her)] : [];
     const [xx, xy] = spot(m.x);
-    /** Clear of the route and the X. */
-    const clear = (x: number, y: number, r: number): boolean => x > 26 && y > 26 && x < w - 26 && y < h - 26 && Math.hypot(x - xx, y - xy) > r + 12 && line.every((q) => Math.hypot(x - q[0], y - q[1]) > r);
+    /** Clear of her and the X. */
+    const clear = (x: number, y: number, r: number): boolean => x > 26 && y > 26 && x < w - 26 && y < h - 26 && Math.hypot(x - xx, y - xy) > r + 12 && line.every((q) => Math.hypot(x - q[0], y - q[1]) > r + 16);
     const taken: [number, number][] = [];
     for (const p of m.watched) {
       const [x, y] = spot(p);
@@ -328,26 +315,19 @@ export function drawParchment(canvas: HTMLCanvasElement, m: MapPicture | null, s
     g.globalAlpha = 0.85;
     rose(g, 27);
     g.restore();
-    // What it goes by, ringed; then the route, the ship it starts from and the X.
-    for (const p of pieces ? [] : m.by) {
-      const [x, y] = spot(p);
-      g.beginPath();
-      g.ellipse(x, y, 13, 11, 0.3, 0.2, Math.PI * 2 + 0.05);
-      g.globalAlpha = 0.55;
-      g.stroke();
-      g.globalAlpha = 1;
-    }
     if (!pieces) {
-      inkRoute(g, m.pts, 0, to, 2.7, ROUTE.pitch * f.k, 2);
-      const s0 = spot(m.pts[0]!);
-      g.save();
-      g.translate(s0[0], s0[1] - 15);
-      ship(g);
-      g.restore();
-      inkCross(g, xx, xy, 13);
+      for (const q of line) {
+        g.save();
+        g.translate(q[0], q[1]);
+        g.lineWidth = 1.7;
+        g.scale(1.35, 1.35);
+        ship(g);
+        g.restore();
+      }
+      inkCross(g, xx, xy, 15);
     }
     // The hint stands beside the X on the side with more room.
-    const at = ([[34, -8], [-34, -8], [0, -36], [0, 40], [30, 28], [-30, 28]] as const).map(([dx, dy]) => ({ x: xx + dx * (m.hint === 'whale' ? 1.6 : 1), y: xy + dy * (m.hint === 'whale' ? 1.4 : 1) })).map((q) => ({ ...q, d: Math.min(...line.slice(0, -1).map((l) => Math.hypot(q.x - l[0], q.y - l[1])), q.x - 24, w - 24 - q.x, q.y - 24, h - 24 - q.y) })).sort((p, q) => q.d - p.d)[0]!;
+    const at = ([[34, -8], [-34, -8], [0, -36], [0, 40], [30, 28], [-30, 28]] as const).map(([dx, dy]) => ({ x: xx + dx * (m.hint === 'whale' ? 1.6 : 1), y: xy + dy * (m.hint === 'whale' ? 1.4 : 1) })).map((q) => ({ ...q, d: Math.min(...line.map((l) => Math.hypot(q.x - l[0], q.y - l[1])), q.x - 24, w - 24 - q.x, q.y - 24, h - 24 - q.y) })).sort((p, q) => q.d - p.d)[0]!;
     g.save();
     g.translate(at.x, at.y);
     g.lineWidth = 1.7;

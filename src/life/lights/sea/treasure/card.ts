@@ -1,9 +1,8 @@
 // The map in her hands (Sea 42, 45). Owner: Sea.
 //
-//   found      it unrolls large by itself, stays a moment to be looked at, then slides down to its corner
-//   the hunt   a small torn piece over the helm's chart that turns with her (./corner.ts). N folds it away, to a small rolled map
-//              beside the chart, and out again; a click on it brings the whole map out large
-//   large      N, a click, Escape or its time up sends it back to the corner
+//   found      it unrolls large by itself, stays a moment to be looked at, then rolls up into its picture among the helm's places
+//   the hunt   N, or a click on the picture, brings it out large again
+//   large      N, a click, Escape or its time up puts it by
 //
 // It never stops her: she sails on under it, W and the rest go to the helm as ever. The large one is drawn once each time it opens.
 
@@ -11,9 +10,7 @@ import { seaLayer } from '@/life/page';
 import { askClose, unask } from '@/life/lights/ask/ask';
 import { rand } from '@/core/rand';
 import { drawParchment, PAPER, type MapPicture } from './parchment';
-import { CornerMap } from './corner';
-import { TAG_ART } from './tag-art';
-import lines from './treasure.lines';
+import { setTreasure, treasureButton } from '@/life/lights/frame/helm-column';
 import './treasure.css';
 
 export interface CardAsk {
@@ -26,8 +23,6 @@ export interface CardAsk {
 }
 
 export interface CardHost {
-  /** A map is in hand: there is a hunt to show in the corner. */
-  hunting(): boolean;
   /** N, or the rolled map tapped: what is shown now, or null: nothing to show. */
   ask(): CardAsk | null;
   /** The job's frame: Escape's first asking. */
@@ -39,45 +34,25 @@ const CLOSE = 0.42;
 
 export class MapCard {
   private el: HTMLElement | null = null;
-  private tag: HTMLButtonElement | null = null;
+  private has = false;
+  private wasOpen = false;
   private left = Infinity;
   private shut = 0;
   private now: CardAsk | null = null;
   private hadEscape: (() => boolean) | null = null;
   private escape: (() => boolean) | null = null;
-  readonly corner: CornerMap;
-  /** The corner's piece is folded away. */
-  private folded = false;
-  constructor(private host: CardHost, private touch: boolean) {
-    this.corner = new CornerMap(touch, () => lines.line('treasure.case'), () => this.large());
-  }
+  constructor(private host: CardHost, private touch: boolean) {}
 
   get open(): boolean {
     return this.now !== null;
   }
 
-  /** The corner's piece while a map is in hand; the rolled map beside the chart while that is folded away, or she has only pieces of the great one. */
-  tagShown(at: boolean): void {
-    const piece = at && !this.folded && !this.now && this.shut <= 0 && this.host.hunting(), on = at && !piece && !this.now && this.shut <= 0;
-    this.corner.show(piece, seaLayer());
-    if (!on) {
-      if (this.tag && !this.tag.hidden) this.tag.hidden = true;
-      return;
-    }
-    const layer = seaLayer();
-    if (!layer) return;
-    if (!this.tag) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `lc-treasure-tag${this.touch ? ' lc-treasure-touch' : ''}`;
-      b.dataset.ui = 'treasure-tag';
-      b.setAttribute('aria-label', lines.line('treasure.case'));
-      b.innerHTML = `${TAG_ART}<i>N</i>`;
-      b.addEventListener('click', () => this.toggle());
-      this.tag = b;
-    }
-    if (this.tag.parentElement !== layer) layer.appendChild(this.tag);
-    if (this.tag.hidden) this.tag.hidden = false;
+  /** The rolled map among the places at the helm (Home 42: ../../frame/helm-column.ts), while she has one or pieces of the great one. */
+  tagShown(has: boolean): void {
+    if (has === this.has && (!has || this.open === this.wasOpen)) return;
+    this.has = has;
+    this.wasOpen = this.open;
+    setTreasure(has ? { has, open: this.open, act: () => void this.toggle() } : null);
   }
 
   toggle(): boolean {
@@ -85,13 +60,6 @@ export class MapCard {
       this.close();
       return true;
     }
-    if (!this.host.hunting()) return this.large();
-    this.folded = !this.folded;
-    this.host.sound(!this.folded);
-    return true;
-  }
-
-  private large(): boolean {
     const ask = this.host.ask();
     if (!ask) return false;
     this.show(ask);
@@ -137,7 +105,6 @@ export class MapCard {
     }
     this.now = ask;
     askClose('treasure-map', () => this.close());
-    this.folded = false;
     this.left = ask.life ?? Infinity;
     this.shut = 0;
     this.host.sound(true);
@@ -149,9 +116,9 @@ export class MapCard {
     unask('treasure-map');
     const f = this.host.frame();
     if (f && f.escapeFirst === this.escape) f.escapeFirst = this.hadEscape;
-    // It goes where its piece will lie.
-    const el = this.el, a = el?.getBoundingClientRect(), b = this.corner.box;
-    if (el && a && b && this.host.hunting()) {
+    // It goes where its tag will lie.
+    const el = this.el, a = el?.getBoundingClientRect(), b = this.tagBox();
+    if (el && a && b) {
       el.style.setProperty('--dx', `${(b.x + b.width / 2 - a.x - a.width / 2).toFixed(0)}px`);
       el.style.setProperty('--dy', `${(b.y + b.height / 2 - a.y - a.height / 2).toFixed(0)}px`);
       el.style.setProperty('--ds', (b.width / Math.max(1, a.width)).toFixed(3));
@@ -159,6 +126,12 @@ export class MapCard {
     el?.classList.replace('lc-open', 'lc-shut');
     this.shut = CLOSE;
     this.host.sound(false);
+  }
+
+  /** Where its picture stands on the page (none: it rolls up where it is). */
+  private tagBox(): DOMRect | null {
+    const b = treasureButton()?.getBoundingClientRect();
+    return b && b.width > 0 ? b : null;
   }
 
   /** A key at the helm: taken, or not hers. */
@@ -178,8 +151,7 @@ export class MapCard {
   dispose(): void {
     this.close();
     this.el?.remove();
-    this.tag?.remove();
-    this.corner.dispose();
+    setTreasure(null);
   }
 }
 

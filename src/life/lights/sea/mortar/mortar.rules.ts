@@ -4,9 +4,11 @@
 // a click at the point her view looks at (the mortar's big circle there: ./mortar.show.ts). The shell is lobbed
 // high and lands MORTAR.flight seconds later; there:
 //   - every foe whose hull touches the blast's circle (MORTAR.radius) is badly hurt, the nearer the worse (a foe ashore only by a shell come
-//     down on the land or blocks, never one into the sea below it): MORTAR.hurt.middle of its hits
-//     where the shell comes down to MORTAR.hurt.edge at the circle's edge, never fewer than MORTAR.least (a monster or a
-//     great fight's part: MORTAR.boss, once a shell);
+//     down on the land or blocks, never one into the sea below it): `shellHurts` where the shell comes down, falling to
+//     MORTAR.hurt.edge of that at the circle's edge. (Fighting 47: Derek, "a little too strong, can one-tap the
+//     Harpooners, same with the Iron Fleet".) It grows with the root of the ship: a boat goes down, a frigate takes three,
+//     an ironclad six; nothing bigger than a boat ever goes down from whole (a monster or a great fight's part:
+//     MORTAR.boss of its hits, once a shell);
 //   - a ship of her own in it is hurt too (MORTAR.own hits): it is a bomb, not a friend;
 //   - what stands there is blasted with the Free game's own blast at MORTAR.power (the nuke is 7, a cannonball 1.5):
 //     the drawing makes it, with a small mushroom of the nuke's own smoke over it.
@@ -37,10 +39,13 @@ export const MORTAR = {
   /** Seconds the shell is in the air (and a little more a column). */
   flight: 1.3,
   flightPer: 0.03,
-  /** A foe in it loses this share of its hits, never fewer than `least`; a monster `boss`; a gun up on a tower takes `gun` strikes; a ship of her own within `near` takes `own`. */
-  hurt: { middle: 0.75, edge: 0.4 },
-  least: 8,
-  boss: { middle: 0.3, edge: 0.15 },
+  /**
+   * A foe in it loses `root` times the root of its hits, at the most `most` of them but a `boat`'s (so many hits or fewer: all of
+   * them), and `edge` of that at the circle's edge; a monster `boss` of its hits; a gun up on a tower takes `gun` strikes;
+   * a ship of her own within `near` takes `own`.
+   */
+  hurt: { root: 3.3, most: 0.5, boat: 10, edge: 0.5 },
+  boss: { middle: 0.15, edge: 0.08 },
   gun: 20,
   own: 3,
   near: 4.5,
@@ -113,6 +118,14 @@ const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent'
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 
+/** (Fighting 47) What a shell takes of a foe of so many hits, `off` of the way from the blast's middle to its edge. */
+export function shellHurts(hits: number, off: number, boss = false): number {
+  const { root, most, boat, edge } = MORTAR.hurt;
+  if (boss) return Math.max(1, Math.ceil(hits * (MORTAR.boss.middle + (MORTAR.boss.edge - MORTAR.boss.middle) * off)));
+  const whole = hits <= boat ? hits : Math.min(hits * most, root * Math.sqrt(hits));
+  return Math.max(1, Math.round(whole * (1 + (edge - 1) * off)));
+}
+
 /** (Fighting 41) What a shell does where it comes down: the mortar's, and the glider's bombs (../glider). */
 export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>): ShellFall {
   /** Columns from a point to a hull: to its rectangle where it has one, else to its radius. */
@@ -146,12 +159,11 @@ export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>
     // by one into the sea at the cliff's foot.)
     if (!f.afloat && (y === undefined || Math.hypot(f.x - c.x, f.z - c.z) > c.r)) continue;
     if (d > c.r) continue;
-    const boss = bossy(f), share = boss ? MORTAR.boss : MORTAR.hurt, by = share.middle + (share.edge - share.middle) * (d / c.r);
     if (f.owner === 'serpent') {
       if (once.has(f.owner)) continue;
       once.add(f.owner);
     }
-    const n = f.owner === 'wonder-guns' ? MORTAR.gun : Math.max(boss ? 1 : MORTAR.least, Math.ceil(f.hits * by));
+    const n = f.owner === 'wonder-guns' ? MORTAR.gun : shellHurts(f.hits, d / c.r, bossy(f));
     blowFoe(ctx, f.id, n);
     hurt.push(f.id);
   }

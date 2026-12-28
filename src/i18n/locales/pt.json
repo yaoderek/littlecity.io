@@ -45,7 +45,6 @@
   "Get a roof up and a fire lit before dark": "Levante um telhado e acenda uma fogueira antes de escurecer",
   "Settle twelve people and get a stall earning": "Assente doze pessoas e faça uma barraca render",
   "Repair the boat and relight a dead beacon": "Conserte o barco e reacenda um farol de fogo apagado",
-  "Trade with a survivor town, and see off a raid or mend after it": "Negocie com uma cidade de sobreviventes, e repila uma invasão ou conserte depois",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "Chegue a 80 pessoas e lance um navio de um estaleiro: um cais comprido para dentro da água, um cais ao longo da margem, uma casa pequena e uma alta, encostados",
   "Build a bridge and beat the Red Sails": "Construa uma ponte e derrote as Velas Vermelhas",
   "Global Village can't be reached right now.": "Não dá para acessar a Aldeia global agora.",
@@ -405,7 +404,6 @@
     "other": "Faltam assentar {n} pessoas"
   },
   "Get a stall earning": "Faça uma barraca render",
-  "Trade with a survivor town": "Negocie com uma cidade de sobreviventes",
   "friendly": "amigável",
   "neutral": "neutra",
   "wary": "desconfiada",

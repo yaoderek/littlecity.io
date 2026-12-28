@@ -20,7 +20,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -118,11 +118,11 @@ function drawShips(st: State, all: readonly NavyView[], her: { x: number; z: num
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     d.yaw += dy * Math.min(1, dt * 4);
     if (s.sunk) d.sink = Math.min(1, d.sink + dt / DOWN);
-    // Wake rings astern as it makes way.
+    // Its wake as it makes way.
     d.wake -= dt;
     const h = hullOfKind(s.kind);
     if (s.way > 0.2 && d.wake <= 0 && !s.sunk) {
-      wakeRing(st.stage, d.x - fx * h.long * 0.45, d.z - fz * h.long * 0.45, 0.45, 2.8, 1.7);
+      shipWake(st.stage, d.x, d.z, Math.atan2(fx, fz), h.long, s.way);
       d.wake = 0.55;
     }
     const w = signals.wind(d.x, d.z);

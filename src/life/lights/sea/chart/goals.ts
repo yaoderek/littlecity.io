@@ -16,6 +16,10 @@ export interface Goal {
   text: string;
   x: number;
   z: number;
+  /** (Wonders 02) Its wonder's task: first of all, and marked in the world by itself (../../fighting/wonder-task). */
+  first?: boolean;
+  /** It can wait: after the others, however near. */
+  waits?: boolean;
 }
 
 let picked: string | null = null;
@@ -28,8 +32,8 @@ export const isPicked = (id: string): boolean => picked !== null && picked === p
 /** The missions that are somewhere, the chosen one first, then by how far they are from `from`. */
 export function goalsOf(stage: LifeStage, from: { x: number; z: number }): Goal[] {
   const town = townTodo(), out: Goal[] = [];
-  for (const r of town ? [...todosOf(stage), town] : todosOf(stage)) if (r.at && Number.isFinite(r.at.x) && Number.isFinite(r.at.z)) out.push({ id: r.id, text: r.text, x: r.at.x + 0.5, z: r.at.z + 0.5 });
-  const far = (g: Goal): number => (isPicked(g.id) ? -1 : Math.hypot(g.x - from.x, g.z - from.z));
+  for (const r of town ? [...todosOf(stage), town] : todosOf(stage)) if (r.at && Number.isFinite(r.at.x) && Number.isFinite(r.at.z)) out.push({ id: r.id, text: r.text, x: r.at.x + 0.5, z: r.at.z + 0.5, ...(r.first ? { first: true } : {}), ...('waits' in r && r.waits ? { waits: true } : {}) });
+  const far = (g: Goal): number => (g.first ? -2 : isPicked(g.id) ? -1 : Math.hypot(g.x - from.x, g.z - from.z) + (g.waits ? 1e6 : 0));
   return out.sort((a, b) => far(a) - far(b));
 }
 

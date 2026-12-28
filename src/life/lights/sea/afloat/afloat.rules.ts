@@ -13,6 +13,7 @@
 
 import { GEAR_FX, hasRare } from '@/empire/lights/sea/gear';
 import { AFLOAT, at, stageOf } from '@/empire/lights/sea/pay';
+import { mayGo } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { rand } from '@/core/rand';
@@ -36,12 +37,19 @@ export const AFLOAT_AT = {
   off: 4,
   /** Seconds of play till it is there again, and how far she is by then (columns). */
   again: 480,
-  hidden: 80,
+  hidden: 90,
   /** None so near her home berth. */
   home: 14,
-  /** Columns round her that are looked at. */
-  near: 62,
+  /** Columns round her that are looked at; (Sea 52) from this share of that on in, a thing is all of its size: further off it is still coming up out of the haze, never there at once. */
+  near: 84,
+  full: 0.6,
 } as const;
+
+/** (Sea 52) 0 to 1: how much of it is seen, `d` columns from her, with what is drawn reaching `far` columns. */
+export function outOfHaze(d: number, far: number): number {
+  const u = Math.min(1, Math.max(0, (far - d) / (far * (1 - AFLOAT_AT.full))));
+  return u * u * (3 - 2 * u);
+}
 
 export type AfloatKind = 'barrels' | 'crates' | 'rowboat' | 'coin';
 /** Of the pay of its water, what each brings (what lies there on the whole: about one). */
@@ -144,21 +152,23 @@ export default defineRules<AfloatBag, Afloat>({
     let near: { id: string; n: number; piece: Piece }[] = [], taken: AfloatTaken[] = [], look = 0;
     const wetAt: Wet = (x, z, r = 0) => (r > 0 ? wet(ctx, x, z, r) : !ctx.isWater || ctx.isWater(Math.floor(x), Math.floor(z)));
 
-    /** Looks round her: two new squares at most a time, so that a square's working out is never felt. */
+    let from: { x: number; z: number } | null = null;
+    /** Looks round her: three new squares at most a time, so that a square's working out is never felt; all of them as the game opens, or she is suddenly elsewhere. */
     const round = (x: number, z: number, home: { x: number; z: number }): void => {
       near = [];
-      let made = 0;
+      let made = from && Math.hypot(from.x - x, from.z - z) < 20 ? 0 : -Infinity;
+      from = { x, z };
       for (let j = Math.max(0, Math.floor((z - AFLOAT_AT.near) / C)); j * C < z + AFLOAT_AT.near; j++)
         for (let i = Math.max(0, Math.floor((x - AFLOAT_AT.near) / C)); i * C < x + AFLOAT_AT.near; i++) {
           const id = `${i},${j}`;
           let lot = lots.get(id);
           if (lot === undefined) {
-            if (made++ >= 2) continue;
+            if (made++ >= 3) continue;
             lots.set(id, (lot = lotAt(seed, i, j, wetAt)));
           }
           if (!lot || lot.pieces.some((p) => Math.hypot(p.x - home.x, p.z - home.z) < AFLOAT_AT.home)) continue;
           const was = bag.took[id];
-          if (was && s.played - was[1] >= AFLOAT_AT.again && lot.pieces.every((p) => Math.hypot(p.x - x, p.z - z) > AFLOAT_AT.hidden)) delete bag.took[id];
+          if (was && s.played - was[1] >= AFLOAT_AT.again && lot.pieces.every((p) => Math.hypot(p.x - x, p.z - z) > AFLOAT_AT.hidden && mayGo(ctx, p.x, p.z, 1))) delete bag.took[id];
           const mask = bag.took[id]?.[0] ?? 0;
           lot.pieces.forEach((piece, n) => {
             if (!(mask & (1 << n)) && Math.hypot(piece.x - x, piece.z - z) < AFLOAT_AT.near) near.push({ id, n, piece });
@@ -168,7 +178,7 @@ export default defineRules<AfloatBag, Afloat>({
       // (Those far off are looked at no more, but come back all the same.)
       for (const [id, [, when]] of Object.entries(bag.took)) {
         const [i, j] = id.split(',').map(Number) as [number, number];
-        if (s.played - when >= AFLOAT_AT.again && Math.hypot((i + 0.5) * C - x, (j + 0.5) * C - z) > AFLOAT_AT.hidden + C) delete bag.took[id];
+        if (s.played - when >= AFLOAT_AT.again && Math.hypot((i + 0.5) * C - x, (j + 0.5) * C - z) > AFLOAT_AT.hidden + C * 2) delete bag.took[id];
       }
     };
 
@@ -179,15 +189,12 @@ export default defineRules<AfloatBag, Afloat>({
       step: () => false,
       cut: () => undefined,
       always(dt, her) {
-        if (!her.helm) {
-          near = [];
-          look = 0;
-          return;
-        }
+        // (Sea 52: looked for from ashore too, round where she lies, so nothing is suddenly there as the helm is taken or left.)
         if ((look -= dt) <= 0) {
           look = 0.4;
           round(her.x, her.z, her.home);
         }
+        if (!her.helm) return;
         const got = near.filter(({ piece: p }) => Math.hypot(p.x - her.x, p.z - her.z) <= (p.what === 'coin' ? AFLOAT_AT.coin : AFLOAT_AT.reach));
         if (!got.length) return;
         near = near.filter((q) => !got.includes(q));

@@ -72,14 +72,20 @@ vec3 greySea(vec3 c){
   c = mix(c, vec3(lumOf(c)) * vec3(0.9, 0.96, 1.04), uSeason.w * 0.32 + uWet.z * 0.22);
   return c * (1.0 - 0.08 * uSeason.w);
 }
+// How many of the squares have a ring, and how white. (Look 09: on the open sea of the Empire they covered all the water, and read as white circles, not rain.)
+#if defined(SEA_DEPTH) || defined(PAGE_GROUND)
+const vec2 RAIN_RINGS = vec2(0.35, 0.4);
+#else
+const vec2 RAIN_RINGS = vec2(0.85, 0.75);
+#endif
 vec3 rainOnWater(vec3 c){
   // Rain on the water: little rings that open and fade, each at its own place and moment.
   vec2 p = vW.xz * 2.2; vec2 ci = floor(p); vec2 f = fract(p) - 0.5;
   float r = h1(ci + 7.3);
   f -= (vec2(h1(ci + 1.1), h1(ci + 2.9)) - 0.5) * 0.5;
   float age = fract(uTime * (0.9 + 0.5 * r) + r * 13.0);
-  float ring = RING_AA(f * vec2(1.0, 1.3), vec2(2.2, 2.86), age * 0.32, 0.022) * (1.0 - age) * step(1.0 - uWet.y * 0.85, h1(ci + floor(uTime * (0.9 + 0.5 * r) + r * 13.0)));
-  c = mix(c, uSnowCol, ring * 0.75 * fade(0.3));
+  float ring = RING_AA(f * vec2(1.0, 1.3), vec2(2.2, 2.86), age * 0.32, 0.022) * (1.0 - age) * step(1.0 - uWet.y * RAIN_RINGS.x, h1(ci + floor(uTime * (0.9 + 0.5 * r) + r * 13.0)));
+  c = mix(c, uSnowCol, ring * RAIN_RINGS.y * fade(0.3));
   return c;
 }`;
 

@@ -18,6 +18,7 @@ import { isPicked, lookAt, pick } from '@/life/lights/sea/chart/goals';
 import lines from './helm-missions.lines';
 import './helm-missions.css';
 import { seaLayer } from '@/life/page';
+import { helmColumn } from '@/life/lights/frame/helm-column';
 
 interface State {
   stage: LifeStage;
@@ -63,7 +64,8 @@ function make(st: State, layer: HTMLElement): void {
     st.tucked = !st.tucked;
     paintTuck(st);
   });
-  layer.appendChild(el);
+  // (Home 42) In the frame's column, under the places; on a phone its own line.
+  (TOUCH ? layer : (helmColumn() ?? layer)).appendChild(el);
   Object.assign(st, { el, list, tuck });
   paintTuck(st);
 }
@@ -99,6 +101,13 @@ function rowEl(st: State, r: TodoLine, rank: number, done = false): HTMLElement 
   const b = document.createElement('b');
   b.textContent = r.text;
   words.appendChild(b);
+  if (r.gives && rank === 0) {
+    const gives = document.createElement('span');
+    gives.className = 'lc-helm-gives';
+    gives.innerHTML = r.gives.svg;
+    gives.append(r.gives.text);
+    words.appendChild(gives);
+  }
   if (r.hint && rank === 0) {
     const hint = document.createElement('span');
     hint.className = 'lc-helm-hint';
@@ -123,8 +132,8 @@ export default defineSystem<State>({
     // at the helm, and ashore its line was the only one that said so.
     const town = voyage?.helm ? townTodo() : null;
     // (Neighbours 09b) At her pier her line leads: a shoal nearer than her ring ("Fish here") no longer sorts above it.
-    // (Fighting 46) A siege's own row before all.
-    const rank = (r: TodoLine): number => (r.siege ? -3 : isPicked(r.id) ? -2 : r === town && far(r) <= AT_PIER ? -1 : far(r));
+    // (Fighting 46) A siege's own row before all but (Wonders 02) her wonder's; (World 25) one that can wait after all.
+    const rank = (r: TodoLine): number => (r.first ? -4 : r.siege ? -3 : isPicked(r.id) ? -2 : r === town && far(r) <= AT_PIER ? -1 : r.waits ? 1e6 + far(r) : far(r));
     const sorted = voyage?.helm && layer && mapK() <= 0.05 ? [...todosOf(st.stage), ...(town ? [town] : [])].sort((p, q) => rank(p) - rank(q)) : [];
     // (Neighbours 09b) A row that is always kept (the next lighthouse's) holds the last of the three when nearer ones fill them.
     const kept = sorted.find((r) => r.keep);
@@ -145,7 +154,7 @@ export default defineSystem<State>({
     }
     if (!st.el || !st.el.isConnected) make(st, layer);
     st.el!.hidden = false;
-    const key = [...st.ticked.map((k) => `done:${k.row.id}`), ...rows.map((r) => `${r.id}:${r.text}:${r.hint ?? ''}:${isPicked(r.id) ? 1 : 0}`)].join('|');
+    const key = [...st.ticked.map((k) => `done:${k.row.id}`), ...rows.map((r) => `${r.id}:${r.text}:${r.hint ?? ''}:${r.gives?.text ?? ''}:${isPicked(r.id) ? 1 : 0}`)].join('|');
     if (key === st.drawn) return;
     st.drawn = key;
     st.list!.replaceChildren(...st.ticked.map((k) => rowEl(st, k.row, -1, true)), ...rows.map((r, i) => rowEl(st, r, i)));

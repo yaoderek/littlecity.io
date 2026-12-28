@@ -14,7 +14,7 @@ const FORT = { id: 'red-sails' as const, x: 200, z: 60 };
 /** An empire reopened in chapter 6 with `gold`, seeing `build` (its pieces the player's); settled. */
 function chapter6(gold: number, build: (b: TownBuilder) => void, extra: Record<string, unknown> = {}) {
   const base = createEmpire(1, null, 0).snapshot() as Record<string, unknown>;
-  const e = createEmpire(1, { ...base, chapter: 6, gold, baseSeq: 1, ...extra }, 0);
+  const e = createEmpire(1, { ...base, chapter: 6, gold, baseSeq: 1, raid: { nextAt: null, count: 1, nextId: 2, under: null, owed: false, answered: true }, ...extra }, 0);
   e.setNations([FORT]);
   e.setTowns(TOWNS);
   const t = town(build);

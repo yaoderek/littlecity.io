@@ -1,5 +1,5 @@
-// The route and its X drawn on paper: on the helm's small chart (../chart/chart.ts), on the big map (./map.show.ts) and on
-// the parchment (./parchment.ts), by one hand. Owner: Sea.
+// The red X drawn on paper: on the helm's charts (../chart), on the town's map (./map.show.ts) and on the parchment
+// (./parchment.ts), by one hand; and the dashed line of a race's way (../race) on the charts. Owner: Sea.
 
 import { CROSS, INK } from './inks';
 import type { P } from './maps';
@@ -7,6 +7,9 @@ import type { P } from './maps';
 type G = CanvasRenderingContext2D;
 /** Where a point of the world falls on the paper (written into `out`). */
 export type Place = (x: number, z: number, out: [number, number]) => void;
+
+/** Columns between the points of a line drawn. */
+export const PITCH = 1.3;
 
 const AT: [number, number] = [0, 0];
 
@@ -54,26 +57,5 @@ export function inkCross(g: G, x: number, y: number, r: number): void {
     stroke(-0.86, -0.78, 0.9, 0.84, 0.1);
     stroke(0.8, -0.9, -0.84, 0.82, -0.08);
   }
-  g.restore();
-}
-
-/** Where a map lies: a little rolled chart with its thread. */
-export function inkScroll(g: G, x: number, y: number, r: number): void {
-  g.save();
-  g.translate(x, y);
-  g.rotate(-0.5);
-  g.lineJoin = 'round';
-  g.beginPath();
-  g.roundRect(-r, -r * 0.42, r * 2, r * 0.84, r * 0.3);
-  g.lineWidth = r * 0.62;
-  g.strokeStyle = 'rgba(251, 247, 238, 0.95)';
-  g.stroke();
-  g.fillStyle = '#f0dfae';
-  g.fill();
-  g.lineWidth = Math.max(1, r * 0.17);
-  g.strokeStyle = INK;
-  g.stroke();
-  g.fillStyle = CROSS;
-  g.fillRect(-r * 0.16, -r * 0.46, r * 0.32, r * 0.92);
   g.restore();
 }

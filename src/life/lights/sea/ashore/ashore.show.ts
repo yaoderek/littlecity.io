@@ -28,7 +28,7 @@ import type { PoseName } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
 import { Fx } from '../acts/gun.show';
 import { seaOf } from '../show';
-import { glintMesh } from '../treasure/haul';
+import { glintMesh } from '../treasure/glint';
 import { CHEST, chestBodyMesh, chestLidMesh } from '../treasure/meshes';
 import lines from './ashore.lines';
 import { emptyMesh, flameMesh, SMOKE, stopMesh } from './ashore.meshes';

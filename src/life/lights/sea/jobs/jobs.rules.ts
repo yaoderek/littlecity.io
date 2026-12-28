@@ -17,6 +17,8 @@ import { rand } from '@/core/rand';
 import { hullsOf } from '@/empire/lights/fighting/hulls';
 import { stanceOf } from '@/empire/lights/neighbours/towns';
 import { defineRules } from '@/empire/lights/shared/content';
+import { Calls, type Caller, type Place } from '@/empire/lights/sea/calls';
+import { inSight, mayGo } from '@/empire/lights/shared/births';
 import { drawnHullOf } from '@/empire/voyage/sailing';
 import { clearWarship, layWarship, warshipOf } from '../../fighting/foes/warship/warship.rules';
 import { joinDeck, type Her } from '../met/deck/deck.rules';
@@ -85,6 +87,8 @@ export interface Jobs {
   raider(): { x: number; z: number } | null;
   /** The merchant's boat now: off the place the cargo is loaded or unloaded at. */
   merchant(): { x: number; z: number; heading: number } | null;
+  /** (Sea 52) The merchants' boats on the water: the one that lies there, one coming in, one standing off. */
+  readonly boats: readonly Readonly<Caller>[];
   /** E at the merchant's boat: the load taken aboard, or unloaded and paid. */
   act(): boolean;
   readonly paid: readonly JobPaid[];
@@ -170,7 +174,7 @@ export default defineRules<JobsBag, Jobs>({
       for (let i = 0; i < 40; i++) {
         const a = rand(seed, 'jobs-raider', k, i) * TAU, r = from + rand(seed, 'jobs-raider-r', k, i) * wide;
         const x = (s.fire.x ?? h.home.x) + Math.sin(a) * r, z = (s.fire.z ?? h.home.z) + Math.cos(a) * r;
-        if (Math.hypot(x - h.x, z - h.z) < 60 || !wet(ctx, x, z, 9) || ctx.lighthouseList().some((l) => Math.hypot(l.x - x, l.z - z) < 24)) continue;
+        if (Math.hypot(x - h.x, z - h.z) < 60 || inSight(ctx, x, z) || !wet(ctx, x, z, 9) || ctx.lighthouseList().some((l) => Math.hypot(l.x - x, l.z - z) < 24)) continue;
         // (Nearest to somewhere she knows: on her way, not in the far dark.)
         const d = Math.min(...known.map((p) => Math.hypot(p.x - x, p.z - z)), 1e4);
         if (!best || d < best.d) best = { x, z, d };
@@ -184,11 +188,12 @@ export default defineRules<JobsBag, Jobs>({
       const b = bag.bounty!;
       layWarship(ctx, ID, b.x, b.z, rand(seed, 'jobs-heading', b.n) * 360, { x: b.x, z: b.z, r: JOBS.waters }, b.tier);
     };
-    const merchant = (): { x: number; z: number; heading: number } | null => {
+    const calls = new Calls(ctx, { what: 'jobs-merchant', long: LONG, beam: BEAM }, (x, z) => wet(ctx, x, z, 2));
+    const merchant = (): Place | null => {
       const c = bag.cargo;
       if (!c) return null;
       const p = c.aboard ? c.to : c.from;
-      return { x: p.x, z: p.z, heading: (rand(seed, 'jobs-lies', p.id) * 360) | 0 };
+      return { id: `${p.id}:${Math.round(p.x)},${Math.round(p.z)}`, x: p.x, z: p.z, heading: (rand(seed, 'jobs-lies', p.id) * 360) | 0 };
     };
     const pay = (what: JobPaid['what'], gold: number, x: number, z: number, name: string): void => {
       coin(ctx, x, z, gold);
@@ -199,10 +204,7 @@ export default defineRules<JobsBag, Jobs>({
     // The merchant's boat is a hull like any on the water, and nobody's enemy.
     ctx.claimFoes(
       'jobs',
-      () => {
-        const m = merchant();
-        return m ? [{ id: 'jobs-merchant', x: m.x, z: m.z, r: BEAM / 2, hits: 99, taken: 0, afloat: true, heading: m.heading, long: LONG, beam: BEAM, town: 'merchant' }] : [];
-      },
+      () => calls.boats.map((m) => ({ id: `jobs-merchant-${m.n}`, x: m.x, z: m.z, r: BEAM / 2, hits: 99, taken: 0, afloat: true, heading: m.heading, long: LONG, beam: BEAM, town: 'merchant' })),
       () => undefined,
     );
     joinDeck(ctx, {
@@ -219,6 +221,7 @@ export default defineRules<JobsBag, Jobs>({
           bag.nextBounty = now + JOBS.bountyAgain; // (she goes under as she is; the next is laid in her place)
           pay('bounty', b.gold, w.x, w.z, b.name);
         } else if (b && !w) lay();
+        calls.step(dt, merchant());
         // (What follows looks over the water: once a second is enough.)
         look -= dt;
         if (look > 0 || ctx.resting()) return;
@@ -228,7 +231,7 @@ export default defineRules<JobsBag, Jobs>({
         if (c && !c.aboard && c.from.kind !== 'home' && h.docked) [bag.cargo, bag.nextCargo] = [null, now];
         if (!bag.cargo && now >= bag.nextCargo && !offer(h)) bag.nextCargo = now + 20;
         // A bigger ship: a bigger raider, unless she is after this one now.
-        if (b && !w?.taken && b.tier < mine() && Math.hypot(b.x - h.x, b.z - h.z) > 90) {
+        if (b && !w?.taken && b.tier < mine() && Math.hypot(b.x - h.x, b.z - h.z) > 90 && mayGo(ctx, w?.x ?? b.x, w?.z ?? b.z)) {
           clearWarship(ctx, ID);
           [bag.bounty, bag.nextBounty] = [null, now];
         }
@@ -247,9 +250,12 @@ export default defineRules<JobsBag, Jobs>({
         },
         raider: () => (bag.bounty ? (warshipOf(ctx, ID) ?? bag.bounty) : null),
         merchant,
+        get boats() {
+          return calls.boats;
+        },
         act() {
           const c = bag.cargo, m = merchant();
-          if (!c || !m || !her || Math.hypot(her.x - m.x, her.z - m.z) > JOBS.reach + 5) return false;
+          if (!c || !m || !calls.at(m.id) || !her || Math.hypot(her.x - m.x, her.z - m.z) > JOBS.reach + 5) return false;
           if (!c.aboard) {
             c.aboard = true;
             ctx.emit('changed', null);

@@ -9,7 +9,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { hullFrom } from '../../../fighting/serpent/dodge';
 import { joinDeck } from '../deck/deck.rules';
 import { swim, Teller, type Swimmer, type Told } from '../kit/acts';
-import { bagOf, BEAST, coin, fightNear, grow, harbour, TAU, toward, Way, wet, whole, wildWater, wrap } from '../kit/beast';
+import { bagOf, BEAST, coin, fightNear, grow, Hail, harbour, TAU, toward, Way, wet, whole, wildWater, wrap } from '../kit/beast';
 
 export const TURTLE = {
   /** Its shell's half width (columns), and its slow swim. */
@@ -55,13 +55,17 @@ export default defineRules<{ met: number; gifts: number }, OldTurtle>({
   read: (v) => ({ met: whole(bagOf(v).met), gifts: whole(bagOf(v).gifts) }),
   install({ ctx, bag, seed }) {
     const teller = new Teller<TurtleTold['what']>(ctx), way = new Way();
-    let now: TurtleNow | null = null;
+    const hail = new Hail();
+    let now: TurtleNow | null = null, lost: number = TURTLE.lost;
     const go = (k: TurtleNow, p: TurtlePhase): void => {
       k.phase = p;
       k.pt = 0;
     };
     joinDeck(ctx, {
       name: 'old-turtle',
+      still: true,
+      tall: 1.6,
+      wide: 2,
       may(at, her, prepared) {
         if (her.kind === 'dinghy' || !wildWater(ctx, at.x, at.z, her, BEAST.near) || !wet(ctx, at.x, at.z, 6)) return false;
         return prepared === true || !fightNear(ctx, her);
@@ -69,7 +73,8 @@ export default defineRules<{ met: number; gifts: number }, OldTurtle>({
       begin(at, her) {
         bag.met++;
         now = { n: bag.met, t: 0, x: at.x, z: at.z, yaw: rand(seed, 'old-turtle', bag.met) * TAU, v: 0, phase: 'rise', pt: 0, strong: grow(ctx, her), by: 0, startled: false, look: 0 };
-        teller.tell('up', at.x, at.z, { first: bag.met === 1 });
+        lost = Math.max(TURTLE.lost, Math.hypot(at.x - her.x, at.z - her.z) + 15);
+        hail.begin();
       },
       step(dt, her) {
         const k = now;
@@ -77,6 +82,7 @@ export default defineRules<{ met: number; gifts: number }, OldTurtle>({
         k.t += dt;
         k.pt += dt;
         const off = Math.hypot(k.x - her.x, k.z - her.z), side = hullFrom(her.kind, her.x, her.z, her.heading, k.x, k.z) - TURTLE.half;
+        if (hail.now(ctx, dt, her, k.x, k.z, 1.6)) teller.tell('up', k.x, k.z, { first: bag.met === 1 });
         if (k.phase !== 'dive') {
           swim(ctx, k, k.x + Math.sin(k.yaw + 0.05) * 6, k.z + Math.cos(k.yaw + 0.05) * 6, side < TURTLE.by + 1 ? 0.05 : TURTLE.swim, 0.2, dt);
           const to = off < 16 ? Math.max(-0.9, Math.min(0.9, wrap(Math.atan2(her.x - k.x, her.z - k.z) - k.yaw))) : 0;
@@ -90,7 +96,7 @@ export default defineRules<{ met: number; gifts: number }, OldTurtle>({
             k.startled = true;
             teller.tell('startled', k.x, k.z);
             go(k, 'dive');
-          } else if (off > TURTLE.lost || k.t > TURTLE.most || (k.phase === 'given' && k.pt > TURTLE.after) || harbour(ctx, her.x, her.z, her) || fightNear(ctx, her)) {
+          } else if (off > lost || k.t > TURTLE.most || (k.phase === 'given' && k.pt > TURTLE.after) || harbour(ctx, her.x, her.z, her) || fightNear(ctx, her)) {
             teller.tell('dive', k.x, k.z);
             go(k, 'dive');
           }
@@ -113,6 +119,9 @@ export default defineRules<{ met: number; gifts: number }, OldTurtle>({
       },
       cut() {
         now = null;
+      },
+      off() {
+        if (now && now.phase !== 'dive') go(now, 'dive');
       },
       always(dt, her) {
         way.step(dt, her);

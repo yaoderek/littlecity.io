@@ -467,7 +467,11 @@ const mineNow = ((): ((w: World) => boolean) | null => {
 const PHONE_FIRST_NEAR = 48;
 if (lightsBoot && mineNow) {
   const fire = lightsBoot.plan.landing.fire;
-  const boat = lightsBoot.state.voyage as { x?: unknown; z?: unknown } | undefined;
+  // (Fighting 47) The craft she sails, which is not always the first boat: with her frigate at the Iron City and the boat at
+  // home, the city was worked out 10 s after the page opened, its hill bare till then.
+  type Lies = { x?: unknown; z?: unknown };
+  const voyage = lightsBoot.state.voyage as (Lies & { craft?: unknown; ships?: Record<string, Lies>; dinghy?: Lies }) | undefined;
+  const boat = (voyage?.craft === 'dinghy' ? voyage.dinghy : voyage?.ships?.[String(voyage.craft)]) ?? voyage;
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
   // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
@@ -663,6 +667,7 @@ function syncJobs(): void {
     },
     // (Interface, Stage 3, marked: the bubble over her opens her card.)
     openTrader: () => ui?.lights?.openTrader(),
+    trading: () => ui?.lights?.trading() ?? false,
   });
   // ── end Towns owner ──
   // ── Nations (Stage 5a, marked): the Red Sails' fort, harbour and outposts alive; noticing; their assaults ──
@@ -795,6 +800,9 @@ function newestShip(): number | 'first' | null {
 /** (Home 31) The ship menu, one button in town and at the helm: ship, shop, fleet and trade, on the tab it was last on. */
 const shipMenu = {
   ready: (): boolean => dockUi !== null && (ships?.fleetCount() ?? 0) > 0,
+  get asked(): boolean {
+    return dockUi?.asked ?? false;
+  },
   toggle(): void {
     const c = sea?.voyage.craft, aboard = !!L?.atHelm() && c ? (c.kind === 'first' || c.ship === null ? 'first' : c.ship) : null;
     if (!dockUi?.open) {
@@ -2005,7 +2013,7 @@ function frame(now: number): void {
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
+    view.setMist?.({ size: f.size, bytes: f.shown, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
   }
   census('mist+marks');
   if (oneWorld || lightsBoot) {

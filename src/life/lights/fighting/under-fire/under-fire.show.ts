@@ -2,8 +2,8 @@
 // gone: red is where a shot lands, ../landing, and her own target, ../target). In screen space on the sea's layer, in the
 // helm's ink and paper, and nothing of it stays:
 //
-//   the arc   a gun off the screen has just fired at her ship: one short arc at the screen's edge, on the way it lies,
-//             that swells and fades in ARC.life seconds. Guns that lie one way fire as one arc.
+//   the ball  a gun off the screen has just fired at her ship: a cannonball and an arrow at the screen's edge, on the way it lies,
+//             that swell and fade in ARC.life seconds. Guns that lie one way fire as one.
 //   the "!"   (2026-12-15, Derek: "with an exclamation point once they see you, one-time") the first time a gun has her
 //             within its sight while it is on the screen, a "!" pops up over it and fades: once a gun, never again this
 //             game (./guns-near.ts says which guns, and from how far).
@@ -17,6 +17,7 @@ import { eyeToScreen } from '@/life/lights/sea/eye';
 import { edgeOf, FIGHT, touchMargins } from '@/life/lights/sea/fight-view';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView, mapK } from '@/life/lights/view';
+import { offPage } from '@/life/lights/tag/keep-clear';
 import { onPage, seaLayer, theOne } from '@/life/page';
 import { SEA_Y } from '@/core/grid';
 import { canvasBox, stillBox } from '../../boxes';
@@ -24,8 +25,8 @@ import duel, { type DuelBall } from '../duel/duel.rules';
 import { gunsNear, sightOf, type GunSource } from './guns-near';
 import './under-fire.css';
 
-/** Seconds an arc and a "!" stand (as under-fire.css); arcs nearer than this (CSS pixels) are one. */
-const ARC = { life: 0.9, apart: 90 } as const, SPOT = 1.9;
+/** Seconds an arc and a "!" stand (as under-fire.css); arcs nearer than this (CSS pixels) are one; how far one reaches from its middle. */
+const ARC = { life: 0.9, apart: 90, half: 18 } as const, SPOT = 1.9;
 /** Pixels a "!" stands up from its gun. */
 const TALL = 34;
 
@@ -57,7 +58,8 @@ function put(layer: HTMLElement, cls: string, ui: string, html: string): HTMLEle
   layer.appendChild(el);
   return el;
 }
-const ARC_ART = '<svg viewBox="-14 -34 28 68"><path class="lc-fired-under" d="M-6 -28Q9 0 -6 28"/><path class="lc-fired-line" d="M-6 -28Q9 0 -6 28"/></svg>';
+/** A cannonball and an arrow to where it comes from (+x: off the screen). (Look 09: it was a bare white curve, and nobody could tell what flashed at the edge.) */
+const ARC_ART = '<svg viewBox="-14 -34 28 68"><circle class="lc-fired-ball" cx="-6" cy="0" r="8"/><path class="lc-fired-glint" d="M-10 -2.500a4.500 4.500 0 0 1 3 -2.500"/><path class="lc-fired-under" d="M7 -9L16 0L7 9"/><path class="lc-fired-line" d="M7 -9L16 0L7 9"/></svg>';
 
 export default defineSystem<State>({
   id: 'lights.fighting.under-fire',
@@ -81,7 +83,9 @@ export default defineSystem<State>({
       const at = edgeOf(eye, [b.fromX, SEA_Y + 0.6, b.fromZ], w, h, w < 700 || h < 500 ? touchMargins(w, h).mark : undefined);
       if (!at || st.arcs.some((a) => Math.hypot(a.x - at.x, a.y - at.y) < ARC.apart)) continue;
       const el = put(layer, 'lc-fired', 'fired-on', ARC_ART);
-      el.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px) rotate(${at.turn.toFixed(1)}deg)`;
+      // (Look 09: a shot from the lower left had its mark under the small map.)
+      const [px, py] = offPage(at.x, at.y, ARC.half, layer);
+      el.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px) rotate(${at.turn.toFixed(1)}deg)`;
       st.arcs.push({ el, x: at.x, y: at.y, age: 0 });
     }
     if (st.arcs.length)
@@ -99,7 +103,7 @@ export default defineSystem<State>({
     const covered = (x: number, y: number): boolean => {
       if (!cards) {
         const box = canvasBox(layer), caption = theOne('[data-ui="job-show"]');
-        const all = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]'), ...(caption ? [caption] : [])];
+        const all = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"], [data-ui="helm-column"]'), ...(caption ? [caption] : [])];
         cards = { left: box.left, top: box.top, cards: all.filter((c) => !c.closest('[hidden]')).map(stillBox).filter((r) => r.width > 0) };
       }
       const { left, top } = cards;

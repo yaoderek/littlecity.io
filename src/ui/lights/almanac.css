@@ -1,28 +1,12 @@
 /* The Empire's almanac, back on the right (Slice 04b; ./almanac.ts). Owner: Slice. The sheet is the logbook's
    paper (recipes.css: .lc-recipe, .lc-recipe-sheet, .lc-recipe-page); here only what is its own. */
 
-/* Its button: Free build's (the same picture and round size), in a corner card as the left corner's buttons are. */
-.lc-almanac-card { display: flex; padding: 3px; }
-.lc-almanac-card:has(> .lc-almanac-open[hidden]) { display: none; }
-/* (Home 31) The ship menu's button: left of the Almanac's, in its row (the column's next line starts where it did). On a
-   phone it stands in the column like the others. */
-.lc-ship-menu-card[hidden] { display: none; }
-.lc-ship-menu-card .lc-btn-icon svg { display: block; width: 30px; height: 30px; }
-.lc-lights:not(.lc-touch) .lc-ship-menu-card { margin: 0 54px calc(-6px - var(--lc-side-btn, 48px)) 0; }
-/* Its menu opens under it, so the one button puts it away again where it opened it (at a helm the button is by the chart). */
-.lc-lights:not(.lc-touch, .lc-hud-hidden, .lc-flying) .lc-welcome.lc-trade-card.lc-dock-asked:not(.lc-trade-card-beside) { margin-top: 52px; }
-.lc-lights:not(.lc-touch):has(.lc-dock-asked:not([hidden])) .lc-lights-side-away .lc-ship-menu-card { visibility: visible; }
-.lc-almanac-open[hidden] { display: none; }
-/* (Home 17) Zoomed out: the button steps back, softly, its place kept (the Missions under it do not move). */
-.lc-almanac-card { transition: opacity 0.3s ease, visibility 0.3s; }
-.lc-almanac-card:has(> .lc-almanac-away) { opacity: 0; visibility: hidden; pointer-events: none; }
-/* Called for (the guide asks her to look): its card breathes in the guide's ring colours until opened. */
-.lc-almanac-card:has(> .lc-almanac-call) { animation: lc-almanac-call 2.2s ease-in-out infinite; }
+/* Its button is the Book among the places (Home 42: src/life/lights/frame). Called for, it breathes in the guide's ring colours. */
 @keyframes lc-almanac-call {
   0%, 100% { box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 2px color-mix(in srgb, #e0a23c 35%, transparent); }
   50% { box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 5px color-mix(in srgb, #f2c14e 55%, transparent); }
 }
-@media (prefers-reduced-motion: reduce) { .lc-almanac-card:has(> .lc-almanac-call) { animation: none; box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 3px color-mix(in srgb, #f2c14e 50%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .lc-place.lc-almanac-call { animation: none; box-shadow: 1.5px 2.5px 0 var(--lc-shadow), 0 0 0 3px color-mix(in srgb, #f2c14e 50%, transparent); } }
 
 .lc-almanac-defs { position: absolute; }
 .lc-almanac-pays { display: grid; justify-items: center; gap: 1px; }
@@ -71,10 +55,8 @@
 .lc-almanac-unfound .lc-recipe-drawing { filter: url(#lc-almanac-pencil); }
 .lc-almanac-unfound { color: color-mix(in srgb, var(--lc-ink) 62%, transparent); font-style: italic; }
 
-/* The left corner under the menu held the logbook's button: the Almanac and the Missions are on the right now, so
-   that corner is not drawn and the compass row moves up into its place (as on a phone). */
+/* The left corner holds the menu alone. */
 .lc-lights .lc-corner-guide { display: none; }
-.lc-lights .lc-nav { top: calc(10px + 44px + 6px + 3.2px + 7px + env(safe-area-inset-top)); }
 
 /* (Slice 04d) Under the Missions in the column on the right (./almanac.ts `place`): a little wider than the Missions
    (264px), the three tries a little smaller to fit. */

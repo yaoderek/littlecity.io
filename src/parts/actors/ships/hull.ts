@@ -140,6 +140,8 @@ export interface HullBands {
   wale: readonly [number, number];
   /** How far the wale stands out. */
   waleOut: number;
+  /** (Look 10) A steel ship's: one deck from stem to stern following her sheer at the rail, no bulwarks (`decks` is not read). */
+  flush?: boolean;
 }
 
 /** Where along the hull the wale runs (it stops short of the stem and the stern). */
@@ -205,6 +207,17 @@ export function drawShipHull(b: MeshBuilder, spec: ShipHullSpec, colors: ShipCol
     const tx = Math.max(0, top[0] - spec.skin);
     face(b, [[-top[0], top[1], top[2]], [top[0], top[1], top[2]], [tx, top[1], top[2] + spec.skin], [-tx, top[1], top[2] + spec.skin]], [UP, UP, UP, UP]);
   });
+
+  if (bands.flush) {
+    b.with({ ink: 'deck', color: colors.deck }, () => {
+      for (let i = 0; i < n; i++) {
+        const p = (t: number, s: number): Vec3 => [s * hull.inner(t, hull.rail(t)), hull.rail(t), hull.z(t, hull.rail(t)) + (t <= 1e-9 ? spec.skin : 0)];
+        const a = ts[i]!, c = ts[i + 1]!;
+        face(b, [p(a, -1), p(a, 1), p(c, 1), p(c, -1)], [UP, UP, UP, UP]);
+      }
+    });
+    return hull;
+  }
 
   // ── decks, each with its bulwarks ──
   const decks = spec.decks;

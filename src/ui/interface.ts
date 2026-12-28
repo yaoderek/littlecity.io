@@ -584,6 +584,10 @@ export function createInterface(host: InterfaceHost): Interface {
     switchLabel: () => (lightsUi ? t('Free build') : backLabel()),
     switchMode: () => (lightsUi ? leaveEmpire() : startEmpire('menu')),
     // The guide's two switches (./lights/guide, marked).
+    // (Home 42) What had a button of its own on the screen, and is seldom asked for.
+    // (Fighting 48) To fly is to take a plane off her runway: no row without one.
+    ...(lightsUi?.runway?.stands ? { fly: () => void lightsUi.runway?.fly() } : {}),
+    ...(lightsUi ? { north: () => nav?.north() } : {}),
     ...(lightsUi?.guide ? { tips: { again: () => lightsUi.guide?.again(), off: lightsUi.guide.off, setOff: (off: boolean) => lightsUi.guide?.setOff(off) } } : {}),
   });
 
@@ -970,16 +974,11 @@ export function createInterface(host: InterfaceHost): Interface {
   // has its own "Esc to land").
   const mac = /Mac|iPhone|iPad/.test(navigator.platform ?? '');
   const keyHint = (k: string, what: string): HTMLElement => el('span', { class: 'lc-key' }, [el('kbd', { text: k }), el('span', { text: what })]);
-  const flyHint = keyHint('F', t('fly'));
-  root.append(
+  // (Home 42) Not in Empire: there each key is on its picture, and flying is in the menu.
+  if (!lightsUi) root.append(
     el('div', { class: 'lc-keys', attrs: { 'data-ui': 'keys', 'aria-hidden': 'true' } }, [
-      // (Fighting 48) In Empire only once a runway stands (shown and hidden in `frame`).
-      flyHint,
-      // (Sea 31) Not in Empire: there Escape never moves the view (H goes home).
-      ...(lightsUi ? [] : [keyHint('Esc', t('reset view'))]),
-      // Empire: home and the map (./nav.ts).
-      ...(lightsUi?.words ? [keyHint('R', lightsUi.words.turn)] : []),
-      ...(lightsUi ? [keyHint('H', t('home')), keyHint('M', t('map'))].map((k) => (k.setAttribute('data-nav-key', ''), k)) : []),
+      keyHint('F', t('fly')),
+      keyHint('Esc', t('reset view')),
       keyHint(mac ? '\u2318Z' : 'Ctrl Z', t('undo')),
     ]),
   );
@@ -1006,8 +1005,8 @@ export function createInterface(host: InterfaceHost): Interface {
   tray.el.style.setProperty('--lc-slots', String(slots));
   (host.parent ?? document.body).append(root);
   lightsUi?.attach(tray, root, canvas);
-  // (Look 04) A phone's one corner button: the map, home, the wings and the menu behind it.
-  lightsUi?.phone.does({ menu: () => menu.open(), map: () => nav?.map(), home: () => nav?.home(), fly: () => void lightsUi.runway?.fly(), flies: () => lightsUi.runway?.stands ?? false });
+  // (Home 42) The frame's Map and Home; the wings and north are the menu's.
+  lightsUi?.goes({ map: () => nav?.map(), home: () => nav?.home() });
 
   // ── time, undo, redo ───────────────────────────────────────────────────
   const showTime = (): void => {
@@ -1437,7 +1436,6 @@ export function createInterface(host: InterfaceHost): Interface {
     if (tray.state.idle || front?.item !== tray.state.item) front = null;
     if (!tray.state.idle) tapped = null;
     turner?.toggleAttribute('hidden', tray.state.idle ? !tapped : !(turnsWhole(tray.state.item) || hasFront(tray.state.item)));
-    turner?.classList.toggle('lc-turner-beside', heldLength() !== null);
     stepper.show(heldLength(), maxLengthOf(tray.state.item), isLandTool(tray.state.item) ? 'Brush' : !tray.state.idle && growthOf(tray.state.item) === 'area' ? 'Size' : 'Length');
     // Empire: the wheel only zooms (./nav.ts), so the stepper says what sets the size there.
     if (nav) stepper.el.title = t('Shift + scroll, [ and ], or − and +');
@@ -1445,13 +1443,12 @@ export function createInterface(host: InterfaceHost): Interface {
   const stepper = createStepper((by) => changeLength(by), lightsUi ? { many: t('How many'), wide: t('How wide') } : null);
   tray.el.append(stepper.el);
   tray.avoid(stepper.el);
-  // (Home 19) Beside the bar while a Brickworks or a Factory is in hand, in the stepper's place: turns it, as R does.
-  const turner = lightsUi ? el('div', { class: 'lc-card lc-stepper lc-turner', attrs: { 'data-ui': 'turn', hidden: '' } }, [
-    iconButton('turn', t('Turn (R)'), { class: 'lc-step', attrs: { 'data-ui': 'turn-works' }, on: { click: () => void (turnWorks() || turnStanding(tapped, ...middleOf(tapped))) } }),
-  ]) : null;
-  if (turner) {
-    tray.el.append(turner);
-    tray.avoid(turner);
+  // (Home 19) While what is in hand has a front: turns it, as R does. (Home 42) With undo and redo at the end of the bar's tabs.
+  const turner = lightsUi ? iconButton('turn', t('Turn (R)'), { attrs: { 'data-ui': 'turn-works', hidden: '' }, on: { click: () => void (turnWorks() || turnStanding(tapped, ...middleOf(tapped))) } }) : null;
+  if (lightsUi && turner) {
+    const tools = lightsUi.tools(undoButton, redoButton, turner);
+    tray.el.append(tools);
+    tray.avoid(tools);
   }
   const scrollSteps = createScrollSteps();
   /** True while a run is being placed: the ghost waits until it is all down. */
@@ -2408,10 +2405,6 @@ export function createInterface(host: InterfaceHost): Interface {
       forum?.frame();
       unlockNotes.frame();
       lightsUi?.frame();
-      if (lightsUi) {
-        const none = lightsUi.runway?.stands ? '' : 'none';
-        if (flyHint.style.display !== none) flyHint.style.display = none;
-      }
     },
     sync() {
       worldVersion++;

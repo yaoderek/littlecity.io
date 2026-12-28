@@ -14,7 +14,7 @@ import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
 import duel from '../../../fighting/duel/duel.rules';
 import { heldOf } from '../../../fighting/kraken/held';
 import scene from './whirlpool.scene';
-import whirlpool, { eyeOf, flowOf, POOL, WHIRLPOOLS, type Whirlpool } from './whirlpool.rules';
+import whirlpool, { eyeOf, flowOf, POOL, throwOut, THROWN, WHIRLPOOLS, type Whirlpool } from './whirlpool.rules';
 import { FULL } from '../../../../../../tests/helpers/tier';
 
 /** Sails her straight away from the eye at `speed` from `u` (0 rim, 1 eye) for up to a minute: out, or lost. */
@@ -102,11 +102,38 @@ describe('whirlpools', () => {
     const p = WHIRLPOOLS[1]!;
     s.run(0.5, () => tellHer(s.ctx(), { x: p.x + p.r + 10, z: p.z, heading: 0, craft: { kind: 'first', ship: null } }));
     expect(s.w.seen).toEqual([p.id]);
-    s.run(0.5, () => tellHer(s.ctx(), { x: p.x + 0.3, z: p.z, heading: 0, craft: { kind: 'first', ship: null } }));
+    s.run(0.5, () => tellHer(s.ctx(), { x: p.x + 0.3, z: p.z, heading: 0, craft: { kind: 'cog', ship: 1 } }));
     expect(s.w.taken).toBe(1);
     expect(s.w.told.some((t) => t.what === 'lost' && t.helm && t.pool === p.id)).toBe(true);
     expect(s.snap().content.duel?.sinking).toBeTruthy();
     expect(s.snap().content.whirlpool?.seen).toEqual([p.id]);
+  });
+
+  test('any ship under full sail toward the eye that turns away once told she is held gets out; the first boat is thrown out whatever it does', () => {
+    for (const way of [1, -1]) for (const p of WHIRLPOOLS) for (const [kind, c] of Object.entries(CRAFT)) {
+      if (kind === 'dinghy') continue;
+      let round = false, x = p.x + p.r + THROWN.tells, z = p.z, h = Math.PI, end = '';
+      for (let t = 0; t < 90 && !end; t += 0.05) {
+        const f = flowOf(p, x, z);
+        if (f && kind === 'first') throwOut(f, x, z, p);
+        if (f?.eye) end = 'lost';
+        if (!f && t > 9) end = 'out';
+        // (A second to take it in; then hard over, away from the eye. The first boat never turns.)
+        if (t > 1 && kind !== 'first') {
+          const to = Math.atan2(z - p.z, x - p.x), turn = Math.atan2(Math.sin(to - h), Math.cos(to - h));
+          round ||= Math.abs(turn) < 1.5;
+          const off = round ? turn : Math.abs(turn) * way, most = (c.turn * Math.PI) / 180 * 0.05;
+          h += Math.max(-most, Math.min(most, off));
+        } else if (kind === 'first') h = Math.atan2(p.z - z, p.x - x);
+        x += (Math.cos(h) * c.top + (f?.vx ?? 0)) * 0.05;
+        z += (Math.sin(h) * c.top + (f?.vz ?? 0)) * 0.05;
+      }
+      if (kind === 'first') expect(end, `first ${p.id}`).not.toBe('lost');
+      else expect(end, `${kind} ${p.id}`).toBe('out');
+    }
+    const s = sea(), p = WHIRLPOOLS[0]!;
+    s.run(60, () => tellHer(s.ctx(), { x: p.x + 0.3, z: p.z, heading: 0, craft: { kind: 'first', ship: null } }));
+    expect([s.w.taken, s.snap().content.duel?.sinking ?? null]).toEqual([0, null]);
   });
 
   test('a ship of her fleet in the catch is held and carried round and in; out of it, let go; at the eye, lost', () => {

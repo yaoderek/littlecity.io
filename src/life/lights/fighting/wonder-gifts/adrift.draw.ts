@@ -152,7 +152,7 @@ export class AdriftDraw {
     if (on <= 0.02) return;
     const green = item === 'living-heart', r = 3.3 + 0.25 * Math.sin(k.t * 1.7);
     k.cast.put(green ? 'green' : `pool-${item}`, green ? greenMesh : () => haloMesh(item), place(x, SEA_Y + 0.05, z, 0, r, green ? 1 : 0.03, r, k.m), (green ? 0.5 : 0.34) * on);
-    k.cast.put(`shaft-${item}`, () => shaftMesh(item), place(x, SEA_Y + 0.02, z, k.t * 0.2, 2.1, 15 * on, 2.1, k.m), (0.26 + 0.05 * Math.sin(k.t * 2.3)) * on);
+    k.cast.put(`shaft-${item}`, () => shaftMesh(item), place(x, SEA_Y + 0.02, z, k.t * 0.2, 2.1, 15 * on, 2.1, k.m), (0.1 + 0.02 * Math.sin(k.t * 2.3)) * on);
   }
 
   private floats(k: Kit, item: ItemId, x: number, z: number, on: number): void {

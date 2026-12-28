@@ -188,15 +188,16 @@ function drawChurn(st: State, k: KrakenNow, her: { x: number; z: number }, dt: n
   }
   mid.x += (mx - mid.x) * Math.min(1, dt * 0.8);
   mid.z += (mz - mid.z) * Math.min(1, dt * 0.8);
-  const r = 7;
+  // (Fighting 48) From nothing: it boils up and spreads.
+  const grown = ending ? 1 : Math.min(1, 0.15 + k.t / 2.6), r = 7 * grown;
   st.bubble += dt;
-  const every = k.t < KRAKEN.churn + 1 ? 0.05 : ending ? 0.6 : 0.22;
+  const every = k.t < KRAKEN.churn + 1 + (k.omen ?? 0) ? 0.05 / grown : ending ? 0.6 : 0.22;
   while (st.bubble > every) {
     st.bubble -= every;
     const n = st.bubbles++;
     const ang = n * 2.39996, rr = r * Math.sqrt((n * 0.618034) % 1);
     const x = mid.x + Math.cos(ang) * rr, z = mid.z + Math.sin(ang) * rr;
-    const size = 0.08 + ((n * 7) % 5) * 0.025;
+    const size = (0.08 + ((n * 7) % 5) * 0.025) * (0.4 + 0.6 * grown);
     st.fx.play('bubble', bubbleMesh, 0.9, (t, m) => {
       const s = t < 0.75 ? easeOut(t / 0.75) : 1 - (t - 0.75) / 0.25;
       place(x, SEA_Y - 0.02 + t * 0.12, z, 0, size * s, size * s * 0.85, size * s, m);

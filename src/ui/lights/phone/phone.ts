@@ -3,12 +3,12 @@
 // text onscreen." Owner: Look.
 //
 //   ┌──────────────────────────┐
-//   │ (≡)(↶)      ● 1,240 👥 23 │   one button for the map, home, the wings and the menu; undo while there is something
-//   │                     (☑)• │   to undo; the gold and the people in one pill; the Missions, a dot when there is a
-//   │                     (📖) │   new one; the Almanac
+//   │ (≡)     ● 1,240 ▣ 43 👥 23 │   the menu; what she has in one pill; the places; the Missions, a dot when there is a
+//   │      [Book Fleet Map Home] │   new one
+//   │                     (☑)• │
 //   │          world           │
 //   │     Pick the House  ×    │   the guide's step, five words at most, gone when done (./hint.ts)
-//   │ (⌂)(♣)(⚒)        − 1 +   │   the drawers as pictures
+//   │ (⌂)(♣)(⚒)        − 1 +   │   the drawers as pictures; undo at their end while there is something to undo
 //   │ 12 | 🏠 🪵 🏪 …       (◐) │   one row; a piece's name comes up over it as it is tapped
 //   └──────────────────────────┘
 //
@@ -17,48 +17,27 @@
 
 import { el } from '../../dom';
 import { icon } from '../../icons';
-import { HOME_SVG } from '../../nav';
 import type { Logbook } from '../logbook';
 import start from '../guide/start.lines';
-import { t } from '@/i18n';
 import { touchLook, TOUCH_LOOK } from './look';
-import lines from './phone.lines';
 import { drawnSheets } from './sheets';
 import './phone.css';
-
-/** What the corner's pictures do (the interface's own acts: ../../interface.ts). */
-export interface PhoneDoes {
-  menu(): void;
-  /** To the flat map, or back to where she was. */
-  map(): void;
-  home(): void;
-  fly(): void;
-  /** (Fighting 48) She has a runway to fly from: else the picture is not there. */
-  flies(): boolean;
-}
 
 export interface Phone {
   /** Laid out for a finger now. */
   readonly on: boolean;
-  /** The round Missions button and its dot (the column on the right, above the Almanac's). */
+  /** The round Missions button and its dot (the column on the right, under the places). */
   readonly missions: HTMLElement;
-  does(d: PhoneDoes): void;
   attach(root: HTMLElement): void;
   /** The Missions' sheet, up. */
   openMissions(): void;
-  /** The fold and the Missions' sheet put away; true if either was open. */
+  /** The Missions' sheet put away; true if it was open. */
   close(): boolean;
   /** Once a frame. */
   frame(map: boolean): void;
   dispose(): void;
 }
 
-/** A folded chart: the way to the map. */
-const MAP =
-  '<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">' +
-  '<path d="M5.6 12.4 L17.4 8.6 L30.6 12.8 L42.4 8.8 L42 35.6 L30.4 39.8 L17.6 35.4 L6 39.4 Z" fill="#cfe6ee"/>' +
-  '<path d="M9.4 26.6 Q13 19.4 19.4 21 Q23.6 16.4 28.4 19.6 Q34.6 20.4 33.4 26.8 Q29.6 32.4 22.4 30.6 Q14.4 33 9.4 26.6 Z" fill="#b9d58a" stroke-width="1.6"/>' +
-  '<path stroke-width="1.4" d="M17.4 8.8 L17.6 35.2 M30.6 13 L30.4 39.6" opacity=".55"/><path stroke="#d2573e" stroke-width="2.6" d="M34.6 15.6 L39 20 M39 15.4 L34.6 20.2"/></g></svg>';
 /** The Missions: a small scroll, its first line ticked. */
 const SCROLL =
   '<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">' +
@@ -74,43 +53,9 @@ const LOOK_EVERY = 4;
 
 export function createPhone(o: { logbook: Logbook }): Phone {
   let root: HTMLElement | null = null;
-  let does: PhoneDoes | null = null;
   let mapped = false;
   let frames = 0;
   const offs: (() => void)[] = [];
-
-  // ── the fold: one button at the top left ──
-  const more = el('button', { class: 'lc-btn lc-round', attrs: { type: 'button', 'data-ui': 'phone-more', 'aria-expanded': 'false' } });
-  const act = (ui: string, picture: string, label: string, run: () => void): HTMLButtonElement =>
-    el('button', { class: 'lc-btn lc-round', html: `<span class="lc-btn-icon">${picture}</span>`, attrs: { type: 'button', 'data-ui': ui, 'aria-label': label }, on: { click: () => (fold(false), run()) } });
-  const list = el('div', { class: 'lc-phone-fold-list', attrs: { hidden: '' } }, [
-    act('phone-map', MAP, lines.line('phone.map'), () => does?.map()),
-    act('phone-home', HOME_SVG, t('Home island'), () => does?.home()),
-    act('phone-fly', icon('wings'), t('Fly'), () => does?.fly()),
-    act('phone-menu', icon('tune'), lines.line('phone.settings'), () => does?.menu()),
-  ]);
-  const corner = el('div', { class: 'lc-card lc-corner lc-corner-left lc-phone-fold', attrs: { 'data-ui': 'phone-fold' } }, [more, list]);
-  let picture = '';
-  const paintMore = (): void => {
-    const want = mapped ? 'back' : list.hidden ? 'menu' : 'close';
-    if (want === picture) return;
-    picture = want;
-    more.innerHTML = `<span class="lc-btn-icon">${want === 'back' ? HOME_SVG : icon(want)}</span>`;
-    more.setAttribute('aria-label', want === 'back' ? lines.line('phone.back') : want === 'close' ? t('Close') : lines.line('phone.more'));
-  };
-  const fold = (open: boolean): void => {
-    list.hidden = !open;
-    more.setAttribute('aria-expanded', String(open));
-    paintMore();
-  };
-  more.addEventListener('click', () => {
-    if (mapped) return void does?.map();
-    const open = !!list.hidden;
-    list.querySelector<HTMLElement>('[data-ui="phone-fly"]')!.hidden = !does?.flies();
-    shut();
-    fold(open);
-  });
-  paintMore();
 
   // ── the Missions: a round button, a dot when there is a new one, a sheet ──
   const dot = el('i', { class: 'lc-phone-dot', attrs: { hidden: '', 'data-ui': 'missions-dot' } });
@@ -176,7 +121,6 @@ export function createPhone(o: { logbook: Logbook }): Phone {
       return touchLook();
     },
     missions,
-    does: (d) => void (does = d),
     attach(r) {
       root = r;
       const query = matchMedia(TOUCH_LOOK);
@@ -187,7 +131,7 @@ export function createPhone(o: { logbook: Logbook }): Phone {
       fit();
       query.addEventListener('change', fit);
       offs.push(() => query.removeEventListener('change', fit));
-      r.append(corner, name);
+      r.append(name);
       const tray = r.querySelector<HTMLElement>('.lc-tray');
       if (tray) {
         tabs(tray);
@@ -208,20 +152,14 @@ export function createPhone(o: { logbook: Logbook }): Phone {
       );
     },
     openMissions() {
-      fold(false);
       sheet.classList.add('lc-missions-up');
       news();
     },
-    close() {
-      const was = !list.hidden;
-      if (was) fold(false);
-      return shut() || was;
-    },
+    close: shut,
     frame(map) {
       if (map !== mapped) {
         mapped = map;
         if (map) shut();
-        fold(false);
       }
       if ((frames = (frames + 1) % LOOK_EVERY) !== 0 || !root || !touchLook()) return;
       news();
@@ -237,7 +175,6 @@ export function createPhone(o: { logbook: Logbook }): Phone {
       window.clearTimeout(nameTimer);
       root?.classList.remove('lc-touch', 'lc-sheeted');
       root?.querySelectorAll('.lc-tab-pic').forEach((n) => n.remove());
-      corner.remove();
       name.remove();
       missions.remove();
     },
