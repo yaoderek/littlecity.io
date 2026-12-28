@@ -17,10 +17,21 @@ Derek: "The ocean just looks a bit flat right now ... very flat and one-dimensio
 
 Worked out a pixel at a time it cost 3.8 ms. `SEA_FIELDS` works it out once in 4 x 4 pixels, into the upper half of the mist's two small pictures (the page may read no more pictures); `SEA_LOOK` mixes the colours and cuts the edges a pixel at a time. The old water's own patches and far dashes are left out under it. Low graphics and phones (`levels.ts` `sea: 0`): the colour, patches and swells, no ripples, glints or mirror.
 
-TIMES
+A frame at 2560 x 1440 on High, on this Mac (on battery), old and new by turns on one page, the middle of nine rounds of thirty frames:
+
+| | old | low form | full form |
+|---|---|---|---|
+| town, day | 6.9 ms | +0.14 | +0.26 |
+| town, night | 8.2 ms | +0.17 | +0.34 |
+| from a height, night | 8.8 ms | +0.18 | +0.19 |
+| helm, day | 5.8 ms | +0.36 | +0.46 |
+| helm, night | 6.8 ms | +0.40 | +0.56 |
+
+The helm by night is 0.06 over the half millisecond allowed. What is left to give there is the mirror (lamps and hulls), about 0.1.
 
 ## Not done
 
 - No glow of its own in the wakes by night: they are pale foam as before.
 - The painted world map (zoomed out past the 3D) keeps its old sea.
 - Shallow water drawn as ground (a reef's own flats) is still violet by night.
+- Not measured: a phone's own frame time, and the time inside a storm or beside a whirlpool.
