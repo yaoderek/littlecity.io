@@ -3,7 +3,7 @@
 //   the ships    the Look's (../../warships/warship.draw.ts), each turret where the rules have turned it
 //   the blow     every round a ball will fall in lies on the water and closes in time; its gun kicks and smokes, the ball is
 //                seen over and down into its round, into the sea or a hull
-//   places       a part shot away goes up in a burst, and what that does to its ship is said
+//   places       a part shot away is thrown off (the drawing's), and what that does to its ship is said
 //   its bar      the one health bar, a pip a ship; a great one's turrets still standing beside its hull
 //   the words    seen far off; what this kind asks of her as it turns on her; how it ended. The Missions' row while they fight
 //
@@ -105,8 +105,7 @@ function sayTold(st: State, h: Warships): void {
         soundAt(st.stage, 'splash', at, { gain: great ? 1.1 : 0.7, rate: great ? 0.8 : 1 });
         break;
       case 'part': {
-        const q = d?.place(tl.part!) ?? { ...at, y: SEA_Y + 1.2 };
-        hitAt(st.fx, st.stage, q.x, q.y, q.z, { kill: true });
+        // (Its blast, and how the part comes off, are the drawing's: ../../warships/warship.draw.ts.)
         soundAt(st.stage, 'crumble', at, { gain: 1.2 });
         const what = tl.part!.startsWith('funnel') ? 'funnel' : tl.part!.startsWith('mast') ? 'mast' : tl.part === 'bridge' ? 'bridge' : tl.part!.startsWith('turret') ? 'turret' : null;
         if (what) caption(st, lines.line(`warships.${what}`));
@@ -114,10 +113,7 @@ function sayTold(st: State, h: Warships): void {
       }
       case 'sunk':
         soundAt(st.stage, 'sinking', at, { gain: BIG.has(tl.kind!) ? 1.3 : 0.7 });
-        for (const part of BIG.has(tl.kind!) ? ['bow', 'middle', 'stern'] : ['middle']) {
-          const q = d?.place(part) ?? { ...at, y: SEA_Y + 0.6 };
-          hitAt(st.fx, st.stage, q.x, q.y, q.z, { kill: true, ship: true });
-        }
+        // (Its end is the drawing's own, blasts and all: ../../warships/death.ts.)
         break;
       case 'won':
         caption(st, lines.line('warships.won'));
