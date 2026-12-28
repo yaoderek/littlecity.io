@@ -4,12 +4,12 @@
 // every scenario never have one, so nothing of the towns is drawn there.
 
 import type { CellKey } from '@/core/grid';
-import type { Lie } from '@/empire/lights/sea/berths';
 import type { PierLife } from '@/empire/lights/neighbours/slots';
 import type { Gathering } from '@/empire/lights-api';
 import type { LifeStage } from '@/life/api';
 import type { BannerBand } from '@/parts/lights/towns';
 import type { WorldTown } from '@/world/big/towns';
+import type { AnyBerth } from './any-berth';
 import type { SeaRoute, TraderBoat } from './trader';
 
 /** A load bought by her: the player's people carry crates from the producer to her boat. */
@@ -29,7 +29,7 @@ export interface TownsShow {
   colour?(): number | null;
   /** A thin column of smoke over the mist where the town is (chapter 4 begun, not yet met). */
   smoke(id: string): boolean;
-  /** The trader's boat (null: no route found for her). */
+  /** The trader's boat (null: no route found for her yet; it is looked for again). */
   trader: {
     boat: TraderBoat;
     route: SeaRoute;
@@ -38,10 +38,8 @@ export interface TownsShow {
     shore: { x: number; y: number; z: number };
     /** (Neighbours 04) Where the player's people set a load's crates down for her: the pier's land end at her berth (their paths end on land); unset, at `shore`. */
     landAt?: { x: number; y: number; z: number } | null;
-    /** She lies at a pier of the player's (else on the landing beach, her bow to the sand). */
-    pier: boolean;
-    /** (Neighbours 04) Her own berth at the player's pier (Sea's berth rule), her route's end: she lies there, alongside, her bow to the shore. Null: the old mooring (a beach, or no berth fits). */
-    berth?: Lie<'trader'> | null;
+    /** (Neighbours 04; Sea 53) Her berth along the player's Docks, her route's end. Null: the beach. */
+    berth?: AnyBerth | null;
     /** (Neighbours 04) At her berth: where her town's pennant stands on the pier's end beside her (world units). */
     pennant?: { x: number; y: number; z: number } | null;
     /** Crates on her deck now (her blocks for sale; the player's goods bought). */

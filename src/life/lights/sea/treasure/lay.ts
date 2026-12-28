@@ -1,14 +1,20 @@
-// Where a treasure map's things lie in this world (Sea 42). Owner: Sea. Pure.
+// Where a treasure map's X lies, and where the next map drifts (Sea 42; World 25). Owner: Sea. Pure.
 //
-// ./maps.ts says a point of the chart; here it is brought to the nearest shore or water her smallest ship can sail to from
-// her own harbour, on any seed and any save: an X stands on a bare low shore with open water within a few columns of it
-// (or on open water), a map lies on open water, and the points a route goes by are open water clear of the thing they go
-// by. A point with none (an old save's sea, a harbour built shut) is laid round her harbour instead, further out for a
-// later map. Asked once a map and kept (./treasure.rules.ts).
+// (World 25; Derek, 2026-12-26: "they have terrible routes … it's not on the edge of the fog, it's in it".) An X is laid when
+// its map is found, from where she is: the water is flooded outward from her, a cell of STEP columns at a time, keeping clear of
+// every enemy she has not beaten (`shuns`). Each cell so reached knows how long the sail to it is and how far past the last
+// explored water it lies. The best is one a voyage of LAY.secs off for her best ship, a little past the edge, on the side she has
+// been going, straight out from her with nothing of an enemy's between; then the nearest bare shore to it (or it, open water).
+// Asked once a map, and kept (./treasure.rules.ts).
 
-import { rand } from '@/core/rand';
-import { MAPS, type MapDef, type P } from './maps';
+import { hash } from '@/core/rand';
+import type { MapDef, P } from './maps';
 import type { Spot } from './treasure.rules';
+
+/** An enemy, and the columns kept off it. */
+export interface Shun extends P {
+  keep: number;
+}
 
 export interface LayWorld {
   seed: number;
@@ -19,32 +25,39 @@ export interface LayWorld {
   bare(x: number, z: number): boolean;
   /** The columns of the shortest way her smallest ship can sail between two waters, or null. */
   way(from: P, to: P): readonly P[] | null;
-  /** Where she lies at home. */
+  /** She has explored this column. */
+  seen(x: number, z: number): boolean;
+  /** Where she lies at home, where she is, and which way she has been going (a unit vector; null: nowhere yet). */
   home: P;
-  /** The berth of the first town she met, or null: none yet. */
-  town?: P | null;
-  /** What would fire on her out there now: the first map keeps LAY.quiet columns off it, and its trail `keep` (left out: the same). */
-  foes?: readonly (P & { keep?: number })[];
+  her: P;
+  to: P | null;
+  /** Columns a second her best ship makes. */
+  pace: number;
+  shuns: readonly Shun[];
 }
 
 export const LAY = {
-  /** Columns looked round a point for a place. */
-  round: 44,
-  /** Columns from an X to the water she lies in. */
-  shore: 4,
+  /** The voyage to an X, in seconds of her best ship: least, the one looked for, most. */
+  secs: [60, 85, 135],
+  /** Columns past the explored water at which it lies, at best: least and most. */
+  past: [10, 30],
+  /** Nothing of a map so near her home. */
+  clear: 70,
+  /** Columns round a cell in which a shore is looked for, and from an X on it to the water she lies in. */
+  round: 12, shore: 5,
+  /** Columns round it with nothing built. */
+  free: 7,
   /** Columns she lies off an X on the water. */
   aside: 4,
-  /** The first map drifts so many columns off the first town's berth, least and most, and no nearer home than this. */
-  off: [13, 46],
-  clear: 70,
-  quiet: 45,
-  /** Columns' sail to a map or an X laid round home, least and most. */
-  ring: [90, 200],
-  /** Tries before a place is given up (each asks a way). */
-  tries: 6,
+  /** Cells tried, so far apart; ways asked before one is taken as it is. */
+  cells: 120, apart: 10, ways: 5,
+  /** Where the next map drifts: columns ahead of her, least and most. */
+  ahead: [46, 72],
 } as const;
 
+const STEP = 2;
 const mid = (x: number, z: number): P => ({ x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
+const far = (a: P, b: P): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Water with nothing but water within `r` columns. */
 function open(w: LayWorld, x: number, z: number, r: number): boolean {
@@ -64,133 +77,152 @@ function nearest<T>(px: number, pz: number, r: number, is: (x: number, z: number
   return null;
 }
 
-/** The nearest open water to `p` she can sail to from home. */
-export function layWater(w: LayWorld, p: P, r: number = LAY.round, clear = 2): P | null {
-  // (A pool shut in by land is found out at once; the next is looked for well off it.)
-  const pools: P[] = [];
-  return nearest(p.x, p.z, r, (x, z) => {
-    if (pools.length >= LAY.tries || !open(w, x, z, clear)) return null;
-    const at = mid(x, z);
-    if (pools.some((q) => Math.hypot(q.x - at.x, q.z - at.z) < 6)) return null;
-    if (w.way(w.home, at)) return at;
-    pools.push(at);
-    return null;
-  });
+interface Cell extends P {
+  /** Columns' sail to it, and how many of them past the last explored water (0: explored). */
+  len: number;
+  dark: number;
 }
 
-/** A bare level shore by `p` with water she can lie in beside it. */
-export function layShore(w: LayWorld, p: P, r: number = LAY.round): Pick<Spot, 'x' | 'z' | 'lie'> | null {
-  const pools: P[] = [];
-  return nearest(p.x, p.z, r, (x, z) => {
-    const h = w.ground(x, z);
-    if (pools.length >= LAY.tries || h < 1 || h > 2) return null;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (w.ground(x + a, z + b) !== h || !w.bare(x + a, z + b)) return null;
-    const lie = nearest(x, z, LAY.shore, (a, b) => (Math.hypot(a - x, b - z) <= LAY.shore && open(w, a, b, 1) ? mid(a, b) : null));
-    if (!lie || pools.some((q) => Math.hypot(q.x - lie.x, q.z - lie.z) < 6)) return null;
-    if (w.way(w.home, lie)) return { ...mid(x, z), lie };
-    pools.push(lie);
-    return null;
-  });
-}
-
-/** The nearest place of the kind asked, a shore given up for open water. */
-function layX(w: LayWorld, p: P, shore: boolean, r?: number): Omit<Spot, 'by'> | null {
-  const s = shore ? layShore(w, p, r) : null;
-  if (s) return { ...s, land: true };
-  const at = layWater(w, p, r, LAY.aside + 1) ?? layWater(w, p, r);
-  if (!at) return null;
-  // On the water she lies a little off it, on the side she comes from: what comes up is before her bow, never under her.
-  const way = w.way(w.home, at) ?? [];
-  const lie = [...way].reverse().find((q) => Math.hypot(q.x - at.x, q.z - at.z) >= LAY.aside) ?? at;
-  return { ...at, land: false, lie: { x: lie.x, z: lie.z } };
-}
-
-/** Round her own harbour, between `near` and `far` columns' sail. */
-function layRound(w: LayWorld, m: MapDef, near: number, far: number): Omit<Spot, 'by'> | null {
-  let last: Omit<Spot, 'by'> | null = null;
-  const turn = rand(w.seed, 'treasure', m.id, 'turn') * Math.PI * 2;
-  for (let i = 0; i < 16; i++) {
-    const a = turn + i * 2.399963, d = near * 0.75 + (((i * 5) % 16) / 16) * (far * 0.75 - near * 0.75);
-    const p = { x: w.home.x + Math.cos(a) * d, z: w.home.z + Math.sin(a) * d };
-    if (p.x < 24 || p.z < 24) continue;
-    const s = layX(w, p, m.shore && i < 12, 10);
-    if (!s) continue;
-    const n = w.way(w.home, s.lie)?.length ?? 0;
-    if (n >= near && n <= far) return s;
-    if (n >= near * 0.6) last ??= s;
-  }
-  return last;
-}
-
-/** A point the route goes by: open water `off` columns clear of it, where the way there and on is shortest. */
-function layBy(w: LayWorld, p: P & { off?: number }, from: P, to: P): P | null {
-  const off = p.off ?? 6;
-  const found: { at: P; d: number }[] = [];
-  for (let r = off; r <= off + 14; r += 3)
-    for (let k = 0; k < 24; k++) {
-      const at = mid(p.x + Math.cos((k / 24) * Math.PI * 2) * r, p.z + Math.sin((k / 24) * Math.PI * 2) * r);
-      if (open(w, Math.floor(at.x), Math.floor(at.z), 2)) found.push({ at, d: Math.hypot(at.x - from.x, at.z - from.z) + Math.hypot(at.x - to.x, at.z - to.z) + (r - off) });
+/** Every cell of open water within `most` columns' sail of her that keeps off `shuns`. */
+function flood(w: LayWorld, most: number, shuns: readonly Shun[]): Cell[] {
+  const n = Math.ceil(most / STEP) + 2, side = 2 * n + 1;
+  const x0 = Math.floor(w.her.x) - n * STEP, z0 = Math.floor(w.her.z) - n * STEP;
+  // (One she lies inside already keeps her no further off than she is.)
+  const near = shuns.map((s) => ({ ...s, keep: Math.min(s.keep, far(s, w.her) - 1) })).filter((s) => s.keep > 0 && far(s, w.her) < most + s.keep);
+  /** 0 not looked at, 1 open, 2 not. */
+  const is = new Uint8Array(side * side), cost = new Uint16Array(side * side), dark = new Uint16Array(side * side);
+  const at = (i: number): P => ({ x: x0 + (i % side) * STEP, z: z0 + Math.floor(i / side) * STEP });
+  const ok = (i: number): boolean => {
+    if (is[i] === 0) {
+      const { x, z } = at(i);
+      let good = true;
+      for (let b = -1; good && b <= 1; b++) for (let a = -1; good && a <= 1; a++) good = w.water(x + a, z + b);
+      if (good) for (const s of near) if ((x - s.x) ** 2 + (z - s.z) ** 2 < s.keep * s.keep) good = false;
+      is[i] = good ? 1 : 2;
     }
-  found.sort((a, b) => a.d - b.d);
-  for (let i = 0, tries = 0; i < found.length && tries < 3; i += 5, tries++) if (w.way(w.home, found[i]!.at)) return found[i]!.at;
-  return null;
-}
-
-/** How far round home a map without a place of its own is laid: further for a later one. */
-const ring = (m: MapDef): [number, number] => {
-  const i = MAPS.indexOf(m);
-  return [LAY.ring[0] + i * 12, LAY.ring[1] + i * 24];
-};
-
-/** Where a map's X lies, and the points its route goes by from `from`. Null: she has no water at all. */
-export function laySpot(w: LayWorld, m: MapDef, from: P): Spot | null {
-  const s = layX(w, m.x, m.shore) ?? layRound(w, m, ...ring(m)) ?? layX(w, w.home, false);
-  if (!s) return null;
-  const by: P[] = [];
-  let at = from;
-  for (const p of m.by) {
-    const q = layBy(w, p, at, s.lie);
-    if (!q) continue;
-    if (m.lies?.at === 'town') by.push(...quietly(w, at, q));
-    by.push((at = q));
+    return is[i] === 1;
+  };
+  // (Tenths of a cell: ten a straight step, fourteen a slant one; a list a cost, walked in order.)
+  const lists: number[][] = Array.from({ length: 64 }, () => []), put = (c: number, i: number): void => void (left++, lists[c & 63]!.push(i));
+  let left = 0;
+  // (From every water close round her: the one nearest may be a pocket of this grid's own. `way` has the last word.)
+  for (let b = -4; b <= 4; b++)
+    for (let a = -4; a <= 4; a++) {
+      const i = n + a + (n + b) * side, c = 1 + Math.round(10 * Math.hypot(a, b));
+      if (ok(i)) put((cost[i] = c), i);
+    }
+  const out: Cell[] = [], end = (most / STEP) * 10;
+  // (The lists are used round and round: nothing is put more than fifty-eight on.)
+  for (let c = 1; left > 0 && c <= end; c++) {
+    const now = lists[c & 63]!;
+    for (const i of now) {
+      left--;
+      if (cost[i] !== c) continue;
+      const p = at(i), known = w.seen(p.x, p.z);
+      if (known) dark[i] = 0;
+      // (One in four of them is choice enough.)
+      if ((i % side) % 2 === 0 && Math.floor(i / side) % 2 === 0) out.push({ ...p, len: (c * STEP) / 10, dark: (dark[i]! * STEP) / 10 });
+      const cx = i % side, cz = Math.floor(i / side);
+      for (let b = -1; b <= 1; b++)
+        for (let a = -1; a <= 1; a++) {
+          if ((!a && !b) || cx + a < 0 || cz + b < 0 || cx + a >= side || cz + b >= side) continue;
+          const k = i + a + b * side, d = a && b ? 14 : 10;
+          if (!ok(k) || (cost[k] !== 0 && cost[k]! <= c + d)) continue;
+          cost[k] = c + d;
+          dark[k] = dark[i]! + d;
+          put(c + d, k);
+        }
+    }
+    now.length = 0;
   }
-  return { ...s, by };
+  return out;
 }
 
-const off = (way: readonly P[] | null, f: P): number => (way ?? []).reduce((d, p) => Math.min(d, Math.hypot(p.x - f.x, p.z - f.z)), way ? Infinity : 0);
+/** The straight line from her to `p` keeps off every enemy. */
+const calm = (w: LayWorld, p: P): boolean =>
+  w.shuns.every((s) => {
+    const dx = p.x - w.her.x, dz = p.z - w.her.z, t = Math.max(0, Math.min(1, ((s.x - w.her.x) * dx + (s.z - w.her.z) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(w.her.x + dx * t - s.x, w.her.z + dz * t - s.z) >= Math.min(s.keep, far(s, w.her) - 1);
+  });
 
-/** The first map asks for no fight: where the way from `a` to `b` runs under some foe's guns, the points that take it round that foe in a wide bend; none: none needed, or no calm way. */
-function quietly(w: LayWorld, a: P, b: P): P[] {
-  const keep = (f: P & { keep?: number }): number => f.keep ?? LAY.quiet;
-  const calm = (way: readonly P[] | null): boolean => !!way && w.foes!.every((f) => Math.min(keep(f), Math.hypot(f.x - a.x, f.z - a.z)) <= off(way, f) + 1);
-  const straight = w.foes?.length ? w.way(a, b) : null;
-  if (!straight || calm(straight)) return [];
-  const f = w.foes!.filter((o) => off(straight, o) < keep(o)).sort((p, q) => off(straight, p) - off(straight, q))[0]!;
-  const from = Math.atan2(a.z - f.z, a.x - f.x);
-  // (A quarter of the way round at a time; wider where land is in the way of the near bend.)
-  for (const [wide, side] of [[1.5, 1], [1.5, -1], [2.3, 1], [2.3, -1]] as const) {
-    const r = keep(f) * wide;
-    const bend = [1, 2, 3].map((k) => mid(f.x + Math.cos(from + (side * k * Math.PI) / 2) * r, f.z + Math.sin(from + (side * k * Math.PI) / 2) * r)).filter((p) => open(w, Math.floor(p.x), Math.floor(p.z), 2));
-    if (bend.length && [a, ...bend].every((p, i) => calm(w.way(p, bend[i] ?? b)))) return bend;
-  }
-  return [];
+/** A bare level shore by `p`, not yet explored, with water she can lie in beside it. */
+function layShore(w: LayWorld, p: P): Spot | null {
+  return nearest(p.x, p.z, LAY.round, (x, z) => {
+    const h = w.ground(x, z);
+    if (h < 1 || h > 2 || w.seen(x, z)) return null;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) < 4 && w.ground(x + a, z + b) !== h) return null;
+    // (Nothing built close by, on the shore or on the water: at a pier E is for mooring.)
+    for (let b = -LAY.free; b <= LAY.free; b++) for (let a = -LAY.free; a <= LAY.free; a++) if (!w.bare(x + a, z + b)) return null;
+    const lie = nearest(x, z, LAY.shore, (a, b) => (Math.hypot(a - x, b - z) <= LAY.shore && open(w, a, b, 1) ? mid(a, b) : null));
+    return lie && { ...mid(x, z), land: true, lie };
+  });
 }
 
-/** Open water off the first town's pier, in sight of it, on the side away from home and never in home's own waters. */
-function layByTown(w: LayWorld, t: P): P | null {
-  const out = Math.atan2(t.z - w.home.z, t.x - w.home.x);
-  for (const [open3, quiet] of [[4, LAY.quiet], [2, LAY.quiet], [4, LAY.quiet / 2], [2, 0]] as const)
-    for (let r = LAY.off[0]; r <= LAY.off[1]; r += 3)
-      for (let k = 0; k < 16; k++) {
-        const a = out + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), at = mid(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r);
-        if (Math.hypot(at.x - w.home.x, at.z - w.home.z) >= LAY.clear && !w.foes?.some((f) => Math.hypot(f.x - at.x, f.z - at.z) < quiet) && open(w, Math.floor(at.x), Math.floor(at.z), open3) && w.way(w.home, at)) return at;
+/** What an X must keep to, tried in this order: `keep` of every enemy's circle, only where she has not been (`fresh`), this much
+ *  of the least voyage, a `straight` one, `home` of the clear water round hers. First as it should be; then shorter or bent; then
+ *  nearer past an enemy; only then where she has been; and, shut in by them, wherever there is water. */
+const PASSES = [
+  { keep: 1, fresh: true, least: 1, straight: true, home: 1 },
+  { keep: 1, fresh: true, least: 0.6, straight: false, home: 1 },
+  { keep: 0.6, fresh: true, least: 0.6, straight: false, home: 1 },
+  { keep: 1, fresh: false, least: 0.6, straight: false, home: 1 },
+  { keep: 0, fresh: false, least: 0.3, straight: false, home: 0.5 },
+  { keep: 0, fresh: false, least: 0, straight: false, home: 0 },
+] as const;
+
+/** Where a map's X lies, from where she is now. Null: she has no water at all. */
+export function laySpot(w: LayWorld, m: Pick<MapDef, 'id' | 'shore'>): Spot | null {
+  const [least, aim, most] = LAY.secs.map((s) => s * w.pace) as [number, number, number];
+  /** How ill a cell suits. */
+  const ill = (c: Cell): number => {
+    const d = far(c, w.her) || 1, side = w.to ? 1 - ((c.x - w.her.x) * w.to.x + (c.z - w.her.z) * w.to.z) / d : hash(w.seed, m.id, Math.round(Math.atan2(c.z, c.x) * 3)) % 7 / 20;
+    return Math.abs(c.len - aim) / aim + 0.8 * side + (c.dark < LAY.past[0] ? 1.6 : Math.max(0, c.dark - LAY.past[1]) / 90) + 0.8 * Math.max(0, c.len / d - 1.15);
+  };
+  const floods = new Map<number, Cell[]>();
+  for (const { keep, fresh, least: share, straight, home } of PASSES) {
+    const shuns = keep ? w.shuns.map((o) => ({ ...o, keep: o.keep * keep })) : [];
+    let cells = floods.get(keep), spare: Spot | null = null;
+    if (!cells) floods.set(keep, (cells = flood(w, most, shuns)));
+    const good = cells
+      .filter((c) => far(c, w.home) >= LAY.clear * home && c.len >= least * share && (!fresh || c.dark > 0) && (!straight || (c.len <= 1.6 * far(c, w.her) && calm(w, c))))
+      .map((c) => ({ c, ill: ill(c) }))
+      .sort((a, b) => a.ill - b.ill);
+    const tried: Cell[] = [];
+    for (const { c } of good) {
+      if (tried.length >= LAY.cells) break;
+      if (tried.every((t) => far(t, c) >= LAY.apart)) tried.push(c);
+    }
+    let ways = 0;
+    for (const shore of m.shore ? [true, false] : [false])
+      for (const c of tried) {
+        if (ways >= LAY.ways) break;
+        const s = shore ? layShore(w, c) : open(w, c.x, c.z, 3) && w.bare(c.x, c.z) ? { ...mid(c.x, c.z), land: false, lie: mid(c.x, c.z) } : null;
+        if (!s) continue;
+        ways++;
+        const way = w.way(w.her, s.lie) ?? w.way(w.home, s.lie);
+        if (!way) continue;
+        // On the water she lies a little off it, on the side she comes from: what comes up is before her bow, never under her.
+        if (!s.land) s.lie = (({ x, z }) => ({ x, z }))([...way].reverse().find((q) => far(q, s) >= LAY.aside) ?? s.lie);
+        if (way.length <= most * 1.1 && way.every((q) => shuns.every((o) => far(q, o) >= Math.min(o.keep, far(o, w.her) - 1) - 3))) return s;
+        spare ??= s;
       }
+    if (spare) return spare;
+  }
   return null;
 }
 
-/** Where the next map lies to be found: off its place, or (the first) off the first town she met. */
-export function layLead(w: LayWorld, m: MapDef): P | null {
-  if (!m.lies) return null;
-  const at = m.lies.at;
-  return (at === 'town' ? w.town && layByTown(w, w.town) : (layWater(w, at, LAY.round, 4) ?? layWater(w, at))) || (layRound(w, m, ...LAY.ring)?.lie ?? null);
+/** Where the next map drifts: open water ahead of her, a short straight sail, near neither home nor an enemy. Null: none such now. */
+export function layLead(w: LayWorld): P | null {
+  if (!w.to) return null;
+  const ahead = Math.atan2(w.to.z, w.to.x);
+  for (let k = 0; k < 7; k++)
+    for (let r: number = LAY.ahead[0]; r <= LAY.ahead[1]; r += 13) {
+      const a = ahead + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.22, p = mid(w.her.x + Math.cos(a) * r, w.her.z + Math.sin(a) * r);
+      if (far(p, w.home) < LAY.clear || !open(w, Math.floor(p.x), Math.floor(p.z), 3) || w.shuns.some((s) => far(s, p) < s.keep) || !calm(w, p)) continue;
+      // (Nothing of the land between: she sees it, and steers for it.)
+      let wet = true;
+      for (let d = 3; wet && d < r; d += 2) wet = w.water(Math.floor(w.her.x + ((p.x - w.her.x) * d) / r), Math.floor(w.her.z + ((p.z - w.her.z) * d) / r));
+      if (wet) return p;
+    }
+  return null;
 }

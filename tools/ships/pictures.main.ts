@@ -13,15 +13,16 @@ import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import { drawFan, FAN, tubeAt } from '@/parts/actors/ships/boats/firecracker/firecracker';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
+import { PLANE_KINDS, planeBombMesh, planeMesh, PLANES, propMesh, type PlaneKind } from '@/parts/lights/planes/planes';
 import { allParts } from '@/gen/discover';
 import type { Actor, ShapePlan } from '@/resolve/plan';
 
-const W = 640, H = 480, SS = 3;
+const SS = 3;
 /** Degrees round from her beam toward her bow, and above the water. */
 const TURN = 32, RISE = 20;
 const INK = [58, 47, 42] as const;
 
-interface Piece { mesh: MeshData; m: Mat4Like; on: boolean }
+export interface Piece { mesh: MeshData; m: Mat4Like; on: boolean }
 
 function stageOf(pieces: Piece[], parts: { actor(a: Actor, env: { plan: ShapePlan }): { mesh: MeshData } }): LifeStage {
   const add = (mesh: MeshData, at: Mat4Like): InstanceHandle => {
@@ -36,8 +37,18 @@ function stageOf(pieces: Piece[], parts: { actor(a: Actor, env: { plan: ShapePla
 }
 
 /** Her picture in colour and as lines alone (white on nothing), RGBA, W × H. */
-export function draw(kind: string): { w: number; h: number; colour: Uint8Array; lines: Uint8Array } {
+export const draw = (kind: string): ReturnType<typeof paint> => paint(piecesOf(kind), { fit: kind === 'skiff' ? 0.76 : 1 });
+
+/** Her meshes as she stands for her picture: a ship, or a plane. */
+export function piecesOf(kind: string): Piece[] {
   const pieces: Piece[] = [];
+  const plane = PLANE_KINDS.find((k) => `plane-${k}` === kind);
+  if (plane) planePieces(pieces, plane);
+  else shipPieces(pieces, kind);
+  return pieces;
+}
+
+function shipPieces(pieces: Piece[], kind: string): void {
   const d = drawingOf(kind as never) as { hull: never; scale: number };
   const body = new ShipBody(stageOf(pieces, allParts() as never), d.hull, 2, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 1, { style: EMPIRE_STYLE.hers });
   const hull = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -57,9 +68,21 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
       pieces.push({ mesh: rocketMesh(), m: multiply(at, fly(t.mouth[0] - t.dir[0] * 0.15, t.mouth[1] - t.dir[1] * 0.15, t.mouth[2] - t.dir[2] * 0.15, t.yaw, t.up, 0, TUBED, [])), on: true });
     }
   }
-  const a = (TURN * Math.PI) / 180, e = (RISE * Math.PI) / 180;
+}
+/** (Fighting 48) A plane as she flies: her propellers still, her bombs hung. */
+function planePieces(pieces: Piece[], kind: PlaneKind): void {
+  const at = fly(0, 3, 0, 0, 0.08, -0.12, 1, []);
+  pieces.push({ mesh: planeMesh(kind), m: at, on: true });
+  for (const p of PLANES[kind].props) pieces.push({ mesh: propMesh(kind), m: multiply(at, fly(p.at[0], p.at[1], p.at[2], 0, 0, 0.5, 1, [])), on: true });
+  for (const b of PLANES[kind].bombs) pieces.push({ mesh: planeBombMesh(), m: multiply(at, fly(b[0], b[1], b[2], 0, 0, 0, PLANES[kind].bombSize, [])), on: true });
+}
+
+/** Pieces painted as the ships are. `flip`: seen the right way round (the ships' pictures are mirrored); `ink`: the outline's half width. (Home 42: tools/ui-icons.) */
+export function paint(pieces: readonly Piece[], o: { fit?: number; w?: number; h?: number; turn?: number; rise?: number; flip?: boolean; ink?: number } = {}): { w: number; h: number; colour: Uint8Array; lines: Uint8Array } {
+  const W = o.w ?? 640, H = o.h ?? 480, thick = o.ink ?? 3, side = o.flip ? -1 : 1;
+  const a = ((o.turn ?? TURN) * Math.PI) / 180, e = ((o.rise ?? RISE) * Math.PI) / 180;
   // Her bow (+z) to the right of the picture and a little toward the eye.
-  const right = [-Math.sin(a), 0, Math.cos(a)], out = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)];
+  const right = [-Math.sin(a) * side, 0, Math.cos(a) * side], out = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)];
   const up = [-Math.cos(a) * Math.sin(e), Math.cos(e), -Math.sin(a) * Math.sin(e)];
   const sun = [out[0]! * 0.45 - right[0]! * 0.5, 0.75, out[2]! * 0.45 - right[2]! * 0.5];
   const sl = Math.hypot(...(sun as [number, number, number]));
@@ -91,7 +114,7 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
       tris.push({ p, c, id: n * 65536 + inkId[v]! + 1 });
     }
   });
-  const k = (kind === 'skiff' ? 0.76 : 1) * Math.min((w * 0.94) / (x1 - x0), (h * 0.94) / (y1 - y0)), ox = w / 2 - (k * (x0 + x1)) / 2, oy = h / 2 + (k * (y0 + y1)) / 2;
+  const k = (o.fit ?? 1) * Math.min((w * 0.94) / (x1 - x0), (h * 0.94) / (y1 - y0)), ox = w / 2 - (k * (x0 + x1)) / 2, oy = h / 2 + (k * (y0 + y1)) / 2;
   const depth = new Float32Array(w * h).fill(-1e9), id = new Int32Array(w * h), rgb = new Float32Array(w * h * 3);
   for (const t of tris) {
     const q = t.p, X = [0, 4, 8].map((i) => ox + k * q[i]!), Y = [1, 5, 9].map((i) => oy - k * q[i]!);
@@ -114,10 +137,10 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
   };
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const at = y * w + x, A = id[at]!;
-    for (const o of [1, w]) {
-      const B = id[at + o]!;
+    for (const step of [1, w]) {
+      const B = id[at + step]!;
       if (A === B) continue;
-      stamp(x, y, !A || !B ? 3 : Math.abs(depth[at]! - depth[at + o]!) * k > 26 ? 2 : 1);
+      stamp(x, y, !A || !B ? thick : Math.abs(depth[at]! - depth[at + step]!) * k > 26 ? Math.ceil(thick * 0.6) : Math.ceil(thick / 3));
     }
   }
   const colour = new Uint8Array(W * H * 4), lines = new Uint8Array(W * H * 4);
@@ -127,10 +150,10 @@ export function draw(kind: string): { w: number; h: number; colour: Uint8Array; 
       const at = (y * SS + j) * w + x * SS + i;
       if (ink[at]) { r += INK[0]; g += INK[1]; b += INK[2]; n++; l++; } else if (id[at]) { r += rgb[at * 3]!; g += rgb[at * 3 + 1]!; b += rgb[at * 3 + 2]!; n++; }
     }
-    const o = (y * W + x) * 4;
-    if (n) colour.set([r / n, g / n, b / n, (255 * n) / SS / SS], o);
-    if (l) lines.set([234, 243, 255, (255 * l) / SS / SS], o);
+    const px = (y * W + x) * 4;
+    if (n) colour.set([r / n, g / n, b / n, (255 * n) / SS / SS], px);
+    if (l) lines.set([234, 243, 255, (255 * l) / SS / SS], px);
   }
   return { w: W, h: H, colour, lines };
 }
-export const KINDS: readonly string[] = SHIP_LIST;
+export const KINDS: readonly string[] = [...SHIP_LIST, ...PLANE_KINDS.map((k) => `plane-${k}`)];

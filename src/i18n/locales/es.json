@@ -45,7 +45,6 @@
   "Get a roof up and a fire lit before dark": "Levanta un tejado y enciende un fuego antes de que oscurezca",
   "Settle twelve people and get a stall earning": "Asienta a doce personas y haz que un puesto dé dinero",
   "Repair the boat and relight a dead beacon": "Repara el barco y vuelve a encender una almenara apagada",
-  "Trade with a survivor town, and see off a raid or mend after it": "Comercia con un pueblo de supervivientes, y rechaza un saqueo o repara lo dañado después",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "Llega a 80 personas y bota un barco desde un astillero: un muelle largo hacia el agua, un muelle a lo largo de la orilla, una casa pequeña y una alta, juntos",
   "Build a bridge and beat the Red Sails": "Construye un puente y vence a las Velas Rojas",
   "Global Village can't be reached right now.": "No se puede conectar con Aldea global ahora mismo.",
@@ -385,6 +384,7 @@
   "Glassworks": "Vidriería",
   "Great exchange": "Gran bolsa",
   "Mint": "Casa de la moneda",
+  "Runway": "Pista",
   "Cannon": "Cañón",
   "Long gun": "Cañón largo",
   "Great gun": "Gran cañón",
@@ -404,7 +404,6 @@
     "other": "Faltan {n} personas por asentar"
   },
   "Get a stall earning": "Haz que un puesto dé dinero",
-  "Trade with a survivor town": "Comercia con un pueblo de supervivientes",
   "friendly": "amistoso",
   "neutral": "neutral",
   "wary": "receloso",

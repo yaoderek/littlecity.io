@@ -1,14 +1,13 @@
-// `?empire=new&ready=cathedral-won` (Fighting 25): two verses sung, the third's bells rung, four of its five singers hushed and the last one hit from it.
-// (Alone: her consorts would fire it first.)
+// `?empire=new&ready=cathedral-won` (Wonders 01; Fighting 25): the bell rung twice, one ring from its light.
 
 import { defineScene } from '@/app/ready/scene';
 import { atCathedral } from './cathedral-fight.scene';
 
 export default defineScene({
   id: 'cathedral-won',
-  name: 'The Drowned Cathedral, one hit from won',
-  sees: 'At the helm of her cog at the way in to the Drowned Cathedral. Sail in, past the spire: the last of the drowned choir rises before the west front. One hit on it: every bell peals, the fog lifts, the light sweeps the nave, "The Drowned Cathedral is at peace!", gold floats by, and its light may be lit.',
+  name: 'The Drowned Cathedral, one ring from lit',
+  sees: 'At the helm of her cog off the Drowned Cathedral, its bell rung twice before. One shot on the bell: it peals, the fog lifts, the light comes on by itself, "The Drowned Cathedral is at peace!", and its gold floats up before her.',
   from: 'voyage',
-  make: (kit) => atCathedral(kit, { x: 24, z: 0 }, { verse: 2, rung: true, singers: [1, 1, 0.99, 1, 1] }, ['cog']),
+  make: (kit) => atCathedral(kit, { x: 34, z: 0 }, { rings: 2 }),
   up: (lc) => void lc.sea?.takeHelm(),
 });

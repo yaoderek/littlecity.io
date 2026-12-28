@@ -28,8 +28,6 @@
 import type { CameraPose, TownView } from '@/render/api';
 import { anchorPose, glide as makeGlide, slidePose, type Glide } from '@/render/camera';
 import { mapEnter, mapZoom } from '@/render/sea/plan';
-import { t } from '@/i18n';
-import { el } from './dom';
 import './nav.css';
 
 export interface NavHost {
@@ -66,6 +64,8 @@ export interface Nav {
   reset(): void;
   /** H: glide home. */
   home(): void;
+  /** North up the short way round, the pitch and everything else kept. */
+  north(): void;
   /** M: to the flat map, or back to where the view was before it. */
   map(): void;
   /** Once a frame. */
@@ -103,9 +103,6 @@ const PAN_KEYS: Record<string, [number, number]> = {
   d: [-1, 0],
   arrowright: [-1, 0],
 };
-
-const COMPASS_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17.5" fill="none" stroke="currentColor" stroke-width="2.2"/><g class="lc-nav-needle"><path d="M24 7.5 L29.2 24 L18.8 24 Z" fill="#d2573e" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M24 40.5 L29.2 24 L18.8 24 Z" fill="#fffaf0" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><text x="24" y="6.4" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" stroke="none">N</text></g></svg>`;
-export const HOME_SVG = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9.6 23.4 L24.2 10.6 L38.6 23.2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.6 21 L13.8 37.6 L34.4 37.4 L34.2 20.8" fill="#f6dcae" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M21 37.4 L21.2 29.2 L27 29.2 L27.2 37.4" fill="#c4704a" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 
 /** The window event a click or tap on a find's mark on the map sends: `detail: { id }`. */
 export const MAP_MARK_EVENT = 'lc-map-mark';
@@ -260,28 +257,6 @@ export function createNav(host: NavHost): Nav {
   canvas.addEventListener('pointerup', onRelease);
   canvas.addEventListener('pointermove', onHover);
 
-  // ── the compass, home, the island's name ─────────────────────────────────
-  const compass = el('button', {
-    class: 'lc-btn lc-round lc-nav-compass',
-    html: COMPASS_SVG,
-    title: t('Turn north up'),
-    attrs: { type: 'button', 'aria-label': t('Turn north up'), 'data-ui': 'nav-compass' },
-  });
-  const homeBtn = el('button', {
-    class: 'lc-btn lc-round lc-nav-home',
-    html: HOME_SVG,
-    title: `${t('Home island')} (H)`,
-    attrs: { type: 'button', 'aria-label': t('Home island'), 'data-ui': 'nav-home' },
-  });
-  const card = el('div', { class: 'lc-card lc-corner lc-corner-left lc-nav', attrs: { 'data-ui': 'nav' } }, [compass, homeBtn]);
-  host.root.append(card);
-  const needle = compass.querySelector<SVGGElement>('.lc-nav-needle')!;
-  compass.addEventListener('click', () => {
-    const now = view.getCamera();
-    // North up the short way round, the pitch and everything else kept.
-    glideTo({ ...now, yaw: now.yaw - ((((now.yaw % 360) + 540) % 360) - 180) });
-  });
-  homeBtn.addEventListener('click', () => api.home());
   let compassAngle = NaN;
 
   let last = performance.now();
@@ -333,6 +308,10 @@ export function createNav(host: NavHost): Nav {
       // Home is the opening view over the landing.
       const to = host.homeCamera();
       if (to) glideTo(to);
+    },
+    north() {
+      const now = view.getCamera();
+      glideTo({ ...now, yaw: now.yaw - ((((now.yaw % 360) + 540) % 360) - 180) });
     },
     map() {
       // The same change as the wheel's: the zoom goes to the map's (or back to where the view was) and the
@@ -397,12 +376,9 @@ export function createNav(host: NavHost): Nav {
       // Down in the 3D view: M comes back here.
       const sw = vnav.map();
       if (!sw.on && sw.k === 0 && !gliding && goal.zoom >= mapEnter(aspect())) ground = toSea(goal);
-      // The compass: north on screen, as drawn (the flat map turns north up).
+      // North on screen, as drawn (the flat map turns north up).
       const angle = Math.round(vnav.drawn(shown).yaw * 10) / 10;
-      if (angle !== compassAngle) {
-        compassAngle = angle;
-        needle.style.transform = `rotate(${angle}deg)`;
-      }
+      compassAngle = angle;
     },
     debug: () => ({ gliding: gliding !== null, flinging: fling !== null, keys: [...held], compass: compassAngle }),
     dispose() {
@@ -413,7 +389,6 @@ export function createNav(host: NavHost): Nav {
       canvas.removeEventListener('pointerup', onRelease);
       canvas.removeEventListener('pointermove', onHover);
       canvas.classList.remove('lc-nav-erasing');
-      card.remove();
     },
   };
   return api;

@@ -72,7 +72,8 @@ export function installLedger(ctx: Ctx): void {
       const c = editCost(ctx.world, edits[i]!);
       if (c.special) {
         const n = (specials[c.special] ?? 0) + 1;
-        if (n > held(c.special)) return i > 0 ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'special' };
+        // (Fighting 48) The trees felled for it come first in the list and are no part laid of it: it is still to be bought.
+        if (n > held(c.special)) return edits.slice(0, i).some((x) => x.type !== 'eraseBlock') ? { ok: true, edits: edits.slice(0, i) } : { ok: false, why: 'special' };
         specials[c.special] = n;
       }
       const b = blocks + c.blocks;

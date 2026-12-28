@@ -32,7 +32,7 @@ import firstShape, { shapeOfEntry, type Shape } from '@/life/lights/home/first-s
 import filmLines from '@/life/lights/films/films.lines';
 import { recipePieces, type RecipePiece } from '@/life/lights/shore/pencil';
 import { PALETTE } from '@/style/palette';
-import { el, iconButton } from '../dom';
+import { el } from '../dom';
 import { hasIcon, icon } from '../icons';
 import type { Empire } from './api';
 import lines from './almanac.lines';
@@ -56,12 +56,14 @@ export interface Almanac {
   open(): void;
   close(): boolean;
   toggle(): void;
+  /** Its button is due, and the view near enough (`away`): the strip shows it (./index.ts). */
+  readonly here: boolean;
   /** A few times a second: the button comes when it is due. */
   refresh(): void;
   /** The button pulses (the guide asks her to look in it) or not. */
   call(on: boolean): void;
   /**
-   * (Home 17) The view is zoomed out: the button steps back (fades, its place kept so the Missions stay put) until the
+   * (Home 17) The view is zoomed out: the button steps back (Home 42: it is the leftmost, nothing beside it moves) until the
    * view comes in again. Derek, 2026-12-18: "The Almanac should get auto-hidden when you zoom out (if opened, the card
    * stays open)." An open sheet is never closed by it, and keeps its button (the way to close it).
    */
@@ -70,6 +72,8 @@ export interface Almanac {
 }
 
 export interface AlmanacOptions {
+  /** (Home 42) Its button: the Book in the places' strip. */
+  button: HTMLElement;
   /** Pencils the entry's plot on the ground by her town. */
   pencil?(entry: string): boolean;
   /** Its button is on the screen now (default: always). */
@@ -169,10 +173,11 @@ export function dragScroll(sheet: HTMLElement): void {
   );
 }
 
-export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Almanac {
+export function createAlmanac(empire: () => Empire, o: AlmanacOptions): Almanac {
   const label = lines.line('almanac.open');
-  // (Free build's almanac button, the same picture: one look per thing.)
-  const button = iconButton('guide', label, { class: 'lc-round lc-almanac-open', attrs: { hidden: '', 'data-ui': 'almanac-open', 'aria-expanded': 'false' } });
+  const button = o.button;
+  button.setAttribute('aria-expanded', 'false');
+  let due = false, far = false;
   const next = el('div', { class: 'lc-recipe-page', attrs: { 'data-ui': 'almanac-next' } });
   const realm = el('div', { class: 'lc-recipe-page lc-almanac-realm', attrs: { 'data-ui': 'almanac-realm', hidden: '' } });
   const given = el('div', { class: 'lc-recipe-page lc-almanac-realm', attrs: { 'data-ui': 'almanac-given', hidden: '' } });
@@ -337,16 +342,14 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
   sheet.addEventListener('click', (ev) => ev.stopPropagation());
   sheet.addEventListener('wheel', (ev) => ev.stopPropagation(), { passive: true });
   dragScroll(sheet);
-  button.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-  button.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    api.toggle();
-  });
   window.addEventListener('keydown', onKey, true);
 
   const api: Almanac = {
     button,
     el: root,
+    get here() {
+      return isOpen || (due && !far);
+    },
     get isOpen() {
       return isOpen;
     },
@@ -357,6 +360,7 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
       draw();
       place();
       root.hidden = false;
+      due = true;
       button.hidden = false;
       button.setAttribute('aria-expanded', 'true');
       button.classList.remove('lc-almanac-call');
@@ -379,26 +383,22 @@ export function createAlmanac(empire: () => Empire, o: AlmanacOptions = {}): Alm
         draw();
         place();
       }
-      if (!button.hidden) return;
-      let due: boolean;
+      if (due) return;
       try {
         due = o.due?.() ?? true;
       } catch {
         due = false;
       }
-      if (due) button.hidden = false;
     },
     call(on) {
       if (button.classList.contains('lc-almanac-call') !== on) button.classList.toggle('lc-almanac-call', on);
     },
     away(on) {
-      const want = on && !isOpen;
-      if (button.classList.contains('lc-almanac-away') !== want) button.classList.toggle('lc-almanac-away', want);
+      far = on;
     },
     dispose() {
       window.removeEventListener('keydown', onKey, true);
       root.remove();
-      button.remove();
     },
   };
   return api;

@@ -78,6 +78,8 @@ const CATCH: Record<Kind, number> = {
   glassworks: 0.08,
   exchange: 0.03,
   mint: 0.02,
+  // (Fighting 48) Boards and canvas on stone.
+  runway: 0.3,
 };
 /** Kinds that only ever scorch. */
 const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'goldblock', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort', 'countinghouse', 'glassworks', 'exchange', 'mint']);

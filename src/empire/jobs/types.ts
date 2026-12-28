@@ -10,7 +10,8 @@ import type { EyePose } from '@/render/api';
 
 /** The jobs the frame may run (the first-person fishing, felling and harvest were deleted: Home 02b). */
 // (Battle, Stage 5a, marked: 'flagship', the fleet's flagship at the helm with her guns: ./flagship.ts.)
-export type JobId = 'helm' | 'cannon' | 'flagship';
+// (Fighting 48: 'plane', one of her planes off her runway: src/life/lights/sky.)
+export type JobId = 'helm' | 'cannon' | 'flagship' | 'plane';
 
 /**
  * The part of the empire (src/empire/lights-api.ts, `Empire`) the jobs use. The real Empire satisfies it
@@ -54,6 +55,9 @@ export interface JobInput {
   /** (Fighting 36) Shift or Space is held (a missile's boost), and the mouse's button went down this frame (it goes off). */
   boost?: boolean;
   button?: boolean;
+  /** (Fighting 48) The mouse's button or a finger off the stick is held (a plane's guns); Shift alone is held (her push: Space drops a bomb). */
+  fire?: boolean;
+  push?: boolean;
   /** Voyage (Stage 2, marked), a job with `freePointer`: a click or tap this frame (CSS pixels on the canvas), and the wheel's turn. */
   click?: { x: number; y: number } | null;
   wheel?: number;

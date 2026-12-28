@@ -5,7 +5,7 @@ import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
 import gun from '../acts/gun.rules';
 import shop from '../shop/shop.rules';
-import mortar, { MORTAR } from './mortar.rules';
+import mortar, { MORTAR, shellHurts } from './mortar.rules';
 
 const FRIGATE = { kind: 'frigate' as const, ship: 2 };
 const HER = { x: 100, z: 100, heading: 0, craft: FRIGATE };
@@ -63,22 +63,23 @@ describe('the mortar', () => {
     s.run(MORTAR.flight + 1);
     expect(s.m.shells).toHaveLength(0);
     expect(s.m.falls[0]!.foes).toEqual(['target-1']);
-    expect(s.target.taken).toBe(Math.ceil(60 * MORTAR.hurt.middle));
+    expect(s.target.taken).toBe(26);
     expect(s.m.fire({ x: s.target.x, z: s.target.z })).toBe(false);
     expect(s.m.aim({ x: s.target.x, z: s.target.z })!.wait).toBeGreaterThan(MORTAR.reload - 5);
     s.run(MORTAR.reload);
     expect(s.m.aim({ x: s.target.x, z: s.target.z })!.wait).toBe(0);
   });
 
-  it('a small foe takes at least MORTAR.least; a shell wide of it does nothing to it', () => {
+  it('a boat goes down, a bigger ship never from whole; a shell wide of it does nothing to it', () => {
     const s = sea({ hits: 8 });
     s.m.fire({ x: s.target.x, z: s.target.z + MORTAR.radius + 3 });
     s.run(MORTAR.flight + 1);
     expect(s.target.taken).toBe(0);
-    const t = sea({ hits: 9 });
+    const t = sea({ hits: 9 }), big = [12, 31, 76, 215, 295].map((n) => Math.ceil(n / shellHurts(n, 0)));
     t.m.fire({ x: t.target.x, z: t.target.z });
     t.run(MORTAR.flight + 1);
-    expect(t.target.taken).toBe(MORTAR.least);
+    expect(t.target.taken).toBe(9);
+    expect(big).toEqual([2, 2, 3, 5, 6]);
   });
 
   it('the reload is saved by ship', () => {

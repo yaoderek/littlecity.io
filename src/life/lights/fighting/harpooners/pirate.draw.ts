@@ -8,7 +8,7 @@ import type { Mat4 } from '@/core/mat4';
 import { directionOf } from '@/empire/voyage/sailing';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { billowSails } from '@/life/lights/ships/billow';
 import { fly, mulInto } from '@/life/motion/pose';
 import { Figure } from '@/life/raid/figure';
@@ -151,8 +151,7 @@ export class PirateDrawing {
     const way = Math.min(1, p.way / 2.6), s = this.sink;
     this.wake -= dt;
     if (p.way > 0.25 && this.wake <= 0 && !p.sunk) {
-      wakeRing(this.stage, p.x - fx * this.dims.long * 0.44, p.z - fz * this.dims.long * 0.44, 0.4, 2.4 + way, 1.5);
-      if (way > 0.6) wakeRing(this.stage, p.x + fx * this.dims.long * 0.42, p.z + fz * this.dims.long * 0.42, 0.3, 1.8, 0.9);
+      shipWake(this.stage, p.x, p.z, this.yaw, this.dims.long, way);
       this.wake = 0.42;
     }
     const w = signals.wind(p.x, p.z), sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);

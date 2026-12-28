@@ -1,5 +1,5 @@
-// The treasure hunt's own drawings (Sea 42): the map in its bottle and its chest, the ink of the route on the water, the
-// red X, the chest that comes up open, the hidden pool, the old whale's garden. Meshes only, each made once. Owner: Sea.
+// The treasure hunt's own drawings (Sea 42): the map in its bottle and its chest, the
+// red X and the light over it, the chest that comes up open, the hidden pool, the old whale's garden. Meshes only, each made once. Owner: Sea.
 // Columns; an origin at the foot, on the water or the sand; +Z forward. The bottle, the chest, the firs and the tower are
 // the game's own (src/parts/lights), drawn larger where they are the thing looked at.
 
@@ -10,12 +10,12 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { fly, place } from '@/life/motion/pose';
 import { seaInk } from '@/parts/actors/kit';
 import { lump, mixColor, mound, tube } from '@/parts/ground/kit';
-import { cached } from '@/parts/lights/art';
+import { cached, lightRound } from '@/parts/lights/art';
 import { bottleMesh, firMesh } from '@/parts/lights/finds';
 import { towerMesh } from '@/parts/lights/lighthouse';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { fin, lying } from '../life/sealife.meshes';
-import { CROSS, GOLD, INK, PARCHMENT } from './inks';
+import { CROSS, GOLD, PARCHMENT } from './inks';
 
 const IRON = '#4a423b';
 
@@ -135,10 +135,8 @@ export function giftMesh(): MeshData {
   });
 }
 
-// ── the route's ink ──
+// ── the X ──
 
-/** Shapes of a dash, so no two beside each other are the same stroke. */
-export const DASHES = 4;
 /**
  * A stroke of the pen or the brush lying flat, along +Z about the origin: round at its ends, a little unsteady; `rim`: a
  * pale edge round it, or none. The edge lies beside the ink and never under it, so nothing flickers from far off.
@@ -164,16 +162,6 @@ function stroke(b: MeshBuilder, long: number, half: number, rim: number, ink: st
   for (const [r, d] of [[rows[0]!, -1], [rows[n]!, 1]] as const) lying(b, [[r.x - r.w - r.r, r.z], [r.x - r.w * 0.6, r.z + d * r.r], [r.x + r.w * 0.6, r.z + d * r.r], [r.x + r.w + r.r, r.z]]);
 }
 
-/** One dash of the pen on the water, `long` columns along +Z. It wears the sea's own ink, so no pen line runs round it. */
-export function dashMesh(k: number, long: number): MeshData {
-  return cached(`treasure-dash-${k}-${long}`, () => {
-    const b = new MeshBuilder({ ink: 'treasure-dash' });
-    b.setPattern(airborne(PATTERN.none)).setInkId(seaInk());
-    stroke(b, long, 0.105, 0, INK, k, 9, 0.06);
-    return b.build();
-  });
-}
-
 /** The X: two strokes of a full red brush crossed, about 3 columns across. Flat, facing up, square to +Z. */
 export function crossMesh(): MeshData {
   return cached('treasure-cross', () => {
@@ -181,6 +169,28 @@ export function crossMesh(): MeshData {
     b.setPattern(airborne(PATTERN.none)).setInkId(seaInk());
     b.at(rotationY(-0.74), () => stroke(b, 3.5, 0.29, 0.1, CROSS, 1, 14, 0.12));
     b.at(compose(translation(0, 0.012, 0), rotationY(0.82)), () => stroke(b, 3.4, 0.3, 0.1, CROSS, 2, 14, -0.1));
+    return b.build();
+  });
+}
+
+/** The light that stands over the X and over a map adrift: a column of gold haze and a paler one within, soft at the sides (a round
+ *  wall turns away there), rising out of nothing and thinning to nothing at its head. 1 tall, 1 across; seen by day too. */
+export function shaftMesh(): MeshData {
+  return cached('treasure-shaft', () => {
+    const b = new MeshBuilder({ ink: 'treasure-shine' });
+    b.setPattern(MIST).setInk('shine');
+    const n = 16, rows = 8;
+    for (const [color, wide, tall] of [['#ffc02e', 0.5, 1], ['#fff3bd', 0.2, 0.88]] as const) {
+      b.setColor(color);
+      const round = (i: number): Vec3 => [Math.cos((i / n) * Math.PI * 2), 0, Math.sin((i / n) * Math.PI * 2)];
+      const row = (k: number): { y: number; r: number; on: number } => ({ y: (k / rows) * tall, r: wide * (0.8 + (0.2 * k) / rows), on: Math.min(1, k * 0.8 + 0.2, (1.15 * (rows - k)) / rows) });
+      for (let k = 0; k < rows; k++)
+        for (let i = 0; i < n; i++) {
+          const p = row(k), q = row(k + 1), u = round(i), v = round(i + 1);
+          const at = (o: { y: number; r: number }, d: Vec3): Vec3 => [d[0] * o.r, o.y, d[2] * o.r];
+          b.quad(at(p, u), at(q, u), at(q, v), at(p, v), { normals: [u, u, v, v], edge: [p.on, q.on, q.on, p.on] });
+        }
+    }
     return b.build();
   });
 }
@@ -243,9 +253,7 @@ export function poolMesh(): MeshData {
   return cached('treasure-pool', () => {
     const b = new MeshBuilder({ ink: 'treasure-pool' });
     b.setPattern(MIST).setColor('#cfeaff').setInk('pool');
-    const pts: [number, number][] = [[0, 0]];
-    for (let i = 0; i <= 28; i++) pts.push([Math.cos((i / 28) * Math.PI * 2), Math.sin((i / 28) * Math.PI * 2)]);
-    lying(b, pts);
+    lightRound(b);
     return b.build();
   });
 }

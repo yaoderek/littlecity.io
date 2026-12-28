@@ -41,6 +41,7 @@
 //
 // No clock and no chance: time comes in through `step(dt, …)`.
 
+import { slotOfLight, wonderAround } from '@/empire/lights/lighthouses/around';
 import { boatOf } from '@/empire/lights/sea/boats';
 import type { Light } from '@/empire/light';
 import type { WorldPlan } from '@/world/big/empire-world';
@@ -251,6 +252,8 @@ export interface Voyage {
   castOff(craft?: boolean | number): 'unmended' | 'no-ship' | null;
   /** The nearest find within reach of her, if any. */
   readonly reached: Find | null;
+  /** (Wonders 02) The dark light she may light from here: one in reach, or the wonder she lies close round. */
+  readonly light: Find | null;
   /**
    * (Sea 46) Just mended, and not yet afloat: being worked on, then sliding down the beach. `boat` is already where she
    * will float. Her helm may be taken now (the view goes down to her as she slides), and answers the moment she floats.
@@ -800,8 +803,11 @@ export function createVoyage(host: VoyageHost): Voyage {
    * (Home 41) The dark lighthouse in reach comes before whatever else is: a fishing shoal off Firstlight's foot lay nearer
    * from the side the way leads in, and the light could not be lit from there.
    */
+  const unlit = (f: Find): boolean => f.kind === 'beacon' && !rules.finds().relit.includes(f.id);
   const reachedFirst = (): Find | null =>
-    reachedNow((f) => f.kind === 'beacon' && !rules.finds().relit.includes(f.id)) ?? reachedNow();
+    reachedNow(unlit) ?? reachedNow();
+  /** (Wonders 02) The dark light she may light from here: the one in reach, else the wonder she lies close round, whatever side of it. */
+  const lightNow = (): Find | null => reachedNow(unlit) ?? finds.find((f) => unlit(f) && wonderAround(f.id, boat.x, boat.z)) ?? null;
 
   /** (Sea 37) Sailing in to moor: her way in, and which of the helm's keys have been let go since it began. */
   let sailIn: { way: SailIn; how: Mooring['how']; steer: number; throttle: number; /** Seconds more alongside, her ropes going over; null: on her way. */ ropes: number | null } | null = null;
@@ -1172,6 +1178,9 @@ export function createVoyage(host: VoyageHost): Voyage {
       const sh = rules.ships?.().find((x) => x.id === on);
       return sh && sh.state !== 'building' ? null : 'no-ship';
     },
+    get light() {
+      return rules.boat.repaired ? lightNow() : null;
+    },
     get reached() {
       return rules.boat.repaired ? reachedFirst() : null;
     },
@@ -1296,12 +1305,12 @@ export function createVoyage(host: VoyageHost): Voyage {
       return finds.some((f) => f.kind === 'beacon' && !lit.includes(f.id) && Math.hypot(f.x + 0.5 - boat.x, f.z + 0.5 - boat.z) <= within);
     },
     offersRelight() {
-      const f = reachedFirst();
-      if (!f || f.kind !== 'beacon' || !rules.boat.repaired || launching !== null || rules.finds().relit.includes(f.id) || !field.seen(f.x, f.z)) return false;
+      const f = lightNow();
+      if (!f || !rules.boat.repaired || launching !== null || (!field.seen(f.x, f.z) && !slotOfLight(f.id))) return false;
       return !rules.relightBlock?.(f.id);
     },
     relight() {
-      const f = reachedFirst();
+      const f = lightNow() ?? reachedFirst();
       if (!f || f.kind !== 'beacon') return 'far';
       if (rules.finds().relit.includes(f.id)) return 'done';
       const light = rules.relight(f.id);

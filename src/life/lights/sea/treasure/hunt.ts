@@ -3,15 +3,10 @@
 
 import type { LifeStage } from '@/life/api';
 import type { Keepsake, P } from './maps';
-import type { Route } from './route';
 
 export interface Hunt {
-  /** The route of the map in hand as drawn, or null: none in hand, or none laid yet. */
-  route: Route | null;
-  /** Its X. */
+  /** The X of the map in hand, or null: none in hand. */
   x: P | null;
-  /** Where the next map lies, while none is in hand. */
-  lead: P | null;
   /** The thing being held up over the chest now: not on her yet. */
   held: Keepsake | null;
   /** (Sea 45) What is being hauled up, and where, while the film of it is on (./dig.show.ts); `t` its seconds. `whale`: nothing is hauled, the old whale comes up there. */
@@ -27,7 +22,7 @@ let inUse: Hunt | null = null;
 
 export function huntOf(stage: LifeStage): Hunt {
   let h = hunts.get(stage);
-  if (!h) hunts.set(stage, (h = { route: null, x: null, lead: null, held: null, dig: null, sees: 1, pool: null }));
+  if (!h) hunts.set(stage, (h = { x: null, held: null, dig: null, sees: 1, pool: null }));
   return (inUse = h);
 }
 /** The hunt of the town on the page (one to a page): the helm's chart, which has no stage at hand. */

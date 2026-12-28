@@ -30,7 +30,7 @@ const FOOT = { up: 90, wide: 190, high: 150 } as const;
 const GLIDE = 0.22;
 
 /** What stands on the view that the pin keeps clear of: the small chart, its buttons and the Missions. */
-const CARDS = '[data-ui="helm-chart"], .lc-helm-btn, [data-ui="helm-missions"]';
+const CARDS = '[data-ui="helm-chart"], .lc-helm-column, .lc-helm-column-touch > .lc-places, [data-ui="helm-missions"]';
 /** The pin with its distance, to any side of its tip (CSS pixels), and over how many more it makes way for a card. */
 const PIN = { wide: 34, high: 46, ramp: 80 } as const;
 
@@ -172,8 +172,10 @@ export default defineSystem<State>({
       } else st.way?.lay(v!.boat);
     }
     const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0, at = g ? stand() : null;
-    const there = !!g && (st.find ? d < FIND_REACH || isAt(v!.reached, g) : d < ARROW.there);
-    if (!g || !at || there) {
+    // (Wonders 02: a wonder she may light from here is reached, however far in its light hangs.)
+    const there = !!g && ((!!g.first && !!v!.light) || (st.find ? d < FIND_REACH || isAt(v!.reached, g) : d < ARROW.there));
+    // (Wonders 02: in the view its targets wear their own marks.)
+    if (!g || !at || there || (g.first && at.on)) {
       st.at = null;
       if (st.el && !st.el.hidden) st.el.hidden = true;
       return;

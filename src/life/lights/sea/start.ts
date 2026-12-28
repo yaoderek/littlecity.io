@@ -86,6 +86,11 @@ import gliderRules from './glider/glider.rules';
 import { createGliderPilot } from './glider/pilot';
 import { bombPips } from './glider/pips';
 import { bombedOn } from './glider/told';
+import { setFlyer } from '../sky/hook';
+import { skyHud } from '../sky/hud';
+import { createPlaneJob } from '../sky/pilot';
+import planesRules from '../sky/planes.rules';
+import skyLines from '../sky/sky.lines';
 import missileLines from './missile/missile.lines';
 import missileRules, { MISSILE } from './missile/missile.rules';
 import monuments from '../wonders/mending/monuments.rules';
@@ -95,6 +100,7 @@ import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
+import { HELM_PAGE, keepClear } from '@/life/lights/tag/keep-clear';
 import { canvasBox, sizeOf, standing as elementOf, stillBox } from '@/life/lights/boxes';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import { drawnBoat, repairing, seaMarks } from './boat.system';
@@ -104,6 +110,8 @@ import { clearWay, layRescue, type RescueRocks } from './rescue/lay';
 import rescueRules from './rescue/rescue.rules';
 import { heldWords, lighthouseName } from '../lighthouses/chain';
 import chainLines from '../lighthouses/chain.lines';
+import { lampOf } from '../lighthouses/towers.show';
+import { slotOfLight } from '@/empire/lights/lighthouses/around';
 import { addTapTargets, tapAt as townTap, type Ray } from '../taps';
 import type { EyePose } from '@/render/api';
 import { allActs, offered, ringed, type ActWorld, type Offer } from './acts';
@@ -166,7 +174,7 @@ import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
-import { mountHelmButtons } from './chart/helm-buttons';
+import { mountHelmColumn } from '@/life/lights/frame/helm-column';
 import { homeButton } from '@/life/lights/fighting/fleet/home-acts';
 import { mountHelmHome } from '@/life/lights/fighting/fleet/helm-home';
 import { onLookAt } from './chart/goals';
@@ -268,6 +276,10 @@ const keysSaid = { seen: false, under: 0, done: false };
 export function resetKeysLine(): void {
   Object.assign(keysSaid, { seen: false, under: 0, done: false });
 }
+/** (Look 09) The tags that may stand over the sea at the helm, the first the one that never gives way (E's own) (what of the page none may lie on: ../tag/keep-clear.ts). */
+const HELM_TAGS = ['sea-act', 'sea-send-home', 'sea-special', 'sea-missile', 'sea-relight', 'sea-repair', 'sea-wonder-name'] as const;
+/** What stands top right at the helm (Home 42): nothing over the water is written behind it. */
+const FRAME = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? '.lc-helm-missions' : '.lc-helm-column';
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, how high a hull hides the water behind it (her own with her sail), and the least share of it worth drawing, on the water and on land (in bits on a hillside it is a stray line). */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75, sail: 1.7, least: 0.3, ashore: 0.8 } as const;
 
@@ -767,6 +779,36 @@ export function startSea(host: SeaHost): Sea {
       setAloft(empire, false);
       cameDown = { on: landedOn };
     },
+  });
+  // (Fighting 48) One of her planes, off her runway (../sky): a job of its own, with nobody at a helm.
+  const plane = createPlaneJob({
+    stage: view.stage,
+    size: plan.size,
+    height: host.height,
+    world: () => host.world(),
+    hulls: () => crowd().map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
+    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
+    ahead: (x, z, far) => void view.expectAt?.(x, z, far),
+    launch: (kind) => contentOf(empire, planesRules)?.launch(kind) ?? false,
+    back: (kind, how) => contentOf(empire, planesRules)?.back(kind, how),
+    bomb: (p) => {
+      const fall = contentOf(empire, planesRules)?.bomb(p);
+      if (fall) bombedOn(view.stage, { fall, y: p.struck === 'land' ? Math.max(p.y, fall.y ?? p.y) : p.y, dir: p.dir, struck: p.struck });
+    },
+    bullet: (p) => contentOf(empire, planesRules)?.bullet(p) ?? null,
+    freed: () => host.jobs.frame.mouse === 'freed',
+    keys: (kind) => ((contentOf(empire, planesRules)?.flown(kind) ?? 9) <= 3 ? skyLines.line(`sky.keys-${kind}`) : null),
+    get again() {
+      return skyLines.line('sky.again');
+    },
+  });
+  host.jobs.frame.register(plane as Job<never>);
+  setFlyer(view.stage, (kind, strip) => host.jobs.frame.active === null && host.jobs.frame.start('plane', { kind, strip }));
+  const planeHud = skyHud(host.jobs.frame.el, () => plane.drop(), ([x, y, z]) => {
+    const eye = view.getEyeCamera();
+    if (!eye) return null;
+    const w = W(), h = H(), p = projectEye(eye, [x, y, z], w, h);
+    return p ? { x: p[0], y: p[1], behind: false, w, h } : { x: w / 2 + (Math.sin((eye.yaw * Math.PI) / 180) * (z - eye.eye[2]) - Math.cos((eye.yaw * Math.PI) / 180) * (x - eye.eye[0])) * 40, y: h, behind: true, w, h };
   });
   /** Where warm air rises over roofs: home, the survivor towns, and the chart's own places as large as a town. */
   const airTowns = [plan.landing.fire, ...(plan.towns ?? []), ...(plan.places ?? []).filter((p) => p.box[2] - p.box[0] >= 12).map((p) => ({ x: p.x, z: p.z }))];
@@ -1424,7 +1466,7 @@ export function startSea(host: SeaHost): Sea {
     host.menu.toggle();
     return true;
   };
-  const helmButtons = mountHelmButtons(layer, { touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
+  const helmColumn = mountHelmColumn(layer, { empire, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
   /** Frames drawn; the seconds the chart has waited and whether it was up; and what was in reach when last asked. */
   let frames = 0, chartOwed = 0, chartUp = false, lastGot: ReturnType<typeof offered> | null = null;
   const chart = mountHelmChart(layer, charted, touch, toggleMap);
@@ -1448,7 +1490,7 @@ export function startSea(host: SeaHost): Sea {
   const footTaken = (): boolean => steerNow && (asking() || firstHelm);
   const holds = (key: string): boolean => footTaken() && key !== 'sea-told';
   let held = false;
-  setPassing(view.stage, (l) => ((glider.on && !l.key.startsWith('missile')) || (!glider.on && !pilot.on && holds(l.key)) ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
+  setPassing(view.stage, (l) => (((glider.on || plane.on) && !l.key.startsWith('missile')) || (!glider.on && !pilot.on && holds(l.key)) ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
   const passBottom = (): number => (touch && H() > W() ? 180 : 16);
   let frameHint: HTMLElement | null = null;
@@ -1492,7 +1534,7 @@ export function startSea(host: SeaHost): Sea {
     void takeHelm();
   });
   const relightB = bubble('sea-relight', FLAME_SVG, (b) => {
-    const at = voyage.reached;
+    const at = voyage.light;
     const why = voyage.relight();
     if (why === null) {
       // Boat and lamp held in view together, about 500 pixels apart.
@@ -1505,12 +1547,12 @@ export function startSea(host: SeaHost): Sea {
       return;
     }
     no(b);
-    const id = voyage.reached?.id;
+    const id = (voyage.light ?? voyage.reached)?.id;
     const held = why === 'held' && id ? heldWords(empire, id) : null;
     if (held) sayLack(held);
   });
-  // At the helm, the one thing in reach: a ring drawn on the water round it (through the helm's eye) and one
-  // word above it, in the sea's paper; the ring swells once as it comes to a thing.
+  // At the helm, the one thing in reach: one word above it, in the sea's paper; on a phone, whose word is on its button, a
+  // ring drawn on the water round it (through the helm's eye), that swells once as it comes to a thing.
   const NS = 'http://www.w3.org/2000/svg';
   const ringSvg = document.createElementNS(NS, 'svg');
   ringSvg.setAttribute('class', 'lc-sea-ring');
@@ -1678,6 +1720,7 @@ export function startSea(host: SeaHost): Sea {
     aimDrawn = { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, part, atReach, ticks: filled };
     show.aim = { x: a.x, z: a.z };
   };
+  let helmTags: HTMLElement[] | null = null;
   const wordB = bubble('sea-act', '', () => void doOffer(ringedNow()));
   wordB.el.classList.add('lc-sea-word');
   const setWord = (text: string, can: boolean): void => {
@@ -2136,7 +2179,7 @@ export function startSea(host: SeaHost): Sea {
     // (Look 09: whole on the page, whatever its length, and never half under the Missions' card in the corner.)
     const half = Math.max(60, sizeOf(wonderTag).w / 2 + 14), x = Math.max(half, Math.min(W0 - half, sx));
     let y = Math.max(96, Math.min(H0 - 140, sy));
-    const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+    const card = elementOf(FRAME), box = card && !card.hidden ? stillBox(card) : null;
     if (box && x + half > box.left && x - half < box.right && y - 34 < box.bottom) y = box.bottom + 44;
     wonderTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
@@ -2154,7 +2197,8 @@ export function startSea(host: SeaHost): Sea {
     naming.push({ el, at: { x: q.x + 0.5, y: Math.max(groundAt(q.x, q.z), SEA_Y) + 2.2, z: q.z + 0.5 }, age: 0 });
   });
   // Lit: kept at once (the moment itself is ../lighthouses/lighting.show.ts).
-  const offLit = voyage.on('lit', () => keepNow());
+  // (Wonders 02: and one that lit itself, once the rules' tick is over.)
+  const offLit = empire.on('relit', () => queueMicrotask(keepNow));
 
   // ── saving ──
   let savedAt = { x: voyage.boat.x, z: voyage.boat.z, h: voyage.boat.heading };
@@ -2238,17 +2282,19 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
       // (A film's view is the film's: the map is put away for it.)
-      const flownNow = pilot.on, flies = !!flownNow || !!glider.on;
+      const flownNow = pilot.on, flies = !!flownNow || !!glider.on || !!plane.on;
       fuse.step(flownNow);
       glider.tick(dt);
       pips.step(glider.on);
+      plane.tick(dt);
+      planeHud.step(plane.on);
       setEyeAway(empire, flies);
       if (cameDown && !glider.on) afterFlight();
       if (flies !== clearSky) {
         // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
         clearSky = flies;
         document.documentElement.classList.toggle('lc-flying', clearSky);
-        hushPassing(view.stage, clearSky ? (k) => !glider.on && !k.startsWith('missile') : null, 'missile');
+        hushPassing(view.stage, clearSky ? (k) => !glider.on && !plane.on && !k.startsWith('missile') : null, 'missile');
         if (!flies) sayWaited();
       }
       if (!flies && held !== footTaken()) {
@@ -2265,7 +2311,7 @@ export function startSea(host: SeaHost): Sea {
         chart.step(chartOwed, (chartUp = charting && !worldMap.open));
         chartOwed = 0;
       }
-      helmButtons.show(charting, host.menu?.ready() ?? false, helmHome.state());
+      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open });
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -2420,8 +2466,8 @@ export function startSea(host: SeaHost): Sea {
       fill(relightB, chainLines.line('chain.light'));
       // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
       // With the light off the screen it stands over her, as before (never lost).
-      const lit = relight ? voyage.reached : null;
-      const lamp = lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 7.6, z: lit.z + 0.5 } : null;
+      const lit = relight ? voyage.light : null, high = lit && slotOfLight(lit.id) ? lampOf(view.stage, lit.id) : null;
+      const lamp = high ?? (lit ? { x: lit.x + 0.5, y: groundAt(lit.x, lit.z) + 7.6, z: lit.z + 0.5 } : null);
       const lampOn = lamp ? view.worldToScreen([lamp.x, lamp.y, lamp.z]) : null;
       const cv = canvasBox(view.canvas);
       const shown = lampOn && lampOn[0] > 0 && lampOn[0] < cv.width && lampOn[1] > 0 && lampOn[1] < cv.height;
@@ -2488,10 +2534,12 @@ export function startSea(host: SeaHost): Sea {
       }
       turnback.step(!flies && atHelm && voyage.helm ? voyage : null);
       const hidden: boolean[] = [];
-      const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
+      const bare = !!cur?.target.bare;
+      const pts = cur && eye ? (bare ? [] : ringPoints(cur, eye, hidden)) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y);
+        // (Look 09, Derek 2026-12-27: "What the fuck is the yellow outline?") On a phone only, whose word is on its button: else the word's tag points at the thing, and a pale ring on the water, often round her own ship, only puzzled.
+        const d = touch && !bare ? ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y) : '';
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
@@ -2504,7 +2552,7 @@ export function startSea(host: SeaHost): Sea {
         if (!touch) setWord(cur.act.word(actWorld, cur.target), can);
         const top = findTop(view.stage, cur.target.id) ?? { x: cur.target.x, y: Math.max(groundAt(cur.target.x, cur.target.z), SEA_Y) + 1.4, z: cur.target.z };
         // (Home 41: a lamp high behind the view: the word is over her, never gone.)
-        const sp = eyeToScreen(top, eye) ?? eyeToScreen({ x: b.x, y: SEA_Y + 2.4, z: b.z }, eye);
+        const sp = (bare ? null : eyeToScreen(top, eye)) ?? eyeToScreen({ x: b.x, y: SEA_Y + 2.4, z: b.z }, eye);
         // (Kept on the screen: under the top's bar, inside the sides. Look 04: a phone's word is its button's.)
         if (sp && !touch) {
           if (wordB.el.hidden) {
@@ -2516,7 +2564,7 @@ export function startSea(host: SeaHost): Sea {
           const half = sizeOf(wordB.el).w / 2 + 8;
           const wx = Math.max(half, Math.min(W() - half, sp[0]));
           // (Home 41: and never under the Missions: "Light it" at a lighthouse's lamp lay behind them.)
-          const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+          const card = elementOf(FRAME), box = card && !card.hidden ? stillBox(card) : null;
           const under = box && box.width > 0 && wx + half > box.left && wx - half < box.right ? box.bottom + sizeOf(wordB.el).h + 14 : 0;
           wordB.el.style.transform = `translate(${Math.round(wx)}px, ${Math.round(Math.max(96, under, sp[1]))}px)`;
         } else hide(wordB.el, true);
@@ -2532,6 +2580,8 @@ export function startSea(host: SeaHost): Sea {
         const word = mine && cur?.target.id === `cast-off:${mine.ship}` ? wordB.el : null;
         helmHome.step(dt, mine, over && [Math.max(120, Math.min(W() - 120, over[0])), Math.max(96, over[1])], word);
       }
+      // (Look 09: each of them is placed over its own thing; here they make room for each other.)
+      if (atHelm && voyage.helm) keepClear((helmTags ??= HELM_TAGS.flatMap((ui) => [...layer.querySelectorAll<HTMLElement>(`:scope > .lc-act-tag[data-ui='${ui}']`)])), HELM_PAGE, view.canvas);
       // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
       if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
       drawAim(eye, helming && !flies && !!voyage.helm && weapon === 'guns', dt);
@@ -2595,7 +2645,7 @@ export function startSea(host: SeaHost): Sea {
       }
       const seen = flownNow && flownNow.phase !== 'breath' ? { x: flownNow.f.x, z: flownNow.f.z } : null;
       // (From the glider she sees half as far.)
-      const g = glider.on?.g;
+      const g = glider.on?.g ?? plane.on?.p;
       if (g) {
         setLampReach(LAMP_FULL);
         const h = (g.heading * Math.PI) / 180, x = g.x - Math.sin(h) * 22, z = g.z - Math.cos(h) * 22;
@@ -2657,6 +2707,7 @@ export function startSea(host: SeaHost): Sea {
         lit: show.lit,
         flown: pilot.on,
         glider: glider.on,
+        plane: plane.on,
         steps: steps.map((p) => ({ ...p })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };
@@ -2666,7 +2717,7 @@ export function startSea(host: SeaHost): Sea {
       document.documentElement.classList.remove('lc-flying');
       onLookAt(null);
       worldMap.dispose();
-      helmButtons.dispose();
+      helmColumn.dispose();
       helmHome.dispose();
       chart.dispose();
       thumbs?.dispose();
@@ -2678,6 +2729,9 @@ export function startSea(host: SeaHost): Sea {
       window.removeEventListener('keydown', onKey);
       pilot.stop();
       glider.stop();
+      setFlyer(view.stage, null);
+      planeHud.remove();
+      if (host.jobs.frame.active === 'plane') host.jobs.frame.leave();
       if (host.jobs.frame.keyFirst === onMortarKey) host.jobs.frame.keyFirst = null;
       horizon.dispose();
       setSeaLook(null);

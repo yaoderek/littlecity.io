@@ -20,6 +20,7 @@ import { craftSea, nearestClear, solidOfSea } from '@/empire/voyage/solid';
 import { shipsSeen, type FoeArms } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { mayBeLaid, nowAndThen, pageOpens } from '../unseen';
 
 export const SLOOP = {
   hits: 7,
@@ -139,6 +140,8 @@ export default defineRules<SloopBag, Sloops>({
     return { ships, waiting };
   },
   install({ ctx, bag }) {
+    pageOpens(ctx);
+    const looks = nowAndThen(ctx);
     // (Sea 19b) Laid only on water nothing is built in.
     const open = (x: number, z: number): boolean => {
       const sea = craftSea(ctx.isWater, ctx.world)!;
@@ -166,6 +169,8 @@ export default defineRules<SloopBag, Sloops>({
       if (!at) return false;
       // (Platform 37) Its whole hull clear, turned if need be: one clear column round its middle left its bow half a column in its own pier.
       const lie = nearestClear(solidOfSea(craftSea(ctx.isWater, ctx.world)!), { ...at, heading: 0, long: SLOOP_LONG, beam: SLOOP_BEAM }, 3) ?? { ...at, heading: 0 };
+      // (Fighting 48) Never before her eyes: it waits.
+      if (!mayBeLaid(ctx, lie.x, lie.z)) return false;
       bag.ships[id] = { x: lie.x, z: lie.z, heading: lie.heading, home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, taken: 0, struck: false, won: false, ...(c.holds !== undefined ? { holds: c.holds, woke: false } : {}) };
       delete bag.waiting[id];
       return true;
@@ -242,7 +247,7 @@ export default defineRules<SloopBag, Sloops>({
     return {
       tick() {
         let changed = false;
-        for (const [id, c] of Object.entries(bag.waiting)) if (settle(id, c)) changed = true;
+        if (looks()) for (const [id, c] of Object.entries(bag.waiting)) if (settle(id, c)) changed = true;
         // One that holds wakes once a ship of hers it sees comes within `holds` of it.
         for (const s of Object.values(bag.ships)) {
           if (s.holds === undefined || s.woke || s.struck) continue;

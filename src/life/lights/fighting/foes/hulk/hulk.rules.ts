@@ -17,6 +17,7 @@ import { atHelmOf, herOf } from '@/empire/lights/fighting/foes';
 import { hullsRound, mayLie, shoved } from '@/empire/lights/fighting/hulls';
 import { defineRules } from '@/empire/lights/shared/content';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
+import { inSight } from '@/empire/lights/shared/births';
 
 /** (Sea 18) Her hull as drawn (columns): the longship's drawing (5.4 by 1.2) at its sea size 0.72 (./hulk.show.ts `SIZE`). */
 export const HULK_LONG = 5.4 * 0.72;
@@ -163,7 +164,7 @@ export default defineRules<HulkBag, Hulk>({
           const r = near + rand(seed, 'hulk', bag.n, k, i, 'r') * (far - near);
           const c = home ?? her;
           const x = Math.floor(c.x + Math.cos(a) * r) + 0.5, z = Math.floor(c.z + Math.sin(a) * r) + 0.5;
-          if (Math.hypot(x - her.x, z - her.z) < HULK.near || (home && !apart(x, z)) || !open(x, z)) continue;
+          if (Math.hypot(x - her.x, z - her.z) < HULK.near || (home && !apart(x, z)) || !open(x, z) || inSight(ctx, x, z)) continue;
           lay(x, z);
           return true;
         }

@@ -114,7 +114,8 @@ describe('chapter 3', () => {
     expect(goalOf(3, { ...facts, boatRepaired: true })).toMatchObject({ done: 1, of: 2 });
     expect(goalOf(3, { ...facts, boatRepaired: true, beaconsRelit: 1 })).toMatchObject({ done: 1, of: 2 });
     expect(goalOf(3, { ...facts, boatRepaired: true, launched: true })).toMatchObject({ done: 2, of: 2 });
-    expect(goalOf(4, facts).line).toMatch(/trade/i);
+    // (Sea 53) Chapter 4 asks for no deal: the trader's visit is enough.
+    expect(goalOf(4, { ...facts, visited: true })).toMatchObject({ done: 1, of: 2 });
 
     const e = inChapter3(5000);
     const chapters: number[] = [];

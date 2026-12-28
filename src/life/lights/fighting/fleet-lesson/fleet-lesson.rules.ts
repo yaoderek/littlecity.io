@@ -21,6 +21,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { bowOut, hullLeft, mendShip } from '../duel/duel.rules';
 import { fleetOf, FLEET_GUN, type FleetShip, type FleetShipView } from '../fleet/fleet.rules';
 import { LESSON_BAND, longshipId, longshipsOf } from '../foes/longship/longship.rules';
+import { inSight, mayGo } from '@/empire/lights/shared/births';
 
 export const SEA = {
   /** Columns off her they lie, the best first. */
@@ -173,7 +174,7 @@ export default defineRules<LessonBag, FleetLesson>({
       change();
     };
 
-    /** Open water off her for the two of them, the way her bow points first, with water all the way to them. */
+    /** Open water off her for the two of them, out of her picture (Fighting 48: none now, it is asked again), as near her bow as may be, with water all the way to them. */
     function place(her: { x: number; z: number; heading: number }): boolean {
       const sea = craftSea(ctx.isWater, ctx.world), rules = longshipsOf(ctx);
       if (!sea || !rules) return false;
@@ -188,7 +189,7 @@ export default defineRules<LessonBag, FleetLesson>({
           for (let a = 0; a <= 180; a += 15)
             for (const side of a === 0 || a === 180 ? [1] : [1, -1]) {
               const [ux, uz] = directionOf(her.heading + a * side), x = her.x + ux * off, z = her.z + uz * off;
-              if (!open(x, z, SEA.room) || others.some((o) => Math.hypot(o.x - x, o.z - z) < 12)) continue;
+              if (!open(x, z, SEA.room) || inSight(ctx, x, z, undefined, 3) || others.some((o) => Math.hypot(o.x - x, o.z - z) < 12)) continue;
               let ok = true;
               if (clear) for (let k = 2; k < off && ok; k++) ok = open(her.x + ux * k, her.z + uz * k, k < 6 ? 0 : 1);
               if (!ok) continue;
@@ -238,7 +239,7 @@ export default defineRules<LessonBag, FleetLesson>({
           const [ux, uz] = directionOf(robbed.heading), sea = craftSea(ctx.isWater, ctx.world);
           if (sea?.(Math.floor(robbed.x + ux * 3), Math.floor(robbed.z + uz * 3))) Object.assign(robbed, { x: robbed.x + ux * 1.4 * dt, z: robbed.z + uz * 1.4 * dt });
           else robbed.heading = (robbed.heading + 40 * dt) % 360;
-          if (t - since > SEA.sails) robbed = null;
+          if (t - since > SEA.sails && mayGo(ctx, robbed.x, robbed.z)) robbed = null;
         }
       }
       if (foe?.sunk) {

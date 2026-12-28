@@ -14,6 +14,7 @@
 // than its houses do).
 
 import { hideShips } from '@/empire/lights/fighting/foes';
+import { mayGo } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import { PAY } from '@/empire/lights/sea/pay';
 import { key } from '@/core/grid';
@@ -122,7 +123,7 @@ export default defineRules<{ state: RescueState; owed?: boolean; beds?: number }
       cut: () => {},
       always(_dt, h) {
         const near = barrels[0];
-        if (near && Math.hypot(near.x - h.x, near.z - h.z) > RESCUE.leave) barrels = [];
+        if (near && Math.hypot(near.x - h.x, near.z - h.z) > RESCUE.leave && barrels.every((b) => b.hit !== null || mayGo(ctx, b.x, b.z, 1))) barrels = [];
         if (bag.state !== 'aboard' || !h.docked) return;
         bag.state = 'home';
         landed = RESCUE.people;

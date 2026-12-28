@@ -10,7 +10,7 @@ import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { cannonBallMesh } from '@/life/cannon/art';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
@@ -147,7 +147,7 @@ export default defineSystem<State>({
     b.wake -= moved * dt;
     if (b.wake <= 0 && b.way > 0.25) {
       b.wake = 1.15;
-      wakeRing(st.stage, r.x + sin * SLOOP_RIG.stern * 0.9, r.z + cos * SLOOP_RIG.stern * 0.9, 0.3, 2.3, 1.5);
+      shipWake(st.stage, r.x, r.z, r.yaw, SLOOP_RIG.bow - SLOOP_RIG.stern, b.way);
     }
     // Her crates, come over one by one as it lies alongside, on its deck from then on.
     const got = r.laden ? 3 : r.phase === 'alongside' ? Math.floor((r.t / ROUTE_RAID.alongside) * 3.99) : 0;

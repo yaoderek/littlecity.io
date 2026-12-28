@@ -220,6 +220,13 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M37.6 13.4 L37.6 40.6 M33.4 41 L42 40.8" stroke-width="3.4"/><path d="M31.6 17.6 L44 14.6" stroke="${C.yellow}" stroke-width="2.6"/>` +
     `<path ${thin} d="M32 17.6 L29.6 27 M32 17.6 L35.4 27 M43.4 14.8 L40.6 24 M43.4 14.8 L46 24"/><path d="M28.8 26.8 L36 26.6 Q35.2 30.6 32.4 30.6 Q29.4 30.6 28.8 26.8 Z M39.8 23.8 L46.6 23.6 Q46 27.4 43.2 27.4 Q40.4 27.4 39.8 23.8 Z" fill="${C.yellow}" stroke-width="1.4"/>`,
 
+  // (Fighting 48) The Runway: the striped hangar at the end of its strip, the windsock beside it.
+  runway:
+    `<path d="M14.6 25.4 L33.6 25.2 L45.4 43.4 L3 43.8 Z" fill="${C.stone}"/><path d="M23.4 28.4 L25 28.4 L25.4 32 L23 32 Z M22.8 34.6 L25.6 34.6 L26.2 40.6 L22.2 40.6 Z" fill="${C.white}" stroke-width="1.2"/>` +
+    `<path d="M9.4 26 L9.6 16.4 Q10.4 5 22.4 4.8 Q34.6 5 35.4 16.2 L35.6 25.8 Z" fill="${C.white}"/><g stroke-width="1.4" fill="${C.red}"><path d="M9.6 16.4 Q10.4 5 22.4 4.8 L20.6 9.8 Q15.4 11 15 18 L15 25.9 L9.4 26 Z"/><path d="M35.4 16.2 Q34.6 5 22.4 4.8 L24.4 9.8 Q29.8 11 30.2 18 L30.2 25.8 L35.6 25.8 Z"/></g>` +
+    `<path d="M14.8 26 L15 18.4 Q15.8 11.2 22.5 11 Q29.4 11.2 30.2 18.2 L30.2 25.8 Z" fill="${C.ink}"/><circle cx="22.5" cy="7.2" r="2.6" fill="${C.yellow}" stroke-width="1.4"/>` +
+    `<path d="M41.4 26 L41.4 7" stroke-width="2.2"/><path d="M41.2 7.4 L30.8 10 L31.2 13.6 L41.2 13.6 Z" fill="${C.white}" stroke-width="1.4"/><path d="M37.8 8.2 L34.6 9 L34.8 13.6 L37.8 13.6 Z" fill="${C.red}" stroke-width="1.2"/>`,
+
   // The Great market: a pillared hall under a great tiled roof with its clock tower, on a stone quay in the water.
   greatmarket:
     `<path d="M19.6 14 L19.6 6.4 L28.4 6.2 L28.4 14 Z" fill="${C.stone}"/><path d="M18 6.6 L24 0.8 L30 6.4 Z" fill="${C.redDark}"/><circle cx="24" cy="10" r="2.4" fill="${C.white}" stroke-width="1.3"/>` +
@@ -500,6 +507,8 @@ const DRAWINGS: Record<string, string> = {
   turn: `<path stroke-width="2.8" d="M37.6 27.4 Q35.4 37.6 24.4 37.8 Q11.8 37 11.4 24.6 Q12 12.4 24 11.4 Q31 11.4 35.4 16.6"/><path stroke-width="2.8" d="M36.6 7.6 L36.2 17.4 L26.6 17.2"/>`,
   redo: `<path stroke-width="2.6" d="M30.6 13.4 L39.2 21 L30.2 28.4"/><path stroke-width="2.6" d="M38.4 21 L20 20.8 Q9.4 21.4 9.4 29.6 Q9.6 37.2 19 37.2 L26.4 37.2"/>`,
   // Fly mode: a pair of wings, spread, three feathers each.
+  compass:
+    '<circle cx="24" cy="24" r="17"/><path d="M24 9.4 L29.4 24 L18.6 24 Z" fill="#d2573e"/><path d="M24 38.6 L29.4 24 L18.6 24 Z" fill="#fffaf0"/>',
   wings:
     `<path d="M22.4 22.6 Q14.6 11.8 3.8 12.6 Q5.4 17.4 9.6 19.2 Q6.2 20.6 6.8 24.2 Q10.2 26.6 13.6 25 Q12.2 29.4 15.4 31.6 Q20 31.4 22.4 27.4 Z" fill="${C.white}"/>` +
     `<path d="M25.6 22.6 Q33.4 11.8 44.2 12.6 Q42.6 17.4 38.4 19.2 Q41.8 20.6 41.2 24.2 Q37.8 26.6 34.4 25 Q35.8 29.4 32.6 31.6 Q28 31.4 25.6 27.4 Z" fill="${C.white}"/>` +

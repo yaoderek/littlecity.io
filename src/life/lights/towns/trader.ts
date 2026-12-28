@@ -2,73 +2,17 @@
 // stage, no clock: the shell steps it with the rules' word (`visitDue`, `traderHere()`, the town's `route`).
 //
 //   home     she lies at her town's berth
-//   out      she sails her route to the player's shore: for a call, timed so she comes in as the rules say
-//            she lands (`visitDue` counting down; a little early or late never shows: she moors when both
-//            she is in and the rules have her here); on a friendly town's route, at her cruising pace
-//   moored   she lies at the player's pier or landing beach while the rules have her here (the bubble over
-//            her, her deals, the crates carried); on a route's run she touches there and goes
+//   out      she sails her route to the player's shore, timed so she comes in about when her call is due
+//   moored   (Sea 53) made fast there: only now do the rules have her here (./start.ts tells them), her deals and her
+//            stay's clock begin. She lies there while they do, and till her people are back aboard
 //   back     she casts off and sails home
 //
 // `p` is how far along her route she is, 0 at her berth and 1 at the player's mooring. Nothing jumps: she
-// eases out of a berth and into one, and turns about at sea if a call comes while she is going home.
+// eases out of a berth and into one. Opened with a call near, she is on her way already, as far out as it is due.
 
-import { berths, HULL, LANE_PAST, onPier, type Lie, type Pier } from '@/empire/lights/sea/berths';
 import { layRound } from '@/empire/voyage/keepoff';
 import { hullGap, hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
-
-/**
- * (Sea 06b) Where she lies at the player's pier: her berth from the one rule every hull there keeps
- * (src/empire/lights/sea/berths.ts), alongside, from the pier's end back, never on the pier; `fits` refuses a place
- * (land, the player's own ships lying there). Her route's end at the player's shore is this (Neighbours 04).
- */
-export function traderBerth(pier: Pier, fits: (l: Lie<'trader'>) => boolean = () => true): Lie<'trader'> {
-  return berths(pier, [{ id: 'trader' as const, kind: 'trader' }], fits)[0]!;
-}
-
-/** Water she keeps between her hull and another lying at the pier when she takes her berth (columns, edge to edge). */
-export const BERTH_ROOM = 0.8;
-
-/**
- * (Neighbours 04) Her berth at the player's pier where nothing refuses it: her hull clear of anything solid (land, the
- * pier, a quay), in the player's light, and BERTH_ROOM off every hull lying there (`others`: the first boat at her own
- * berth, the player's ships). Null: no berth alongside fits (she would lie at anchor: the old mooring stands).
- */
-export function traderLie(pier: Pier, solid: Solid | null, others: readonly HullBox[], lit: (x: number, z: number) => boolean = () => true): Lie<'trader'> | null {
-  const [long, beam] = hullOf('cog');
-  const lie = traderBerth(pier, (l) => {
-    const box: HullBox = { x: l.x, z: l.z, heading: ((((l.yaw * 180) / Math.PI + 180) % 360) + 360) % 360, long, beam };
-    if (solid && depthIn(solid, box) > SOLID_TOL) return false;
-    if (!lit(l.x, l.z)) return false;
-    return others.every((o) => hullGap(box, o) >= BERTH_ROOM);
-  });
-  return lie.at === 'berth' ? lie : null;
-}
-
-/** How far past the pier's end she comes onto her own line before running in to her berth (columns past the lane's end). */
-export const RUN_IN = 3;
-
-/** Where she turns onto her berth's line, out past the pier's end, and the berth itself: her way's last two points. */
-export function berthApproach(pier: Pier, lie: Lie<'trader'>): RoutePoint[] {
-  const out = onPier(pier, pier.n + LANE_PAST + HULL.trader.length / 2 + RUN_IN, lie.across);
-  return [out, { x: lie.x, z: lie.z }];
-}
-
-/**
- * Her way from her town to her berth: `way` (over open water, already smooth) to the point off the pier's end on her
- * line, then straight in along it, her bow to the shore, to lie alongside. Never smoothed again (the run in stays
- * straight). The way's own last points nearer the pier than the turn are dropped (no hairpin back out to it).
- */
-export function berthRoute(way: SeaRoute, pier: Pier, lie: Lie<'trader'>): SeaRoute {
-  const [turn, at] = berthApproach(pier, lie) as [RoutePoint, RoutePoint];
-  const pts = [...way.points];
-  // Along the pier from its land end: the way's points past the turn's u are kept, nearer ones dropped.
-  const uOf = (p: RoutePoint): number => (p.x - pier.x) * pier.dx + (p.z - pier.z) * pier.dz;
-  const acrossOf = (p: RoutePoint): number => (p.x - pier.x) * -pier.dz + (p.z - pier.z) * pier.dx;
-  const turnU = uOf(turn);
-  while (pts.length > 1 && uOf(pts[pts.length - 1]!) < turnU && Math.abs(acrossOf(pts[pts.length - 1]!)) < pier.n + 12) pts.pop();
-  return new SeaRoute([...pts, turn, at], false);
-}
 
 /** (Neighbours 04) How far off her way her town's fishing boats work (columns either side), and how far apart. */
 export const FISH_OFF = 4;
@@ -109,11 +53,10 @@ export const PACE_MIN = 0.7;
 export const PACE_MAX = 4;
 /** Seconds she takes to get under way, or to come to rest. */
 export const EASE = 2.5;
-/** On a friendly town's route: seconds she lies at home between runs, and at the player's shore. */
-export const PLY_HOME = 20;
-export const PLY_TOUCH = 8;
-/** A call due within this many seconds keeps her at the player's shore after a route's run. */
-const STAY_FOR = 45;
+/** Opened with her call due by now or soon: she is no nearer than this many columns, coming in. */
+const SEEN_IN = 14;
+/** Seconds she waits for her people to come back aboard before she casts off all the same. */
+const ABOARD = 9;
 
 export type TraderState = 'home' | 'out' | 'moored' | 'back';
 
@@ -123,11 +66,13 @@ export interface TraderWord {
   due: number | null;
   /** The rules have her at the player's shore now. */
   here: boolean;
-  /** Her town is friendly: she plies the route between calls. */
-  route: boolean;
-  /** (Sea 19c) Her way is built across from shore to shore (no way round anywhere on the sea): she does not cast off
-   *  from either end, and outward bound she comes about and goes home. */
+  /** (Sea 19c) Her way is built across from shore to shore (no way round anywhere on the sea), there is no place for her,
+   *  or the rules let none come now: she does not cast off, and outward bound she comes about and goes home. */
   walled?: boolean;
+  /** (Sea 53) At her way's end: she truly lies there (left out: she does). */
+  in?: boolean;
+  /** (Sea 53) Her people are aboard (left out: they are). */
+  aboard?: boolean;
 }
 
 export interface TraderStep {
@@ -147,8 +92,6 @@ export class TraderBoat {
   speed = 0;
   /** Seconds lying where she is (home or moored). */
   lie = 0;
-  /** This run is a friendly route's, not a call. */
-  plying = false;
   private first = true;
 
   constructor(public length: number) {}
@@ -166,48 +109,46 @@ export class TraderBoat {
   step(dt: number, w: TraderWord): TraderStep {
     const out: TraderStep = { moored: false, castOff: false, home: false };
     const L = Math.max(1, this.length);
-    // Opened with her already here (a saved game): she lies at the player's shore from the first frame.
     if (this.first) {
       this.first = false;
+      // Opened with her already here (a saved game): she lies at the player's shore from the first frame.
       if (w.here) {
         this.state = 'moored';
         this.p = 1;
-        this.plying = false;
         return out;
       }
+      // Her call near: she set out before the game was opened.
+      const left = w.due === null ? Infinity : Math.max(SEEN_IN, w.due * CRUISE);
+      if (left < L && !w.walled) {
+        this.state = 'out';
+        this.p = 1 - left / L;
+        this.speed = CRUISE;
+      }
     }
-    const goingTime = (1 - this.p) * L / CRUISE;
+    const goingTime = ((1 - this.p) * L) / CRUISE;
     switch (this.state) {
       case 'home': {
         this.lie += dt;
         this.speed = 0;
-        const call = w.here || (w.due !== null && w.due <= goingTime * 1.05 + EASE);
-        const ply = w.route && this.lie >= PLY_HOME && (w.due === null || w.due > goingTime + STAY_FOR);
-        if ((call || ply) && !w.walled) {
+        if (w.due !== null && w.due <= goingTime * 1.05 + EASE && !w.walled) {
           this.state = 'out';
-          this.plying = !call;
           this.lie = 0;
         }
         break;
       }
       case 'out': {
-        if (w.walled) {
+        if (w.walled || w.due === null) {
           this.state = 'back';
           break;
         }
-        // For a call, timed to land as the rules say (and never hanging back once they have her here).
-        let want = CRUISE;
-        if (w.here) want = Math.max(CRUISE, PACE_MAX * 0.6);
-        else if (w.due !== null) {
-          this.plying = false;
-          want = Math.min(PACE_MAX, Math.max(PACE_MIN, ((1 - this.p) * L) / Math.max(0.25, w.due)));
-        }
-        this.move(dt, want, L, 1);
+        // Timed to come in about when her call is due.
+        const want = Math.min(PACE_MAX, Math.max(PACE_MIN, ((1 - this.p) * L) / Math.max(0.25, w.due)));
+        // (Late, she makes good time over the open sea and comes in to the shore at her own pace.)
+        this.move(dt, Math.min(want, CRUISE + Math.max(0, (1 - this.p) * L - 20) * 0.15), L, 1);
         if (this.p >= 1) {
           this.p = 1;
           this.speed = 0;
-          // In: moored once the rules have her here too (on a route's run, she touches at once).
-          if (w.here || this.plying || w.due === null) {
+          if (w.in !== false) {
             this.state = 'moored';
             this.lie = 0;
             out.moored = true;
@@ -216,29 +157,19 @@ export class TraderBoat {
         break;
       }
       case 'moored': {
-        this.lie += dt;
         this.speed = 0;
         if (w.here) {
-          this.plying = false;
+          this.lie = 0;
           break;
         }
-        // Gone home by the rules' word (`traderLeft`), or a route's run done (unless a call is near).
-        const callNear = w.due !== null && w.due <= STAY_FOR;
-        if (w.walled) break;
-        if ((!this.plying && !callNear) || (this.plying && this.lie >= PLY_TOUCH && !callNear)) {
-          this.state = 'back';
-          this.lie = 0;
-          out.castOff = true;
-        }
+        this.lie += dt;
+        if (w.walled || (w.aboard === false && this.lie < ABOARD)) break;
+        this.state = 'back';
+        this.lie = 0;
+        out.castOff = true;
         break;
       }
       case 'back': {
-        // A call coming while she goes home: she comes about and goes out again for it.
-        if (!w.walled && (w.here || (w.due !== null && w.due <= ((1 - this.p) * L) / CRUISE * 1.05))) {
-          this.state = 'out';
-          this.plying = false;
-          break;
-        }
         this.move(dt, CRUISE, L, -1);
         if (this.p <= 0) {
           this.p = 0;

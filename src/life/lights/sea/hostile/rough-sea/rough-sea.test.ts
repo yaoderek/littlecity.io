@@ -9,6 +9,7 @@ import { claimShips, tellHer } from '@/empire/lights/fighting/foes';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
+import { CRAFT } from '@/empire/lights/sea/tuning';
 import duel from '../../../fighting/duel/duel.rules';
 import roughScene from './rough-sea.scene';
 import stormScene from './storm.scene';
@@ -91,11 +92,10 @@ describe('rough water and storms', () => {
     expect(s.r.strikes[0]!.bolt).toBeNull();
     s.run(STORM.tell + 0.2, tell);
     expect(s.r.strikes[0]!.bolt).not.toBeNull();
-    expect(s.hits('frigate-1') + s.hits('cog-2')).toBe(STORM.hits);
-    // Rare: in a whole storm a strike or three, the ship at the helm once at most.
+    expect(s.hits('frigate-1') + s.hits('cog-2')).toBeGreaterThan(0);
+    // Rare: in a whole storm a strike or three.
     s.run(STORM.rage, tell);
     expect(s.r.struck).toBeLessThanOrEqual(3);
-    expect(s.hits('frigate-1')).toBeLessThanOrEqual(STORM.hits);
   });
 
   test('out of the storm nothing strikes; far enough out it ends; never near home', () => {
@@ -110,13 +110,57 @@ describe('rough water and storms', () => {
     s.run(20, () => tellHer(s.ctx(), her));
     expect(s.r.struck).toBe(0);
     Object.assign(her, { x: a.x + STORM.r + STORM.left + 5 });
-    s.run(0.5, () => tellHer(s.ctx(), her));
+    s.run(STORM.dies + 0.5, () => tellHer(s.ctx(), her));
     expect(s.r.storm).toBeNull();
     // Near home, rough or not, none builds.
     const h = sea(3, { x: 60, z: 60 });
     h.r.prepareRough(40, 40);
     h.run(STORM.rest + STORM.after + 30, () => tellHer(h.ctx(), { x: 40, z: 40, heading: 0 }));
     expect(h.r.storm).toBeNull();
+  });
+
+  /** A storm raging over her, and her ship lying `side` on to its seas (else end on) till it is over; what she took. */
+  function lies(kind: string, side: boolean): { met: number[]; hits: number; sunk: boolean } {
+    const s = sea(), a = ROUGH.anchors[2]!, ship = kind === 'first' ? null : 1;
+    const her = { x: a.x, z: a.z, heading: 0, craft: { kind, ship } }, met = new Map<number, number>();
+    // (Seas run east.)
+    s.r.blows(1, 0);
+    s.r.prepareStorm(null, true);
+    s.run(100, () => {
+      her.heading = side ? 0 : 90;
+      tellHer(s.ctx(), her);
+      if (s.r.sea?.met != null) met.set(s.r.sea.n, s.r.sea.met);
+    });
+    const d = (s.e.snapshot() as { content: { duel?: { sinking?: unknown; firstLost?: boolean } } }).content.duel;
+    return { met: [...met.values()], hits: s.hits(kind === 'first' ? 'first' : `${kind}-1`), sunk: !!d?.sinking || !!d?.firstLost };
+  }
+  test('great seas: end on she rides them all, side on each has her; the first boat is hurt and never lost', () => {
+    const on = lies('frigate', false), side = lies('frigate', true), first = lies('first', true);
+    expect(on.met.length).toBeGreaterThan(2);
+    expect(on.met.every((k) => k === 0)).toBe(true);
+    expect(side.met.every((k) => k === 1)).toBe(true);
+    expect(side.hits).toBeGreaterThan(on.hits + 1);
+    expect(first.met.length).toBeGreaterThan(3);
+    expect(first.sunk).toBe(false);
+  });
+
+  test('every ship gets out of a storm, even straight up its wind', () => {
+    for (const [kind, c] of Object.entries(CRAFT)) {
+      if (kind === 'dinghy') continue;
+      const s = sea(), a = ROUGH.anchors[2]!, her = { x: a.x, z: a.z, heading: 0, craft: { kind: 'frigate', ship: 1 } };
+      s.r.blows(1, 0);
+      s.r.prepareStorm({ x: a.x, z: a.z }, true);
+      s.run(3, () => tellHer(s.ctx(), her));
+      let out = 0;
+      s.run(80, () => {
+        if (out || !s.r.storm) return;
+        const w = s.r.shoveAt(her.x, her.z);
+        her.x += (w.vx - c.top * (1 - (1 - ROUGH.slow) * s.r.roughAt(her.x, her.z))) * 0.1;
+        tellHer(s.ctx(), her);
+        if (s.r.stormAt(her.x, her.z) === 0) out = 1;
+      });
+      expect(out, kind).toBe(1);
+    }
   });
 
   test('a broken bag never throws', () => {

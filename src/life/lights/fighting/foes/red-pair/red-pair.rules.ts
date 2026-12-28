@@ -54,6 +54,7 @@ import { answerTowerCalls } from '../../towers/towers.rules';
 import { breaksOff, outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { helmsman } from '../helmsman';
+import { mayBeLaid, nowAndThen, pageOpens } from '../unseen';
 
 /** A brig's numbers: hits, its broadside, pace, turn, drawing, wreckage. */
 export const BRIG = {
@@ -296,6 +297,8 @@ export default defineRules<PairBag, RedPairs>({
     return { laid, pairs, brigs, mission: typeof o.mission === 'string' && pairs[o.mission] ? o.mission : null, beaten: Math.max(0, Math.floor(num(o.beaten, 0))), canvas: o.canvas === true, bold: o.bold === true, said: Number.isFinite(o.said) ? (o.said as number) : null };
   },
   install({ ctx, bag, seed }) {
+    pageOpens(ctx);
+    const looks = nowAndThen(ctx), looksFor = nowAndThen(ctx);
     const s = ctx.s;
     let told: PairTold[] = [];
     let claims: FoeClaim[] = [];
@@ -358,12 +361,13 @@ export default defineRules<PairBag, RedPairs>({
       const [fx, fz] = directionOf(lead.heading);
       return { x: lead.x + fx * al - fz * ac, z: lead.z + fz * al + fx * ac };
     };
-    /** Lays the chart's pair `p` fresh at its route's start (its brigs on open water). */
-    const layFresh = (p: (typeof PAIRS.pairs)[number]): boolean => {
+    /** Lays the chart's pair `p` fresh at its route's start (its brigs on open water), or (Fighting 48) at the first of its points out of her sight. Null: all of it is in her sight now. */
+    const layFresh = (p: (typeof PAIRS.pairs)[number]): boolean | null => {
       const route = p.route.map(([x, z]) => openNear(x, z)).filter((q): q is { x: number; z: number } => !!q);
       const cove = openNear(p.cove[0], p.cove[1], 3);
       if (!route.length || !cove) return false;
-      const from = spared() ? Math.max(0, route.findIndex((q) => !inHome(q))) : 0;
+      const own = spared() && route.some((q) => !inHome(q)), from = route.findIndex((q) => !(own && inHome(q)) && mayBeLaid(ctx, q.x, q.z, 6));
+      if (from < 0) return null;
       const lead = route[from]!, next = route[(from + 1) % route.length]!;
       const h = headingOf(next.x - lead.x, next.z - lead.z);
       const m = mateOf({ ...lead, heading: h });
@@ -382,8 +386,7 @@ export default defineRules<PairBag, RedPairs>({
         if (p.yard && !ctx.yardList.length) continue;
         // (Home 41) A lane that is nearly all her home water waits.
         if (spared() && p.route.filter(([x, z]) => !inHome({ x, z })).length < 2) continue;
-        bag.laid.push(p.id);
-        layFresh(p);
+        if (layFresh(p) !== null) bag.laid.push(p.id);
       }
     };
 
@@ -572,15 +575,15 @@ export default defineRules<PairBag, RedPairs>({
       tick(dt) {
         const t = s.played;
         let changed = false;
-        layWorld();
+        if (looks()) layWorld();
         if (told.length && told[0]!.at < t - KEPT) told = told.filter((x) => x.at >= t - KEPT);
         // A beaten pair's cove sends out a new pair, PAIRS.refit later (the chart's own pairs).
-        for (const [pid, p] of Object.entries(bag.pairs)) {
+        if (looksFor()) for (const [pid, p] of Object.entries(bag.pairs)) {
           if (p.beaten === null || t - p.beaten < PAIRS.refit) continue;
-          const def = PAIRS.pairs.find((q) => q.id === pid);
-          // (No water for it now: its cove tries again a refit later.)
-          if (def && layFresh(def)) changed = true;
-          else p.beaten = t;
+          const def = PAIRS.pairs.find((q) => q.id === pid), laid = def ? layFresh(def) : false;
+          // (No water for it now: its cove tries again a refit later. In her sight: a moment later.)
+          if (laid) changed = true;
+          else if (laid === false) p.beaten = t;
         }
         const brigs = afloat();
         if (!brigs.length) {

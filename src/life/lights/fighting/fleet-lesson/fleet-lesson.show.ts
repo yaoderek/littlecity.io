@@ -15,7 +15,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, drawingOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { asleepAt } from '@/life/focus';
 import { empireOf } from '@/life/lights/empire';
 import { filmHolds, filmShown } from '@/life/lights/films/hold';
@@ -88,7 +88,7 @@ function put(st: State, b: Robbed, dt: number, t: number, wind: { dirX: number; 
   });
   if (way && (st.wake -= dt) <= 0) {
     st.wake = 0.4;
-    wakeRing(st.stage, b.x - fx * 1.2, b.z - fz * 1.2, 0.25, 2, 1.4);
+    shipWake(st.stage, b.x, b.z, Math.atan2(fx, fz), 2.7, 0.6);
   }
 }
 

@@ -47,6 +47,9 @@ function landNear(w: Waters, x: number, z: number, r: number): boolean {
   return false;
 }
 
+/** (Look 09) Ice lies only under the snowy north. (At -0.55 it lay all down the east, off green islands with beaches: white plates on the water nobody took for ice.) */
+const FLOE_COLD = -0.85;
+
 /**
  * Each kind: where it lives, how many are drawn and how far off. (Sea 31, Derek 2026-12-16: "a little too many … decrease
  * their frequency by one half … it's kind of lagging the game a little.") Every animal's `chance` (how many cells have
@@ -56,7 +59,7 @@ function landNear(w: Waters, x: number, z: number, r: number): boolean {
 export const KINDS = {
   turtle: { cell: 9, chance: 0.2, tries: 6, reach: 30, cap: [2, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.25 && w.depth(x, z) >= 0.6 && w.open(x, z, 2) },
   reef: { cell: 7, chance: 0.25, tries: 6, reach: 24, cap: [3, 2, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.3 && w.depth(x, z) >= 0.8 && w.open(x, z, 1) },
-  floe: { cell: 6, chance: 0.45, tries: 4, reach: 40, cap: [10, 5, 3], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) < -0.55 && w.open(x, z, 1) },
+  floe: { cell: 6, chance: 0.45, tries: 4, reach: 40, cap: [10, 5, 3], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) < FLOE_COLD && w.open(x, z, 1) },
   gulls: { cell: 22, chance: 0.3, tries: 20, reach: 40, cap: [1, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && landNear(w, x, z, 3) },
   tern: { cell: 16, chance: 0.25, tries: 6, reach: 34, cap: [2, 1, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > -0.3 && w.depth(x, z) >= 0.3 && w.open(x, z, 2) },
   sheep: { cell: 12, chance: 0.2, tries: 20, reach: 40, cap: [3, 2, 1], suits: (w: Waters, x: number, z: number) => w.warmth(x, z) > -0.3 && w.material(x, z) === MAT.grass && w.level(x, z) >= 1 && w.level(x, z) <= 5 && !w.coast(x, z) },
@@ -366,15 +369,45 @@ function make(stage: LifeStage, name: KindName, r: Resident, seed: number): Draw
   }
 }
 
+/** One drawn: `k` how much of it there is, 0 to 1; `going`: let go, till there is nothing of it. */
+interface Drawn {
+  r: Resident;
+  d: Drawing;
+  v: number;
+  size: { k: number };
+  going: boolean;
+}
+/** (Sea 52) Seconds one takes to come up out of nothing, and to go: never there, or gone, at once. */
+const COMES = 1.6;
+
+/** The stage as one drawing sees it: whatever it poses is so much of its size, where it stands. */
+function sized(stage: LifeStage, size: { k: number }): LifeStage {
+  const wrap = (h: InstanceHandle): InstanceHandle => {
+    const m: Mat4 = new Array<number>(16).fill(0);
+    return {
+      base: h.base,
+      setMatrix(a) {
+        if (size.k >= 1) return h.setMatrix(a);
+        for (let i = 0; i < 16; i++) m[i] = i < 12 ? a[i]! * size.k : a[i]!;
+        h.setMatrix(m);
+      },
+      setVisible: (on) => h.setVisible(on),
+      setParams: (...p) => h.setParams(...p),
+      release: () => h.release(),
+    };
+  };
+  return { spawn: (...a: Parameters<LifeStage['spawn']>) => wrap(stage.spawn(...a)), spawnMesh: (...a: Parameters<LifeStage['spawnMesh']>) => wrap(stage.spawnMesh(...a)) } as LifeStage;
+}
+
 interface Kind {
   name: KindName;
   res: Residents;
   reach: number;
   cap: number;
   /** Drawn now: by resident id. */
-  drawn: Map<string, { r: Resident; d: Drawing; v: number }>;
+  drawn: Map<string, Drawn>;
   /** Freed drawings, by variant. */
-  free: Map<number, Drawing[]>;
+  free: Map<number, { d: Drawing; size: { k: number } }[]>;
   near: Resident[];
 }
 
@@ -403,11 +436,12 @@ function refresh(stage: LifeStage, set: Settled, w: Waters, x: number, z: number
     if (k.near.length > k.cap) k.near.length = k.cap;
     const keep = new Set(k.near.map((r) => r.id));
     for (const [id, d] of k.drawn) {
-      if (keep.has(id)) continue;
+      d.going = !keep.has(id);
+      if (!d.going || d.size.k > 0) continue;
       d.d.hide();
       const pool = k.free.get(d.v) ?? [];
       // (A few spare of each: the rest are let go, so a long voyage keeps no more than it draws.)
-      if (pool.length < 3) pool.push(d.d);
+      if (pool.length < 3) pool.push({ d: d.d, size: d.size });
       else d.d.release();
       k.free.set(d.v, pool);
       k.drawn.delete(id);
@@ -415,7 +449,9 @@ function refresh(stage: LifeStage, set: Settled, w: Waters, x: number, z: number
     for (const r of k.near) {
       if (k.drawn.has(r.id)) continue;
       const v = variantOf(k.name, r);
-      k.drawn.set(r.id, { r, d: k.free.get(v)?.pop() ?? make(stage, k.name, r, set.seed), v });
+      const had = k.free.get(v)?.pop(), size = had?.size ?? { k: 0 };
+      size.k = 0;
+      k.drawn.set(r.id, { r, d: had?.d ?? make(sized(stage, size), k.name, r, set.seed), v, size, going: false });
     }
   }
 }
@@ -424,7 +460,7 @@ function refresh(stage: LifeStage, set: Settled, w: Waters, x: number, z: number
 export function dropSettled(set: Settled): void {
   for (const k of set.kinds) {
     for (const d of k.drawn.values()) d.d.release();
-    for (const pool of k.free.values()) for (const d of pool) d.release();
+    for (const pool of k.free.values()) for (const d of pool) d.d.release();
     k.drawn.clear();
     k.free.clear();
   }
@@ -463,5 +499,9 @@ export function drawSettled(stage: LifeStage, set: Settled, fx: Fx, w: Waters, b
   frame.t = t;
   frame.dt = dt;
   frame.still = rough();
-  for (const k of set.kinds) for (const d of k.drawn.values()) d.d.draw(d.r, frame);
+  for (const k of set.kinds)
+    for (const d of k.drawn.values()) {
+      d.size.k = Math.max(0, Math.min(1, d.size.k + ((d.going ? -dt : dt) / COMES)));
+      d.d.draw(d.r, frame);
+    }
 }

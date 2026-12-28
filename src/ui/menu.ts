@@ -88,6 +88,9 @@ export interface MenuActions {
     /** The row that switches: "Start an empire", "Back to your empire", or (in Empire) "Free build". */
     switchLabel(): string;
     switchMode(): void;
+    /** (Home 42) To the air (F), and north up: neither has a button on the screen. Left out when absent. */
+    fly?(): void;
+    north?(): void;
     /** The guide (src/ui/lights/guide): show it again from this chapter; hide or show its tips. Left out when absent. */
     tips?: { again(): void; off: boolean; setOff(off: boolean): void };
     /** Save empire to a file. Left out when absent. */
@@ -357,6 +360,8 @@ export function createMenu(actions: MenuActions): Menu {
         ...switchRow,
         ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
         item('postcard', 'postcard', t('Postcard'), actions.postcard),
+        ...(empire.fly ? [item('fly', 'wings', isPhone() ? t('Fly') : `${t('Fly')} (F)`, empire.fly)] : []),
+        ...(empire.north ? [item('north', 'compass', t('Turn north up'), empire.north)] : []),
         // The guide's two switches (src/ui/lights/guide, marked).
         ...(empire.tips
           ? [

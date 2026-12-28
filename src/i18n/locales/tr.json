@@ -45,7 +45,6 @@
   "Get a roof up and a fire lit before dark": "Hava kararmadan bir çatı kur ve bir ateş yak",
   "Settle twelve people and get a stall earning": "On iki kişiyi yerleştir ve bir tezgâhı kazandır",
   "Repair the boat and relight a dead beacon": "Tekneyi onar ve sönmüş bir işaret ateşini yeniden yak",
-  "Trade with a survivor town, and see off a raid or mend after it": "Hayatta kalanların bir kasabasıyla ticaret yap, ve bir baskını püskürt ya da sonra onar",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "80 kişiye ulaş ve bir tersaneden gemi denize indir: suya uzanan uzun bir iskele, kıyı boyunca bir iskele, küçük bir ev ve yüksek bir ev, birbirine bitişik",
   "Build a bridge and beat the Red Sails": "Bir köprü kur ve Kızıl Yelkenler’i yen",
   "Global Village can't be reached right now.": "Küresel Köy'e şu an ulaşılamıyor.",
@@ -384,6 +383,7 @@
   "Glassworks": "Cam atölyesi",
   "Great exchange": "Büyük borsa",
   "Mint": "Darphane",
+  "Runway": "Pist",
   "Cannon": "Top",
   "Long gun": "Uzun top",
   "Great gun": "Büyük top",
@@ -401,7 +401,6 @@
     "other": "{n} kişi daha yerleştir"
   },
   "Get a stall earning": "Bir tezgâhı kazandır",
-  "Trade with a survivor town": "Hayatta kalanların bir kasabasıyla ticaret yap",
   "friendly": "dost",
   "neutral": "tarafsız",
   "wary": "temkinli",

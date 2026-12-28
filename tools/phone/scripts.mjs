@@ -135,17 +135,17 @@ export const SCRIPTS = {
     await page.waitForTimeout(500);
     await shot('gold');
   },
-  /** The town: as it stands, the fold open, a piece tapped (its name), the Missions, the Almanac, a sheet swiped away. */
+  /** The town: as it stands, the map and back, a piece tapped (its name), the Missions, the Almanac, a sheet swiped away. */
   async town({ page, touch, shot, size }) {
     const wait = (ms) => page.waitForTimeout(ms);
     await shot('1-at-rest');
     const words = async (what) => console.log(`  ${what}: ${JSON.stringify(await page.evaluate(wordsOn))}`);
     await words('at rest');
-    await touch.on('[data-ui="phone-more"]');
-    await wait(300);
-    await shot('2-fold');
-    await touch.on('[data-ui="phone-more"]');
-    await wait(150);
+    await touch.on('[data-ui="town-map"]');
+    await wait(1800);
+    await shot('2-map');
+    await touch.on('[data-ui="town-map"]');
+    await wait(1800);
     await touch.on('.lc-item[data-item="house"]');
     await wait(250);
     await shot('3-piece');

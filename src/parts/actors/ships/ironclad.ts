@@ -37,7 +37,7 @@ import { IRON_LOOK, IRON_PLAN, ironFunnelsOf, onMast, type IronFunnel, type Ship
 export const IRON_BANDS = { boot: 0.085, wale: [0.3, 0.355] } as const;
 
 /** The funnels' buff, their tops' soot, the boats' and awnings' canvas, the copper roofs' green. */
-const BUFF = '#dcbd82', SOOT = '#2f2c30', CANVAS = '#ece5d6', COPPER = RAMPS.roof[3]!, STEEL = '#3b3942';
+export const BUFF = '#dcbd82', SOOT = '#2f2c30', CANVAS = '#ece5d6', COPPER = RAMPS.roof[3]!, STEEL = '#3b3942';
 
 /** Half a rivet head's breadth; half a plate butt's. */
 const RIVET = 0.019, BUTT = 0.009;
@@ -64,7 +64,7 @@ function hullRivets(b: MeshBuilder, hull: ShipHull, y: number, t0: number, t1: n
 }
 
 /** The plates' butts: a pencil line up each side of the hull at each station of `ts`, from y0 to y1. */
-function hullButts(b: MeshBuilder, hull: ShipHull, ts: readonly number[], y0: number, y1: number, color: ColorInput): void {
+export function hullButts(b: MeshBuilder, hull: ShipHull, ts: readonly number[], y0: number, y1: number, color: ColorInput): void {
   b.with({ color, ink: 'hull', pattern: PATTERN.none }, () => {
     for (const t of ts) {
       const top = Math.min(y1, hull.rail(t) - 0.02);
@@ -88,7 +88,7 @@ function railStrip(b: MeshBuilder, hull: ShipHull, t0: number, t1: number, w: nu
 }
 
 /** A rail of thin iron along `pts` at height `h` over them, a stanchion at each point. */
-function handRail(b: MeshBuilder, pts: readonly Vec3[], h: number, color: ColorInput, ink: string, closed = false): void {
+export function handRail(b: MeshBuilder, pts: readonly Vec3[], h: number, color: ColorInput, ink: string, closed = false): void {
   b.with({ color, ink }, () => {
     const up = (p: Vec3): Vec3 => [p[0], p[1] + h, p[2]];
     pts.forEach((p, i) => {
@@ -133,7 +133,7 @@ function funnelStays(b: MeshBuilder, f: IronFunnel, z: number, out: number, colo
 }
 
 /** A ventilator cowl standing at (x, y, z), `h` tall, its mouth forward (`turn`: radians toward +X): buff, red inside. */
-function cowl(b: MeshBuilder, x: number, y: number, z: number, h: number, ink: string, turn = 0): void {
+export function cowl(b: MeshBuilder, x: number, y: number, z: number, h: number, ink: string, turn = 0): void {
   const r = 0.05;
   b.with({ color: BUFF, ink }, () => {
     b.at(translation(x, y, z), () => b.lathe([[r * 1.3, 0], [r * 1.3, 0.03], [r, 0.04], [r, h]], { segments: 8 }));
@@ -195,7 +195,7 @@ function wheel(b: MeshBuilder, y: number, z: number, liv: Livery): void {
  * A house of plate between two rings of points (each [x, z], the same count, going round): its walls from the lower
  * ring at y0 up to the upper at y1, flat plates with a pen line at each corner of the plan; its roof in `roof`.
  */
-function plateHouse(b: MeshBuilder, lower: readonly (readonly [number, number])[], upper: readonly (readonly [number, number])[], y0: number, y1: number, wall: ColorInput, roof: ColorInput, ink: string): void {
+export function plateHouse(b: MeshBuilder, lower: readonly (readonly [number, number])[], upper: readonly (readonly [number, number])[], y0: number, y1: number, wall: ColorInput, roof: ColorInput, ink: string): void {
   const n = lower.length;
   let cx = 0, cz = 0;
   for (const [x, z] of lower) [cx, cz] = [cx + x / n, cz + z / n];
@@ -210,7 +210,7 @@ function plateHouse(b: MeshBuilder, lower: readonly (readonly [number, number])[
 }
 
 /** A round port in brass with its glass, lying on a wall at p facing n. */
-function porthole(b: MeshBuilder, p: Vec3, n: Vec3, r: number, liv: Livery, ink: string): void {
+export function porthole(b: MeshBuilder, p: Vec3, n: Vec3, r: number, liv: Livery, ink: string): void {
   const u = unit(cross(n, [0, 1, 0])), v = cross(n, u);
   const disc = (rr: number, out: number): Vec3[] => {
     const pts: Vec3[] = [];
@@ -283,12 +283,12 @@ function turret(b: MeshBuilder, deck: number, zc: number, dir: 1 | -1, liv: Live
 }
 
 /** Davit-less boats on chocks either side at x = ±x, on a deck at y. */
-function boats(b: MeshBuilder, x: number, y: number, z: number, liv: Livery): void {
+export function boats(b: MeshBuilder, x: number, y: number, z: number, liv: Livery): void {
   for (const side of [1, -1]) shipsBoat(b, side * x, y, z, { topsides: CANVAS, strake: liv.emblem, seat: RAMPS.wood[5]! });
 }
 
 /** The brass crest at each bow: a sun of eight points on the belt under the forecastle's rail. */
-function bowCrest(b: MeshBuilder, hull: ShipHull, t: number, y: number, r: number, liv: Livery): void {
+export function bowCrest(b: MeshBuilder, hull: ShipHull, t: number, y: number, r: number, liv: Livery): void {
   for (const side of [1, -1]) {
     const c: Vec3 = [side * (hull.outer(t, y) + 0.014), y, hull.z(t, y)];
     const pts: Vec3[] = [];
