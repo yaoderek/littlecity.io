@@ -2,32 +2,35 @@
 //
 //   the breath   the water boils over the boat; every mesh the nuke will want is drawn once, out of sight
 //   the launch   a column of water, crowns of spray round it, drops falling back
-//   the boom     as it passes its top speed: collars of vapour thrown open round it (./flight.ts `booms`)
+//   the boom     as it passes its top speed: collars of vapour thrown open round it (./water.ts, ./flight.ts `booms`)
 //   the flight   the missile with its flame (as long as its fuel), a trail of the Free game's smoke that stays in the sky,
 //                lines of wind, a wake where it skims
 //   the hit      the Free game's nuke (src/life/mischief), not drawn here
 
 import { SEA_Y } from '@/core/grid';
-import { rotationZ } from '@/core/mat4';
+import { rotationZ, type Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { soonAt } from '@/life/lights/sound/hooks';
 import { filmLaid } from '@/life/lights/films/hold';
-import { splashAt, warmHits } from '@/life/lights/fighting/blast/hit';
+import { warmHits } from '@/life/lights/fighting/blast/hit';
 import { ashMesh, dustMesh, dustWallMesh, emberMesh, fireLobeMesh, firelightMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, smokeMesh, sprayMesh } from '@/life/mischief/meshes';
+import { appView } from '@/life/lights/view';
 import { easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { Fx } from '../acts/gun.show';
+import { wakeRing } from '../wake.show';
 import { crownMesh } from '../life/splash';
 import { strokeMesh } from '../meshes';
-import { boomMesh, skimMesh, tracerMesh, windMesh } from './art';
+import { skimMesh, tracerMesh, windMesh } from './art';
 import { glintMesh, missileMesh, missileNightMesh } from './body';
 import { flameHardMesh, flameHeartMesh, flameTonguesMesh } from './fire';
 import { FLIGHT, noseOf } from './flight';
 import { missileOn, type Flown } from './pilot';
 import { missileSound, type MissileSound } from './sound';
 import { LAST } from './timer';
+import { curtainMesh, dropsMesh, foamMesh, vapourMesh } from './water';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const SIZE = 1.15;
@@ -45,12 +48,19 @@ const WIND = { n: 30, ahead: 22 } as const;
 
 /** Everything the nuke draws: each once before it is wanted, one a frame, so the bang costs no long frame. */
 const NUKE_MESHES: readonly (() => MeshData)[] = [
-  boomMesh, () => crownMesh(11), sprayMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, firelightMesh, ashMesh, emberMesh,
+  sprayMesh, nukeCoreMesh, shockBandMesh, shockRingMesh, firelightMesh, ashMesh, emberMesh,
   ...[0, 1, 2].flatMap((l) => [0, 1, 2, 3].map((t) => () => fireLobeMesh(l, t))),
   ...[0, 1, 2].flatMap((l) => [0, 1, 2].map((s) => () => smokeMesh(false, l, s))),
   ...[0, 1, 2].flatMap((l) => [() => smokeMesh(true, l), () => dustMesh(l), () => dustWallMesh('spray', l), () => dustWallMesh('dust', l), () => dustWallMesh('mist', l)]),
 ];
 
+/** The launch's water and the boom's vapour, made in the held breath too. */
+const WET: readonly ((night: boolean) => [string, () => MeshData])[] = [
+  ...([0, 1] as const).map((l) => (night: boolean): [string, () => MeshData] => [`missile-curtain${l}${night}`, () => curtainMesh(l, night)]),
+  ...([0, 1, 2] as const).map((l) => (night: boolean): [string, () => MeshData] => [`missile-drops${l}${night}`, () => dropsMesh(l, night)]),
+  () => ['missile-foam', foamMesh],
+  ...([0, 1] as const).flatMap((l) => [false, true].map((warm) => (): [string, () => MeshData] => [`missile-vapour${l}${warm}`, () => vapourMesh(l, warm)])),
+];
 /** Its flame's pieces, the sun's glint on its skin, and itself by night, in its own fire's light. */
 const FIRE: readonly (() => MeshData)[] = [flameHeartMesh, () => flameTonguesMesh(0), () => flameTonguesMesh(1), flameHardMesh, glintMesh, missileNightMesh];
 
@@ -86,48 +96,59 @@ interface State {
   warm: InstanceHandle[];
   clock: number;
   boil: number;
+  /** How many of WET are made for this one. */
+  wet: number;
   burst: boolean;
   wakeAt: number;
   /** The skim's two sheets, two looks each, and how far up they are (0 to 1). */
   sheets: InstanceHandle[];
   skim: number;
   close: number;
+  /** 0 by day to 1 by night. */
+  dark: number;
   m: number[];
   m2: number[];
 }
 
-/** The water it bursts out of: a tall crown thrown open, a wider and lower one round it, drops falling back. */
+/** Dark enough for the fire to light the water. */
+const NIGHT = 0.6;
+/** How far a splash of water is lit by itself: by day not at all, by night pale, the brighter the nearer the fire still is. */
+const lit = (dark: number, t: number): number => dark * (0.42 + 0.34 * (1 - t) ** 2);
+
+/** Drops flung from (x, y, z), `far` out this way and `up`, falling back. */
+function drops(st: State, i: number, x: number, y: number, z: number, a: number, far: number, up: number, big: number, life: number, wait: number): void {
+  const look = (i % 3) as 0 | 1 | 2, night = st.dark > NIGHT, dark = st.dark;
+  st.fx.play(`missile-drops${look}${night}`, () => dropsMesh(look, night), life, (t, m) => {
+    // (They fly apart as they thin.)
+    const s = big * (0.55 + 0.75 * easeOut(t)) * Math.min(1, t * 9, (1 - t) * 3.2), px = x + Math.cos(a) * far * t, py = Math.max(SEA_Y - 0.1, y + up * 4 * t * (1 - t) - (y - SEA_Y) * t * t), pz = z + Math.sin(a) * far * t;
+    // (None is blown up large as the eye goes up through them.)
+    const eye = (appView()?.getEyeCamera?.() as { eye: Vec3 } | null | undefined)?.eye, near = eye ? Math.min(1, Math.max(0, Math.hypot(px - eye[0], py - eye[1], pz - eye[2]) - 1) / 4) : 1;
+    place(px, py, pz, a + t, s * near, s * near, s * near, m);
+  }, wait, (t) => lit(dark, t));
+}
+
+/** The water it bursts out of: sleeves of it thrown open, one tall and thin, two wider and lower, breaking into drops; foam torn over the sea round its foot. */
 function launchSpray(st: State, x: number, z: number, way: readonly [number, number]): void {
-  splashAt(st.fx, st.stage, x, z, 0.6);
-  for (const [i, [wide, tall, life, wait]] of ([[1.5, 7.5, 1.3, 0], [2.8, 4.4, 1.4, 0.05], [4.8, 2.1, 1.5, 0.11]] as const).entries())
-    st.fx.play('missile-crown', () => crownMesh(11), life, (t, m) => {
-      const w = wide * (0.45 + 0.85 * easeOut(t)) * Math.min(1, (1 - t) * 4);
-      place(x, SEA_Y - 0.06, z, i * 0.9, w, Math.max(0.02, tall * Math.sin(Math.PI * Math.min(1, t * 1.1) ** 0.62)), w, m);
-    }, wait);
-  // The plume: water torn up after it, a tall sleeve of white water round its way, open in the middle (the eye goes up through it), falling back as spray.
-  for (let i = 0; i < 24; i++) {
-    const u = i / 23, a = i * 2.4, big = 0.5 + 0.45 * u + 0.3 * rand(i, 'plume');
-    st.fx.play('missile-spray', sprayMesh, 1.5 + 0.5 * u, (t, m) => {
-      const up = (0.5 + 8.5 * u) * easeOut(Math.min(1, t * 2.6)) - 3.2 * t * t, out = 0.7 + (0.9 + 1.5 * u) * easeOut(t), lean = 2.6 * u * u;
-      const s = big * Math.min(1, t * 8) * (1 - Math.max(0, t - 0.35) / 0.65);
-      place(x + way[0] * lean + Math.cos(a) * out, SEA_Y + Math.max(0.1, up), z + way[1] * lean + Math.sin(a) * out, a, s, s * 1.15, s, m);
-    }, 0.03 + 0.16 * u);
+  const night = st.dark > NIGHT, dark = st.dark;
+  for (const [i, [wide, tall, life, wait]] of ([[1.25, 5, 0.9, 0], [2.2, 3.1, 1.1, 0.05], [3.8, 1.5, 1.25, 0.11]] as const).entries()) {
+    const look = (i % 2) as 0 | 1;
+    st.fx.play(`missile-curtain${look}${night}`, () => curtainMesh(look, night), life, (t, m) => {
+      const w = wide * (0.6 + 0.9 * easeOut(t)) * Math.min(1, (1 - t) * 5);
+      place(x, SEA_Y - 0.06, z, i * 0.9, w, Math.max(0.02, tall * (t < 0.2 ? easeOut(t / 0.2) : Math.max(0, 1 - (t - 0.2) / 0.62) ** 1.7)), w, m);
+    }, wait, (t) => lit(dark, t));
   }
-  // White water rolling out low over the sea.
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + 0.2;
-    st.fx.play('missile-spray', sprayMesh, 1.3, (t, m) => {
-      const r = 1 + 5.6 * easeOut(t), s = 0.95 * Math.min(1, t * 7) * (1 - t) ** 0.8;
-      place(x + Math.cos(a) * r, SEA_Y + 0.15, z + Math.sin(a) * r, a, s * 1.3, s * 0.6, s * 1.3, m);
-    }, 0.05);
-  }
+  wakeRing(st.stage, x, z, 0.6, 7, 2);
+  for (const [i, [far, life]] of ([[4.2, 1.9], [7.4, 2.6]] as const).entries())
+    st.fx.play('missile-foam', foamMesh, life, (t, m) => {
+      const r = 0.6 + far * easeOut(t);
+      place(x, SEA_Y + 0.03 + 0.02 * i, z, i * 1.9, r, 1, r, m);
+    }, 0.05 + 0.12 * i, (t) => 2.6 * Math.min(1, t * 8) * (1 - t) ** 1.3 * (1 - 0.35 * dark));
+  // Torn off the tall sleeve all the way up it, leaning after the missile; then off the wide ones.
   for (let i = 0; i < 26; i++) {
-    const a = i * 2.399, out = 1 + 3.6 * rand(i, 'spray'), up = 1.4 + 3.4 * rand(i, 'high');
-    st.fx.play('missile-spray', sprayMesh, 1.5, (t, m) => {
-      const s = 0.42 * Math.min(1, t * 9) * (1 - t) ** 0.7 * (0.6 + 0.6 * rand(i, 'big'));
-      place(x + Math.cos(a) * out * t, SEA_Y + up * 4 * t * (1 - t) + 0.1, z + Math.sin(a) * out * t, a, s, s, s, m);
-    }, 0.02 + i * 0.012);
+    const u = i / 25, a = i * 2.4, lean = 2.4 * u * u;
+    drops(st, i, x + way[0] * lean + Math.cos(a) * 0.7, SEA_Y + 0.6 + 6 * u, z + way[1] * lean + Math.sin(a) * 0.7, a, 1.2 + 2.2 * u, 0.5 + 0.8 * rand(i, 'up'), 1.1 + 0.9 * rand(i, 'plume'), 0.95 + 0.45 * u, 0.05 + 0.17 * u);
   }
+  for (let i = 0; i < 24; i++) drops(st, i, x, SEA_Y + 0.2, z, i * 2.399, 2 + 4.4 * rand(i, 'spray'), 1.2 + 2.6 * rand(i, 'high'), 0.9 + 0.9 * rand(i, 'big'), 1.25, 0.02 + i * 0.012);
 }
 
 /**
@@ -168,24 +189,29 @@ function burn(st: State, f: Flown['f'], yaw: number, pitch: number, big: number,
   night.setParams(Math.min(0.96, (0.72 + 0.2 * lick) * (0.5 + 0.5 * cough) + 0.08 * st.hard));
 }
 
-/** The sonic boom: collars of vapour that open round it as they slip back past the eye. */
+/** The sonic boom: thin torn rings of vapour that open round it as they slip back past the eye, and are gone in the third of a second. */
 function boom(st: State, o: Flown): void {
-  for (const [i, [wide, life, wait]] of ([[7.5, 0.42, 0], [5, 0.46, 0.06], [9, 0.5, 0.12]] as const).entries())
-    st.fx.play('missile-boom', boomMesh, life, (t, m) => {
-      if (o.phase !== 'flight') return void place(0, -60, 0, 0, 0, 0, 0, m);
-      const f = o.f, n = noseOf(f), d = 2.4 - i * 0.5 - 3.4 * t, s = 0.25 + wide * t ** 1.5;
-      fly(f.x + n[0] * d, f.y + n[1] * d, f.z + n[2] * d, (f.heading * Math.PI) / 180 + Math.PI, (f.pitch * Math.PI) / 180, i * 0.7, s, m);
-    }, wait);
+  const dark = st.dark;
+  for (const [i, [wide, life, wait]] of ([[7.5, 0.36, 0], [4.6, 0.4, 0.05], [9.5, 0.42, 0.1]] as const).entries())
+    for (const warm of [false, true]) {
+      const look = (i % 2) as 0 | 1;
+      st.fx.play(`missile-vapour${look}${warm}`, () => vapourMesh(look, warm), life, (t, m) => {
+        if (o.phase !== 'flight') return void place(0, -60, 0, 0, 0, 0, 0, m);
+        const f = o.f, n = noseOf(f), d = 2.4 - i * 0.5 - 3.4 * t, s = 0.25 + wide * t ** 1.3;
+        fly(f.x + n[0] * d, f.y + n[1] * d, f.z + n[2] * d, (f.heading * Math.PI) / 180 + Math.PI, (f.pitch * Math.PI) / 180, i * 2.1 + t * 0.25, s, m);
+      }, wait, (t) => Math.min(1, t * 7) * (1 - t) ** 1.2 * (warm ? 0.8 + 1.7 * dark : 1.6 + 0.9 * dark));
+    }
 }
 
 export default defineSystem<State>({
   id: 'lights.sea.missile',
   order: 47,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, second: 0, of: null, body: null, flames: [], hard: 0, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, booms: 0, gone: 0, warm: [], clock: 0, boil: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, m: [...HIDDEN], m2: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage), sound: null, second: 0, of: null, body: null, flames: [], hard: 0, tracers: [], wind: [], trail: [], spare: [[], [], []], puffs: 0, booms: 0, gone: 0, warm: [], clock: 0, boil: 0, wet: 0, burst: false, wakeAt: 0, sheets: [], skim: 0, close: 0, dark: 0, m: [...HIDDEN], m2: [...HIDDEN] }),
   update(st, dt, signals) {
     const o = missileOn(st.stage);
     if (!o && !st.of && !st.trail.length && !st.fx.count) return;
     st.clock += dt;
+    st.dark = 1 - signals.time.light;
     st.fx.step(dt);
     const spawn = (mesh: () => MeshData): InstanceHandle => st.stage.spawnMesh(mesh(), HIDDEN);
     if (o && o !== st.of) {
@@ -198,6 +224,7 @@ export default defineSystem<State>({
       st.close = 0;
       warmHits(st.fx);
       st.boil = 0;
+      st.wet = 0;
       // (Its sounds, and the blast's, are fetched while the breath is held, if they were not before.)
       for (const g of ['missile', 'blast', 'fall'] as const) soonAt(st.stage, g);
     }
@@ -212,6 +239,7 @@ export default defineSystem<State>({
         }, 0.08 + i * 0.045);
       }
     }
+    if (o && st.wet < WET.length) st.fx.warm(...WET[st.wet++]!(st.dark > NIGHT));
     if (o && st.warm.length < NUKE_MESHES.length) st.warm.push(spawn(NUKE_MESHES[st.warm.length]!));
     // (Its body and its fire are worked out in the held breath too, one a frame.)
     if (o && !st.body) st.body = spawn(missileMesh);
@@ -281,10 +309,10 @@ export default defineSystem<State>({
         const k0 = Math.floor(flown);
         for (const s of [1, -1]) {
           const x = f.x - n[0] * 0.7, z = f.z - n[2] * 0.7, big = 0.07 + 0.07 * rand(k0, s, 'fan'), high = 2.6 + 2.4 * rand(k0, s, 'up');
-          for (const late of [0, 0.03]) st.fx.play('missile-spray', sprayMesh, 0.6, (t, m) => {
-            const out = s * (0.35 + (1.9 - late * 20) * easeOut(t)), k = big * Math.min(1, 0.4 + t * 6) * (1 - t);
+          for (const late of [0, 0.03]) st.fx.play(`missile-drops${s > 0 ? 0 : 1}${st.dark > NIGHT}`, () => dropsMesh(s > 0 ? 0 : 1, st.dark > NIGHT), 0.6, (t, m) => {
+            const out = s * (0.35 + (1.9 - late * 20) * easeOut(t)), k = 6 * big * Math.min(1, 0.4 + t * 6) * (1 - t);
             place(x + across[0] * out + n[0] * late * 40, SEA_Y + 0.05 + high * t * (1 - t), z + across[2] * out + n[2] * late * 40, s, k, k, k, m);
-          }, late);
+          }, late, (t) => lit(st.dark, t));
           st.fx.play('missile-wake', strokeMesh, 1, (t, m) => {
             const out = s * (0.16 + 0.9 * easeOut(t));
             place(x + across[0] * out, SEA_Y + 0.03, z + across[2] * out, yaw - s * 0.12, 0.05 * (1 - t), 1, 3.1, m);
