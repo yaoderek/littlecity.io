@@ -202,9 +202,9 @@ export function holdStep(k: Hold, dt: number): void {
       hang(k, dt, 2, 0, 16, 4);
       break;
     case 'bite': {
-      // Its teeth come through the water all round, slowly; the last of it quick.
+      // The tips of its teeth are through the water all round at once, and stand higher and higher as long as she has.
       const e = clamp01(p / k.signs);
-      up = HOLD.shade + (HOLD.teeth - 5 - HOLD.shade) * smooth(e / 0.66) + 5 * smooth((e - 0.66) / 0.34);
+      up = HOLD.shade + (HOLD.teeth - 4.4 - HOLD.shade) * smooth(e / 0.24) + 4.4 * Math.max(0, (e - 0.18) / 0.82);
       rise = [20, 60];
       jaw = 1;
       gape = [1, 2];

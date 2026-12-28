@@ -43,6 +43,8 @@ export class Signs {
   private washes: Pool;
   private discs: Pool;
   private m = new Array<number>(16).fill(0);
+  /** So much higher than others' (a beast's own dark lies over the water under it). */
+  private over = 0;
   constructor(stage: LifeStage, most: { strokes?: number; washes?: number; discs?: number } = {}) {
     this.strokes = new Pool(stage, strokeMesh, most.strokes ?? 60);
     this.washes = new Pool(stage, washMesh, most.washes ?? 24);
@@ -65,7 +67,7 @@ export class Signs {
   }
   stroke(x0: number, z0: number, x1: number, z1: number, thick = 2): void {
     const dx = x1 - x0, dz = z1 - z0;
-    this.strokes.next()?.setMatrix(place((x0 + x1) / 2, SEA_Y + LIFT.stroke, (z0 + z1) / 2, Math.atan2(-dz, dx), Math.hypot(dx, dz), 1, thick, this.m));
+    this.strokes.next()?.setMatrix(place((x0 + x1) / 2, SEA_Y + LIFT.stroke + this.over, (z0 + z1) / 2, Math.atan2(-dz, dx), Math.hypot(dx, dz), 1, thick, this.m));
   }
   arc(x: number, z: number, r: number, a: number, b: number, n: number, dash = 1.04): void {
     for (let j = 0; j < n; j++) {
@@ -96,7 +98,7 @@ export class Signs {
     this.arc(x, z, r, 0, TAU * easeOut(clamp01(e * 3)), 18);
     if (e > 0 && e < 1) this.arc(x, z, r + (1 - e) * r * 1.7, t * 0.25, t * 0.25 + TAU, 16, 0.55);
   }
-  /** (Fighting 50) A longish ring about (x, z), `a` half across and `b` half along the way it lies (`yaw`), and one drawing in on it as the time runs out. */
+  /** (Fighting 50) A longish ring about (x, z), `a` half across and `b` half along the way it lies (`yaw`), and one drawing in on it as the time runs out; the wash in it fills. */
   ring(x: number, z: number, yaw: number, a: number, b: number, e: number, n = 26): void {
     const s = Math.sin(yaw), c = Math.cos(yaw), at = (t: number, k: number): [number, number] => {
       const u = Math.cos(t) * a * k, v = Math.sin(t) * b * k;
@@ -109,7 +111,12 @@ export class Signs {
       }
     };
     if (e <= 0.02) return;
+    this.over = 0.09;
+    const grown = easeOut(clamp01(e * 4)), h = this.discs.next();
+    h?.setMatrix(place(x, SEA_Y + LIFT.wash + this.over, z, yaw, a * grown, 1, b * grown, this.m));
+    h?.setParams(0.3 + 0.5 * e);
     line(1, 0.72);
     if (e < 1) line(1 + (1 - e) * 0.9, 0.4);
+    this.over = 0;
   }
 }

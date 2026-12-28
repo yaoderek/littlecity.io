@@ -71,7 +71,7 @@ export interface ActDef {
   name: string;
   /** (Platform 37) Done once and for good: while it can be, it wears the ring before what is nearer. (A mooring's place goes along with her: "Moor" hid "Light it" by any dock.) */
   first?: boolean;
-  /** (Fighting 51) By its key or its word alone: a mouse's click on the thing itself is a shot at it, as at anything. */
+  /** (Fighting 51) By its key alone (a finger's tap has none): a mouse's click on it, or on its word, is a shot at it, as at anything. */
   keyed?: boolean;
   /** Everything this act may be done to now, wherever she is. */
   targets(w: ActWorld): ActTarget[];
