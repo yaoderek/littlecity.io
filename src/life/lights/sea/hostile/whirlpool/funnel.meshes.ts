@@ -92,7 +92,7 @@ export function sprayMesh(look: number): MeshData {
       // On its way round (toward a smaller angle), up and in.
       const dir: Vec3 = [Math.sin(a) * 0.8 - Math.cos(a) * 0.3, 0.25 + 0.6 * r('lean'), -Math.cos(a) * 0.8 - Math.sin(a) * 0.3];
       const yaw = Math.atan2(dir[0], dir[2]), pitch = Math.atan2(dir[1], Math.hypot(dir[0], dir[2]));
-      const thick = 0.0022 + 0.0022 * r('w');
+      const thick = 0.0011 + 0.0014 * r('w');
       b.at(compose(translation(Math.cos(a) * d, up, Math.sin(a) * d), rotationY(yaw), rotationX(-pitch)), () => smoothBall(b, 0, 0, 0, thick, thick, len, 6, 4));
     }
     return b.build();

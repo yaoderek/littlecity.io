@@ -79,9 +79,9 @@ function draw(st: State, p: Whirlpool | null, dt: number): void {
     h.setParams(1);
   });
   d.mist.forEach((h, i) => {
-    const a = (i / SHOWN.mist) * Math.PI * 2 - 0.3 * t, k = p.r * (0.085 + 0.03 * Math.sin(i * 2.7)), breath = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.9);
+    const a = (i / SHOWN.mist) * Math.PI * 2 - 0.3 * t, k = p.r * (0.06 + 0.025 * Math.sin(i * 2.7)), breath = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.9);
     h.setMatrix(place(p.x + Math.cos(a) * p.r * 0.99, SEA_Y + 0.1, p.z + Math.sin(a) * p.r * 0.99, Math.PI / 2 - a + Math.PI / 2, k * 1.5, k * (0.7 + 0.5 * breath), k, m));
-    h.setParams(0.12 + 0.12 * breath);
+    h.setParams(0.08 + 0.1 * breath);
   });
   d.caught.forEach((h, i) => {
     // Down the water's own path, by the time the water takes: over the lip, round and round, and under.

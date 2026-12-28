@@ -105,19 +105,21 @@ vec3 whirlWater(vec3 n, float kind, out float lit){
   if (lip > 0.0) {
     // (Its back, from the sea outside, is the sea's own water heaved up, white only where it breaks; its crest is all white.)
     vec2 torn = whirlStrokes(psi, run * 1.4, g, 64.0, 17.0, 0.9, 0.3, 0.4, 0.0), curl = whirlStrokes(psi, run * 1.2, g, 38.0, 29.0, 0.7, 0.34, 0.34, 0.05);
-    float high = smoothstep(1.15, 1.75, kind + 0.35 * curl.x), back = smoothstep(0.99, 1.0, e) * (1.0 - high);
+    float up = kind + 0.4 * curl.x + 0.25 * torn.x, upW = max(fwidth(kind), 0.02);
+    float high = smoothstep(1.55 - upW, 1.55 + upW, up), under = 1.0 - smoothstep(-0.1, 0.3, n.y), back = smoothstep(0.99, 1.0, e) * (1.0 - high);
     vec3 churn = mix(uFoam, vec3(0.3, 0.68, 0.72), curl.x * 0.85);
     churn = mix(churn, mix(vec3(0.05, 0.38, 0.5), uFoam, max(torn.x, foam.x)), back);
-    churn = mix(churn, night, 0.75 * max(curl.y, torn.y * 0.6));
-    c = mix(c, churn * mix(0.7, 1.0, toneOf(n)) * mix(vec3(1.0), vec3(0.62, 0.74, 1.12), uGlow), lip);
+    churn = mix(churn, night, 0.75 * max(curl.y, torn.y * 0.6) * (1.0 - 0.8 * under));
+    c = mix(c, churn * mix(0.7, 1.0, toneOf(n)) * mix(vec3(1.0), vec3(0.56, 0.58, 0.92), uGlow), lip);
     laid = max(laid, lip);
   }
   // Down the throat, nothing.
-  float gone = smoothstep(0.56, 0.84, s);
-  c = mix(c, night, gone * (1.0 - 0.3 * laid * (1.0 - smoothstep(0.8, 0.92, s))));
+  float gone = smoothstep(0.48, 0.76, s);
+  c = mix(c, night, gone * (1.0 - 0.3 * laid * (1.0 - smoothstep(0.7, 0.86, s))));
   float cold = smoothstep(0.5, 0.9, s) * uGlow;
   c = mix(c, vec3(0.03, 0.5, 0.62) * (0.5 + 0.7 * laid) * (1.0 - 0.6 * smoothstep(0.9, 1.0, s)), cold * 0.85);
   lit = max(laid * 0.42 * uGlow, cold * 0.9);
+  lit = max(lit, lip * 0.72 * uGlow);
   if (kind > 2.5) {
     // Outside the rim: the sea drawn toward it in flecks, fewer the further off.
     float off = clamp((e - 1.0) / 0.16, 0.0, 1.0);
