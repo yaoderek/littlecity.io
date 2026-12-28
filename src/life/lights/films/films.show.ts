@@ -235,7 +235,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
     reel.in = Math.min(film.way?.in ?? Infinity, play ? flightSeconds(play, first) : FLIGHT.most - 0.2);
     reel.t = -reel.in;
   } else if (reel.way === 'fade' && view?.canvas) reel.over.hold(view.canvas);
-  reel.free = guardHands(() => (reel.skipped = true));
+  reel.free = guardHands(() => (reel.skipped = true), film.firm);
   setFilmHolds(true);
   setFilmPace(reel.way === 'flight' && st.held === null ? 1 : 0);
   document.documentElement.classList.add('lc-filming');

@@ -8,6 +8,7 @@ import type { InstanceHandle, LifeStage } from '@/life/api';
 import { clamp01 } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
+import { seaInk } from '@/parts/actors/kit';
 import { PALETTE } from '@/style/palette';
 import type { Crest } from '../wonder-fights/fights';
 import { wakeRing } from '../../sea/wake.show';
@@ -15,12 +16,12 @@ import { ringsBy } from '../wonder-fights/swell';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** (As the sea about it looks once it is lit: its rim runs into it, its sides a little deeper, its top catching the light.) */
-const SEA = { high: '#a9d2f0', face: '#5f9ad2', low: '#74abdf', foam: PALETTE.foam } as const;
+const SEA = { high: '#a9d2f0', face: '#6ba4da', low: '#7cb2e4', foam: PALETTE.foam } as const;
 /** A hill of water, 1 wide (its radius) and 1 high: a cap of white water boiling at its top, broken threads of it lower. */
 export function heapMesh(): MeshData {
   return cached('angler-heap', () => {
     const b = new MeshBuilder({ ink: 'angler-heap' }), n = 168, TAU = Math.PI * 2;
-    b.setPattern(airborne(PATTERN.none)).setInk('heap');
+    b.setPattern(airborne(PATTERN.none)).setInkId(seaInk());
     const y = (u: number): number => (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, u))) ** 1.15;
     const hang = (a: number): number => 0.12 + 0.03 * Math.sin(a * 3 + 1) + 0.022 * Math.sin(a * 7) + 0.014 * Math.sin(a * 13 + 2);
     const thread = (a: number, k: number): number => 0.002 + 0.03 * Math.max(0, Math.sin(a * 6 + k * 9 + Math.sin(a * 3))) ** 2;

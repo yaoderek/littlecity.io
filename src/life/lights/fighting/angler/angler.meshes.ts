@@ -451,6 +451,29 @@ export function eyeMesh(angry: boolean): MeshData {
     return b.build();
   });
 }
+/** An eye of it seen through the water: lying flat, 1 half its length along X, drawn narrow; a glow of it round it (MIST: param a its strength). */
+export function glareMesh(): MeshData {
+  return cached('angler-glare', () => {
+    const b = new MeshBuilder({ ink: 'angler-glare' }), up: Vec3 = [0, 1, 0], n = 28;
+    b.setColor(HUE.hot).setPattern(MIST).setInk('glow');
+    lyingSoft(b, [0, 0], Array.from({ length: 40 }, (_, i) => [1.9 * Math.sin((i / 40) * TAU), 1.25 * Math.cos((i / 40) * TAU)] as const), 0.3);
+    // (Its upper edge flatter than its lower, as under a heavy brow; a slit across it.)
+    const slice = (half: number, top: number, low: number, y: number): void => {
+      const p = (u: number, v: number): Vec3 => [u * half, y, v * (1 - u * u) ** 0.8];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 - 1, c = ((i + 1) / n) * 2 - 1;
+        b.quad(p(a, -low), p(a, top), p(c, top), p(c, -low), { normals: [up, up, up, up] });
+      }
+    };
+    b.setPattern(GLOW).setInk('ball').setColor(HUE.hot);
+    slice(1, 0.5, 0.24, 0.03);
+    b.setColor('#ffb27a');
+    slice(0.55, 0.36, 0.17, 0.05);
+    b.setPattern(NONE).setInk('pupil').setColor('#17131c');
+    slice(0.13, 0.42, 0.2, 0.07);
+    return b.build();
+  });
+}
 /** Its lid: half a cap over an eye at the origin (radius 1) that looks along +Z; turned back about X it is open. */
 export function lidMesh(low: boolean): MeshData {
   return cached(`angler-lid-${low}`, () => {

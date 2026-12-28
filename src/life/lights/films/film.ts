@@ -75,6 +75,8 @@ export interface FilmDef {
   side?(k: FilmKit, at: Place): 1 | -1 | null;
   /** The most seconds its way in and its way home take, for one that must be over soon. */
   way?: { readonly in: number; readonly out: number };
+  /** (Fighting 51) It comes while she sails and fires: only E and its like skip it, never a shot or a key she steers by (./guard.ts). */
+  firm?: true;
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;

@@ -753,9 +753,11 @@ export default defineRules<AnglerBag, Angler>({
             }
           }
           const under = all.filter((o) => hullFrom(o.craft.kind, o.x, o.z, o.heading, l.x, l.z) < ANGLER.under * 0.62), past = (h.x - l.x) * Math.sin(k.yaw) + (h.z - l.z) * Math.cos(k.yaw) < -7;
-          if (!under.length && !past && p < 18) break;
+          // (Land before it: it comes up short.)
+          const shoal = p > ANGLER.lit && !wet(ctx, l.x + Math.sin(k.yaw) * 2, l.z + Math.cos(k.yaw) * 2, 6);
+          if (!under.length && !past && !shoal && p < 18) break;
           // Its jaws come up where its lamp is.
-          [k.x, k.z] = [l.x, l.z];
+          if (!shoal) [k.x, k.z] = [l.x, l.z];
           const held = all.filter((o) => hullFrom(o.craft.kind, o.x, o.z, o.heading, k.x, k.z) < ANGLER.under);
           for (const o of held) {
             blow(o);
@@ -823,10 +825,11 @@ export default defineRules<AnglerBag, Angler>({
           face(k, h.x + Math.cos(a) * k.dir * 6, h.z - Math.sin(a) * k.dir * 6, 0.4, dt);
           drawOff(k, all, dt);
           if (!down && p >= ANGLER.prowl[1]) {
-            if (!attack(k, h) && p > 6) {
-              // (None of them is to be made from here: it goes under and comes up elsewhere.)
-              asked = 'bite';
-              attack(k, h);
+            const want = asked;
+            if (!attack(k, h)) {
+              // (Not to be made from here. It goes on round her till it is; at last it goes under and comes up elsewhere.)
+              asked = p > 7 ? 'bite' : want;
+              if (p > 7) attack(k, h);
             }
           }
           break;

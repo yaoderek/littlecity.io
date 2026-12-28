@@ -43,7 +43,7 @@ import { anglerMade, stagedAngler } from './acting';
 import { AnglerBody, Bait, SIZE, type Held } from './angler.body';
 import { HOLD, inIntro, type Hold } from './angler.hold';
 import lines from './angler.lines';
-import { eyeMesh, HEAD, pourMesh, shadeMesh } from './angler.meshes';
+import { glareMesh, HEAD, pourMesh, shadeMesh } from './angler.meshes';
 import { ISLE, jettyMesh } from './bait.meshes';
 import { Heap } from './heap';
 import angler, { ANGLER, type Angler, type AnglerNow, type AnglerTold, type Attack, type Lying, type Part } from './angler.rules';
@@ -263,9 +263,8 @@ function drawUnder(st: State, k: Readonly<Hold>, t: number): void {
     const ahead = 2, open = st.blink < 0.14 ? 0.06 : 1, s = Math.sin(k.yaw), c = Math.cos(k.yaw);
     for (const q of [1, -1]) {
       const x = k.x + c * 6.6 * q + s * ahead, z = k.z - s * 6.6 * q + c * ahead;
-      // (An eye laid flat, looking up; narrowed, and turned in toward the other: it glares.)
-      mulInto(st.m2, place(x, SEA_Y + 0.13, z, k.yaw - 0.3 * q, 3.1 * eyes, 0.03, 1.35 * eyes * open, st.m), fly(0, 0, 0, 0, Math.PI / 2, 0, 1, mat()));
-      st.cast.put('angler-eye-red', () => eyeMesh(true), st.m2, k.phase === 'dark' ? 0.45 : 1);
+      // (Turned in toward the other: it glares.)
+      st.cast.put('angler-glare', glareMesh, place(x, SEA_Y + 0.13, z, k.yaw + 0.32 * q, 3.4, 1, 3.4 * open, st.m), 0.7 * eyes);
     }
   }
 }

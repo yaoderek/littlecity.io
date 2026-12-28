@@ -36,6 +36,7 @@ export default defineFilm({
   named: STANDS + 0.6,
   still: STANDS + 1.4,
   way: { in: 2.3, out: 2 },
+  firm: true,
   due(k) {
     const now = heldOf(k);
     if (!now || now.phase !== 'out' || now.pt > 0.4 || !k.voyage.helm || !anglerMade(k.stage)) return null;

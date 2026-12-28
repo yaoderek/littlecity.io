@@ -7,6 +7,7 @@ import { defineAct } from './act';
 export default defineAct({
   name: 'angler',
   first: true,
+  keyed: true,
   targets(w) {
     const b = contentOf(w.empire, angler)?.bait;
     return b ? [{ id: `angler-bait-${b.n}`, x: b.x, z: b.z, r: 4.6, reach: BAIT.reach }] : [];
