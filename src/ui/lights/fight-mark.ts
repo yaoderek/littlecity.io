@@ -63,8 +63,10 @@ export function createFightMark(o: { there: string; helm: string; go(): void; ta
   return {
     el: box,
     frame(at, ships, w, h, map, words = '') {
-      if (box.hidden !== !at) box.hidden = !at;
-      if (!at) return void (look = 0);
+      if (!at) {
+        box.hidden = true;
+        return void (look = 0);
+      }
       pips(ships);
       const m = 24;
       const off = !(at.x >= m && at.x <= w - m && at.y >= m && at.y <= h - m);
@@ -75,8 +77,10 @@ export function createFightMark(o: { there: string; helm: string; go(): void; ta
         cards = o.cards();
         said = o.said();
       }
-      // (Look 09: the guide's hand may say the same words over the same ship: once is enough, and only her hulls stand here.)
-      if (helm.hidden !== (!near || said)) helm.hidden = !near || said;
+      // (Look 09: the guide's hand may say the same words over the same ship: once is enough, and her hulls would hang in the air alone.)
+      if (box.hidden !== (near && said)) box.hidden = near && said;
+      if (box.hidden) return;
+      if (helm.hidden === near) helm.hidden = !near;
       // (On its ship it lies under the cards, ./finds.css; at the edge it keeps off them by itself.)
       if (box.classList.contains('lc-fight-mark-here') === off) box.classList.toggle('lc-fight-mark-here', !off);
       const e = off ? edgeAt(at.x, at.y, w, h, { left: 40, right: 40, top: 34, bottom: 34 + PIPS }) : { x: at.x, y: Math.max(120, Math.min(at.top, at.y) - OVER), turn: 90 };

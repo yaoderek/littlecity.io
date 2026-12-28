@@ -1,7 +1,7 @@
 // The items by themselves (Fighting 33): what comes up out of a beaten giant and floats till she sails through it. Each hangs from or
 // stands about the origin and is about 1.6 across. Owner: Fighting.
 import type { ItemId } from '@/empire/lights/sea/items';
-import { translation } from '@/core/mat4';
+import { translation, type Vec3 } from '@/core/mat4';
 import { airborne, MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall } from '@/gen/soft';
@@ -72,12 +72,21 @@ export const haloMesh = (item: ItemId): MeshData =>
     return b.build();
   });
 
-/** A shaft of light standing on the water (MIST): 1 high, 1 in radius at its foot, narrowing up. */
+/**
+ * A shaft of light standing on the water (MIST): 1 high, 1 in radius at its foot, narrowing up. (Look 09) Four, one in another, each gone at its foot
+ * and its top, so its sides thin away: one alone was cut out like paper. Its strength is a quarter's.
+ */
 export const shaftMesh = (item: ItemId): MeshData =>
   cached(`item-shaft-${item}`, () => {
-    const b = new MeshBuilder({ ink: 'sea36-halo' });
+    const b = new MeshBuilder({ ink: 'sea36-halo' }), n = 18;
     b.setPattern(MIST).setInk('halo').setColor((LIGHT[item] ?? GOLD)[0]);
-    b.lathe([[1, 0], [0.8, 0.35], [0.5, 0.75], [0.16, 1]], { segments: 14 });
+    const rows = [[1, 0, 0], [0.9, 0.16, 1], [0.66, 0.55, 0.8], [0.4, 1, 0]] as const;
+    for (const wide of [1, 0.8, 0.6, 0.4])
+      for (let i = 0; i < n; i++) for (let j = 0; j + 1 < rows.length; j++) {
+        const [r0, y0, e0] = rows[j]!, [r1, y1, e1] = rows[j + 1]!, a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+        const at = (a: number, r: number, y: number): Vec3 => [Math.sin(a) * r * wide, y, Math.cos(a) * r * wide], out = (a: number): Vec3 => [Math.sin(a), 0, Math.cos(a)];
+        b.quad(at(a0, r0, y0), at(a1, r0, y0), at(a1, r1, y1), at(a0, r1, y1), { normals: [out(a0), out(a1), out(a1), out(a0)], edge: [e0, e0, e1, e1] });
+      }
     return b.build();
   });
 
