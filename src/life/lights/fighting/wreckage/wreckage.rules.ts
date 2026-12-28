@@ -17,7 +17,7 @@
 import { at, PAY, stageOf, type Pay, type Stage } from '@/empire/lights/sea/pay';
 import { boatOf } from '@/empire/lights/sea/boats';
 import { key } from '@/core/grid';
-import { foesOf, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
+import { foesOf, onFell, prizesOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { raiderSunk } from '@/empire/lights/neighbours/memory';
 import { SLOTS } from '@/world/big/chart';
@@ -141,6 +141,9 @@ export default defineRules<WreckageBag, Wreckage>({
     let taken: WreckTaken[] = [];
     /** Each foe as last seen: where, its hits, and when it was last hit (seconds of play). */
     let seen = new Map<string, { x: number; z: number; owner: string; hits: number; taken: number; hitAt: number }>();
+    /** (Home 43) Foes whose last hit was hers, and when: one great blow (a mortar, a missile, a rocket) sinks a whole ship between two looks, no hit on it ever seen. */
+    const fell = new Map<string, number>();
+    onFell(ctx, (f) => void fell.set(f.id, s.played));
     /** Told sinkings and lost guns already left as wreckage. */
     const done = new WeakSet<object>();
 
@@ -200,13 +203,14 @@ export default defineRules<WreckageBag, Wreckage>({
         const prizes = new Set(prizesOf(c).map((p) => p.id));
         for (const [id, f] of seen) {
           if (now.has(id) || prizes.has(id)) continue;
-          if (s.played - f.hitAt <= WRECK.fresh || f.taken >= f.hits - 1) {
+          if (s.played - f.hitAt <= WRECK.fresh || s.played - (fell.get(id) ?? -Infinity) <= WRECK.fresh || f.taken >= f.hits - 1) {
             leave(f.x, f.z, 'foe', f.owner);
             changed = true;
           }
         }
       }
       seen = now;
+      for (const [id, at] of fell) if (s.played - at > WRECK.fresh) fell.delete(id);
       return changed;
     };
 

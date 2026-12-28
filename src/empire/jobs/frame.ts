@@ -90,6 +90,8 @@ const SAIL_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 
 
 /** A press that moves less than this (CSS pixels) is a click (a job with a free pointer). */
 const CLICK_SLOP = 8;
+/** (Fighting 49) A pinch told as the wheel's turn: a trackpad's step is worth so many of a wheel's, a pixel between two fingers so much. */
+const PINCH = { wheel: 6, finger: 3.2 } as const;
 /** A job's caption stays up this long at the least (seconds), so a quick catch can still be read. */
 const SHOW_LEAST = 1.2;
 /** (Fighting 48) Seconds from one job's eye to the next one's (`swap`). */
@@ -239,6 +241,20 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let press: { id: number; x: number; y: number; far: boolean; free?: boolean; retake?: boolean } | null = null;
   let click: { x: number; y: number; free?: boolean; retake?: boolean } | null = null;
   let wheel = 0;
+  // (Fighting 49) Two fingers off the stick are a pinch: neither steers, fires nor taps meanwhile.
+  const fingers = new Map<number, { x: number; y: number }>();
+  const apart = (): number => {
+    const [a, b] = [...fingers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  const pinches = (id: number, x: number, y: number): boolean => {
+    if (!fingers.has(id)) return false;
+    const was = apart();
+    fingers.set(id, { x, y });
+    if (fingers.size < 2) return false;
+    wheel -= (apart() - was) * PINCH.finger;
+    return true;
+  };
   const pressMove = (e: PointerEvent): void => {
     if (!press || press.id !== e.pointerId) return;
     const p = at(e);
@@ -267,7 +283,12 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         return;
       }
       // A finger: the stick's, or one that looks (and taps).
-      if (gather.fingerDown(e.pointerId, p.x, p.y, p.w, p.h) === 'main') press = { id: e.pointerId, x: p.x, y: p.y, far: false };
+      const does = gather.fingerDown(e.pointerId, p.x, p.y, p.w, p.h);
+      if (does !== 'stick' && fingers.size < 2) fingers.set(e.pointerId, { x: p.x, y: p.y });
+      if (fingers.size === 2) {
+        for (const id of fingers.keys()) gather.fingerUp(id);
+        press = null;
+      } else if (does === 'main') press = { id: e.pointerId, x: p.x, y: p.y, far: false };
       try {
         layer.setPointerCapture(e.pointerId);
       } catch {
@@ -300,6 +321,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       return;
     }
     const p = at(e);
+    if (pinches(e.pointerId, p.x, p.y)) return;
     gather.fingerMove(e.pointerId, p.x, p.y);
     showStick();
   });
@@ -311,6 +333,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
         if (end === 'pointerup' && (e.button === 0 || free())) gather.button(false);
         return;
       }
+      fingers.delete(e.pointerId);
       gather.fingerUp(e.pointerId);
       showStick();
     });
@@ -329,7 +352,8 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     'wheel',
     (e) => {
       e.preventDefault();
-      if (running && free()) wheel += e.deltaY;
+      // (Fighting 49) A trackpad's pinch comes as a wheel with ctrl held, in far smaller steps.
+      if (running && free()) wheel += e.deltaY * (e.ctrlKey ? PINCH.wheel : 1);
     },
     { passive: false },
   );
@@ -379,6 +403,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   };
   const letGo = (): void => {
     gather.reset();
+    fingers.clear();
     testHeld = false;
     showStick();
   };

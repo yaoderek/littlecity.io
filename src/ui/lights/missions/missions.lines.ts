@@ -3,7 +3,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('missions', {
   en: {
-    'missions.choose': 'Pick one', 'missions.let-go': 'Let it go', 'missions.more': '{n} more', 'missions.gold': '{n} gold', 'missions.rate': '+{n} gold a minute', 'missions.blocks': '{n} Blocks',
+    'missions.choose': 'Pick one', 'missions.choose-keys': 'Pick one: {from} to {to}', 'missions.let-go': 'Let it go', 'missions.more': '{n} more', 'missions.gold': '{n} gold', 'missions.rate': '+{n} gold a minute', 'missions.blocks': '{n} Blocks',
     'missions.surprise': 'A surprise', 'missions.step': '{n} of {of}', 'missions.costs': 'Costs {what}',
     'missions.fetch': 'Fetch the cargo for {to}', 'missions.merchant': 'The merchant’s boat', 'missions.waters': 'Discover new waters', 'missions.dig': 'Dig up the treasure',
     'missions.gone': 'This one is over', 'missions.away': 'They got away', 'missions.moved': 'They sailed off',
@@ -11,7 +11,7 @@ export default defineLines('missions', {
     'missions.get-peace': 'Friends again', 'missions.get-safe': 'Your gold is safe', 'missions.get-fleet': 'Ships that fight with you', 'missions.get-open': 'It works again', 'missions.get-back': 'Your ship back', 'missions.get-speed': 'More speed', 'missions.get-fish': 'Fish to sell',
   },
   zh: {
-    'missions.choose': '选一个', 'missions.let-go': '先放下', 'missions.more': '还有 {n} 个', 'missions.gold': '{n} 金币', 'missions.rate': '每分钟 +{n} 金币', 'missions.blocks': '{n} 方块',
+    'missions.choose': '选一个', 'missions.choose-keys': '选一个：{from} 到 {to}', 'missions.let-go': '先放下', 'missions.more': '还有 {n} 个', 'missions.gold': '{n} 金币', 'missions.rate': '每分钟 +{n} 金币', 'missions.blocks': '{n} 方块',
     'missions.surprise': '惊喜', 'missions.step': '{n}/{of}', 'missions.costs': '需要 {what}',
     'missions.fetch': '去取运往{to}的货', 'missions.merchant': '商人的船', 'missions.waters': '发现新海域', 'missions.dig': '挖出宝藏',
     'missions.gone': '这个任务结束了', 'missions.away': '他们逃走了', 'missions.moved': '商人离开了',
@@ -19,7 +19,7 @@ export default defineLines('missions', {
     'missions.get-peace': '重归于好', 'missions.get-safe': '金币安全', 'missions.get-fleet': '与你并肩作战的船', 'missions.get-open': '恢复运转', 'missions.get-back': '夺回你的船', 'missions.get-speed': '更快的速度', 'missions.get-fish': '可以卖的鱼',
   },
   es: {
-    'missions.choose': 'Elige una', 'missions.let-go': 'Dejarla', 'missions.more': '{n} más', 'missions.gold': '{n} de oro', 'missions.rate': '+{n} de oro por minuto', 'missions.blocks': '{n} Bloques',
+    'missions.choose': 'Elige una', 'missions.choose-keys': 'Elige una: {from} a {to}', 'missions.let-go': 'Dejarla', 'missions.more': '{n} más', 'missions.gold': '{n} de oro', 'missions.rate': '+{n} de oro por minuto', 'missions.blocks': '{n} Bloques',
     'missions.surprise': 'Una sorpresa', 'missions.step': '{n} de {of}', 'missions.costs': 'Cuesta {what}',
     'missions.fetch': 'Recoge la carga para {to}', 'missions.merchant': 'El barco del mercader', 'missions.waters': 'Descubre aguas nuevas', 'missions.dig': 'Desentierra el tesoro',
     'missions.gone': 'Esta ha terminado', 'missions.away': 'Han escapado', 'missions.moved': 'El mercader se fue',
@@ -27,7 +27,7 @@ export default defineLines('missions', {
     'missions.get-peace': 'Amigos otra vez', 'missions.get-safe': 'Tu oro a salvo', 'missions.get-fleet': 'Barcos que luchan contigo', 'missions.get-open': 'Vuelve a funcionar', 'missions.get-back': 'Tu barco de vuelta', 'missions.get-speed': 'Más velocidad', 'missions.get-fish': 'Pescado para vender',
   },
   fr: {
-    'missions.choose': 'Choisis-en une', 'missions.let-go': 'Laisser tomber', 'missions.more': '{n} de plus', 'missions.gold': '{n} or', 'missions.rate': '+{n} or par minute', 'missions.blocks': '{n} Blocs',
+    'missions.choose': 'Choisis-en une', 'missions.choose-keys': 'Choisis : {from} à {to}', 'missions.let-go': 'Laisser tomber', 'missions.more': '{n} de plus', 'missions.gold': '{n} or', 'missions.rate': '+{n} or par minute', 'missions.blocks': '{n} Blocs',
     'missions.surprise': 'Une surprise', 'missions.step': '{n} sur {of}', 'missions.costs': 'Coûte {what}',
     'missions.fetch': 'Va chercher la cargaison pour {to}', 'missions.merchant': 'Le bateau du marchand', 'missions.waters': 'Découvre de nouvelles eaux', 'missions.dig': 'Déterre le trésor',
     'missions.gone': 'Celle-ci est finie', 'missions.away': 'Ils se sont enfuis', 'missions.moved': 'Le marchand est parti',
@@ -35,7 +35,7 @@ export default defineLines('missions', {
     'missions.get-peace': 'Amis à nouveau', 'missions.get-safe': 'Ton or à l’abri', 'missions.get-fleet': 'Des navires à tes côtés', 'missions.get-open': 'Ça marche à nouveau', 'missions.get-back': 'Ton navire retrouvé', 'missions.get-speed': 'Plus de vitesse', 'missions.get-fish': 'Du poisson à vendre',
   },
   pt: {
-    'missions.choose': 'Escolha uma', 'missions.let-go': 'Deixar de lado', 'missions.more': 'Mais {n}', 'missions.gold': '{n} de ouro', 'missions.rate': '+{n} de ouro por minuto', 'missions.blocks': '{n} Blocos',
+    'missions.choose': 'Escolha uma', 'missions.choose-keys': 'Escolha: {from} a {to}', 'missions.let-go': 'Deixar de lado', 'missions.more': 'Mais {n}', 'missions.gold': '{n} de ouro', 'missions.rate': '+{n} de ouro por minuto', 'missions.blocks': '{n} Blocos',
     'missions.surprise': 'Uma surpresa', 'missions.step': '{n} de {of}', 'missions.costs': 'Custa {what}',
     'missions.fetch': 'Busque a carga para {to}', 'missions.merchant': 'O barco do mercador', 'missions.waters': 'Descubra novas águas', 'missions.dig': 'Desenterre o tesouro',
     'missions.gone': 'Esta acabou', 'missions.away': 'Eles escaparam', 'missions.moved': 'O mercador foi embora',
@@ -43,7 +43,7 @@ export default defineLines('missions', {
     'missions.get-peace': 'Amigos de novo', 'missions.get-safe': 'Seu ouro seguro', 'missions.get-fleet': 'Navios que lutam com você', 'missions.get-open': 'Volta a funcionar', 'missions.get-back': 'Seu navio de volta', 'missions.get-speed': 'Mais velocidade', 'missions.get-fish': 'Peixe para vender',
   },
   ja: {
-    'missions.choose': 'ひとつ選ぶ', 'missions.let-go': 'やめておく', 'missions.more': 'ほか{n}件', 'missions.gold': '{n}ゴールド', 'missions.rate': '毎分+{n}ゴールド', 'missions.blocks': '{n}ブロック',
+    'missions.choose': 'ひとつ選ぶ', 'missions.choose-keys': 'ひとつ選ぶ：{from}〜{to}', 'missions.let-go': 'やめておく', 'missions.more': 'ほか{n}件', 'missions.gold': '{n}ゴールド', 'missions.rate': '毎分+{n}ゴールド', 'missions.blocks': '{n}ブロック',
     'missions.surprise': 'おたのしみ', 'missions.step': '{n}/{of}', 'missions.costs': '費用：{what}',
     'missions.fetch': '{to}行きの荷を受け取る', 'missions.merchant': '商人の船', 'missions.waters': '新しい海を見つける', 'missions.dig': '宝を掘り出す',
     'missions.gone': 'このミッションは終わりました', 'missions.away': '逃げられました', 'missions.moved': '商人は去りました',
@@ -51,7 +51,7 @@ export default defineLines('missions', {
     'missions.get-peace': '仲直り', 'missions.get-safe': 'ゴールドが安全に', 'missions.get-fleet': 'ともに戦う船', 'missions.get-open': 'また動きだす', 'missions.get-back': '船を取り戻す', 'missions.get-speed': 'もっと速く', 'missions.get-fish': '売れる魚',
   },
   ko: {
-    'missions.choose': '하나를 고르세요', 'missions.let-go': '그만두기', 'missions.more': '{n}개 더', 'missions.gold': '금화 {n}', 'missions.rate': '분당 금화 +{n}', 'missions.blocks': '블록 {n}개',
+    'missions.choose': '하나를 고르세요', 'missions.choose-keys': '하나 고르기: {from}~{to}', 'missions.let-go': '그만두기', 'missions.more': '{n}개 더', 'missions.gold': '금화 {n}', 'missions.rate': '분당 금화 +{n}', 'missions.blocks': '블록 {n}개',
     'missions.surprise': '깜짝 선물', 'missions.step': '{n}/{of}', 'missions.costs': '비용: {what}',
     'missions.fetch': '{to}행 화물 받기', 'missions.merchant': '상인의 배', 'missions.waters': '새로운 바다 발견하기', 'missions.dig': '보물 파내기',
     'missions.gone': '끝난 임무예요', 'missions.away': '달아났어요', 'missions.moved': '상인이 떠났어요',
@@ -59,7 +59,7 @@ export default defineLines('missions', {
     'missions.get-peace': '다시 친구로', 'missions.get-safe': '안전한 금화', 'missions.get-fleet': '함께 싸우는 배들', 'missions.get-open': '다시 움직여요', 'missions.get-back': '되찾은 배', 'missions.get-speed': '더 빠른 속도', 'missions.get-fish': '팔 수 있는 물고기',
   },
   de: {
-    'missions.choose': 'Such dir eine aus', 'missions.let-go': 'Sein lassen', 'missions.more': '{n} weitere', 'missions.gold': '{n} Gold', 'missions.rate': '+{n} Gold pro Minute', 'missions.blocks': '{n} Blöcke',
+    'missions.choose': 'Such dir eine aus', 'missions.choose-keys': 'Such aus: {from} bis {to}', 'missions.let-go': 'Sein lassen', 'missions.more': '{n} weitere', 'missions.gold': '{n} Gold', 'missions.rate': '+{n} Gold pro Minute', 'missions.blocks': '{n} Blöcke',
     'missions.surprise': 'Eine Überraschung', 'missions.step': '{n} von {of}', 'missions.costs': 'Kostet {what}',
     'missions.fetch': 'Hol die Fracht für {to}', 'missions.merchant': 'Das Boot des Händlers', 'missions.waters': 'Entdecke neue Gewässer', 'missions.dig': 'Grab den Schatz aus',
     'missions.gone': 'Das hier ist vorbei', 'missions.away': 'Sie sind entkommen', 'missions.moved': 'Der Händler ist fort',
@@ -67,7 +67,7 @@ export default defineLines('missions', {
     'missions.get-peace': 'Wieder Freunde', 'missions.get-safe': 'Dein Gold ist sicher', 'missions.get-fleet': 'Schiffe an deiner Seite', 'missions.get-open': 'Läuft wieder', 'missions.get-back': 'Dein Schiff zurück', 'missions.get-speed': 'Mehr Tempo', 'missions.get-fish': 'Fisch zum Verkaufen',
   },
   tr: {
-    'missions.choose': 'Birini seç', 'missions.let-go': 'Vazgeç', 'missions.more': '{n} tane daha', 'missions.gold': '{n} altın', 'missions.rate': 'Dakikada +{n} altın', 'missions.blocks': '{n} Blok',
+    'missions.choose': 'Birini seç', 'missions.choose-keys': 'Birini seç: {from}–{to}', 'missions.let-go': 'Vazgeç', 'missions.more': '{n} tane daha', 'missions.gold': '{n} altın', 'missions.rate': 'Dakikada +{n} altın', 'missions.blocks': '{n} Blok',
     'missions.surprise': 'Bir sürpriz', 'missions.step': '{n}/{of}', 'missions.costs': 'Bedeli: {what}',
     'missions.fetch': 'Yükü al: {to}', 'missions.merchant': 'Tüccarın teknesi', 'missions.waters': 'Yeni sular keşfet', 'missions.dig': 'Hazineyi kazıp çıkar',
     'missions.gone': 'Bu görev bitti', 'missions.away': 'Kaçtılar', 'missions.moved': 'Tüccar gitti',

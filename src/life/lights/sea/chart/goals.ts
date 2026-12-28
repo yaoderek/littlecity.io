@@ -26,6 +26,11 @@ export const onPick = (fn: typeof picker): void => void (picker = fn);
 export const pick = (id: string): void => picker?.(id);
 export const isPicked = (id: string): boolean => pinned?.id === id;
 
+/** (Home 43) A key at the helm is the Missions' (a row's number, Tab): the helm asks (../start.ts), the Missions answer. */
+let keys: ((e: KeyboardEvent) => boolean) | null = null;
+export const onMissionKey = (fn: typeof keys): void => void (keys = fn);
+export const missionKey = (e: KeyboardEvent): boolean => keys?.(e) ?? false;
+
 /** The mission's place: the one pin, or none. */
 export const goalsOf = (): Goal[] => (pinned ? [pinned] : []);
 

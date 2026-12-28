@@ -176,7 +176,7 @@ import { chartSource } from './chart/source';
 import { mountHelmColumn } from '@/life/lights/frame/helm-column';
 import { homeButton } from '@/life/lights/fighting/fleet/home-acts';
 import { mountHelmHome } from '@/life/lights/fighting/fleet/helm-home';
-import { onLookAt } from './chart/goals';
+import { onLookAt, missionKey } from './chart/goals';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
 import { huntNow } from './treasure/hunt';
@@ -1435,7 +1435,7 @@ export function startSea(host: SeaHost): Sea {
     host.menu.toggle();
     return true;
   };
-  const helmColumn = mountHelmColumn(layer, { empire, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
+  const helmColumn = mountHelmColumn(layer, { empire, stage: view.stage, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
   /** Frames drawn; the seconds the chart has waited and whether it was up; and what was in reach when last asked. */
   let frames = 0, chartOwed = 0, chartUp = false, lastGot: ReturnType<typeof offered> | null = null;
   const chart = mountHelmChart(layer, charted, touch, toggleMap);
@@ -2058,6 +2058,8 @@ export function startSea(host: SeaHost): Sea {
     // (Home 31) M the world map, B the ship menu: in town as here.
     if (host.jobs.frame.active === 'helm' && voyage.helm && !host.jobs.frame.gliding && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.code === 'KeyM') toggleMap();
+      // (Home 43) A mission by its number.
+      else if (missionKey(e)) void 0;
       else if (e.code === 'KeyH' && helmHome.press()) void 0;
       else if (e.code !== 'KeyB' || !toggleMenu()) return helmKey(e);
       e.preventDefault();
@@ -2285,7 +2287,7 @@ export function startSea(host: SeaHost): Sea {
         chart.step(chartOwed, (chartUp = charting && !worldMap.open));
         chartOwed = 0;
       }
-      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open });
+      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open, flies: flies && !isFilming() });
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));

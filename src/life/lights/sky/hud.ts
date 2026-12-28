@@ -55,6 +55,7 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
     skip.blur();
   });
   let step: Step | '' = '', done = -1, pin = 'home';
+  let beside = 0;
   let said = -1, kind = '', left = -1, lifts = 0;
   const hide = (e: HTMLElement, on: boolean): void => void (e.hidden !== on && (e.hidden = on));
   return {
@@ -119,8 +120,11 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       let dx = q.x - cx, dy = q.y - cy;
       if (q.behind) [dx, dy] = [-dx, Math.abs(dy) + q.h];
       const k = Math.min(1, (cx - edge) / Math.max(1, Math.abs(dx)), (cy - edge - (dy < 0 ? 130 : 52)) / Math.max(1, Math.abs(dy)));
+      // (Behind her, it stands to one side at the picture's foot: in the middle is she herself.)
+      const foot = k < 1 && dy * k > cy * 0.3 ? Math.sign(dx || 1) * Math.max(0, 150 - Math.abs(dx * k)) : 0;
+      beside += (foot - beside) * 0.14;
       // (Over it, a pin that stands on it; at the edge its point turns the way to fly.)
-      home.style.transform = `translate(${(cx + dx * k - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
+      home.style.transform = `translate(${(cx + dx * k + beside - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
       points.style.transform = `rotate(${(k < 1 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0).toFixed(0)}deg)`;
     },
     remove: () => [clock, bombs, home, learn].forEach((e) => e.remove()),

@@ -28,6 +28,7 @@ import { liftsOver, type Lift, type Sky } from './clouds';
 import { bombOn, flyPlane, letGo, lifted, planeAt, setsDown, turnTo, wouldLand, type Bomb, type Plane } from './fly';
 import { learns, lessonBomb, lessonFor, STEPS, type Lesson } from './lesson';
 import type { Back } from './planes.rules';
+import { createZoom, ZOOM } from './zoom';
 import { alongStrip, offStrip, onStrip, STRIP, type Strip } from './strip';
 
 /** The eye behind each: how far back, how high over, its lens (degrees; pushed). */
@@ -56,7 +57,7 @@ const GUNS = { reach: 32, every: 3, between: 0.55, speed: 42, wide: 1.1, life: 1
 /** A gun's line: seconds it is seen before the shot, how many of them bright, and how far past her it runs (columns). At most so many at once. */
 export const AIM = { shown: 1.35, bright: 0.5, past: 7, most: 5 } as const;
 /** Coming down out of control: how steep (degrees), how fast (columns a second), how quick she spins (degrees a second), and seconds at most. */
-const FALL = { nose: -58, speed: { glider: 15, biplane: 19, blimp: 8 }, spins: { glider: 250, biplane: 300, blimp: 45 }, most: 6 } as const;
+const FALL = { nose: -58, speed: { glider: 12, biplane: 15, blimp: 7 }, spins: { glider: 250, biplane: 300, blimp: 45 }, most: 6 } as const;
 const HIT: Readonly<Record<PlaneKind, number>> = { glider: 0.62, biplane: 0.62, blimp: 1.25 };
 
 export interface Dropped {
@@ -91,6 +92,8 @@ export interface Aloft {
   /** Seconds into the phase. */
   t: number;
   p: Plane;
+  /** How large she is drawn (1: as she is). */
+  big: number;
   bombs: number;
   /** Hits she can still take. */
   whole: number;
@@ -156,6 +159,7 @@ const smooth = (t: number): number => { const k = Math.min(1, Math.max(0, t)); r
 const DEG = Math.PI / 180;
 /** A finger's tap (the mouse's own click is its press). */
 const touching = (i: JobInput): boolean => (i as { touch?: boolean }).touch === true;
+const zoom = createZoom();
 const NO_HANDS = { x: 0, y: 0, dx: 0, dy: 0, boost: false };
 
 export function createPlaneJob(host: SkyHost): PlaneJob {
@@ -167,6 +171,8 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
   let ctx: JobContext | null = null;
   let camYaw = 0, camPitch = 0, beside = 1, aside = 0, fov = 66, roll = 0, clock = 0, sinceDrop = 9, sinceBullet = 9, pressed = true, looked = -9, lastShot = -9, away = false, asked = false, joinFrom: EyePose | null = null, last: EyePose | null = null, joinT = 9;
   let lifts: Sky | null = null;
+  /** What of its way back the eye has free of walls and hills. */
+  let room = 1;
   const nextShot = new Map<string, number>();
 
   const to = (o: Aloft, phase: Aloft['phase']): void => void Object.assign(o, { phase, t: 0, mark: null });
@@ -253,10 +259,24 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     fov += (e.fov + (e.wide - e.fov) * fast - fov) * (1 - Math.exp(-dt / 0.35));
     roll += ((stays || ground || calm ? 0 : (p.bank / DEG) * 0.32) - roll) * (1 - Math.exp(-dt / 0.2));
     const n = noseOf({ heading: camYaw, pitch: camPitch * 0.8 }), high = Math.max(0, p.y - SEA_Y);
-    const eyeAt = (off: number): [number, number, number] => {
-      const back = e.back + 0.8 * fast + 5 * off;
-      return [p.x - n[0] * back, p.y - n[1] * back + e.over + Math.min(1.6, 0.07 * Math.max(0, high - 6)) + 3 * off, p.z - n[2] * back];
+    const eyeAt = (off: number, z = 1 + (zoom.now - 1) * room): [number, number, number] => {
+      const back = (e.back + 0.8 * fast) * z + 5 * off;
+      return [p.x - n[0] * back, p.y - n[1] * back + (e.over + Math.min(1.6, 0.07 * Math.max(0, high - 6))) * z + 3 * off, p.z - n[2] * back];
     };
+    // (Drawn far back, it stays on her side of a wall or a hill: in at once, out again slowly.)
+    if (zoom.now > 1.02) {
+      const steps = Math.ceil((zoom.now - 1) * e.back);
+      let free = 1;
+      for (let i = 1; i <= steps; i++) {
+        const [ax, ay, az] = eyeAt(0, 1 + ((zoom.now - 1) * i) / steps);
+        if (!over.solid(ax, ay - 0.3, az) && air.ground(Math.floor(ax), Math.floor(az)) * CELL_H < ay - 0.4) continue;
+        free = (i - 1) / steps;
+        break;
+      }
+      room += (free - room) * (1 - Math.exp(-dt / (free < room ? 0.07 : 0.7)));
+    } else room = 1;
+    // (Far off she is drawn a little larger, so that she still reads over a busy town.)
+    o.big = 1 + ZOOM.big * (zoom.now - 1) * room * (ground ? 0 : 1);
     // (As she ends the eye draws back from her, and stops where a wall would come between.)
     if (!stays) aside = 0;
     else if (aside < 1) {
@@ -415,11 +435,13 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     start(c, { kind, strip }) {
       ctx = c;
       const at = onStrip(strip, STRIP.stand);
-      const o: Aloft = { kind, strip, phase: 'stand', t: 0, p: planeAt(kind, at.x, 0, at.z, strip.heading), bombs: 0, whole: 1, mark: null, shots: [], aims: [], lesson: null, bullets: [], fired: 0, hurt: 0, struck: null, lifts: 0, gave: 0, since: 99, clouds: [], met: null, from: null };
+      const o: Aloft = { kind, strip, phase: 'stand', t: 0, p: planeAt(kind, at.x, 0, at.z, strip.heading), big: 1, bombs: 0, whole: 1, mark: null, shots: [], aims: [], lesson: null, bullets: [], fired: 0, hurt: 0, struck: null, lifts: 0, gave: 0, since: 99, clouds: [], met: null, from: null };
       sky.on = o;
       lifts = liftsOver(host.size, air.ground, strip);
       setHelps(lifts.near);
       stands(o, true);
+      zoom.begin('plane');
+      room = 1;
       camYaw = strip.heading;
       camPitch = -4;
       fov = EYE[kind].fov;
@@ -516,6 +538,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       }
       if (o.phase !== 'flight') flak(o, dt);
       bullets(o, dt);
+      zoom.step(input.wheel ?? 0, dt);
       show(o, dt);
     },
     tick(dt) {
