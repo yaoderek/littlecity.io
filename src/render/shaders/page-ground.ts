@@ -14,14 +14,12 @@
 // reaches over the ground (`gJx`, `gJy`), which on flat ground is the same thing.
 
 import { HASH_CELLS } from './baked-noise';
+import { PAGE_GRASS, PAGE_LAWN, PAGE_SEA } from './page-ground-marks';
 import { SHEET_AT } from './sheets';
 import { SEASON_OPEN, SEASON_UNIFORMS } from './season';
+import { WHIRL_SEA } from './whirl';
 
-/**
- * What the town pass leaves in the colour's alpha (of 255) for the page to shade: open water; the land's grass (its edge 1:
- * all grass, its border with the sand elsewhere); a piece's own (no border at all). Under any glow.
- */
-export const PAGE_SEA = 1, PAGE_GRASS = 2, PAGE_LAWN = 3;
+export { PAGE_GRASS, PAGE_LAWN, PAGE_SEA };
 
 /** (World 10) The Empire's sea by its depth. */
 export const SEA_BY_DEPTH = /* glsl */ `
@@ -350,13 +348,14 @@ ${TONE}
 ${SEASON_OPEN}
 ${GRASS_LOOK}
 
+${WHIRL_SEA}
 /** Open water at vW: surface.ts's, away from any shore. */
 vec3 openWater(bool plain){
   vec3 c = seaByDepth(uSea, vW.xz);
   if (plain) return c * uSeaKeep;
   float m = n2(vW.xz * 0.32 + vec2(uTime * 0.03, 0.0));
   c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.5, 0.8, m) * 0.45);
-  c = seaWild(c, vW.xz);
+  c = whirlSea(seaWild(c, vW.xz), vW.xz);
   c *= uSeaKeep;
   vec2 r2 = normalize(uCamRight.xz);
   float fw = span(vec2(-r2.y, r2.x)) * 1.2;
@@ -522,6 +521,7 @@ export const PAGE_GROUND_UNIFORMS = [
   'uLight', 'uPx', 'uHatch', 'uHatchSpacing', 'uPencil', 'uSand', 'uCamRight', 'uSea', 'uSeaDeep', 'uFoam', 'uSeaKeep', 'uSeaY', 'uFlowerA', 'uFlowerB', 'uFlowerC',
   'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaRough', 'uSheet', 'uSheetWay',
   'tHeight', 'tShade', 'uMap', 'uMapRange', 'uGround', 'uSlope', 'uCast',
+  'uWhirl',
   'uFine', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
 ] as const;
 

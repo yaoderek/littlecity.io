@@ -20,6 +20,7 @@ import { addTodos } from '@/life/lights/todo';
 import { fly, place } from '@/life/motion/pose';
 import { debrisMesh } from '@/parts/lights/landfall';
 import { WHIRL, whirlDrop } from '@/render/whirl';
+import { rough } from '@/life/lights/view';
 import { tellWhirl } from '../wild';
 import { funnelMesh, mastMesh, mistMesh, sprayMesh } from './funnel.meshes';
 import lines from './whirlpool.lines';
@@ -54,10 +55,10 @@ function makeDrawn(stage: LifeStage): Drawn {
   const some = (n: number, mesh: (i: number) => Parameters<LifeStage['spawnMesh']>[0]): InstanceHandle[] => Array.from({ length: n }, (_, i) => stage.spawnMesh(mesh(i), HIDDEN));
   return {
     funnel: stage.spawnMesh(funnelMesh(), HIDDEN),
-    spray: some(3, sprayMesh),
-    mist: some(SHOWN.mist, mistMesh),
-    caught: some(SHOWN.caught, (i) => (i === 4 ? mastMesh() : i % 3 === 1 ? barrelMesh() : debrisMesh('planks'))),
-    gulls: Array.from({ length: SHOWN.gulls }, (_, i) => new SeaGull(stage, 4100 + i, i, SHOWN.gulls)),
+    spray: some(rough() ? 1 : 3, sprayMesh),
+    mist: some(rough() ? 7 : SHOWN.mist, mistMesh),
+    caught: some(rough() ? 6 : SHOWN.caught, (i) => (i === 4 ? mastMesh() : i % 3 === 1 ? barrelMesh() : debrisMesh('planks'))),
+    gulls: Array.from({ length: rough() ? 2 : SHOWN.gulls }, (_, i) => new SeaGull(stage, 4100 + i, i, SHOWN.gulls)),
   };
 }
 
@@ -74,12 +75,12 @@ function draw(st: State, p: Whirlpool | null, dt: number): void {
   d.funnel.setMatrix(place(p.x, SEA_Y, p.z, SHOWN.turn * t, p.r, p.r, p.r, m));
   d.spray.forEach((h, i) => {
     // Each ring of it leaps and falls in its own time, faster round than the lip it comes off.
-    const u = (t * 0.55 + i / 3) % 1, up = Math.sin(Math.PI * u);
+    const u = (t * 0.55 + i / d.spray.length) % 1, up = Math.sin(Math.PI * u);
     h.setMatrix(place(p.x, SEA_Y + p.r * 0.02 - p.r * 0.05 * u, p.z, (SHOWN.turn + 0.16) * t + i * 2.1, p.r * (1.01 - 0.05 * u), p.r * (0.25 + 1.1 * up), p.r * (1.01 - 0.05 * u), m));
     h.setParams(1);
   });
   d.mist.forEach((h, i) => {
-    const a = (i / SHOWN.mist) * Math.PI * 2 - 0.3 * t, k = p.r * (0.06 + 0.025 * Math.sin(i * 2.7)), breath = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.9);
+    const a = (i / d.mist.length) * Math.PI * 2 - 0.3 * t, k = p.r * (0.06 + 0.025 * Math.sin(i * 2.7)), breath = 0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.9);
     h.setMatrix(place(p.x + Math.cos(a) * p.r * 0.99, SEA_Y + 0.1, p.z + Math.sin(a) * p.r * 0.99, Math.PI / 2 - a + Math.PI / 2, k * 1.5, k * (0.7 + 0.5 * breath), k, m));
     h.setParams(0.08 + 0.1 * breath);
   });

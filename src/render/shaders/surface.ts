@@ -415,13 +415,13 @@ ${SEA_WILD}
 
 ${TONE}
 ${SEASON_FRAGMENT}
-${WHIRL_WATER}
 float meadowAt(vec2 xz, out float fw){
   float meadow = n2(xz * 0.21 + 13.0) + (n2(xz * 1.7 + 5.0) - 0.5) * 0.16;
   fw = max(fwidth(meadow), 1e-4);
   return meadow;
 }
 ${GRASS_LOOK}
+${WHIRL_WATER}
 
 /** Signed distance from the map's edge (a rounded square 48 across): negative inside, positive beyond. */
 float mapEdge(vec2 p) {
@@ -805,9 +805,7 @@ ${STORM_UNDER}
 #ifdef SEA_FLOAT
   if (pat == 44) {
     // (Look 12) A whirlpool's funnel: ./whirl.ts.
-    vec3 w = whirlWater(n, vEdge, glow);
-    oColor = vec4(toSrgb(w * uSeaKeep), glow < 3.5 / 255.0 ? 0.0 : glow);
-    oId = vec4(normalize(vVN).xy * 0.5 + 0.5, vId);
+    whirlOut(n, oColor, oId);
     return;
   }
 #endif

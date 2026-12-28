@@ -1,6 +1,6 @@
 // (Look 12) A whirlpool's own water as a mesh: its funnel, one across its reach (the rim at radius 1, y in the same
 // measure), with ridges winding down it and a torn lip rolling over its edge; the spray that comes off the lip; and what
-// it has caught. Painted by src/render/shaders/whirl.ts (WHIRL_PATTERN; `edge` tells it which part this is). Owner: Look.
+// it has caught. Painted by src/render/shaders/whirl.ts (WHIRL_PATTERN). Owner: Look.
 
 import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
@@ -15,37 +15,43 @@ import { PALETTE, RAMPS } from '@/style/palette';
 const WHIRL_PATTERN = airborne(44 as PatternId);
 const TAU = Math.PI * 2;
 
-/** How high the torn lip stands at an angle (of the reach): crests of every size, some broken down to nothing. */
+const part01 = (k: number): number => Math.max(0, Math.min(1, k));
+/** How torn the lip is at an angle: 1 rolling and breaking, 0 the water pouring over with no lip at all. */
+export function tornAt(a: number): number {
+  const k = part01((0.42 + 0.34 * Math.sin(a * 2 + 0.6) + 0.3 * Math.sin(a * 3 + 2.1) + 0.16 * Math.sin(a * 7 + 0.4) - 0.42) / 0.3);
+  return k * k * (3 - 2 * k);
+}
+/** How high it stands there (of the reach). */
 export function lipAt(a: number): number {
-  const k = 0.5 + 0.22 * Math.sin(a * 5 + 1) + 0.18 * Math.sin(a * 9 + 2.4) + 0.14 * Math.sin(a * 16 + 0.7) + 0.08 * Math.sin(a * 29);
-  return 0.012 + 0.058 * Math.max(0, Math.min(1, k)) ** 1.6;
+  const k = 0.5 + 0.24 * Math.sin(a * 5 + 1) + 0.2 * Math.sin(a * 9 + 2.4) + 0.14 * Math.sin(a * 17 + 0.7);
+  return tornAt(a) * (0.022 + 0.05 * part01(k) ** 1.4);
 }
 
-/** The funnel, turning as one: its lines run on it by themselves. */
+/** The funnel, turning as one: its lines run on it by themselves. Its colour tells the shader the lip (WHIRL_WATER); its ink is the sea's: no pen line round it. */
 export function funnelMesh(): MeshData {
   return cached('whirl-funnel', () => {
     const b = new MeshBuilder({ ink: 'whirl' });
-    b.setColor(PALETTE.seaDeep).setPattern(WHIRL_PATTERN).setInk('water');
+    b.setColor('#000000').setPattern(WHIRL_PATTERN).setInkId(new MeshBuilder({ ink: 'terrain' }).inkOf('sea'));
     const N = 144;
-    // Rows from the sea outside, up the roller's back, over its lip and under it, then down the wall to the throat.
-    type Row = { at: (a: number) => readonly [number, number]; edge: number };
+    // Rows from the flat sea, down its bend, up the lip's back where there is one, over it and under it, then down the wall.
+    type Row = { at: (a: number) => readonly [number, number]; up: number; hollow?: boolean };
+    const bend = (e: number): Row => ({ at: () => [e, whirlDrop(e, 1)], up: 0 });
+    const lip = (e: number, inward: number, k: number, up: number, hollow = false): Row => ({ up, hollow, at: (a) => { const h = lipAt(a), q = e - inward * h; return [q, whirlDrop(q, 1) + k * h]; } });
     const rows: Row[] = [
-      { at: () => [1.16, 0.0009], edge: 3 },
-      { at: () => [1.045, 0.0009], edge: 3 },
-      { at: (a) => [1.022, lipAt(a) * 0.3], edge: 1 },
-      { at: (a) => [1.004, lipAt(a) * 0.82], edge: 1.6 },
-      { at: (a) => [0.984 - lipAt(a) * 0.35, lipAt(a)], edge: 2 },
-      { at: (a) => [0.968 - lipAt(a) * 0.6, lipAt(a) * 0.72], edge: 1.8 },
-      { at: (a) => [0.974 - lipAt(a) * 0.2, lipAt(a) * 0.3], edge: 1.2 },
+      // (Its outermost row lies a hair under the sheet, past the edge of the opening: no gap between the two.)
+      { at: () => [WHIRL.out + 0.012, -0.0006], up: 0 },
+      ...[1.42, 1.36, 1.27, 1.19, 1.12, 1.07].map(bend),
+      lip(1.03, 0, 0.28, 0.3), lip(1.008, 0, 0.8, 0.8), lip(0.99, 0.35, 1, 1), lip(0.976, 0.6, 0.72, 0.9),
+      lip(0.972, 0.2, 0.3, 0.3, true),
     ];
     const wall = 26;
     for (let j = 0; j <= wall; j++) {
       const t = j / wall, e = 0.965 * (1 - t) ** 1.15 + WHIRL.throat * 0.5 * (1 - (1 - t) ** 1.15);
       rows.push({
-        edge: 0,
+        up: 0,
         at: (a) => {
           // (Ridges down the paths of the water, deepest half way.)
-          const p = a - WHIRL.wind * Math.log(e), k = Math.sin(Math.PI * Math.min(1, (1 - e) * 1.15)) ** 0.8;
+          const p = a - WHIRL.wind * Math.log(e), k = Math.sin(Math.PI * Math.min(1, (0.965 - e) * 1.15)) ** 0.8;
           return [e, whirlDrop(e, 1) + 0.016 * k * (Math.sin(p * 5) + 0.5 * Math.sin(p * 8 + 1.3))];
         },
       });
@@ -62,20 +68,20 @@ export function funnelMesh(): MeshData {
       return [n[0] / k, n[1] / k, n[2] / k];
     };
     const normals = rows.map((_, j) => Array.from({ length: N + 1 }, (_, i) => normal(j, i % N)));
+    const torn = Array.from({ length: N + 1 }, (_, i) => Math.round(255 * tornAt(((i % N) / N) * TAU)));
     for (let j = 0; j + 1 < rows.length; j++) {
-      const outer = rows[j]!.edge, inner = rows[j + 1]!.edge;
-      // (The flecks outside end where the roller begins, on one line.)
-      const eo = outer === 3 ? 3 : outer, ei = outer === 3 ? 3 : inner;
+      const o = rows[j]!, n = rows[j + 1]!, g = o.hollow || n.hollow ? 255 : 0;
       for (let i = 0; i < N; i++) {
+        const at = (row: Row, k: number): readonly [number, number, number] => [torn[k]!, torn[i]! + torn[i + 1]! > 60 ? g : 0, Math.round(255 * row.up * (torn[k]! / 255))];
         b.quad(grid[j]![i]!, grid[j + 1]![i]!, grid[j + 1]![i + 1]!, grid[j]![i + 1]!, {
           normals: [normals[j]![i]!, normals[j + 1]![i]!, normals[j + 1]![i + 1]!, normals[j]![i + 1]!],
-          edge: [eo, ei, ei, eo],
+          colors: [at(o, i), at(n, i), at(n, i + 1), at(o, i + 1)],
         });
       }
     }
     // The bottom of it.
     const last = grid[rows.length - 1]!, low = last[0]![1] - 0.03;
-    for (let i = 0; i < N; i++) b.tri(last[i]!, [0, low, 0], last[i + 1]!, { normals: [[0, 1, 0], [0, 1, 0], [0, 1, 0]], edge: [0, 0, 0] });
+    for (let i = 0; i < N; i++) b.tri(last[i]!, [0, low, 0], last[i + 1]!, { normals: [[0, 1, 0], [0, 1, 0], [0, 1, 0]] });
     return b.build();
   });
 }

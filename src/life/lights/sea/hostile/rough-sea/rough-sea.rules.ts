@@ -44,6 +44,7 @@ import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { directionOf } from '@/empire/voyage/sailing';
 import { siegeOf } from '../../../fighting/siege/siege.rules';
+import { WHIRLPOOLS } from '../whirlpool/whirlpool.rules';
 import { hullLeft, hurtShip } from '../../../fighting/duel/duel.rules';
 
 export const ROUGH = {
@@ -111,6 +112,8 @@ export const SEAS = {
   from: 26,
   pace: 4.8,
   past: 12,
+  /** ... and never more than this far past where she was as it stood up. */
+  ran: 34,
   /** Half its length, and how high it stands (columns; in rough water, in a storm). */
   half: 17,
   high: { rough: 1.3, storm: 2 },
@@ -338,8 +341,15 @@ export default defineRules<Bag, RoughSea>({
       const most = c.kind === 'first' ? Math.min(n, left - 1) : n;
       if (most > 0) hurtShip(ctx, c, most);
     };
+    /** (Look 12) Whether a great sea from there would run over a whirlpool: it would lie flat across the hole. None stands up. */
+    const acrossWhirl = (x: number, z: number): boolean =>
+      WHIRLPOOLS.some((p) => {
+        const dx = p.x - x, dz = p.z - z, on = dx * windX + dz * windZ, aside = Math.abs(dx * windZ - dz * windX), clear = p.r + 3;
+        return aside < SEAS.half + clear && on > -SEAS.from - clear && on < SEAS.ran + clear;
+      });
     /** Open water from where a great sea would stand up to past her, as wide as she needs. */
     const open = (x: number, z: number): boolean => {
+      if (acrossWhirl(x, z)) return false;
       if (!ctx.isWater) return true;
       for (let d = -SEAS.from; d <= SEAS.past; d += 2) for (const e of [-1, -0.5, 0, 0.5, 1]) if (!ctx.isWater(Math.floor(x + windX * d + windZ * SEAS.half * e), Math.floor(z + windZ * d - windX * SEAS.half * e))) return false;
       return true;
@@ -354,7 +364,7 @@ export default defineRules<Bag, RoughSea>({
           if (w.storm && k > 0.5 && share > 0.5) batter(her.craft, SEAS.hits);
         }
         // (Gone once well past where it met her, or where she was.)
-        const end = Math.max(SEAS.past, w.met === null ? Math.min(run, 30) + 4 : 0);
+        const end = Math.max(SEAS.past, w.met === null ? Math.min(run, SEAS.ran - 4) + 4 : 0);
         if (w.at > end && s.played - w.when > SEAS.for) sea = null;
         return;
       }
