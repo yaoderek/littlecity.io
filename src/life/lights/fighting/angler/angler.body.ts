@@ -159,8 +159,8 @@ export class AnglerBody {
       const k = 1 + 0.03 * Math.sin(seconds * (1.3 + i * 0.6) + i * 2) + i * 0.16 * p.foam;
       h.setMatrix(place(x, SEA_Y + 0.05 - i * 0.015, z, p.yaw + (i ? 0.05 : 0), w * k, 1, half * k, l));
     });
-    this.shade.setMatrix(place(x, SEA_Y + 0.02, z, p.yaw, w * 1.75, 1, half * 1.6, l));
-    this.shade.setParams(0.62 * Math.min(1, cut * 1.6));
+    this.shade.setMatrix(place(x, SEA_Y + 0.09, z, p.yaw, w * 1.75, 1, half * 1.6, l));
+    this.shade.setParams(0.9 * Math.min(1, cut * 1.6));
     this.pours.forEach((h, i) => {
       if (p.wet < 0.03) return h.setMatrix(HIDDEN);
       const a = 8 + 14 * hash(i, 5), q = onHead(a, -80 + (160 * i) / (POURS - 1), 1.03), wx = m[0]! * q[0] + m[4]! * q[1] + m[8]! * q[2] + m[12]!, wy = m[1]! * q[0] + m[5]! * q[1] + m[9]! * q[2] + m[13]!, wz = m[2]! * q[0] + m[6]! * q[1] + m[10]! * q[2] + m[14]!;

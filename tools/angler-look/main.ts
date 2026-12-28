@@ -48,7 +48,7 @@ const api = {
     life.sync({ shape, dressing });
     view.stage.spawnMesh(towerMesh('harbour', 'lit'), place(REAL.x + 0.5, SEA_Y + ISLE.top, REAL.z + 0.5)).setParams(1);
     realGlow = view.stage.spawnMesh(lampGlowMesh(), place(0, -50, 0));
-    view.setMist?.({ size: SIZE, bytes: new Uint8Array(SIZE * SIZE).fill(2), version: 1, lights: [] });
+    view.setMist?.({ size: SIZE, bytes: new Uint8Array(SIZE * SIZE).fill(2), version: 1, lights: [[47, 60], [70, 60], [82, 90], [110, 70], [95, 45], [60, 95]].map(([x, z]) => ({ x: x!, z: z!, great: true })) });
     const t0 = performance.now();
     beast = new AnglerBody(view.stage);
     bait = new Bait(view.stage);
