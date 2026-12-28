@@ -15,6 +15,7 @@
 
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { ChartPicture } from '@/render/chart-window';
+import { mapWhirlReach } from '@/render/map-whirls';
 import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
 import { besideMark, placeLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { t } from '@/i18n';
@@ -265,6 +266,14 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       const box: Box = { x: x - 6, y: y - 6, w: 12, h: 12 };
       boxes.push(box);
       if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
+    }
+    // (Look 12b) A whirlpool is in the map's own painting: its name beside it.
+    for (const q of still.whirls ?? []) {
+      const [x, y] = at(q.x, q.z), r = mapWhirlReach(q.r, k) * k;
+      if (!inside(x, y, 6)) continue;
+      const box: Box = { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+      boxes.push(box);
+      names.push({ id: `whirl@${q.x},${q.z}`, name: q.name, box, rank: RANK.town });
     }
     // (Sea 54) A trader lying at a port of hers: a small ship side on, her name beside it.
     for (const q of src.traders?.() ?? []) {

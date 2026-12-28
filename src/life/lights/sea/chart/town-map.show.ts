@@ -28,6 +28,7 @@ interface Pin {
   label: HTMLElement;
   w: number;
   h: number;
+  /** Where its name was last put ('': hidden; 'new': not yet, so one with no room from the first is hidden too). */
   shown: string;
 }
 
@@ -101,7 +102,7 @@ function read(st: State, layer: HTMLElement): void {
     const label = el.querySelector<HTMLElement>('span')!;
     label.textContent = goalName(goal.text);
     layer.append(el);
-    return { goal, el, label, w: 0, h: 0, shown: '' };
+    return { goal, el, label, w: 0, h: 0, shown: 'new' };
   });
 }
 

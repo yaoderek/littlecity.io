@@ -3079,7 +3079,7 @@
       "area": "Look & art",
       "ref": "Look 12",
       "state": "review",
-      "what": "A real hole in the sea, with wreckage going round and down.",
+      "what": "A real hole in the sea, with wreckage going round and down. Next: shown on both maps.",
       "links": [
         {
           "label": "The whirlpool",
@@ -3092,8 +3092,8 @@
       "title": "The Angler",
       "area": "Enemies & fights",
       "ref": "Fighting 50",
-      "state": "review",
-      "what": "A lighthouse with loot that is not a lighthouse. Then a hard boss, false lights in the dark, and its lamp to win.",
+      "state": "building",
+      "what": "Loved. Now: only E wakes it, one simple intro where all of it rises, no guessing at lights, slower and heavier.",
       "links": [
         {
           "label": "Find the free lighthouse",

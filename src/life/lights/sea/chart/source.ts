@@ -39,6 +39,7 @@ import { DOCK } from '../race/dock';
 import { raceNow } from '../race/race';
 import raceLines from '../race/race.lines';
 import raceRules from '../race/race.rules';
+import { whirlName, whirlsFound } from '../hostile/whirlpool/on-map';
 
 export interface ChartHost {
   view: TownView;
@@ -105,7 +106,7 @@ export function chartSource(h: ChartHost): ChartSource {
       if (raider) dots.push({ x: raider.x, z: raider.z, tone: 'red', name: work!.bounty!.name, rank: RANK.town });
       // (Sea 44) The racers' dock, once come upon.
       if (contentOf(empire, raceRules)?.seen) dots.push({ x: DOCK.x, z: DOCK.z, tone: 'gold', name: raceLines.line('race.dock'), rank: RANK.town });
-      return { lights, places: dots };
+      return { lights, places: dots, whirls: whirlsFound(seen).map((p) => ({ ...p, name: whirlName(p.id) })) };
     },
   };
 }

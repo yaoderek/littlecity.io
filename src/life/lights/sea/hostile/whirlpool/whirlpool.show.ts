@@ -21,7 +21,9 @@ import { fly, place } from '@/life/motion/pose';
 import { debrisMesh } from '@/parts/lights/landfall';
 import { WHIRL, whirlDrop } from '@/render/whirl';
 import { rough } from '@/life/lights/view';
+import { tellMapWhirls } from '@/render/map-whirls';
 import { tellWhirl } from '../wild';
+import { whirlName, whirlsFound } from './on-map';
 import { funnelMesh, mastMesh, mistMesh, sprayMesh } from './funnel.meshes';
 import lines from './whirlpool.lines';
 import whirlpool, { type Whirlpool, type Whirlpools, type WhirlpoolTold } from './whirlpool.rules';
@@ -49,6 +51,8 @@ interface State {
   untodo: (() => void) | null;
   /** The whirlpool she is near now (the Missions row), or null. */
   near: Whirlpool | null;
+  /** Seconds to the next look at which the maps show. */
+  mapIn: number;
 }
 
 function makeDrawn(stage: LifeStage): Drawn {
@@ -97,12 +101,10 @@ function draw(st: State, p: Whirlpool | null, dt: number): void {
   d.gulls.forEach((g, i) => g.wheel(p.x + Math.cos(i * 2.4) * p.r * 0.3, p.z + Math.sin(i * 2.4) * p.r * 0.3, dt, { sits: false, lift: 2.5 + i * 0.9, wide: 1.6 + 0.25 * i }));
 }
 
-const nameOf = (id: string): string => lines.line(`whirlpool.name.${id}` as 'whirlpool.name.maw');
-
 export default defineSystem<State>({
   id: 'lights.sea.whirlpool',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, drawn: null, m: new Array<number>(16).fill(0), t: 0, seen: -1, heard: new WeakSet(), untodo: null, near: null }),
+  create: (ctx) => ({ stage: ctx.stage, drawn: null, m: new Array<number>(16).fill(0), t: 0, seen: -1, heard: new WeakSet(), untodo: null, near: null, mapIn: 0 }),
   update(st, dt) {
     const empire = empireOf(st.stage);
     const wp: Whirlpools | null = empire ? contentOf(empire, whirlpool) : null;
@@ -115,11 +117,16 @@ export default defineSystem<State>({
     const p = n && n.d <= SHOWN.view ? n.pool : null;
     tellWhirl(p);
     draw(st, p, dt);
+    if ((st.mapIn -= dt) <= 0) {
+      st.mapIn = 0.5;
+      const seen = seaOf(st.stage)?.seen;
+      tellMapWhirls(seen ? whirlsFound(seen) : []);
+    }
     // Said: the first sight of each, and what one did to her ships.
     if (st.seen < 0) st.seen = wp.seen.length;
     while (st.seen < wp.seen.length) {
       const id = wp.seen[st.seen++]!;
-      sayAtSea({ ui: 'whirlpool-seen', text: lines.line('whirlpool.seen', { name: nameOf(id) }), x: 0, y: 0, z: 0, life: SHOWN.say + 1.5 }, st.stage);
+      sayAtSea({ ui: 'whirlpool-seen', text: lines.line('whirlpool.seen', { name: whirlName(id) }), x: 0, y: 0, z: 0, life: SHOWN.say + 1.5 }, st.stage);
     }
     for (const t of wp.told) {
       if (st.heard.has(t)) continue;
@@ -142,5 +149,6 @@ export default defineSystem<State>({
     st.drawn = null;
     st.untodo?.();
     tellWhirl(null);
+    tellMapWhirls([]);
   },
 });
