@@ -464,6 +464,8 @@ export default defineSystem<State>({
         for (const [key, mesh] of [['angler-drop', dropMesh], ['angler-streak', dropMesh], ['angler-jetty', jettyMesh]] as const) st.fx.warm(key, mesh);
       }
     }
+    // (And the lights of its dark, while nothing much is going on.)
+    else if (st.body?.whole && !film && st.lamps.length < ANGLER.lampsLate && ++st.sides % 9 === 0) st.lamps.push(new Bait(stage));
     if (q) drawBait(st, q, api.was === 'turned', night, t, eye);
     else if (st.bait) {
       st.bait.remove();
