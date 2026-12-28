@@ -86,6 +86,7 @@ import { bombedOn } from '../sky/bombs';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
 import { setDeck, setFlyer } from '../sky/hook';
 import { skyHud } from '../sky/hud';
+import { gunnersOf } from '../sky/gunners';
 import { createPlaneJob } from '../sky/pilot';
 import planesRules, { PLANE_LIST, PLANE_PRICE } from '../sky/planes.rules';
 import { deckOn, newDeck } from '../sky/strip';
@@ -760,7 +761,7 @@ export function startSea(host: SeaHost): Sea {
     world: () => host.world(),
     // (Not the carrier she flies from: over its deck the air is hers.)
     hulls: () => crowd().filter((h) => !plane.on?.strip.deck || h.what !== `ship:${voyage.craft.ship}`).map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
-    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
+    guns: () => gunnersOf(empire.foes()),
     ahead: (x, z, far) => void view.expectAt?.(x, z, far),
     launch: (kind) => contentOf(empire, planesRules)?.launch(kind) ?? false,
     back: (kind, how) => contentOf(empire, planesRules)?.back(kind, how),
