@@ -204,8 +204,8 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
 function drawLift(st: State, k: Readonly<Hold>, t: number, dt: number): void {
   if (k.phase !== 'loom' || k.pt < HOLD.lifts) return;
   const { lure: l, pt: p } = k, y = SEA_Y + l.y - 0.4, thin = clamp01((HOLD.loom + 0.8 - p) / 2.5), on = clamp01((p - HOLD.lifts) / 0.5);
-  for (let i = 0; i < 15; i++) {
-    const a = i * 2.4, r = ISLE.r * (0.45 + 0.55 * hash(i, 7)), w = (4 + 4 * hash(i, 8)) * thin * on * (0.85 + 0.15 * Math.sin(t * 9 + i)), long = Math.max(0.1, l.y - 0.3);
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.4, r = ISLE.r * (0.45 + 0.55 * hash(i, 7)), w = (1.8 + 2.6 * hash(i, 8)) * thin * on * (0.85 + 0.15 * Math.sin(t * 9 + i)), long = Math.max(0.1, l.y - 0.3);
     if (w > 0.1) st.cast.put(`angler-pour-${i % 3}`, () => pourMesh(i % 3), place(l.x + Math.sin(a) * r, y, l.z + Math.cos(a) * r, i, w, long, w, st.m));
   }
   if (Math.floor(p * 5) !== Math.floor((p - dt) * 5)) {
@@ -234,7 +234,8 @@ function drawUnder(st: State, k: Readonly<Hold>, t: number): void {
   else if (k.phase === 'hunt') [r, dark, eyes] = [15 + 5 * clamp01(p / 1.5), 0.5 + 0.4 * clamp01(p), clamp01((p - 0.5) / 0.4)];
   else if (k.phase === 'bite') [r, dark] = [20 - 3 * clamp01(p / k.signs), 0.95];
   else if (k.phase === 'sink' || k.phase === 'dying' || k.phase === 'leaving') [r, dark] = [17, 0.7 * clamp01((k.phase === 'dying' ? HOLD.dying - p : 1.6 - p) / 1.2)];
-  if (dark > 0.02) st.cast.put('angler-under', shadeMesh, place(k.x + (k.phase === 'loom' ? Math.sin(k.yaw) * 12 : 0), SEA_Y + 0.1, k.z + (k.phase === 'loom' ? Math.cos(k.yaw) * 12 : 0), k.yaw + 0.05 * Math.sin(t), r, 1, r * 0.9, st.m), dark);
+  // (Twice, the lesser over the greater: it is blackest at its middle.)
+  if (dark > 0.02) for (const q of [1, 0.72]) st.cast.put('angler-under', shadeMesh, place(k.x + (k.phase === 'loom' ? Math.sin(k.yaw) * 12 : 0), SEA_Y + 0.1, k.z + (k.phase === 'loom' ? Math.cos(k.yaw) * 12 : 0), k.yaw + 0.05 * Math.sin(t), r * q, 1, r * 0.9 * q, st.m), dark);
   if (eyes > 0.02) {
     const ahead = k.phase === 'loom' ? 27 : 2, open = st.blink < 0.14 || (k.phase === 'loom' && Math.abs(p - HOLD.sees) < 0.14) ? 0.06 : 1, s = Math.sin(k.yaw), c = Math.cos(k.yaw);
     for (const q of [1, -1]) {
@@ -489,7 +490,7 @@ export default defineSystem<State>({
     }
     drawLoose(st, night, t, dt, eye);
     const dark = h ? h.gloom : 0;
-    if (dark > 0 || st.gloomy) setGloom(dark, 'angler');
+    if (dark > 0 || st.gloomy) setGloom(dark, 'angler', true, 0);
     st.gloomy = dark > 0;
     st.signs.end();
     st.cast.end();

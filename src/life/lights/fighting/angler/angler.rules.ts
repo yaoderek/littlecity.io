@@ -295,6 +295,7 @@ export default defineRules<AnglerBag, Angler>({
     let now: AnglerNow | null = null, bait: Lying | null = null, was: Angler['was'] = null;
     const told = new Told<AnglerTold>();
     let light = 1, keep: readonly { x: number; z: number }[] = [];
+    let out: { x: number; z: number; yaw: number } | null = null;
     let claims: FoeClaim[] = [], asked: Attack | null = null, tryIn = 0, lost = 0, lastIn = Infinity, gulped = 0, gulpAt = -Infinity;
     /** She has found out, and the deck has not dealt it yet. */
     let turning = false;
@@ -433,19 +434,24 @@ export default defineRules<AnglerBag, Angler>({
       tell('show', her.x, her.z);
     };
     /** It comes up `d` columns before her bow (else to a side), facing her. */
-    const surface = (k: AnglerNow, her: Ship, d: number, side: number): boolean => {
+    const spotBy = (k: AnglerNow, her: Ship, d: number, side: number): { x: number; z: number; yaw: number } | null => {
       const [fx, fz] = directionOf(her.heading), a0 = Math.atan2(fx, fz) + side;
       for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
         const x = her.x + Math.sin(a0 + off) * d, z = her.z + Math.cos(a0 + off) * d;
         if (!wet(ctx, x, z, 12) || ships().some((o) => hullFrom(o.craft.kind, o.x, o.z, o.heading, x, z) < ANGLER.room)) continue;
-        // (Under the sea it is anywhere; up already it swims there.)
-        if (!k.late) {
-          [k.x, k.z, k.yaw] = [x, z, wrap(a0 + off + Math.PI)];
-          Object.assign(k.lure, { x, z, y: Math.max(-6, k.up) });
-        }
-        return true;
+        return { x, z, yaw: wrap(a0 + off + Math.PI) };
       }
-      return false;
+      return null;
+    };
+    const surface = (k: AnglerNow, her: Ship, d: number, side: number): boolean => {
+      const q = spotBy(k, her, d, side);
+      if (!q) return false;
+      // (Under the sea it is anywhere; up already it swims there.)
+      if (!k.late) {
+        [k.x, k.z, k.yaw] = [q.x, q.z, q.yaw];
+        Object.assign(k.lure, { x: q.x, z: q.z, y: Math.max(-6, k.up) });
+      }
+      return true;
     };
     const brood = (k: AnglerNow, n: number, x: number, z: number): void => {
       const most = k.late ? ANGLER.fryLate : ANGLER.fry;
@@ -517,9 +523,17 @@ export default defineRules<AnglerBag, Angler>({
       }
       return null;
     };
-    /** Up and spent. */
+    /** Up and spent: before her bow, where her guns and her eyes are (from anywhere else it goes there under the sea first). */
     const spent = (k: AnglerNow, long: number): void => {
-      k.upFor = long;
+      const her = ships().find((o) => o.helm) ?? ships()[0];
+      k.dive = 0;
+      out = null;
+      if (her) {
+        const [fx, fz] = directionOf(her.heading), dx = k.x - her.x, dz = k.z - her.z, d = Math.hypot(dx, dz) || 1;
+        if ((dx * fx + dz * fz) / d < 0.6 || d < 19 || d > 32) out = spotBy(k, her, ANGLER.off - 1, 0.35 * k.dir);
+        if (out) k.dive = 1.3;
+      }
+      k.upFor = long + k.dive;
       k.last = k.attack;
       k.attack = null;
       k.ring = k.lane = k.band = null;
@@ -627,9 +641,10 @@ export default defineRules<AnglerBag, Angler>({
         const o = ships()[0];
         if (o) k.yaw = Math.atan2(o.x - k.x, o.z - k.z);
         k.lamps = [];
-        k.up = -16;
+        k.up = -20;
         k.struck = true;
         spent(k, HOLD.up + 1.6);
+        if (out) [k.x, k.z, k.yaw, k.dive] = [out.x, out.z, out.yaw, 0.2];
       }
       reclaim(k);
       ctx.emit('changed', null);
@@ -803,6 +818,12 @@ export default defineRules<AnglerBag, Angler>({
           break;
         case 'up':
         case 'gag':
+          if (out && k.phase === 'up' && p < k.dive) {
+            const e = Math.min(1, (dt * 2.2) / Math.max(0.1, k.dive - p));
+            put(k, k.x + (out.x - k.x) * e, k.z + (out.z - k.z) * e);
+            k.yaw = wrap(k.yaw + wrap(out.yaw - k.yaw) * e);
+            break;
+          }
           face(k, h.x, h.z, k.phase === 'gag' ? 0.25 : 1.1, dt);
           drawOff(k, all, dt);
           if (p >= k.upFor) on(k);

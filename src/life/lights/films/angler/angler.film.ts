@@ -68,7 +68,7 @@ export default defineFilm({
   open(k, f, again) {
     const rules = contentOf(k.empire, angler), now = again ? null : (rules?.now ?? null), crew = new Crew(k.stage, herShape(k.stage, k.voyage).crew);
     const p = pointOf(f, [0, 0, OFF]), h: Hold = now
-      ? { phase: 'loom', pt: now.pt, t: now.t, x: now.x, z: now.z, yaw: now.yaw, up: now.up, pitch: now.pitch, jaw: now.jaw, lids: now.lids, angry: now.angry, lure: { ...now.lure }, signs: now.signs, late: false, sweep: null, gloom: now.gloom }
+      ? { phase: 'loom', pt: now.pt, t: now.t, x: now.x, z: now.z, yaw: now.yaw, up: now.up, pitch: now.pitch, jaw: now.jaw, lids: now.lids, angry: now.angry, lure: { ...now.lure }, signs: now.signs, late: false, sweep: null, dive: 0, gloom: now.gloom }
       : lying(p[0], p[2], Math.atan2(f.x - p[0], f.z - p[2]), HOLD.ahead);
     if (!now) {
       go(h, 'loom');

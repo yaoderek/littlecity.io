@@ -620,7 +620,7 @@ export function pourMesh(n: number): MeshData {
     const b = new MeshBuilder({ ink: 'angler-pour' });
     b.setPattern(airborne(PATTERN.foam)).setInk('pour');
     const rows = 7;
-    rod(b, Array.from({ length: rows + 1 }, (_, i) => [0.05 * Math.sin(i * 2 + n), -i / rows, 0.02 * i] as Vec3), Array.from({ length: rows + 1 }, (_, i) => (0.02 + 0.05 * Math.sin((i / rows) * Math.PI) ** 0.6) * (1 + 0.25 * Math.sin(i * 2.6 + n))), 7, (i) => mixColor(PALETTE.foam, PALETTE.sea, 0.15 + 0.35 * (i % 2)));
+    rod(b, Array.from({ length: rows + 1 }, (_, i) => [0.05 * Math.sin(i * 2 + n), -i / rows, 0.02 * i] as Vec3), Array.from({ length: rows + 1 }, (_, i) => (0.02 + 0.05 * Math.sin((i / rows) * Math.PI) ** 0.6) * (1 + 0.25 * Math.sin(i * 2.6 + n))), 7, (i) => mixColor(PALETTE.foam, PALETTE.sea, 0.02 + 0.14 * (i % 2)));
     return b.build();
   });
 }

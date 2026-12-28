@@ -60,6 +60,8 @@ export interface Hold {
   late: boolean;
   /** The lamp's sweep now, from its forehead (radians round it), while it is swept. */
   sweep: number | null;
+  /** Spent, it goes under and comes up where she can see it: seconds of that. */
+  dive: number;
   /** The light gone down (0 to 1). */
   gloom: number;
 }
@@ -141,7 +143,7 @@ export function holdStep(k: Hold, dt: number): void {
       pitch = p > HOLD.head ? 0.34 : 0.7;
       jaw = p > HOLD.head + 0.8 ? 0.5 : 0;
       gape = 1.6;
-      lids = p > HOLD.looks ? (p > HOLD.sees ? 0.55 : 1) : 0;
+      lids = p > HOLD.looks ? (p > HOLD.sees ? 0.72 : 1) : 0;
       gloom = 0.75 * clamp01(p / HOLD.sees);
       l.y = 17.5 * e * e + 0.25 * shake * Math.sin(p * 31);
       l.tilt = 0.3 * Math.sin(Math.min(1, e * 2.2) * 1.6) * (1 - 0.6 * e) + 0.05 * shake * Math.sin(p * 27);
@@ -194,8 +196,8 @@ export function holdStep(k: Hold, dt: number): void {
       break;
     case 'up':
       // (It comes down off its nose, blowing; its tongue would hang out if it had one.)
-      up = -1.5 + 0.5 * Math.sin(k.t * 1.6);
-      rate = 2.4;
+      up = p < k.dive ? -21 : -1.5 + 0.5 * Math.sin(k.t * 1.6);
+      rate = p < k.dive ? 3.4 : 2.6;
       pitch = 0.2 + 0.05 * Math.sin(k.t * 1.6);
       jaw = 0.36 + 0.12 * Math.sin(k.t * 3.1);
       lids = 0.55;
@@ -340,5 +342,5 @@ function swung(k: Hold, dt: number, rate: number, y: number): void {
 
 /** One as it lies in wait under a light at (x, z), `back` behind it: its lamp is the light on the rock. */
 export function lying(x: number, z: number, yaw: number, back = 0): Hold {
-  return { phase: 'out', pt: 0, t: 0, x: x - Math.sin(yaw) * back, z: z - Math.cos(yaw) * back, yaw, up: HOLD.deep, pitch: 0.6, jaw: 0, lids: 0, angry: false, lure: { x, y: 0, z, yaw: 0, tilt: 0, roll: 0, lit: 1 }, signs: 0, late: false, sweep: null, gloom: 0 };
+  return { phase: 'out', pt: 0, t: 0, x: x - Math.sin(yaw) * back, z: z - Math.cos(yaw) * back, yaw, up: HOLD.deep, pitch: 0.6, jaw: 0, lids: 0, angry: false, lure: { x, y: 0, z, yaw: 0, tilt: 0, roll: 0, lit: 1 }, signs: 0, late: false, sweep: null, dive: 0, gloom: 0 };
 }

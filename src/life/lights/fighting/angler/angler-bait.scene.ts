@@ -6,7 +6,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { helmScene } from '../foes/grey-navy/grey-patrol.scene';
 import angler, { type Prep } from './angler.rules';
 
-export const ANGLER_SCENE = { at: { x: 508, z: 566 }, toward: { x: 460, z: 570 } } as const;
+export const ANGLER_SCENE = { at: { x: 234, z: 768 }, toward: { x: 214, z: 792 } } as const;
 
 /** Her frigate at the helm there, a galleon and a second frigate with her; `prep` as ./angler.rules.ts's `prepare`. */
 export function atSea(kit: SceneKit, prep: Prep): SceneKit['look'] {
