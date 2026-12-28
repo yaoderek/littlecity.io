@@ -1,0 +1,29 @@
+# Fighting 49: guns worth fearing
+
+Derek has flown. Their words: "In flying: allow zoom out. Slow the blimp down, it's way too fast. Biplane is too fast too, and glider and firework rocket." "Right now the red line aiming is TERRIBLE and none of the shots are even remotely threatening, the aiming algorithm is way too bad. Not saying make it an aimbot, but make it vaguely threatening. The red line stops at the world border at the ceiling, which looks bad. Also the red line just looks bad. Make it threatening. I don't know how flying games usually do it, but make it look better."
+
+Merge site/fix/next-orders first.
+
+1. Speeds (sky/fly.ts, firework/tune.ts), pushed first with the zoom. Begin from: glider 15 to 10, biplane 23 and 31 pushed to 15 and 22, blimp 9.5 to 5.5, rocket 20 and 29 to 14 and 20, dives and slow speeds with them. Scale turn, gather and answer so each still feels alive and not like treacle; at a lower speed the same turn is a tighter circle, so look at it. Lengthen the times so that each reaches about as far as now. The missile keeps its speed: it is loved.
+2. Zoom: the wheel (and pinch) draws the eye back in flight, from today's distance to about three times it, smoothly, remembered for the next flight; for planes, rocket and missile alike. From further back the plane must still read and nothing at the edges be missing.
+3. The warning. Drop the line that runs on through the sky. What good flying games do is show WHERE the danger will be, and let the shots themselves frighten. I propose, and you improve on it: a gun that has her in sight glints and tracks her, barrel truly turning; ahead of her, on the way she is flying, a red ring closes at the point where the shell will burst, drawn in our hand like the rings at sea, tightening and beating as it nears; from the gun to that ring at most a short tapered glow that is strongest at the muzzle and fades long before it ends, never a hard bar, never cut off at a ceiling. Then the shot: a glowing shell with a trail that she sees coming up at her, a crack as it passes, and a dark flak burst with splinters, light and a shove of the plane when it goes off near. A burst near does harm by nearness, not only a direct hit. A marker at the screen's edge for a shot from behind. Try two or three versions on film, choose the one that makes you want to turn away, and send me the strip.
+4. The aim. Work out why they miss now (the lead for her speed, climb and turn; the shell's own flight time; shots at where she was). They should lead her truly for a steady course: whoever flies straight for two seconds is hit or badly shaken; whoever turns or changes height once the ring shows gets away. Some error, less from forts and warships, more from small craft; several guns take turns as a rhythm, and big ships and forts lay a curtain of small bursts one flies between. Speeds are lower now, so fit range and rate again. Numbers for a glider, a biplane and a blimp over one frigate, three frigates and the Star Fortress, by script: seconds alive flying straight, circling, and weaving. Aim for straight 6 to 10 s, weaving half a minute or more; the blimp takes more hits but can't dodge well, so its bombs must do their work from high up.
+
+Smooth: no frame over 33 ms with twenty bursts in the air. Push 1 and 2 as soon as right, then 3 and 4 together with pictures. One GitHub check each. Look 08 (thimphu) draws a new missile at the same time: its art.ts is theirs.
+
+## Result
+
+### 1 and 2: slower, and the eye drawn back (Flight 01, 2026-12-28)
+
+| | Pace | Pushed | Dive | Climbing | Turn (degrees a second) | Time (s) | A cloud gives (s) |
+|---|---|---|---|---|---|---|---|
+| Glider | 15 → 10 | | 27 → 18 | 9.5 → 6.4 | 86 → 80 | 45 → 68 | 12 → 18 |
+| Biplane | 23 → 15 | 31 → 22 | 37 → 26 | 15 → 10 | 78 → 74 | 75 → 112 | 15 → 23 |
+| Blimp | 9.5 → 5.5 | | 11.5 → 6.8 | 7.5 → 4.4 | 36 → 30 | 150 → 255 | 25 → 42 |
+| Rocket | 20 → 14 | 29 → 20 | | | 150 → 135 | 5.6 → 8 | |
+
+- Each answers the hand as quickly as before and turns nearly as fast, so its circle is about two thirds as wide.
+- **Zoom** (`sky/zoom.ts`): the wheel, a trackpad's pinch, or two fingers off the stick; from today's place to 3.1 times it. Kept in the
+  browser for planes, rocket and missile each. Drawn back, the eye stays on her side of walls and hills. What she flies is drawn up to
+  half as large again from afar, so that it still reads over a town. A trackpad's pinch now also counts for more at the helm.
+- The pin home stood on the plane itself with the runway straight behind her: it keeps to one side.

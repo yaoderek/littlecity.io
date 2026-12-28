@@ -33,6 +33,8 @@ export interface PlaneTune {
   run: number;
   off: number;
   rise: number;
+  /** Seconds in which she clears whatever stands at the strip's end by herself. */
+  clears: number;
   /** The highest she goes (world units). */
   high: number;
   /** Seconds of her time a cloud gives back. */
@@ -40,9 +42,9 @@ export interface PlaneTune {
 }
 
 export const FLYING: Readonly<Record<PlaneKind, PlaneTune>> = {
-  glider: { pace: 15, push: 15, dive: 27, slow: 9.5, gather: 0.7, turn: 86, lift: 64, answer: 0.13, up: 48, down: 62, bank: 0.95, time: 45, bombs: 3, hits: 2, guns: false, run: 1.15, off: 10, rise: 24, high: 40, cloud: 12 },
-  biplane: { pace: 23, push: 31, dive: 37, slow: 15, gather: 0.55, turn: 78, lift: 62, answer: 0.11, up: 58, down: 70, bank: 1.05, time: 75, bombs: 4, hits: 3, guns: true, run: 1.25, off: 10.4, rise: 22, high: 46, cloud: 15 },
-  blimp: { pace: 9.5, push: 9.5, dive: 11.5, slow: 7.5, gather: 1.6, turn: 36, lift: 24, answer: 0.5, up: 26, down: 28, bank: 0.2, time: 150, bombs: 12, hits: 6, guns: false, run: 1.8, off: 7.6, rise: 26, high: 34, cloud: 25 },
+  glider: { pace: 10, push: 10, dive: 18, slow: 6.4, gather: 0.75, turn: 80, lift: 60, answer: 0.13, up: 48, down: 62, bank: 0.95, time: 68, bombs: 3, hits: 2, guns: false, run: 1.15, off: 10, rise: 24, clears: 1.9, high: 40, cloud: 18 },
+  biplane: { pace: 15, push: 22, dive: 26, slow: 10, gather: 0.5, turn: 74, lift: 58, answer: 0.11, up: 58, down: 70, bank: 1.05, time: 112, bombs: 4, hits: 3, guns: true, run: 1.25, off: 10.4, rise: 22, clears: 1.9, high: 46, cloud: 23 },
+  blimp: { pace: 5.5, push: 5.5, dive: 6.8, slow: 4.4, gather: 1.6, turn: 30, lift: 21, answer: 0.5, up: 30, down: 30, bank: 0.2, time: 255, bombs: 12, hits: 6, guns: false, run: 1.8, off: 7.6, rise: 26, clears: 2.2, high: 34, cloud: 42 },
 };
 /** With no time left: her pace, and the nose she settles at (degrees), and the least she can hold it at. */
 export const DRY = { pace: 0.78, nose: -11, least: -4 } as const;
@@ -87,10 +89,10 @@ export function lifted(p: Plane): number {
   return p.left - was;
 }
 
-/** Flies her on by `dt` seconds, in place. What she touched, or null. In her first `free` seconds she clears whatever stands at the strip's end. */
-export function flyPlane(p: Plane, hands: Hands, air: Air, dt: number, free = 1.3): Touched | null {
+/** Flies her on by `dt` seconds, in place. What she touched, or null. In her first `clears` seconds she clears whatever stands at the strip's end. */
+export function flyPlane(p: Plane, hands: Hands, air: Air, dt: number): Touched | null {
   if (!(dt > 0)) return null;
-  const how = p.how, h0 = p.heading * DEG;
+  const how = p.how, free = how.clears, h0 = p.heading * DEG;
   p.age += dt;
   p.left = Math.max(0, p.left - dt);
   const dry = p.left <= 0, climbing = p.age < free, k = 1 - Math.exp(-dt / how.answer), mouse = MOUSE / dt, own = climbing ? p.age / free : 1;

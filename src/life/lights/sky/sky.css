@@ -1,7 +1,7 @@
 /* (Fighting 48) Her plane's bombs under the clock, and the pin that shows the way back to the runway. */
 .lc-sky-clock { width: 140px; margin-left: -70px; font-size: 46px; }
 /* What a cloud gave back: gold, up beside the clock and gone. */
-.lc-sky-clock i { position: absolute; left: calc(50% + 44px); top: 6px; font: inherit; font-size: 27px; font-style: normal; color: #ffd47a; opacity: 0; }
+.lc-sky-clock i { position: absolute; left: calc(50% + 54px); top: 6px; font: inherit; font-size: 27px; font-style: normal; color: #ffd47a; opacity: 0; }
 .lc-sky-clock i.lc-sky-gave { animation: lc-sky-gave 1.9s ease-out; }
 @keyframes lc-sky-gave { 0% { opacity: 0; transform: translateY(14px) scale(0.7); } 14% { opacity: 1; transform: translateY(0) scale(1.15); } 24% { transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 .lc-sky-bombs {
