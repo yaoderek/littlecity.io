@@ -19,7 +19,8 @@ import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
 import { paint } from '@/life/lights/frame/places';
-import { standing, stillBox } from '@/life/lights/boxes';
+import { stillBox } from '@/life/lights/boxes';
+import { helmTarget, tellShown } from '@/life/lights/frame/helm-column';
 import { blocksRateText, goalWords, goldText, rateFine, rateText } from './words';
 import rest from './rest.lines';
 import './lights.css';
@@ -135,11 +136,11 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   const api: Count = {
     el: root,
     coinTarget() {
-      // (Gold not shown yet: the coins fly to the count itself.)
-      let r = (gold.hidden ? numbers : (gold.firstElementChild ?? gold)).getBoundingClientRect();
       // (At the helm the town's count is put away: they fly to the one there.)
-      const helm = r.width === 0 ? standing('[data-ui="helm-count"] .lc-stat-glyph') : null;
-      if (helm) r = stillBox(helm);
+      const helm = helmTarget('gold');
+      if (helm) return helm;
+      // (Gold not shown yet: the coins fly to the count itself.)
+      const r = stillBox(gold.hidden ? numbers : (gold.firstElementChild ?? gold));
       return [r.left + r.width / 2, r.top + r.height / 2];
     },
     show() {
@@ -186,7 +187,9 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
         blocksWas = made;
         blocks.title = made > 0 ? `${t('Blocks a minute')}: ${blocksRateText(made)}` : t('Blocks');
       }
-      set(blocksN, goldText(opts.blocks?.() ?? e.blocks));
+      const has = opts.blocks?.() ?? e.blocks;
+      set(blocksN, goldText(has));
+      tellShown(shown, has);
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
         setHidden(gold, !goldOn);

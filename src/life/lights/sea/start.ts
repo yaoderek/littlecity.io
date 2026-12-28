@@ -1435,7 +1435,7 @@ export function startSea(host: SeaHost): Sea {
     host.menu.toggle();
     return true;
   };
-  const helmColumn = mountHelmColumn(layer, { empire, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
+  const helmColumn = mountHelmColumn(layer, { empire, stage: view.stage, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
   /** Frames drawn; the seconds the chart has waited and whether it was up; and what was in reach when last asked. */
   let frames = 0, chartOwed = 0, chartUp = false, lastGot: ReturnType<typeof offered> | null = null;
   const chart = mountHelmChart(layer, charted, touch, toggleMap);
@@ -2287,7 +2287,7 @@ export function startSea(host: SeaHost): Sea {
         chart.step(chartOwed, (chartUp = charting && !worldMap.open));
         chartOwed = 0;
       }
-      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open });
+      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open, flies: flies && !isFilming() });
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));

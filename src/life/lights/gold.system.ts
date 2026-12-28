@@ -19,7 +19,11 @@
 // Other things fly to the counts from here (`riseTo`): a discovery's stars to the logbook, block cards to the tray.
 //
 // Caps: 150 coins in sight at once (70 on a phone, 50 at the rough levels): past that a sum pours fewer, each worth more.
-// With reduced motion the heap lies there a moment and the count has it, nothing flying.
+// With reduced motion the heap lies there a moment and the count has it, nothing flying (at sea there is no heap: the count alone).
+//
+// (Home 43) At the helm they fly to the count there (./frame/helm-column.ts). Blocks that come in at sea (`blocks`, why salvage or
+// lighthouse) fly as cards by themselves, from where they were; a drawing that flies its own with `riseTo` at once has them. What is
+// earned while a film is on waits for its end: the count is away till then.
 
 import { CELL_H, key, SEA_Y, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
@@ -37,6 +41,8 @@ import { coinsFor, COINS, grand, heapOf, lasts, noteOf, timesOf, type Lying } fr
 import { groundY, isLand } from './paths';
 import { soonAt, soundAt } from './sound/hooks';
 import { returnShower } from './work/coins';
+import { onPage } from '../page';
+import { seaOf } from './sea/show';
 
 /** Seconds a star or a card rises, then flies to its count. */
 export const RISE = 0.9, FLY = 1.1;
@@ -107,6 +113,10 @@ interface State {
   offs: (() => void)[];
   shape: ShapePlan | null;
   waiting: Pay[];
+  /** Blocks that came in and fly from there the next frame. */
+  crates: { x: number; y: number; z: number; n: number }[];
+  /** When it was last drawn (ms): a view that stands still holds nothing back. */
+  drawn: number;
   pours: Pour[];
   flying: Flying[];
   pool: MeshPool;
@@ -147,6 +157,10 @@ function fromCell(shape: ShapePlan | null, at: CellKey): { x: number; y: number;
 
 /** Gold expected and never poured is on the count after this long, s. */
 const EXPECTED_FOR = 30;
+/** The count waits for coins no longer than this once nothing draws them, ms. */
+const HOLDS = 1500;
+/** Cards a load of Blocks flies as, at most. */
+const CARDS = 14;
 
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -187,7 +201,7 @@ function pour(st: State, p: Pay): void {
   const heap = unseen ? null : heapOf(p.gold, n, rnd, (x, z) => ground(hx + x * k, hz + z * k) !== null);
   const lying: Lying[] = heap ?? heapOf(p.gold, n, rnd)!;
   st.pours.push({
-    x: p.x, y: p.y, z: p.z, hx, hz, k, t: 0, ends: lasts(t), how: unseen ? 'unseen' : reduced() ? 'still' : heap ? 'ground' : 'air', fall: t.fall, fly: t.fly, gold: p.gold, landed: 0, clattered: 0,
+    x: p.x, y: p.y, z: p.z, hx, hz, k, t: 0, ends: lasts(t), how: unseen || (!heap && reduced()) ? 'unseen' : reduced() ? 'still' : heap ? 'ground' : 'air', fall: t.fall, fly: t.fly, gold: p.gold, landed: 0, clattered: 0,
     coins: lying.map((c) => ({ ...c, ground: heap ? (ground(hx + c.x * k, hz + c.z * k) ?? p.y) : p.y, home: false })),
   });
   st.launched += n;
@@ -399,10 +413,17 @@ export function onCoinsLanded(stage: LifeStage, fn: (n: number, last: boolean) =
   return () => s.delete(fn);
 }
 
+/** Coins or Blocks are on their way to the count, or about to be. */
+export function comingNow(stage: LifeStage): boolean {
+  const st = states.get(stage);
+  return !!st && (st.waiting.length > 0 || st.pours.length > 0 || st.crates.length > 0 || st.flying.some((f) => f.to === 'blocks'));
+}
+
 /** Gold of hers whose coins have not landed: the count shows it as they do. */
 export function goldComing(stage: LifeStage): number {
   const st = states.get(stage);
   if (!st) return 0;
+  if (performance.now() - st.drawn > HOLDS) return 0;
   let n = st.expected;
   for (const p of st.waiting) n += p.gold;
   for (const p of st.pours) for (const c of p.coins) if (!c.home) n += c.gold;
@@ -469,6 +490,7 @@ function attach(st: State, e: TownEmpire | null): void {
   st.offs = [];
   st.empire = e;
   st.waiting = [];
+  st.crates = [];
   st.pours = [];
   st.places = [];
   st.expected = 0;
@@ -484,6 +506,11 @@ function attach(st: State, e: TownEmpire | null): void {
       if (st.firstSold) return;
       st.firstSold = true;
       if (firstSale(e as TownEmpire & { knows?(idea: 'buying'): boolean }, p.gold)) earned(st, p.at, p.gold);
+    }),
+    e.on('blocks', (p) => {
+      if (p.why !== 'salvage' && p.why !== 'lighthouse') return;
+      const b = seaOf(st.stage)?.voyage?.boat, at = p.at !== null ? fromCell(st.shape, p.at) : b ? { x: b.x, y: SEA_Y + 0.6, z: b.z } : null;
+      if (at) st.crates.push({ ...at, n: p.n });
     }),
     e.on('away', (p) => {
       for (const r of returnShower(p.by, SHOWER_OVER, capFor(12, 8, 5), 12)) {
@@ -522,10 +549,13 @@ export function riseTo(stage: LifeStage, x: number, y: number, z: number, n: num
   const st = states.get(stage);
   if (!st) return;
   const card = 'card' in opts ? opts.card : null;
+  // (These are the cards of what has just come in.)
+  if (card === 'blocks') st.crates = [];
+  const still = card !== null && reduced();
   for (let i = 0; i < n; i++) {
     const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.6;
     const r = n > 1 ? (opts.spread ?? 0.35) * (opts.big ?? 1) : 0;
-    st.flying.push({ x, y, z, age: -(opts.delay ?? 0) - i * 0.12, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card, to: card ? 'blocks' : 'logbook', up: opts.up ?? 1.7, big: opts.big ?? 1 });
+    st.flying.push({ x, y, z, age: still ? RISE + FLY : -(opts.delay ?? 0) - i * 0.12, ox: Math.cos(a) * r, oz: Math.sin(a) * r, card, to: card ? 'blocks' : 'logbook', up: opts.up ?? 1.7, big: opts.big ?? 1 });
     st.launched++;
   }
 }
@@ -583,7 +613,7 @@ export default defineSystem<State>({
   order: 40,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, empire: null, offs: [], shape: null, waiting: [], pours: [], flying: [], pool: new MeshPool(ctx.stage), seed: 1, arrived: 0, launched: 0, firstSold: false, places: [],
+      stage: ctx.stage, empire: null, offs: [], shape: null, waiting: [], crates: [], drawn: performance.now(), pours: [], flying: [], pool: new MeshPool(ctx.stage), seed: 1, arrived: 0, launched: 0, firstSold: false, places: [],
       expected: 0, since: 0, clinks: 0, rang: 0, time: 0,
     };
     states.set(ctx.stage, st);
@@ -603,10 +633,13 @@ export default defineSystem<State>({
       return;
     }
     st.time += dt;
+    st.drawn = performance.now();
     if (st.expected > 0 && (st.since += dt) > EXPECTED_FOR) st.expected = 0;
     let kept = 0;
+    const film = (st.waiting.length > 0 || st.crates.length > 0) && onPage('lc-filming');
+    if (!film) for (const c of st.crates.splice(0)) riseTo(st.stage, c.x, c.y, c.z, Math.min(c.n, coinsFor(c.n, CARDS)), { card: 'blocks', up: 1.2, spread: 0.6 });
     for (const p of st.waiting) {
-      if ((p.wait -= dt) > 0) st.waiting[kept++] = p;
+      if ((p.wait -= dt) > 0 || film) st.waiting[kept++] = p;
       else pour(st, p);
     }
     st.waiting.length = kept;
