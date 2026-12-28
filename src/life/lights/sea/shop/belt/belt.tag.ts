@@ -25,6 +25,13 @@ export interface RocketSlot {
   use(): boolean;
 }
 
+/** (Fighting 48) The planes on her carrier's deck: a button each, its key on it. */
+export interface DeckSlot {
+  /** Each frame at the helm: none, no deck here. `ready`: the share of the wait that is over (1: she can fly). */
+  now(): readonly { id: string; name: string; pic: string; key: string; ready: number }[];
+  use(id: string): boolean;
+}
+
 /** Round the ring. */
 const ROUND = 2 * Math.PI * 21;
 
@@ -33,6 +40,8 @@ export interface BeltTag {
   giant(): boolean;
   /** (Fighting 41) V at the helm. False: no rocket's button is up. */
   rocket(): boolean;
+  /** (Fighting 48) J, K or L at the helm of her carrier (`key`: the letter). False: no plane is on it. */
+  plane(key: string): boolean;
   /** A number key at the helm (1 to 5). False: nothing is on it. */
   press(n: number): boolean;
   /** Each frame: `at` nobody at a helm, null. */
@@ -57,12 +66,13 @@ interface Slot {
   ready: number;
 }
 
-export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot, rockets?: RocketSlot): BeltTag {
+export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot, rockets?: RocketSlot, deck?: DeckSlot): BeltTag {
   const box = document.createElement('div');
   box.className = `lc-belt${touch ? ' lc-belt-touch' : ''}`;
   box.dataset.ui = 'sea-belt';
   box.hidden = true;
   layer.appendChild(box);
+  let planes: (Slot & { key: string })[] = [];
   let slots: Slot[] = [], big: Slot | null = null, fly: Slot | null = null, shown = '', where: { x: number; z: number } | null = null;
   const again = (el: HTMLElement, cls: string): void => {
     el.classList.remove('lc-belt-no', 'lc-belt-go', 'lc-belt-full');
@@ -113,6 +123,11 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
       use(fly);
       return true;
     },
+    plane(key) {
+      const s = box.hidden ? undefined : planes.find((q) => q.key === key);
+      if (s) use(s);
+      return !!s;
+    },
     press(n) {
       const s = slots[n - 1];
       if (!s || box.hidden) return false;
@@ -122,12 +137,13 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
     step(at) {
       where = at;
       const items = at ? (contentOf(empire, beltRules)?.items() ?? []) : [];
-      const her = at ? (giant?.now() ?? null) : null, up = at ? (rockets?.now() ?? null) : null, none = !items.length && !her && !up;
+      const her = at ? (giant?.now() ?? null) : null, up = at ? (rockets?.now() ?? null) : null, aloft = at ? (deck?.now() ?? []) : [], none = !items.length && !her && !up && !aloft.length;
       if (box.hidden !== none) box.hidden = none;
       if (none) return;
       let key = her ? `${her.id}!` : '';
       if (up) key += 'firework|';
       for (const i of items) key += `${i.id}|`;
+      for (const p of aloft) key += `${p.id}/`;
       if (key !== shown) {
         shown = key;
         slots = items.map((i) => make(i.id, lines.line(`shop.${i.id}`), beltIcon(i.id as NewGear), String(i.n), () => !!where && useBelt(empire, i.id, where, say) === 'ok'));
@@ -135,9 +151,11 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
         big?.el.classList.add('lc-belt-giant');
         fly = up && rockets ? make('firework', up.name, up.pic, 'V', rockets.use) : null;
         if (fly) fly.el.append(Object.assign(document.createElement('b'), { className: 'lc-belt-n' }));
-        box.replaceChildren(...[big, fly, ...slots].flatMap((s) => (s ? [s.el] : [])));
+        planes = aloft.map((p) => ({ ...make(`plane-${p.id}`, p.name, p.pic, p.key, () => deck!.use(p.id)), key: p.key }));
+        box.replaceChildren(...[...planes, big, fly, ...slots].flatMap((s) => (s ? [s.el] : [])));
       }
       items.forEach((it, i) => loaded(slots[i]!, it.ready, it.on, !it.can && !it.on));
+      aloft.forEach((p, i) => loaded(planes[i]!, p.ready, false, false));
       const n = fly?.el.lastElementChild;
       if (n && up && n.textContent !== `×${up.left}`) n.textContent = `×${up.left}`;
       if (big && her) loaded(big, her.ready, her.on, false);

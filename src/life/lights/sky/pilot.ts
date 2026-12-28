@@ -15,7 +15,7 @@
 // Bombs in the air when she is down fall on: `tick` runs every frame.
 
 import { CELL_H, SEA_Y } from '@/core/grid';
-import type { Job, JobContext, JobInput } from '@/empire/jobs/types';
+import type { Job, JobId, JobContext, JobInput } from '@/empire/jobs/types';
 import type { LifeStage } from '@/life/api';
 import { RUNWAY_FLOOR } from '@/parts/lights/planes/runway';
 import { PLANES, type PlaneKind } from '@/parts/lights/planes/planes';
@@ -139,6 +139,8 @@ export interface SkyHost extends Pick<PilotHost, 'stage' | 'size' | 'height' | '
   taught(): void;
   /** The keys, said for a moment (her first flights), or null. */
   keys(kind: PlaneKind): string | null;
+  /** She flew from her carrier: the way back to its helm, or null (it is gone). */
+  aboard?(): { id: JobId; target: unknown } | null;
   again: string;
 }
 export interface PlaneJob extends Job<{ kind: PlaneKind; strip: Strip }> {
@@ -263,6 +265,11 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     }
     const [x, y0, z] = eyeAt(aside);
     let y = y0;
+    // (On a deck, over her bridge and funnel, never in or behind them.)
+    if (o.strip.deck && ground) {
+      const q = alongStrip(o.strip, x, z), near = smooth((q.side - 0.2) / 1.6) * smooth((q.along + 5) / 4) * smooth((16 - q.along) / 4);
+      y += 3.4 * near;
+    }
     y = Math.max(y, SEA_Y + 0.6, air.ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.8);
     for (let i = 0; i < 24 && over.solid(x, y - 0.3, z); i++) y += 0.4;
     const [fx, , fz] = noseOf({ heading: p.heading, pitch: 0 }), look = ground ? 9 : 8 + 7 * Math.min(1, high / 14);
@@ -272,7 +279,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     beside += (want - beside) * (1 - Math.exp(-dt / (o.phase === 'land' ? 0.5 : 0.16)));
     if (beside < 0.004) return behind;
     const s = o.strip, big = o.kind === 'blimp' ? 1.9 : 1, k1 = smooth(beside), mid = PLANES[o.kind].top * 0.4;
-    const ex = p.x + s.ax * 1.2 * big - s.az * 4 * big, ez = p.z + s.az * 1.2 * big + s.ax * 4 * big, ey = p.y + 1.5 * big;
+    const off = (s.deck ? -4 : 4) * big, ex = p.x + s.ax * 1.2 * big - s.az * off, ez = p.z + s.az * 1.2 * big + s.ax * off, ey = p.y + 1.5 * big;
     const dx = p.x + s.ax * 1.3 * big - ex, dz = p.z + s.az * 1.3 * big - ez, side: number = Math.atan2(-dx, -dz) / DEG, down = Math.atan2(p.y + mid - ey, Math.hypot(dx, dz)) / DEG;
     // (Round her, never through her.)
     const a0 = Math.atan2(x - p.x, z - p.z), a1 = Math.atan2(ex - p.x, ez - p.z), d0 = Math.hypot(x - p.x, z - p.z), d1 = Math.hypot(ex - p.x, ez - p.z);
@@ -401,6 +408,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       ctx?.hint(host.keys(o.kind));
       return true;
     },
+    then: () => (sky.on?.strip.deck ? (host.aboard?.() ?? null) : null),
     start(c, { kind, strip }) {
       ctx = c;
       const at = onStrip(strip, STRIP.stand);
@@ -434,10 +442,12 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       const press = !!input.button && !freed, click = (press && !pressed) || (!!input.click && touching(input));
       pressed = !!input.button || freed;
       if (o.phase === 'stand') {
+        // (On a deck she goes where the ship goes.)
+        if (o.strip.deck) Object.assign(p, onStrip(o.strip, STRIP.stand), { y: floorOf(o), heading: o.strip.heading });
         // (Her first run waits for the view to come down behind her.)
         if (asked ? o.t > 1.35 : o.t > 0.4 && (input.moveY > 0.4 || click || !!input.space)) {
           if (!host.launch(o.kind)) return ctx.leave();
-          if (host.learns()) o.lesson = lessonFor(p, o.strip, air.ground, host.size);
+          if (host.learns() && !o.strip.deck) o.lesson = lessonFor(p, o.strip, air.ground, host.size);
           ctx.hint(o.lesson ? null : host.keys(o.kind));
           to(o, 'run');
         }

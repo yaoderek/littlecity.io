@@ -992,7 +992,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       kept = true;
       // (Sea 40) The ironclad, too long to swing past a ship lying off the yard: held, she finds a way clear of it, or lies here.
       d.glide.held = kk.held ? (d.glide.held ?? 0) + dt : 0;
-      if (d.glide.held > (d.kind === 'ironclad' ? OFF_AFTER : SHUT_AFTER)) {
+      if (d.glide.held > (d.kind === 'ironclad' || d.kind === 'carrier' ? OFF_AFTER : SHUT_AFTER)) {
         const from = { x: want.x, z: want.z, yaw: want.yaw };
         const way = wayOff(from, m, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
         if (way) d.glide = { from, t: 0, by: way };

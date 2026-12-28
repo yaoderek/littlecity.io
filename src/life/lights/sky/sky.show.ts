@@ -23,7 +23,7 @@ import { blastsFrom } from '@/life/lights/fighting/blast/blast.show';
 import { wentOff } from '@/life/lights/fighting/blast/last-hit';
 import { blowAt } from '@/life/lights/lighthouses/fall/falls';
 import { hitAt, splashAt, thudAt, warmHits } from '@/life/lights/fighting/blast/hit';
-import { readySmall, smallBlast } from '@/life/lights/fighting/blast/small/small.show';
+import { readySmall, smallBlast, trailPuff } from '@/life/lights/fighting/blast/small/small.show';
 import { loopAt, soonAt, soundAt } from '@/life/lights/sound/hooks';
 import { smokeMesh } from '@/life/mischief/meshes';
 import { fly, mulInto, place } from '@/life/motion/pose';
@@ -40,7 +40,8 @@ import { flameMesh, lineMesh, markMesh, raftMesh } from './marks';
 import { AIM, fallingOn, flyingOn, type Aloft } from './pilot';
 import planesRules, { PLANE_LIST } from './planes.rules';
 import lines from './sky.lines';
-import { onStrip, STRIP, stripsOf, type Strip } from './strip';
+import { deckNow } from './hook';
+import { MOORED, onStrip, parkedOn, STRIP, stripsOf, type Strip } from './strip';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** What each loses, in turn, to a hit; and as she is shot down. (The part's place in her drawing.) */
@@ -320,29 +321,38 @@ export default defineSystem<State>({
       st.strips = stripsOf(world);
       setOwnMarks(st.strips.map((s, i) => ({ id: `runway:${i}`, ...onStrip(s, STRIP.long / 2), art: 'runway' as const, name: lines.line('sky.runway') })));
     }
-    const o = flyingOn(st.stage), strip = o?.strip ?? st.strips[0];
+    const o = flyingOn(st.stage), strip = o?.strip ?? deckNow(st.stage) ?? st.strips[0];
     if (!strip && !o && !st.readied.size) return;
     st.clock += dt;
     st.fx.step(dt);
     if (o) readies(st, o.kind);
     st.todo.splice(0, o ? 3 : 1).forEach((f) => f());
     // Those that stand at home.
-    let shed = false;
+    let shed = 0;
     for (const k of PLANE_LIST) {
       if (o?.kind === k) continue;
-      const d = st.drawn[k], out = rules.out === k, here = !!strip && rules.has(k) && rules.waits(k) <= 0 && (out || (!shed && k !== 'blimp' && rules.out !== null));
-      if (!here || (o && out)) {
+      const d = st.drawn[k], out = rules.out === k && !(strip?.deck && k === 'blimp'), room = strip?.deck ? k === 'blimp' || shed < 2 : !shed && k !== 'blimp', here = !!strip && rules.has(k) && rules.waits(k) <= 0 && (out || (room && rules.out !== null));
+      // (On a deck there is room beside the one that flies; in the hangar's mouth there is not.)
+      const aside = strip?.deck && o && out;
+      if (!here || (o && out && !aside)) {
         if (d) hides(d);
         continue;
       }
-      if (!out) shed = true;
       if (!drawnOf(st, k).whole) {
         const q = drawnOf(st, k);
         q.whole = spawn(st, () => planeMesh(k));
         q.props = PLANES[k].props.map(() => spawn(st, () => propMesh(k)));
       }
-      const at = onStrip(strip!, out ? STRIP.stand : 0.9), sways = k === 'blimp' ? 0.03 * Math.sin(st.clock * 0.9) : 0;
-      draws(st, k, at.x, strip!.y + RUNWAY_FLOOR + PLANES[k].stands + (k === 'blimp' ? 0.06 + sways : 0), at.z, strip!.heading * DEG + Math.PI, 0, sways, 0.4);
+      const s = strip!, sways = k === 'blimp' ? 0.03 * Math.sin(st.clock * 0.9) : 0, floor = s.y + RUNWAY_FLOOR + PLANES[k].stands, yaw = s.heading * DEG + Math.PI;
+      if (s.deck && k === 'blimp') {
+        // (Her nose in the mast's cup, her tail aft.)
+        const at = onStrip(s, MOORED.along - PLANES.blimp.nose - 0.05, MOORED.side);
+        draws(st, k, at.x, s.y + RUNWAY_FLOOR + MOORED.up - 0.72, at.z, yaw + sways, 0, sways, 0.4);
+        continue;
+      }
+      const lot = s.deck && (!out || aside) ? parkedOn(shed ? 0 : 2) : null, at = onStrip(s, lot?.along ?? (out ? STRIP.stand : 0.9), lot?.side ?? 0);
+      if (!out || aside) shed++;
+      draws(st, k, at.x, floor + (k === 'blimp' ? 0.06 + sways : 0), at.z, yaw + (lot?.turn ?? 0), 0, sways, 0.4);
     }
     st.falling.forEach((h, i) => {
       const f = fallingOn(st.stage)[i];
@@ -396,13 +406,13 @@ export default defineSystem<State>({
       // (Shot down: fire at her, and a thick dark tail all the way.)
       if (o.phase === 'fall') for (let i = 0; i < 2; i++) if (tick(24 + i * 7)) {
         const at = rand(Math.floor(st.clock * 60), 'sky-fire', i) - 0.5;
-        puff(st, p.x + at * 0.7, p.y + 0.3 + i * 0.25, p.z - at * 0.6, 1.5, 1.9, 1);
+        trailPuff(st.stage, p.x + at * 0.7, p.y + 0.3 + i * 0.25, p.z - at * 0.6, 0.85 + 0.3 * at, 0.9);
         st.fx.play('sky-flame', flameMesh, 0.4, (t, m) => {
           const s = (0.75 + at * 0.4) * (1 - t) * (0.5 + t);
           place(p.x + at, p.y + 0.15 + t * 0.7, p.z + at * 0.5, at * 9, s, s * 1.5, s, m);
         });
       }
-      if (o.phase === 'flight' && hurt > 0 && tick(10 + 10 * hurt)) puff(st, p.x, p.y, p.z, 0.5 + 0.5 * hurt, 1.2, 1);
+      if (o.phase === 'flight' && hurt > 0 && tick(10 + 10 * hurt)) trailPuff(st.stage, p.x, p.y, p.z, 0.3 + 0.35 * hurt, 0.5 * hurt, 1.2);
       if (o.phase === 'flight' && o.kind !== 'glider' && p.left < 3 && p.left > 0 && tick(5)) puff(st, p.x, p.y + 0.2, p.z, 0.5, 0.9);
       if ((o.phase === 'run' || (o.phase === 'land' && o.t > 1.6 && o.t < 2.4)) && tick(12)) puff(st, p.x, strip!.y + 0.15, p.z, 0.4, 0.8);
     }

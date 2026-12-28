@@ -48,6 +48,8 @@ export interface JobFrame {
   /** Starts a job where `target` says (its own kind of target). False: another is running, it is not registered, or it cannot start there. */
   start(id: JobId, target: unknown): boolean;
   readonly active: JobId | null;
+  /** (Fighting 48) From the job running now straight into another, eye to eye, the town never between. False: as `start`, or the eye is gliding. */
+  swap(id: JobId, target: unknown): boolean;
   /** (Sea 27) The eye is gliding down into a job or back up out of one: what stands at the job's own view waits for its end. */
   readonly gliding: boolean;
   /** Ends the job running now (as Leave does). */
@@ -90,6 +92,8 @@ const SAIL_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 
 const CLICK_SLOP = 8;
 /** A job's caption stays up this long at the least (seconds), so a quick catch can still be read. */
 const SHOW_LEAST = 1.2;
+/** (Fighting 48) Seconds from one job's eye to the next one's (`swap`). */
+const ACROSS = 1.1;
 
 export function createJobFrame(host: JobFrameHost): JobFrame {
   const { view } = host;
@@ -113,6 +117,12 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   let glide: { dir: 'in' | 'out'; t: number; from: CameraPose; eye: EyePose | null; seconds: number } | null = null;
   let jobEye: EyePose | null = null;
   let ending: JobId | null = null;
+  /** (Fighting 48) The eye on its way from one job's to the next one's. */
+  let across: { from: EyePose; t: number } | null = null, disposed = false;
+  const between = (a: EyePose, b: EyePose, k: number): EyePose => {
+    const mix = (x: number, y: number): number => x + (y - x) * k, turn = (((b.yaw - a.yaw) % 360) + 540) % 360 - 180;
+    return { ...b, eye: [mix(a.eye[0], b.eye[0]), mix(a.eye[1], b.eye[1]), mix(a.eye[2], b.eye[2])], yaw: a.yaw + turn * k, pitch: mix(a.pitch, b.pitch), fov: mix(a.fov, b.fov), roll: mix(a.roll ?? 0, b.roll ?? 0) };
+  };
   const builderEye = (from: CameraPose) => (fov: number): EyePose => {
     // (The size the view was given: kept, where asking for its box laid the page out at every frame of a glide.)
     return eyeMatchingOrbit(from, fov, Math.max(1, view.canvas.clientWidth || window.innerWidth), Math.max(1, view.canvas.clientHeight || window.innerHeight));
@@ -401,7 +411,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     empire: counted(empire),
     eye(pose) {
       jobEye = pose;
-      if (!glide) view.setEyeCamera(pose);
+      if (!glide) view.setEyeCamera(across ? between(across.from, pose, smooth(across.t)) : pose);
     },
     hint(text) {
       hintLine.textContent = text ?? '';
@@ -477,6 +487,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
     }
     // A town whose clock is held still gives its job the time that passed (the job is the player's hands).
     running.step(Math.min(0.1, dt > 0 ? dt : real), input);
+    if (across && (across.t += Math.min(0.1, real) / ACROSS) >= 1) across = null;
     stepGlide(real);
   };
 
@@ -557,9 +568,44 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       tell(id);
       return true;
     },
+    swap(id, target) {
+      const was = running, job = jobs.get(id), empire = host.empire(), from = view.getEyeCamera();
+      if (!was || was.id === id || glide || !job || !empire || !from) return false;
+      was.end();
+      host.track?.('empire_job_played', { job: was.id, seconds: Math.round((performance.now() - played.since) / 1000), gold: played.gold, blocks: played.blocks });
+      letGo();
+      lent.clear();
+      hintLine.hidden = true;
+      caption.hidden = true;
+      captionLeft = 0;
+      press = null;
+      click = null;
+      wheel = 0;
+      across = { from, t: 0 };
+      running = job;
+      jobEye = null;
+      if (!job.start(context(empire), target)) {
+        // (It cannot start: out to the town from here, as a job is left.)
+        running = null;
+        across = null;
+        ending = id;
+        glide = { dir: 'out', t: 0, from: view.getCamera(), eye: from, seconds: glideSeconds(GLIDE_OUT, view.getCamera().yaw, from.yaw) };
+        layer.hidden = true;
+        unlock();
+        return false;
+      }
+      played = { since: performance.now(), gold: 0, blocks: 0 };
+      leaveButton.style.display = job.keyLeaves && !touch ? 'none' : '';
+      tell(id);
+      return true;
+    },
     leave() {
       const job = running;
       if (!job) return;
+      const next = disposed || glide ? null : job.then?.();
+      // (Gone back, or on the way out already.)
+      if (next && (api.swap(next.id, next.target) || !running)) return;
+      across = null;
       running = null;
       ending = job.id;
       // Up and out from wherever the eye is now (part way down, the way back is shorter).
@@ -590,6 +636,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
       forced = { ...forced, ...input };
     },
     dispose() {
+      disposed = true;
       api.leave();
       if (glide) {
         glide = null;
