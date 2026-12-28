@@ -20,6 +20,7 @@ import { screenVertex } from './shaders/composite';
 import { withBakedNoise } from './shaders/baked-noise';
 import { DAY_SKY_TONES } from './shaders/day-sky';
 import { NOISE } from './shaders/surface';
+import { MAP_WHIRL, mapWhirls } from './map-whirls';
 import { createImageHost, mipOffset, pyramidOf, resolveIndirection, TILE, TILE_MIPS, TileLayers, tileKey, wantedTiles, type HostCounts, type ImageHost, type MapView, type Pyramid, type TileOut } from './tiles/image-tiles';
 import { COAST_AT, type WorldMapInput } from './worldmap';
 import type { MapAnswer, MapAsk } from './worldmap.worker';
@@ -56,7 +57,7 @@ ${MIST_GLSL}
 uniform vec3 uMistCol;
 uniform vec3 uLampCol;
 ${NOISE}
-${DAY_SKY_TONES}const vec3 LUM = vec3(0.299, 0.587, 0.114);
+${DAY_SKY_TONES}${MAP_WHIRL}const vec3 LUM = vec3(0.299, 0.587, 0.114);
 float gHave = 0.0;
 /** The chart at p (columns): its finest tile held there, sampled with p's own gradients (a tile's mips are its own). */
 vec4 chartAt(vec2 p){
@@ -99,6 +100,8 @@ void main(){
   float px = 1.0 / max(uCss, 1e-3);   // columns a CSS pixel
   vec4 tm = chartAt(p);
   vec3 raw = tm.rgb;
+  float open = 0.0;   // (Look 12b) the mist off a whirlpool she has found
+  if (tm.a < ${COAST_AT.toFixed(2)}) raw = mapWhirl(raw, p, px, open);
   // The coast, inked as the 3D land's outline is: one even line about a pixel and a half wide at any zoom,
   // along the smoothed land's edge (alpha), wavering a little as a pen does.
   {
@@ -142,6 +145,7 @@ void main(){
   // (Explored water all but clear: her track plain on the map; the ships' live clearings are not drawn here.)
   float water = 1.0 - smoothstep(${COAST_AT.toFixed(2)} - 0.08, ${COAST_AT.toFixed(2)} + 0.02, tm.a);
   float fogged = (1.0 - lit) * max(mistCover(p, seen, night, water, 0.0), water * smoothstep(0.1, 0.9, seen) * hazed * ${SEEN_SEA.map.toFixed(2)} * (1.0 - gSeaKnown));
+  fogged *= 1.0 - open;
   // (Tiles T4) No tile held there yet (the first moment): all mist.
   fogged = max(fogged, 1.0 - gHave);
   float rim = (1.0 - smoothstep(0.2, 2.6, gMistEdge)) * smoothstep(-0.3, 0.3, gMistEdge);
@@ -234,6 +238,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     uForward: { value: new THREE.Vector3(0, -1, 0) },
     uPersp: { value: 0 },
     uAlpha: { value: 0 },
+    uWhirls: { value: mapWhirls },
   };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
