@@ -2009,7 +2009,7 @@ function frame(now: number): void {
     // (Look: the lights let the light spread from the lamp that changed, and mark the map; the capital
     // is where the Great Lighthouse is hinted on it.)
     const f = lightsRun.field;
-    view.setMist?.({ size: f.size, bytes: f.bytes, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
+    view.setMist?.({ size: f.size, bytes: f.shown, version: f.version, lights: lightsRun.lights, goal: lightsBoot?.plan.capital, marks: findMarks?.list ?? [], finds: findMarks?.list ?? [], smoke: towns?.smoke() ?? [], ...(mapTowns ?? {}), ...(nations?.marks() ?? {}) });
   }
   census('mist+marks');
   if (oneWorld || lightsBoot) {
