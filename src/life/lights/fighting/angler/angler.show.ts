@@ -473,7 +473,7 @@ export default defineSystem<State>({
       if (st.body.whole) {
         anglerMade(stage, true);
         for (const [key, mesh] of [['angler-drop', dropMesh], ['angler-streak', dropMesh], ['angler-jetty', jettyMesh]] as const) st.fx.warm(key, mesh);
-        st.heap ??= new Heap(stage, (x, z) => !(voyage?.solid(x, z) ?? false));
+        st.heap ??= new Heap(stage);
       }
     }
     if (q) {

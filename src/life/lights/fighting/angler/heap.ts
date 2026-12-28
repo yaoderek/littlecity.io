@@ -7,35 +7,42 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { clamp01 } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
-import { mixColor } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 import type { Crest } from '../wonder-fights/fights';
+import { wakeRing } from '../../sea/wake.show';
 import { ringsBy } from '../wonder-fights/swell';
-import { Waves } from '../wonder-fights/water';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
-const SEA = { low: '#6fb0dd', high: '#8cc3ea' } as const;
-/** A hill of water, 1 wide (its radius) and 1 high: smooth, white strands running down it from a torn white crown. */
+/** (The storm's great sea: ../../films/storm/wall.ts.) */
+const SEA = { high: '#8dbbd9', face: '#447cab', low: '#5a92bd', foam: PALETTE.foam } as const;
+/** A hill of water, 1 wide (its radius) and 1 high: a torn white crown, its foam running down in pointed tongues, threads of it lower. */
 export function heapMesh(): MeshData {
   return cached('angler-heap', () => {
-    const b = new MeshBuilder({ ink: 'angler-heap' }), n = 64, m = 18;
+    const b = new MeshBuilder({ ink: 'angler-heap' }), n = 168, TAU = Math.PI * 2;
     b.setPattern(airborne(PATTERN.none)).setInk('heap');
-    const y = (u: number): number => (0.5 + 0.5 * Math.cos(Math.PI * u)) ** 1.25;
-    const p = (i: number, j: number): Vec3 => {
-      const a = (i / n) * Math.PI * 2, u = j / m, r = u * (1 + 0.05 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 7));
+    const y = (u: number): number => (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, u))) ** 1.15;
+    const hang = (a: number): number => 0.13 + 0.03 * Math.sin(a * 5) + (0.08 + 0.2 * (0.5 + 0.5 * Math.sin(a * 3 + 1))) * Math.abs(Math.sin(a * 8.5 + 1.3 * Math.sin(a * 2))) ** 3;
+    const thread = (a: number, k: number): number => 0.002 + 0.03 * Math.max(0, Math.sin(a * 6 + k * 9 + Math.sin(a * 3))) ** 2;
+    const rows = (a: number): number[] => {
+      const h = hang(a), one = 0.53 + 0.03 * Math.sin(a * 4), two = 0.74 + 0.03 * Math.sin(a * 5 + 2);
+      return [0, h * 0.5, h, h + 0.02, (h + one) / 2, one, one + thread(a, 1), two, two + thread(a, 2), 0.87, 1];
+    };
+    const colours = [SEA.foam, SEA.foam, SEA.high, SEA.face, SEA.face, SEA.foam, SEA.face, SEA.foam, SEA.low, SEA.low];
+    const p = (a: number, u: number): Vec3 => {
+      const r = u * (1 + 0.04 * Math.sin(a * 3 + 1));
       return [Math.sin(a) * r, y(u), Math.cos(a) * r];
     };
-    const nor = (i: number, j: number): Vec3 => {
-      const a = (i / n) * Math.PI * 2, u = j / m, d = (y(Math.min(1, u + 0.02)) - y(Math.max(0, u - 0.02))) / 0.04, l = Math.hypot(d, 1);
+    const nor = (a: number, u: number): Vec3 => {
+      const d = (y(u + 0.02) - y(Math.max(0, u - 0.02))) * 25 * 0.4, l = Math.hypot(d, 1);
       return [(-d * Math.sin(a)) / l, 1 / l, (-d * Math.cos(a)) / l];
     };
-    // (Strands: each has its own length down the slope.)
-    const strand = (i: number): number => [0.62, 0, 0.34, 0.9, 0, 0.5, 0.2, 0.74, 0][(i * 5) % 9]!;
-    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-      const u = (j + 0.5) / m, white = u < 0.16 + 0.06 * Math.sin(i * 1.9) || (u > 0.2 && u < strand(i));
-      b.setColor(white ? PALETTE.foam : mixColor(SEA.high, SEA.low, u));
-      b.quad(p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), { normals: [nor(i, j), nor(i, j + 1), nor(i + 1, j + 1), nor(i + 1, j)] });
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU, r0 = rows(a0), r1 = rows(i + 1 === n ? 0 : a1);
+      for (let j = 0; j + 1 < r0.length; j++) {
+        b.setColor(colours[j]!);
+        b.quad(p(a0, r0[j]!), p(a0, r0[j + 1]!), p(a1, r1[j + 1]!), p(a1, r1[j]!), { normals: [nor(a0, r0[j]!), nor(a0, r0[j + 1]!), nor(a1, r1[j + 1]!), nor(a1, r1[j]!)] });
+      }
     }
     return b.build();
   });
@@ -51,19 +58,19 @@ const RUNS = 8.5, LIVES = 7;
 
 export class Heap {
   private readonly hill: InstanceHandle;
-  private readonly waves: Waves;
   private swells: Swell[] = [];
   private high = 0;
   private readonly m = new Array<number>(16).fill(0);
-  constructor(private readonly stage: LifeStage, open: (x: number, z: number) => boolean) {
+  constructor(private readonly stage: LifeStage) {
     this.hill = stage.spawnMesh(heapMesh(), HIDDEN);
-    this.waves = new Waves(stage, open);
     ringsBy(stage, () => this.swells);
   }
   /** A swell runs out from (x, z), `tall` at its first. */
   swell(x: number, z: number, tall: number, from = 9): void {
     if (this.swells.length > 3) this.swells.shift();
     this.swells.push({ x, z, r: from, from, tall, high: 0, t: 0 });
+    // (Its line on the water: two broken rings, going out with it.)
+    for (const q of [0, 2.4]) wakeRing(this.stage, x, z, from - q, RUNS * LIVES * 0.55, LIVES * 0.55);
   }
   /** `top`: how high the top of it is over the sea; `v`: how fast it rises (under 0: goes down). */
   draw(at: { x: number; z: number; top: number; v: number; wide: number } | null, dt: number): void {
@@ -83,15 +90,9 @@ export class Heap {
       w.high = w.tall * clamp01(w.t / 0.7) * (1 - u) ** 1.4;
     }
     this.swells = this.swells.filter((w) => w.t < LIVES);
-    // (The two greatest are drawn.)
-    this.waves.draw([...this.swells].sort((a, b) => b.high - a.high).filter((w) => w.high > 0.08));
-  }
-  get still(): boolean {
-    return !this.swells.length && this.high < 0.06;
   }
   release(): void {
     this.hill.release();
-    this.waves.release();
     ringsBy(this.stage, null);
   }
 }

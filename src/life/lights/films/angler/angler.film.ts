@@ -17,6 +17,7 @@ import lines from '../../fighting/angler/angler.lines';
 import angler from '../../fighting/angler/angler.rules';
 import { defineFilm, type FilmKit } from '../film';
 import { filmPace } from '../hold';
+import { seaOf } from '../../sea/show';
 import { Crew, herFrame, herShape } from '../her';
 import { pointOf, type Shot } from '../shots';
 
@@ -78,6 +79,8 @@ export default defineFilm({
       },
       leave() {
         crew.leave();
+        // (Her own view, as the eye comes home to it, is turned up to what stands before her.)
+        if (now) seaOf(k.stage)?.lookUp?.(34);
       },
       after() {
         // (She plays: it is its rules' alone.)
