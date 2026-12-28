@@ -29,7 +29,7 @@ class Soup {
     this.n.push(...na, ...nb, ...nc);
   }
   /** A finger along `at`, its thickness from `r`, `flat` as deep as it is wide. */
-  finger(at: (u: number) => V3, r: (u: number) => number, flat: number, rows = 10, seg = 7): void {
+  finger(at: (u: number) => V3, r: (u: number) => number, flat: number, ...[rows = 10, seg = 7]: readonly number[]): void {
     const ring = (k: number): { p: V3[]; n: V3[] } => {
       const u = k / rows, c = at(u), a = at(Math.max(0, u - 0.02)), b = at(Math.min(1, u + 0.02)), d = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
       const x = unit(cross(d, Math.abs(d[2]) > 0.95 ? [0, 1, 0] : [0, 0, 1])), z = cross(x, d), w = r(u), p: V3[] = [], n: V3[] = [];
@@ -56,7 +56,7 @@ class Soup {
 }
 
 /** A claw of white water: a wrist, and four to six hooked fingers curling the one way (down and forward: −Y, bent to +X). About 1 long. */
-export function claw(look: number): Shape {
+export function claw(look: number, coarse = false): Shape {
   const s = new Soup(), n = 4 + (look % 3);
   for (let i = 0; i < n; i++) {
     const k = i / (n - 1), a = -1.15 + 1.75 * k + (hash(look, i) - 0.5) * 0.25, l = 0.55 + 0.5 * hash(look + 7, i), bend = 1.5 + 1.1 * hash(look + 13, i), w = 0.13 + 0.05 * hash(look + 17, i);
@@ -71,9 +71,9 @@ export function claw(look: number): Shape {
         y -= (Math.cos(t) * l * u) / m;
       }
       return [x, y, root[2] * (1 - u * 0.4)];
-    }, (u) => w * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, 0.28 + u * 0.34))) * Math.max(0.03, (1 - u) ** 0.55) * 1.25, 0.6);
+    }, (u) => w * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, 0.28 + u * 0.34))) * Math.max(0.03, (1 - u) ** 0.55) * 1.25, 0.6, ...(coarse ? [5, 5] : []));
   }
-  s.finger((u) => [-0.36 + 0.72 * u, 0.13 - 0.05 * Math.cos((u - 0.5) * 3), 0], (u) => 0.2 * Math.max(0.05, Math.sin(Math.PI * u) ** 0.5), 0.75, 8, 8);
+  s.finger((u) => [-0.36 + 0.72 * u, 0.13 - 0.05 * Math.cos((u - 0.5) * 3), 0], (u) => 0.2 * Math.max(0.05, Math.sin(Math.PI * u) ** 0.5), 0.75, ...(coarse ? [5, 6] : [8, 8]));
   return s.done();
 }
 

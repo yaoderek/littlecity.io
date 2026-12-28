@@ -43,6 +43,7 @@ import { setFilming, setSeaStorm, stormLift, type SeaStorm } from '@/render/sea-
 import { useWarmLight } from '@/render/warmlight';
 import type { ShapePlan } from '@/resolve/plan';
 import { fly, mulInto, place } from '../../motion/pose';
+import { MAT } from '@/core/world';
 import { landfallFilm } from '../landfall.system';
 import { lanternMesh, RIG, sailMesh } from '../sea/meshes';
 import { Walker } from '../walker';
@@ -544,7 +545,7 @@ function frame(st: State, dt: number, signals: Signals): void {
   st.shore ??= {
     eye: (at) => chase.at(at),
     her: (at) => ({ ...voyage.at(at, {} as Afloat) }),
-    edge: voyage.landing, dir: voyage.dir, sea: SEA_Y, strand: groundAt(shape, W.x, W.z),
+    edge: voyage.landing, dir: voyage.dir, sea: SEA_Y, strand: groundAt(shape, W.x, W.z), ground: (x, z) => (groundAt(shape, x, z) <= SEA_Y ? 0 : shape.terrain.material[columnIndex(Math.floor(x), Math.floor(z))] === MAT.sand ? 1 : 2),
   };
   const own = chase.at(t), eye: EyePose = { ...(told.eye ?? own) };
   if (own.stream) eye.stream = [own.stream[0], own.stream[1], REACH()];
