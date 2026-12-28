@@ -18,6 +18,9 @@ import jobs from '@/life/lights/sea/jobs/jobs.rules';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
 import treasure from '@/life/lights/sea/treasure/treasure.rules';
 import { GREAT } from '@/life/lights/sea/treasure/maps';
+import { ownPicture, planPicture } from '@/life/lights/towns/stall/art';
+import stallLines from '@/life/lights/towns/stall/stall.lines';
+import stallRules, { type Good } from '@/life/lights/towns/stall/stall.rules';
 import { icon } from '../../icons';
 import type { ShipKind } from '@/empire/lights-api';
 import { towerSite } from '@/world/big/towers';
@@ -26,6 +29,7 @@ import { gearIcon } from '../gear-icons';
 import { LIGHT_ID } from '../guide/next-light';
 import { NEXT_ID, type OpenStop } from '../guide/todo';
 import { shipName } from '../shipyard';
+import { kindName } from '../words';
 import { pairsFor, traderFor } from '../works/routes-tab';
 import lines from './missions.lines';
 
@@ -58,6 +62,14 @@ const STORY: Readonly<Record<string, (e: Empire) => readonly Reward[]>> = {
   helm: () => [{ surprise: true }],
 };
 
+/** What a trader has that is sold nowhere else (their own things, a building's plans), as one word; null: anything else. */
+export const rareOf = (g: Good): string | null => (g.kind === 'own' || g.kind === 'plan' ? `${g.kind}-${g.id}` : null);
+function traderHas(e: Empire, id: string): Reward[] {
+  const [port, what] = id.slice('trader:'.length).split('|'), g = contentOf(e, stallRules)?.goods(port!).find((q) => rareOf(q) === what);
+  if (g?.kind === 'own') return [{ item: ownPicture(g.id), name: stallLines.line(`stall.${g.id}`) }];
+  return g?.kind === 'plan' ? [{ item: planPicture(g.id), name: stallLines.line('stall.plan', { name: kindName(g.id) }) }] : [];
+}
+
 /** `far`: columns from her landing's fire, for what pays by its water. */
 export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: number }) => number): readonly Reward[] {
   const id = s.id.replace(/^show-/, '').replace(/^(jobs-cargo|towers):.*/, '$1'), line = s.line, water = (): Stage => (s.at ? waterAt(far(s.at)) : 1);
@@ -73,6 +85,7 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
   if (/^town-.*:sorry$/.test(id)) return item(icon('heart'), 'missions.get-peace');
   if (/^town-.*:join$/.test(id)) return [{ rate: reachGain(e) }];
   if (id.startsWith('wreck-chart-') || id.startsWith('waters:')) return [{ gold: ofStage(AREA, water()) }];
+  if (id.startsWith('trader:')) return traderHas(e, id);
   switch (id) {
     case 'realm-charter':
     case 'realm-great':
