@@ -364,7 +364,7 @@ export function lightStops(f: Facts): TodoStop[] {
  */
 export function showStops(): TodoStop[] {
   // (Neighbours 09b) The next lighthouse's line is given to the hook for the helm; ashore it is its own stop (`lightStops`).
-  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.gold ? { pays: () => ({ gold: l.gold! }) } : {}), ...(l.lead ? { lead: true } : {}) }));
+  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
 }
 
 /**
@@ -461,10 +461,8 @@ export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonl
   const light = n > 1 ? all.find((s) => s.id.startsWith(LIGHT_ID)) : undefined;
   // (Home 33) And before it the next ship and what is missing: a line of its own, so nothing is put out for it.
   const next = n > 1 ? all.find((s) => s.id.startsWith(NEXT_ID)) : undefined;
-  // (Home 41) And while she saves for her, the nearest trip that pays (src/life/lights/sea/jobs): there is always one.
-  const trip = f.next && n > 1 ? all.find((s) => s.id.startsWith('show-jobs-')) : undefined;
-  const rows = foldRows(f, story, first, all.filter((s) => s !== light && s !== next && s !== trip), light ? n - 1 : n, on);
-  return [...rows, ...(trip ? [rowOf(trip, f, undefined, on)] : []), ...(next ? [rowOf(next, f, undefined, on)] : []), ...(light ? [rowOf(light, f, undefined, on)] : [])];
+  const rows = foldRows(f, story, first, all.filter((s) => s !== light && s !== next), light ? n - 1 : n, on);
+  return [...rows, ...(next ? [rowOf(next, f, undefined, on)] : []), ...(light ? [rowOf(light, f, undefined, on)] : [])];
 }
 
 /** The first line and the `n - 1` after it (the town in sight's and a show's own kept in the fold; a fight in sight first). */

@@ -524,8 +524,7 @@ export default defineRules<PairBag, RedPairs>({
       },
       mission() {
         const id = bag.mission;
-        // (Home 41) Nobody is sent after them who is not ready for them: only while they are on her.
-        if (!id || (charted(id) && spared() && !bag.pairs[id]?.fight)) return null;
+        if (!id) return null;
         const mine = Object.values(bag.brigs).filter((b) => b.pair === id);
         const up = mine.filter((b) => !b.sunk).sort((a, b) => a.slot - b.slot);
         if (!up.length) return null;

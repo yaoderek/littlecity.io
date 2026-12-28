@@ -43,7 +43,7 @@ export interface TownGuns {
   /** "Guard your harbour": the one thing asked now; null: nothing is (it waits for a raid, or for the Mortar to be offered). */
   readonly asks: 'place' | 'upgrade' | 'mortar' | null;
   readonly step: HarbourStep;
-  /** (Home 41) Her first raid's sails were seen, or it is over and its tools were shown: the mission begins. */
+  /** Her first raid is over and its tools were shown: the mission begins. */
   begin(): void;
   /** What stands is looked at, and the step it makes done is done. True: she has just made her first grown gun, and `lone` a small raid is due for it. */
   look(): { lone: boolean } | null;
@@ -109,8 +109,6 @@ export default defineRules<{ step: HarbourStep; since?: number }, TownGuns>({
         get asks() {
           const s = bag.step;
           if (ctx.s.raid.under || s === 'no' || s === 'meet' || s === 'done') return null;
-          // (Home 41) Before her first raid only the Cannon is asked: the rest comes after it, as ever.
-          if (s === 'upgrade' && ctx.s.raid.count === 0) return null;
           return s === 'mortar' && !mortarDue(ctx.s) ? null : s;
         },
         begin() {
@@ -123,7 +121,7 @@ export default defineRules<{ step: HarbourStep; since?: number }, TownGuns>({
           // (That raid is over, and it was not her gun that ended it: nothing more waits for it.)
           else if (s === 'meet' && !ctx.s.raid.under && ctx.s.raid.count > (bag.since ?? 0)) to('mortar');
           else if (s === 'mortar' && have.some((g) => isMortar(g.kind))) to('done');
-          else if (s === 'upgrade' && grown && ctx.s.raid.count > 0) {
+          else if (s === 'upgrade' && grown) {
             bag.since = ctx.s.raid.count;
             to('meet');
             const r = ctx.s.raid, lone = r.count <= MEET_LONE;

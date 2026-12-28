@@ -9,7 +9,7 @@ import { guarded } from '../town-attack/scenes';
 export default defineScene({
   id: 'sails-seen',
   name: 'Sails before the first raid',
-  sees: 'By day, her first raid some four minutes off. At the top: “Sails were seen to the …”. In the Missions: “Place a Cannon by the shore”. Click it: the Cannon is in your hand and the good places glow. The raid comes after that.',
+  sees: 'By day, her first raid some four minutes off. At the top: “Sails were seen to the …”. Time to set a Cannon by the shore; the raid comes after that.',
   from: 'shipyard-town',
   make({ st }) {
     tillDay(st);
@@ -19,7 +19,6 @@ export default defineScene({
     const snap = st.e.snapshot() as { raid: { count: number; nextAt: number | null }; content: Record<string, Record<string, unknown> | undefined> };
     Object.assign(snap.raid, { count: 0, nextAt: st.play + 240 });
     snap.content[FIGHTING_BAG] = { ...snap.content[FIGHTING_BAG], sailedAt: 0, sighted: undefined };
-    delete snap.content['town-guns'];
     st.e = st.fresh(snap);
     st.look();
     st.grant({ setGold: 700, setBlocks: 20 });

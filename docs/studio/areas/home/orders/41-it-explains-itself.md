@@ -173,13 +173,11 @@ Proposal, not built (how it is played): the Red Sails pair leaves her home water
 
 For Sea 52 (told): the pin goes out 12 columns from the lighthouse, "Light it" comes within 6.
 
-### The Red Sails pair, the first raid's sails, a trip that always pays
+### The Red Sails pair, the first raid's sails
 
 - **The pair** (`red-pair.rules.ts`). The chart's pairs leave her first water (150 columns from her landing) alone until she has sunk a foe of a brig's hits or fewer, or has a frigate. Until then they do not go for a ship of hers there, a lookout cannot call them in, their routes pass it over, and the lane that is nearly all home water is not laid. If she fires on them from home, they fight. Further out they are met as before. Old saves too: a pair already out there goes by the same rule.
 - **Their first coming** is told at 60 columns, and they go for her no sooner than 12 seconds after. Once in a game.
-- **The first raid** (`fighting/rules.ts`). Its sails are seen up to 5 minutes before, from where it will really come, and never fewer than 3 (a raid due sooner is put off to that). Said once, when she is home. "Place a Cannon by the shore" stands in the Missions from then on. Its step up is asked for after the raid, as before.
-- **A trip that pays** (`sea/jobs`). While a next ship is being saved for, the nearest one has its own line in the Missions with its gold: a cargo, a raider with a price, or new waters (the nearest area not found, in water her best ship is made for). A cargo goes to a nearer place when she knows none 60 columns off. In world 12 both her lights lay just short of that, and no cargo was ever offered.
-- **"Sink the pair"** is no mission until she is ready for them, but while they are on her.
+- **The first raid** (`fighting/rules.ts`). Its sails are seen up to 5 minutes before, from where it will really come, and never fewer than 3 (a raid due sooner is put off to that). Said once, when she is home.
 - **The cog's bounty can be won**, so its strength stays. By the duel's own rules, 16 fights each, a cog alone at a shot in 7 seconds: turning, 15 of 16 won with half her shots hitting (about 3 minutes) and 16 of 16 with three in four (under 2). Going round and round one way, 8 and 13 of 16.
 
 Agreed with Fighting 46: they add their siege hooks to `red-pair.rules.ts`; the conditions above are apart from those lines.

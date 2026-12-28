@@ -136,7 +136,7 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
         said = lines.line('town-attack.rest', { n: Math.max(1, Math.round(api.rest / 60)) });
         until = now + STANDS;
       }
-      // (Home 41) Her first raid's sails, some minutes before it: said once, and "Place a Cannon by the shore" stands in the Missions.
+      // (Home 41) Her first raid's sails, some minutes before it: said once.
       const s = api.sails;
       if (s && !sighted) {
         sighted = true;

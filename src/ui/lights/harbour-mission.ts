@@ -1,4 +1,4 @@
-// "Guard your harbour" (Fighting 40): what is asked as her first raid nears and after it, one thing at a time. Derek, 2026-12-25: "a
+// "Guard your harbour" (Fighting 40): what is asked after her first raid, one thing at a time. Derek, 2026-12-25: "a
 // corresponding tutorial ... it tells you to defend your base with the cannon ... and one part of it will be like upgrade the
 // cannon". Where it stands is kept by src/life/lights/fighting/town-guns/town-guns.rules.ts.
 //
@@ -161,7 +161,7 @@ export function createHarbourMission(o: {
       const g = api(), attack = attackOf(o.empire());
       if (!g) return;
       if (g.step === 'no') {
-        if ((attack?.sails || toolsOf(o.stage)?.taught) && !o.teaching() && o.empire().raiding === null) g.begin();
+        if (toolsOf(o.stage)?.taught && !o.teaching() && o.empire().raiding === null) g.begin();
         return;
       }
       const sunk = attack?.got ?? 0;

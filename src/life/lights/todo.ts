@@ -15,8 +15,6 @@ export interface TodoLine {
   at?: { x: number; z: number };
   /** (Fighting 15) How it is done, a line: the helm's Missions keep it under the row (../fighting/helm-missions). */
   hint?: string;
-  /** (Home 41) Gold it pays: a coin and the sum beside it ashore. */
-  gold?: number;
   /** (Fighting 16) A fight in sight now (a patrol, a pair, a tower): the row leads the Missions ashore too. */
   lead?: boolean;
   /**

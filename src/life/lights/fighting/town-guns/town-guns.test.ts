@@ -5,7 +5,6 @@ import { createEmpire } from '@/empire/lights-api';
 import { clearDayIn } from '@/empire/lights/sky';
 import { contentOf } from '@/empire/lights/shared/content';
 import { GUARDS, SIZES, townBySea } from '../town-attack/harness';
-import townAttack from '../town-attack/town-attack.rules';
 import rules, { UPGRADE } from './town-guns.rules';
 
 test('a step up takes its price once and swaps the piece she owns; the save has it; short of gold nothing changes', () => {
@@ -70,20 +69,4 @@ test('the raid her new gun meets: her moored ships help, and her gun has the las
   t.ctx.s.raid.under = null;
   api.look();
   expect(api.step).toBe('mortar');
-});
-
-test('(Home 41) her first raid is told some minutes before it, once, and only the Cannon is asked for till it is over', () => {
-  const t = townBySea({ ...SIZES.middle, ...GUARDS.weak.middle }, 1, [rules], { 'town-guns': { step: 'no' } });
-  const api = contentOf(t.e, rules)!, attack = contentOf(t.e, townAttack)!, s = t.ctx.s;
-  s.raid.count = 0;
-  s.raid.nextAt = s.played + 40;
-  t.run(2, () => attack.sails !== null);
-  expect(attack.sails!.left).toBeGreaterThan(170);
-  expect(s.raid.nextAt! - s.played).toBeGreaterThan(170);
-  api.begin();
-  // (A Cannon stands: its step up waits for the raid.)
-  api.look();
-  expect([api.step, api.asks]).toEqual(['upgrade', null]);
-  s.raid.count = 1;
-  expect(api.asks).toBe('upgrade');
 });
