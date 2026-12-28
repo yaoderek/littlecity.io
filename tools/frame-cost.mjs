@@ -2,7 +2,7 @@
 /* global performance, requestAnimationFrame, setTimeout, indexedDB, localStorage */
 // (Platform 39) What a frame costs, the page's work and the card's apart, in one or more BUILT games by turns: 60 Hz hides everything under 16.7 ms.
 //   tools/turn.sh alone node tools/frame-cost.mjs --dist a=<dir>,b=<dir> --save <late save .json> [--sail <the same with her ships at sea>] [--scenes town,sail,fight,star,map]
-//        [--rounds 3] [--seconds 3] [--graphics high] [--width 2560 --height 1440] [--shots dir] [--json file] [--profile dir]
+//        [--rounds 3] [--seconds 3] [--graphics high|auto] [--width 2560 --height 1440] [--shots dir] [--json file] [--profile dir]
 // page: the page's thread, everything it did a frame (script, style, layout, paint: Chrome's own count). script, style (with layout): of it.
 // card: the frame drawn 12 times on end and waited for (a card with little to do slows its clock), with what else went to it left out.
 // whole: the same with nothing holding the frames back (--free): the ms between frames, the browser's own drawing and all.
@@ -36,13 +36,14 @@ async function once(browser, d, scene) {
       return new Promise((ok, no) => { const o = indexedDB.open('little-city-lights', 1); o.onupgradeneeded = () => o.result.createObjectStore('empires', { keyPath: 'id' }); o.onsuccess = () => { const t = o.result.transaction('empires', 'readwrite'); t.objectStore('empires').put(rec); t.oncomplete = () => (o.result.close(), ok()); t.onerror = () => no(t.error); }; });
     }, (scene === 'sail' && saves.sail) || saves.save);
   }
-  await page.goto(`${base}?${ready ? `empire=new&seed=7&opening=0&ready=${ready}` : 'empire=1'}&graphics=${graphics}`, { waitUntil: 'commit' });
+  await page.goto(`${base}?${ready ? `empire=new&seed=7&opening=0&ready=${ready}` : 'empire=1'}&${graphics === 'auto' ? 'quality=auto' : `graphics=${graphics}`}`, { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__lc?.lights && window.__lc.costs().length > 30 && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 60000, polling: 100 });
   await wait(2500);
   if (scene === 'map') await page.keyboard.press('m');
   if (scene === 'sail') await sail(page);
   if (scene === 'sail' || scene === 'star') await page.mouse.move(width / 2, height / 2);
-  await wait(flags.free ? 1500 : 2500);
+  // (Auto finds its level in play: --settle seconds for it.)
+  await wait(Number(flags.settle ?? (graphics === 'auto' ? 25 : flags.free ? 1.5 : 2.5)) * 1000);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Performance.enable');
   const read = async () => { const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value])); return { task: m.TaskDuration, script: m.ScriptDuration, style: m.RecalcStyleDuration + m.LayoutDuration, layouts: m.LayoutCount, styles: m.RecalcStyleCount, heap: m.JSHeapUsedSize / 1048576 }; };
