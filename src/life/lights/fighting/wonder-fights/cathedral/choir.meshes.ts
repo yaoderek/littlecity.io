@@ -48,7 +48,7 @@ export function armMesh(): MeshData {
       tube(b, [[W, -4.6, 0.95 * s], [-2.6, 0.3, 0.72 * s]], 0.3, { seg: 8 });
       tube(b, [[W, 4.4, 0.95 * s], [0.6, 0.9, 0.62 * s]], 0.17, { seg: 7 });
     }
-    b.boxAt([W + 0.15, 0, 0], [0.4, 10.2, 2.5]);
+    for (const [y, h] of [[0.55, 1.5], [-4.5, 1], [4.4, 0.9]] as const) b.boxAt([W + 0.15, y, 0], [0.4, h, 2.4]);
     b.setInk('iron').setColor(IRON);
     b.boxAt([0, 0.5, 0], [0.62, 0.9, 1.9]);
     for (const x of [-3.9, 1.05]) b.boxAt([x, 0.55, 0], [0.22, 0.78, 1.95]);

@@ -31,7 +31,7 @@ export const CHOIR_FIGHT = {
   wakes: 2.5,
   /** Rings that light it; seconds the bell swings before it may ring again; seconds from the last ring to its light. */
   rings: 3,
-  settles: 7,
+  settles: 6,
   lights: 1.6,
   /** The bell as a mark: how far toward her its struck side stands from its middle, and how wide of that a ball still rings it (columns). */
   side: 2.2,
@@ -240,7 +240,7 @@ export default defineRules<ChoirBag, Choir>({
 
     // ── the ghost boats ──
     const launch = (her: Ship): void => {
-      const at = RISES.map((w) => ({ ...w, d: Math.hypot(w.x - her.x, w.z - her.z) })).filter((w) => w.d > F.boats.from).sort((a, b) => a.d - b.d).slice(0, now.rings + 1);
+      const at = RISES.map((w) => ({ ...w, d: Math.hypot(w.x - her.x, w.z - her.z) })).filter((w) => w.d > F.boats.from).sort((a, b) => a.d - b.d).slice(0, now.rings);
       if (!at.length) return;
       for (const w of at) now.boats.push({ n: boatN++, x: w.x, z: w.z, a: Math.atan2(her.x - w.x, her.z - w.z) + 0.5 * (rand(seed, 'boats', boatN) - 0.5), t: 0, gone: 0, how: null });
       tell('boats', at[0]!.x, at[0]!.z, { first: once('boats') });

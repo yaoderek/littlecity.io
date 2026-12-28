@@ -37,6 +37,8 @@ import { armMesh, choirBellMesh, ghostBoatMesh, glintMesh, goldMesh, oarMesh, si
 import { BELL, CHOIR, DOOR, MIDDLE, NAVE, SINGERS } from './place';
 
 const NEAR = 170, SOLID = 'cathedral-bell';
+/** The peal's notes (a five-note scale). */
+const NOTES = [0.75, 0.84, 0.95, 1.12, 1.27] as const;
 /** Seconds between its soft tolls while it waits, and how far off its row is up (columns). */
 const CALLS = 5, ROW = 62;
 /** Its great shape for a ball: [radius, height] over its lip (choirBellMesh's). */
@@ -108,7 +110,7 @@ function drawBell(st: State, k: Readonly<ChoirNow>, won: boolean, t: number, dt:
   if (waits || rang < 2) {
     const yaw = Math.atan2(her.x - BELL.x, her.z - BELL.z), sx = Math.cos(yaw), sz = -Math.sin(yaw);
     for (let j = 0; j < 4; j++) {
-      const u = (t * 0.55 + j * 0.25) % 1, n = Math.floor(t * 0.55 + j * 0.25), across = [-1.9, 1.3, -0.4, 2.1][(n + j * 3) & 3]!, up = [1.6, -0.9, 0.7, -2.1][(n * 3 + j) & 3]!, size = 1.7 * Math.sin(u * Math.PI) ** 2;
+      const u = (t * 0.55 + j * 0.25) % 1, n = Math.floor(t * 0.55 + j * 0.25), across = [-1.9, 1.3, -0.4, 2.1][(n + j * 3) & 3]!, up = [1.6, -0.9, 0.7, -2.1][(n * 3 + j) & 3]!, size = 2.4 * Math.sin(u * Math.PI) ** 2;
       if (size < 0.05) continue;
       st.cast.put('glint', glintMesh, fly(BELL.x + sx * across + Math.sin(yaw) * 3.5, BELL.y + up, BELL.z + sz * across + Math.cos(yaw) * 3.5, yaw, 0, u * 0.8, size, st.m), 1);
     }
