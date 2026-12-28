@@ -64,7 +64,7 @@ export interface FilmDef {
   id: string;
   /** Its name, said once low on the picture, and the Almanac's. */
   name(): string;
-  /** 4 to 9 seconds; a wonder's up to 12. A short one (`way`) 1.5 or more. */
+  /** 4 to 9 seconds; a wonder's up to 12, the Angler's 16 (one unbroken rise). A short one (`way`) 1.5 or more. */
   seconds: number;
   /** When its name comes (seconds in). */
   named: number;
@@ -75,6 +75,8 @@ export interface FilmDef {
   side?(k: FilmKit, at: Place): 1 | -1 | null;
   /** The most seconds its way in and its way home take, for one that must be over soon. */
   way?: { readonly in: number; readonly out: number };
+  /** (Fighting 51) It comes while she sails and fires: only E and its like skip it, never a shot or a key she steers by (./guard.ts). */
+  firm?: true;
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;
@@ -94,7 +96,7 @@ export interface Film extends FilmDef {
 export function defineFilm(f: FilmDef): Film {
   if (!/^[a-z][a-z0-9-]*$/.test(f.id)) throw new Error(`defineFilm: '${f.id}' is not a film's name (a-z, 0-9, -)`);
   const least = f.way ? 1.5 : 4;
-  if (!(f.seconds >= least && f.seconds <= 12)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (${least} to 12)`);
+  if (!(f.seconds >= least && f.seconds <= 16)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (${least} to 16)`);
   return Object.freeze({ ...f, $type: 'film' as const });
 }
 

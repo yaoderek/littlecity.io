@@ -26,4 +26,17 @@ describe('(Slice 06) the hands while a film plays', () => {
     free();
     expect(frame.keyFirst).toBe(mortar);
   });
+  it('(Fighting 51) a firm film is skipped by E, never by a shot or a key she steers by', () => {
+    const on = new Map<string, (e: Event) => void>();
+    vi.stubGlobal('window', { addEventListener: (k: string, f: (e: Event) => void) => on.set(k, f), removeEventListener() {} });
+    vi.stubGlobal('__lc', { jobs: { frame } });
+    let skips = 0;
+    guardHands(() => skips++, true);
+    on.get('pointerdown')!({ type: 'pointerdown', pointerType: 'mouse', stopImmediatePropagation() {} } as unknown as Event);
+    expect(frame.keyFirst!(key('KeyW'))).toBe(false);
+    frame.keyFirst!(key('KeyK'));
+    expect(skips).toBe(0);
+    frame.keyFirst!(key('KeyE'));
+    expect(skips).toBe(1);
+  });
 });

@@ -5,6 +5,8 @@
 const SWALLOWED = ['pointerdown', 'pointermove', 'mousedown', 'mousemove', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart', 'touchmove', 'keydown'] as const;
 /** Keys that are no press by themselves. */
 const QUIET: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']);
+/** What skips a `firm` film: its own key, and those that mean "on with it" anywhere. */
+const SKIPS: ReadonlySet<string> = new Set(['KeyE', 'Enter', 'Escape', 'Space']);
 const SAILS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 /** How long after a film an Escape that let the cursor go still belongs to the film (ms): the browser tells of it late. */
 const LATE = 700;
@@ -15,20 +17,23 @@ interface FrameLike {
 }
 const frameOf = (): FrameLike | null => (globalThis as { __lc?: { jobs?: { frame?: FrameLike } } }).__lc?.jobs?.frame ?? null;
 
-/** Takes the hands: `skip` at each fresh key or click. Returned: gives them back. */
-export function guardHands(skip: () => void): () => void {
+/**
+ * Takes the hands: `skip` at each fresh key or click. Returned: gives them back. `firm` (Fighting 51): it comes while she sails and
+ * fires, so only SKIPS and a finger's tap skip it, never the mouse she shoots with nor a key she steers by.
+ */
+export function guardHands(skip: () => void, firm = false): () => void {
   if (typeof window === 'undefined') return () => {};
   /** The film was skipped by a tap, whose click is still to come. */
   let tapped = false, freed = false;
   const key = (k: KeyboardEvent): void => {
     if (!k.metaKey && !k.ctrlKey) k.preventDefault();
-    if (k.repeat || QUIET.has(k.key) || k.metaKey || k.ctrlKey) return;
+    if (k.repeat || QUIET.has(k.key) || k.metaKey || k.ctrlKey || (firm && !SKIPS.has(k.code))) return;
     skip();
   };
   const on = (e: Event): void => {
     e.stopImmediatePropagation();
     if (e.type === 'keydown') key(e as KeyboardEvent);
-    else if (e.type === 'pointerdown') {
+    else if (e.type === 'pointerdown' && !(firm && (e as PointerEvent).pointerType === 'mouse')) {
       tapped = true;
       skip();
     } else if (e.type === 'click' && freed) window.removeEventListener('click', on, true);

@@ -71,7 +71,7 @@ const api = {
     realGlow.setMatrix(fly(lx, ly, real.z, ya, pi, 0, s));
     realGlow.setParams(0.6 + 0.25 * night, 0, -2);
     if (o.beast) {
-      const q = o.beast, h: Held = { x: AT.x, y: SEA_Y + (q.up ?? 1), z: AT.z, yaw: 0, pitch: 0, roll: 0, jaw: 0.5, fin: 0.2, tail: 0.2, look: [eye[0], eye[1], eye[2]], lids: 0.8, angry: false, foam: 1, wet: 0, lure: { x: AT.x, y: 17, z: AT.z + 17, yaw: 0.2, tilt: 0.12, roll: 0.1, lit: 1 }, ...q };
+      const q = o.beast, h: Held = { x: AT.x, y: SEA_Y + (q.up ?? 1), z: AT.z, yaw: 0, pitch: 0, roll: 0, jaw: 0.5, drinks: 0, fin: 0.2, tail: 0.2, look: [eye[0], eye[1], eye[2]], lids: 0.8, angry: false, foam: 1, wet: 0, lure: { x: AT.x, y: 17, z: AT.z + 17, yaw: 0.2, tilt: 0.12, roll: 0.1, lit: 1 }, ...q };
       beast.pose(h, night, 0);
     } else beast.hide();
     const m = o.ship ? fly(o.ship[0], SEA_Y, o.ship[1], o.ship[2]) : fly(0, -50, 0, 0);

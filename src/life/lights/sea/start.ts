@@ -1236,7 +1236,7 @@ export function startSea(host: SeaHost): Sea {
     // The word, or a thing in reach: on the ringed one it is done, on another the ring moves to it.
     const cur = ringedNow();
     const wr = wordB.el.getBoundingClientRect();
-    if (cur && !wordB.el.hidden && r.left + x >= wr.left - 8 && r.left + x <= wr.right + 8 && r.top + y >= wr.top - 8 && r.top + y <= wr.bottom + 12) {
+    if (cur && !(mouse && cur.act.keyed) && !wordB.el.hidden && r.left + x >= wr.left - 8 && r.left + x <= wr.right + 8 && r.top + y >= wr.top - 8 && r.top + y <= wr.bottom + 12) {
       doOffer(cur);
       return;
     }
@@ -1246,6 +1246,7 @@ export function startSea(host: SeaHost): Sea {
       if (r.left + x >= m.left - 8 && r.left + x <= m.right + 8 && r.top + y >= m.top - 8 && r.top + y <= m.bottom + 8) return buyMissile();
     }
     for (const o of offers) {
+      if (mouse && o.act.keyed) continue;
       const box = ringBox(o, eye);
       if (!box || x < box[0] - 10 || x > box[2] + 10 || y < box[1] - 10 || y > box[3] + 10) continue;
       if (o === cur) doOffer(o);
@@ -1272,6 +1273,7 @@ export function startSea(host: SeaHost): Sea {
     if (mouse) {
       const [ax, ay] = aimPoint();
       for (const o of offers) {
+        if (o.act.keyed) continue;
         const box = ringBox(o, eye);
         if (!box || ax < box[0] - 10 || ax > box[2] + 10 || ay < box[1] - 10 || ay > box[3] + 10) continue;
         if (o === cur) doOffer(o);
@@ -1698,7 +1700,10 @@ export function startSea(host: SeaHost): Sea {
     show.aim = { x: a.x, z: a.z };
   };
   let helmTags: HTMLElement[] | null = null;
-  const wordB = bubble('sea-act', '', () => void doOffer(ringedNow()));
+  const wordB = bubble('sea-act', '', () => {
+    const o = ringedNow();
+    if (touch || !o?.act.keyed) doOffer(o);
+  });
   wordB.el.classList.add('lc-sea-word');
   const setWord = (text: string, can: boolean): void => {
     const k = `${text}|${can ? 1 : 0}`;

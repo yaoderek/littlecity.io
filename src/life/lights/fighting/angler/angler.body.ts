@@ -6,7 +6,10 @@ import type { InstanceHandle, LifeStage } from '@/life/api';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { lampGlowMesh, towerBeamMesh, towerMesh, towerSize } from '@/parts/lights/lighthouse';
 import { facingCamera } from '@/life/lights/view';
-import { cupMesh, EYES, eyeMesh, FIN, finMesh, foamMesh, gulletMesh, hash, headMesh, hingeMesh, HEAD, jawMesh, lidMesh, onHead, pourMesh, ROOT, shadeMesh, stalkMesh, TAIL, tailMesh } from './angler.meshes';
+import { WhirlDraw } from '@/life/lights/sea/hostile/whirlpool/whirl.draw';
+import { tellThroat } from '@/life/lights/sea/hostile/wild';
+import { clamp01 } from '@/life/motion/ease';
+import { cupMesh, EYES, eyeMesh, FIN, finMesh, foamMesh, hash, headMesh, hingeMesh, HEAD, jawMesh, lidMesh, onHead, pourMesh, ROOT, shadeMesh, stalkMesh, TAIL, tailMesh } from './angler.meshes';
 import { chestShutMesh } from '@/life/lights/sea/treasure/meshes';
 import { dinghyMesh } from '@/life/lights/sea/meshes';
 import { bellMesh } from '@/life/lights/sea/shop/belt/belt.meshes';
@@ -19,6 +22,8 @@ const mat = (): Mat4 => new Array<number>(16).fill(0);
 const JOINTS = 16;
 /** It is this many times as large as its meshes; its lure is the size of a lighthouse. */
 export const SIZE = 1.45;
+/** Its throat (columns): how wide the sea goes down it, how far before its hinge. */
+const THROAT = { r: 12.5, ahead: 8 } as const;
 
 /** How it is held. Lengths in world units, angles in radians. */
 export interface Held {
@@ -31,6 +36,8 @@ export interface Held {
   roll: number;
   /** Its mouth: 0 shut to 1 as wide as it goes. */
   jaw: number;
+  /** How far the sea is open down it (0 to 1): only as it drinks. */
+  drinks: number;
   /** Its fins' beat (−1 to 1), its tail's swing. */
   fin: number;
   tail: number;
@@ -44,7 +51,7 @@ export interface Held {
   /** Its lure: the rock's foot (the sea's line on it) in the world, how it leans, whether its lamp burns (0 to 1). Null: torn off. */
   lure: { x: number; y: number; z: number; yaw: number; tilt: number; roll: number; lit: number; shape?: Shape; jetty?: boolean } | null;
 }
-const POURS = 18;
+const POURS = 34;
 /** Those of its side lamps that throw light by night (./angler.meshes.ts `headMesh`'s row, every other one). */
 const DROPS = [0, 2, 4, 6, 8].map((i) => { const u = (9 - i) / 9; return [158 - i * 1.5 - 118 * u * u * (3 - 2 * u) * 0.06, 80 - i * 6.5] as const; });
 /** How far its jaw opens (radians). */
@@ -62,7 +69,8 @@ export class AnglerBody {
   private cup!: InstanceHandle;
   private readonly foam: InstanceHandle[] = [];
   private shade!: InstanceHandle;
-  private gullet!: InstanceHandle;
+  /** Its open throat: a hole in the sea as a whirlpool is, the water going down it over its teeth. */
+  private throat!: WhirlDraw;
   private readonly halos: InstanceHandle[] = [];
   private warm!: InstanceHandle;
   private readonly pours: InstanceHandle[] = [];
@@ -96,7 +104,7 @@ export class AnglerBody {
       () => void (this.cup = add(cupMesh(ISLE.r))),
       () => void this.foam.push(add(foamMesh(0)), add(foamMesh(1))),
       () => void (this.shade = add(shadeMesh())),
-      () => void (this.gullet = add(gulletMesh())),
+      () => void (this.throat = new WhirlDraw(stage, 0.6)),
       () => {
         this.warm = add(firelightMesh());
         for (let i = 0; i < DROPS.length * 2; i++) this.halos.push(add(lampGlowMesh()));
@@ -118,10 +126,11 @@ export class AnglerBody {
 
   /** `eye`: the camera's place. */
   pose(p: Held, night: number, seconds: number, eye: Vec3 | null = null): void {
-    const { m, l, o } = this;
+    const { m, l, o } = this, gape = this.gape(p);
     fly(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, SIZE, m);
     this.head.setMatrix(m);
-    this.jaw.setMatrix(mulInto(o, m, fly(0, 0, 0, 0, -p.jaw * GAPE, 0, 1, l)));
+    // (Its throat open, its under jaw hangs clear of the water going down.)
+    this.jaw.setMatrix(mulInto(o, m, fly(0, 0, 0, 0, -p.jaw * GAPE - 0.55 * gape, 0, 1, l)));
     this.hinges.forEach((h, i) => h.setMatrix(mulInto(o, m, place(i ? -HEAD.wide * 0.93 : HEAD.wide * 0.93, 0.2, 0, i ? Math.PI : 0, 1, 1, 1, l))));
     this.eyes.forEach((e, i) => {
       const d = EYES[i]!, c = onHead(d.up, d.side, 1.05), r = d.r;
@@ -147,7 +156,7 @@ export class AnglerBody {
     });
     this.tail.setMatrix(mulInto(o, m, fly(TAIL[0], TAIL[1], TAIL[2], p.tail, 0.06, 0, 1, l)));
     this.pull(p);
-    this.water(p, seconds);
+    this.water(p, gape, seconds);
     this.lights(p, night, seconds);
     this.bait.pose(p.lure, night, seconds, eye);
   }
@@ -200,41 +209,48 @@ export class AnglerBody {
       h.setParams(0.55 * night, 0, -1);
     });
   }
+  /** How far its throat is open to the sea (0 to 1): as wide as its jaws are, while it lies with its mouth at the water. */
+  private gape(p: Held): number {
+    const high = (p.y - SEA_Y) / (HEAD.r * SIZE * 1.06), wide = clamp01((p.jaw - 0.12) / 0.6) * clamp01((high + 1.25) / 0.3) * clamp01((0.75 - high) / 0.2);
+    return wide * wide * (3 - 2 * wide) * p.drinks;
+  }
   /** Its foam, its dark, the water off it. */
-  private water(p: Held, seconds: number): void {
+  private water(p: Held, gape: number, seconds: number): void {
     const { m, l, o } = this;
     fly(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, SIZE, m);
+    // Its throat: the sea open before it, and running down. (No foam nor shade lies over that.)
+    const deep = gape > 0.02 ? { x: p.x + Math.sin(p.yaw) * THROAT.ahead, z: p.z + Math.cos(p.yaw) * THROAT.ahead, r: THROAT.r * gape, full: THROAT.r } : null;
+    this.throat.draw(deep, seconds);
+    tellThroat(deep);
     // (Where the sea cuts it: a ball about its hinge, and its long back behind while it lies level.)
     const r = HEAD.r * SIZE * 1.06, up = (p.y - SEA_Y) / r, cut = Math.sqrt(Math.max(0, 1 - up * up)), level = Math.max(0, Math.cos(p.pitch)), back = HEAD.back * SIZE * 0.72 * level * cut;
-    const front = r * cut * (1 + 0.55 * p.jaw), half = (front + Math.max(back, r * cut)) / 2, off = front - half, w = HEAD.wide * SIZE * 1.04 * cut;
+    const front = r * cut * (1 + 0.55 * p.jaw) * (1 - gape) - 15 * gape, half = Math.max(1.5, (front + Math.max(back, r * cut)) / 2), off = front - half, w = HEAD.wide * SIZE * 1.04 * cut;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), x = p.x + s * off, z = p.z + c * off;
     this.foam.forEach((h, i) => {
       if (p.foam < 0.02 || cut < 0.05) return h.setMatrix(HIDDEN);
       const k = 1 + 0.03 * Math.sin(seconds * (1.3 + i * 0.6) + i * 2) + i * 0.16 * p.foam;
       h.setMatrix(place(x, SEA_Y + 0.05 - i * 0.015, z, p.yaw + (i ? 0.05 : 0), w * k, 1, half * k, l));
     });
-    // (In its open mouth no sea is seen: black water, going down.)
-    const wide = p.jaw > 0.12 && up > -1.25 && up < 0.6, facing = Math.cos(p.pitch - p.jaw * GAPE * 0.5), mid = r * 0.52 * facing;
-    if (wide) {
-      const w0 = HEAD.wide * SIZE * 0.86, z0 = r * (0.42 + 0.34 * Math.max(0, facing)), k = Math.min(1, p.jaw * 1.5);
-      this.gullet.setMatrix(mulInto(o, place(p.x + s * mid, SEA_Y + 0.11, p.z + c * mid, p.yaw, w0, 1, z0 * (0.55 + 0.45 * k), l), fly(0, 0, 0, seconds * 1.6, 0, 0, 1, mat())));
-    } else this.gullet.setMatrix(HIDDEN);
     this.shade.setMatrix(place(x, SEA_Y + 0.09, z, p.yaw, w * 1.75, 1, half * 1.6, l));
-    this.shade.setParams(0.9 * Math.min(1, cut * 1.6));
+    this.shade.setParams(0.9 * Math.min(1, cut * 1.6) * (1 - gape));
     this.pours.forEach((h, i) => {
       if (p.wet < 0.03) return h.setMatrix(HIDDEN);
-      const a = 8 + 14 * hash(i, 5), q = onHead(a, -80 + (160 * i) / (POURS - 1), 1.03), wx = m[0]! * q[0] + m[4]! * q[1] + m[8]! * q[2] + m[12]!, wy = m[1]! * q[0] + m[5]! * q[1] + m[9]! * q[2] + m[13]!, wz = m[2]! * q[0] + m[6]! * q[1] + m[10]! * q[2] + m[14]!;
-      const long = Math.max(0, Math.min(wy - SEA_Y, (3 + 6 * hash(i, 6)) * p.wet)), t = 2.4 + 2 * hash(i, 7);
+      const a = 6 + 42 * hash(i, 5), q = onHead(a, -84 + (168 * i) / (POURS - 1), 1.03), wx = m[0]! * q[0] + m[4]! * q[1] + m[8]! * q[2] + m[12]!, wy = m[1]! * q[0] + m[5]! * q[1] + m[9]! * q[2] + m[13]!, wz = m[2]! * q[0] + m[6]! * q[1] + m[10]! * q[2] + m[14]!;
+      const long = Math.max(0, Math.min(wy - SEA_Y, (6 + 15 * hash(i, 6)) * p.wet)), t = 2.2 + 2.6 * hash(i, 7);
       if (long < 0.2) h.setMatrix(HIDDEN);
       else h.setMatrix(place(wx, wy, wz, i, t * (0.4 + 0.6 * p.wet), long, t * (0.4 + 0.6 * p.wet), o));
     });
   }
   hide(): void {
     for (const h of this.parts) h.setMatrix(HIDDEN);
+    if (this.whole) this.throat.draw(null, 0);
+    tellThroat(null);
     this.bait.hide();
   }
   remove(): void {
     for (const h of this.parts) h.release();
+    (this.throat as WhirlDraw | undefined)?.release();
+    tellThroat(null);
     this.bait.remove();
   }
 }

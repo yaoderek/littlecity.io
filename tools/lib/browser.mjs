@@ -27,7 +27,7 @@ export async function launchBrowser(more = []) {
  * Opens a page of the dev server and fails loudly on page errors.
  * Returns { page, errors }: `errors` collects uncaught exceptions and console errors.
  */
-export async function openPage(browser, url, { width = 1280, height = 800, scale = 1, welcome = false, ...context } = {}) {
+export async function openPage(browser, url, { width = 1280, height = 800, scale = 1, welcome = false, before = null, ...context } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, ...context });
   // The game greets a first visit with a welcome card that covers the town. Tools and tests are not
   // first-time players: mark it seen unless a test asks for it with { welcome: true }.
@@ -46,6 +46,7 @@ export async function openPage(browser, url, { width = 1280, height = 800, scale
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
+  await before?.(page);
   await page.goto(url, { waitUntil: 'load' });
   return { page, errors };
 }

@@ -2,19 +2,34 @@
 // great blows, all low, for there is nothing in the sea as large.
 import type { LifeStage } from '@/life/api';
 import { bossAt, hushAt, soundAt } from '../../sound/hooks';
+import { HOLD, type Hold } from './angler.hold';
 import type { AnglerNow, AnglerTold } from './angler.rules';
+
+/** What is heard as it comes, by how it is held: the same in the film as in play, each once. */
+const COMES: readonly (readonly [string, number, string, number, number])[] = [
+  ['out', HOLD.gutters, 'shut', 0.6, 1.4],
+  // (Not a sound more till the rock stirs.)
+  ['loom', 0.3, 'creak', 0.45, 1.4],
+  ['loom', 1.6, 'kraken-call', 0.42, 1.2],
+  ['loom', 4.4, 'splash-big', 0.5, 1.7],
+  ['loom', 4.8, 'whale', 0.38, 1.7],
+  ['loom', 7.2, 'splash-big', 0.55, 1.1],
+  ['roar', 0.3, 'kraken-up', 0.5, 2.2],
+  ['roar', 0.45, 'thunder', 0.55, 1.5],
+  ['roar', 0.6, 'whale', 0.55, 2],
+  ['rage', 0.1, 'whale', 0.4, 1.8],
+  ['rear', 0.4, 'whale', 0.45, 1.2],
+];
+export function heldSounds(stage: LifeStage, k: Readonly<Hold>, was: { phase: string; pt: number }): void {
+  const from = was.phase === k.phase && was.pt <= k.pt ? was.pt : -1;
+  for (const [phase, at, name, rate, gain] of COMES) if (phase === k.phase && at > from && at <= k.pt) soundAt(stage, name as Parameters<typeof soundAt>[1], { x: k.x, z: k.z }, { rate, gain });
+  [was.phase, was.pt] = [k.phase, k.pt];
+}
 
 export function toldSounds(stage: LifeStage, tl: Readonly<AnglerTold>): void {
   const at = { x: tl.x, z: tl.z };
   switch (tl.what) {
-    case 'turn':
-      soundAt(stage, 'shut', at, { rate: 0.6, gain: 1.4 });
-      break;
-    case 'loom':
-      // (Not a sound till it has seen her.)
-      soundAt(stage, 'kraken-call', at, { rate: 0.5, gain: 1.5, wait: 2.6 });
-      soundAt(stage, 'creak', at, { rate: 0.5, gain: 1.4, wait: 3.2 });
-      soundAt(stage, 'whale', at, { rate: 0.4, gain: 1.6, wait: 5.2 });
+    case 'roar':
       break;
     case 'sign':
       soundAt(stage, 'kraken-warn', at, { rate: tl.attack === 'charge' ? 0.8 : 0.62, gain: 1.2 });
@@ -34,10 +49,6 @@ export function toldSounds(stage: LifeStage, tl: Readonly<AnglerTold>): void {
     case 'dark':
       soundAt(stage, 'kraken-call', at, { rate: 0.42, gain: 1.1 });
       break;
-    case 'false':
-      soundAt(stage, 'clink', at, { rate: 0.7 });
-      soundAt(stage, 'splash', at);
-      break;
     case 'found':
       soundAt(stage, 'kraken-blow', at, { rate: 0.7, gain: 1.4 });
       break;
@@ -49,10 +60,6 @@ export function toldSounds(stage: LifeStage, tl: Readonly<AnglerTold>): void {
       soundAt(stage, 'blast', at, { rate: 0.6, gain: 1.2 });
       soundAt(stage, 'spout', at, { rate: 0.45, gain: 1.8, wait: 0.5 });
       break;
-    case 'flail':
-      soundAt(stage, 'chain', at, { rate: 0.6, gain: 1.4 });
-      soundAt(stage, 'serpent-strike', at, { rate: 0.7, gain: 1.4 });
-      break;
     case 'charge':
       soundAt(stage, 'kraken-blow', at, { rate: 0.6, gain: 1.6 });
       break;
@@ -62,9 +69,6 @@ export function toldSounds(stage: LifeStage, tl: Readonly<AnglerTold>): void {
       break;
     case 'sink':
       soundAt(stage, 'serpent-dive', at, { rate: 0.65 });
-      break;
-    case 'fry-gone':
-      soundAt(stage, 'splash', at, { rate: 1.3 });
       break;
     case 'won':
       soundAt(stage, 'kraken-call', at, { rate: 0.45, gain: 1.6 });

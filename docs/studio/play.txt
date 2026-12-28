@@ -3,15 +3,15 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
-sirens-call | NEW: the Sirens call | Sound on. Your ships turn for the rocks. Fire near them to wake them.
-sirens | NEW: fight the Sirens | Sail through the gaps in their song. Hit them as they spread their wings.
-sirens-last | NEW: the last Siren | Alone and furious.
+angler-bait | NEW: the Angler, its rise done again | Press E on Claim. It rises in one shot, all of it. Slower and heavier.
+angler-late | NEW: the Angler, already angry | In the dark there is one light: its lamp. Shoot it or get out of the way.
+open-sea | NEW: a calmer sea by day | Fewer stripes. Stay for dusk and night.
+sirens-call | NEW: the Sirens, all in the picture | Sound on. Fire near them to wake them. The first fight is gentler.
+sirens | The Sirens, awake | Sail through the gaps in their song. Hit them as they spread their wings.
+sirens-last | The last Siren | Alone and furious.
 sirens-shell-fight | NEW: what the Sirens leave you | G calls an enemy ship out of its line.
-open-sea | NEW: the ocean, drawn again | Swells, sunlight on the water. Stay for dusk and night.
 map-whirlpools | NEW: whirlpools on the map | The world map opens by itself. M closes it.
 missile-fleet | NEW: the missile, its splash and boom | Eight warships ahead. Scroll to zoom out.
-angler-bait | NEW: a free lighthouse | Loot all round it. Sail up and claim it.
-angler-late | NEW: the same place, a little later | It is angry now.
 anglers-lamp-fight | NEW: what you win there | G makes an enemy stare.
 harpooner-boards | NEW: Harpooners board you | Five seconds. Fire and keep firing.
 harpooner-taken | NEW: your ship is theirs | It fights you with your own guns.

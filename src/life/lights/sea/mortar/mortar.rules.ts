@@ -114,7 +114,7 @@ export interface Mortar {
 }
 
 /** A monster, or a part of a great fight: no shell takes most of it. */
-const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent' || f.owner === 'sirens' || (f.owner === 'angler' && !f.id.includes('-fry-')) || f.owner.startsWith('fight-');
+const bossy = (f: Foe): boolean => f.owner === 'kraken' || f.owner === 'serpent' || f.owner === 'sirens' || f.owner === 'angler' || f.owner.startsWith('fight-');
 
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 
@@ -159,7 +159,7 @@ export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>
     // by one into the sea at the cliff's foot.)
     if (!f.afloat && (y === undefined || Math.hypot(f.x - c.x, f.z - c.z) > c.r)) continue;
     if (d > c.r) continue;
-    if (f.owner === 'serpent' || (f.owner === 'angler' && !f.id.includes('-fry-'))) {
+    if (f.owner === 'serpent' || f.owner === 'angler') {
       if (once.has(f.owner)) continue;
       once.add(f.owner);
     }

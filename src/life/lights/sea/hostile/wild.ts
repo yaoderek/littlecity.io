@@ -13,6 +13,15 @@ export function tellWhirl(p: SeaWild['whirl']): void {
   tellAll();
 }
 
+/** (Fighting 50) The Angler's throat, open: the sea goes down it as down a whirlpool. One hole at a time: it comes before the whirlpools', which it is never near. */
+let throat: SeaWild['whirl'] = null;
+export function tellThroat(p: SeaWild['whirl']): void {
+  if (!p && !throat) return;
+  throat = p;
+  tellAll();
+}
+export const throatNow = (): SeaWild['whirl'] => throat;
+
 /** One show tells its part (an empty list: none of it now). */
 export function tellWild(part: 'rough' | 'dread' | 'squall', list: SeaWild['rough']): void {
   parts[part] = list;
@@ -23,5 +32,6 @@ function tellAll(): void {
   // (The dark water under what is dreadful comes after the rough sea's own, in what room is left.)
   // (Sea 51: a squall is close to her when there is one: first.)
   const rough = parts.dread.length || parts.squall.length ? [...parts.squall, ...parts.rough, ...parts.dread].slice(0, SEA_ROUGHS) : parts.rough;
-  setSeaWild(parts.whirl || rough.length ? { whirl: parts.whirl, rough } : null);
+  const whirl = throat ?? parts.whirl;
+  setSeaWild(whirl || rough.length ? { whirl, rough } : null);
 }

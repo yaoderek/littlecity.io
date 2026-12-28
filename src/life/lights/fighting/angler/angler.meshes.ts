@@ -451,6 +451,29 @@ export function eyeMesh(angry: boolean): MeshData {
     return b.build();
   });
 }
+/** An eye of it seen through the water: lying flat, 1 half its length along X, drawn narrow; a glow of it round it (MIST: param a its strength). */
+export function glareMesh(): MeshData {
+  return cached('angler-glare', () => {
+    const b = new MeshBuilder({ ink: 'angler-glare' }), up: Vec3 = [0, 1, 0], n = 28;
+    b.setColor(HUE.hot).setPattern(MIST).setInk('glow');
+    lyingSoft(b, [0, 0], Array.from({ length: 40 }, (_, i) => [1.9 * Math.sin((i / 40) * TAU), 1.25 * Math.cos((i / 40) * TAU)] as const), 0.3);
+    // (Its upper edge flatter than its lower, as under a heavy brow; a slit across it.)
+    const slice = (half: number, top: number, low: number, y: number): void => {
+      const p = (u: number, v: number): Vec3 => [u * half, y, v * (1 - u * u) ** 0.8];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 - 1, c = ((i + 1) / n) * 2 - 1;
+        b.quad(p(a, -low), p(a, top), p(c, top), p(c, -low), { normals: [up, up, up, up] });
+      }
+    };
+    b.setPattern(GLOW).setInk('ball').setColor(HUE.hot);
+    slice(1, 0.5, 0.24, 0.03);
+    b.setColor('#ffb27a');
+    slice(0.55, 0.36, 0.17, 0.05);
+    b.setPattern(NONE).setInk('pupil').setColor('#17131c');
+    slice(0.13, 0.42, 0.2, 0.07);
+    return b.build();
+  });
+}
 /** Its lid: half a cap over an eye at the origin (radius 1) that looks along +Z; turned back about X it is open. */
 export function lidMesh(low: boolean): MeshData {
   return cached(`angler-lid-${low}`, () => {
@@ -569,35 +592,6 @@ export function foamMesh(n: number): MeshData {
         const p = (k: number): Vec3 => [c[0] + Math.sin((k / 7) * TAU) * q * 1.7, 0, c[2] + Math.cos((k / 7) * TAU) * q];
         b.tri(c, p(j), p(j + 1), { normals: [up, up, up] });
       }
-    }
-    return b.build();
-  });
-}
-/** The water in its open mouth, 1 in radius: black, running round and down into its gullet, white where it goes over the teeth. */
-export function gulletMesh(): MeshData {
-  return cached('angler-gullet', () => {
-    const b = new MeshBuilder({ ink: 'angler-gullet' }), up: Vec3 = [0, 1, 0], seg = 64, rows = 9;
-    b.setPattern(NONE).setInk('gullet');
-    // A bowl of dark: its rim the sea's own dark green, its middle no colour at all.
-    skin(b, (u, v) => {
-      const a = v * TAU, r = 1.02 - u;
-      return [Math.sin(a) * r, 0.02 - 0.02 * u, Math.cos(a) * r];
-    }, rows, seg, -1, (_, u) => mixColor(mixColor('#1d3f48', '#0b1118', smooth(0.02, 0.45, u)), '#040307', smooth(0.4, 0.8, u)));
-    // White over the teeth, and in five long arms of foam winding down.
-    b.setPattern(airborne(PATTERN.foam)).setInk('foam').setColor(PALETTE.foam);
-    const at = (a: number, r: number): Vec3 => [Math.sin(a) * r, 0.045, Math.cos(a) * r];
-    for (let i = 0; i < seg; i++) {
-      const w = (k: number): number => 0.9 - 0.09 * Math.abs(Math.sin((k / seg) * TAU * 6.5)) - 0.05 * Math.abs(Math.sin((k / seg) * TAU * 15 + 1));
-      b.quad(at((i / seg) * TAU, 1.05), at(((i + 1) / seg) * TAU, 1.05), at(((i + 1) / seg) * TAU, w(i + 1)), at((i / seg) * TAU, w(i)), { normals: [up, up, up, up] });
-    }
-    for (let k = 0; k < 7; k++) for (let i = 0; i < 16; i++) {
-      const go = (j: number): [number, number, number] => {
-        const u = j / 16;
-        return [(k / 7) * TAU + 2.3 * u ** 0.8, 0.92 - 0.72 * u, (0.055 + 0.03 * hash(k, 2)) * (1 - u) ** 0.7];
-      };
-      const [a0, r0, w0] = go(i), [a1, r1, w1] = go(i + 1);
-      b.setColor(mixColor(PALETTE.foam, '#23333c', smooth(0.25, 1, i / 16)));
-      b.quad(at(a0, r0 + w0), at(a1, r1 + w1), at(a1, r1 - w1), at(a0, r0 - w0), { normals: [up, up, up, up] });
     }
     return b.build();
   });

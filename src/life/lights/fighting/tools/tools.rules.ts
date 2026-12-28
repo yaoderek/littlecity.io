@@ -11,7 +11,7 @@
 // (a bomb). Its bag (`state.content['raid-tools']`): her first three were given, the lesson was given, and the row in the
 // Missions after it was tapped or done with.
 
-import { foesOf, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
+import { blowFoe, foesOf, slowFoe, strikeFoe, type Foe } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import { isGun } from '@/core/guns';
@@ -141,7 +141,9 @@ export default defineRules<ToolsBag, RaidTools>({
             const at = { id: f.id, x: f.x, z: f.z }, n = toolHits(p, { hits: f.hits, taken: f.taken, boss: isBoss(f) }), sunk = f.taken + n >= f.hits;
             o.done?.add(f.id);
             const mine = f.id.startsWith(LANDS) ? n - COUNTED[p] : n;
-            for (let i = 0; i < mine; i++) if (!strikeFoe(ctx, f.id)) break;
+            // (The Angler is many foes to one blast: it has it whole, once.)
+            if (f.owner === 'angler') blowFoe(ctx, f.id, mine);
+            else for (let i = 0; i < mine; i++) if (!strikeFoe(ctx, f.id)) break;
             if (p === 'lightning' && !sunk) {
               slowFoe(ctx, f.id, TOOLS.bolt.slow, ctx.s.played + TOOLS.bolt.slowFor);
             }
