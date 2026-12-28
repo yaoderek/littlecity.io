@@ -20,7 +20,7 @@ export interface Seeable {
 }
 
 /** `field`: the light field (bytes 0 unknown, else seen or clear); null: no mist, everything can be seen. */
-export function seeableDistricts(field: { readonly size: number; readonly bytes: Uint8Array; readonly version: number } | null, now: () => number): Seeable {
+export function seeableDistricts(field: { readonly size: number; readonly bytes: Uint8Array; readonly shown?: Uint8Array; readonly version: number } | null, now: () => number): Seeable {
   if (!field) return { wanted: () => true, version: () => 0 };
   const wonders = SLOTS.map(slotBox);
   const n = Math.ceil(field.size / CELL);
@@ -31,7 +31,7 @@ export function seeableDistricts(field: { readonly size: number; readonly bytes:
     if (field.version === fieldAt || t - builtAt < EVERY_MS) return;
     builtAt = t;
     fieldAt = field.version;
-    const { size, bytes } = field;
+    const { size } = field, bytes = field.shown ?? field.bytes;
     grid.fill(0);
     // Every other column of every other row: a seen patch is far wider than that.
     for (let z = 0; z < size; z += 2) {

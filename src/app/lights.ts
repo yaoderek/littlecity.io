@@ -31,6 +31,7 @@ import type { TownView } from '@/render/api';
 import { columnIndex, inColumnBounds, keyX, keyZ, setMapSize } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLights, type Light, type LightField, type LightMask } from '@/empire/light';
+import { harbourWash, isleWash } from '@/empire/wash';
 import { t } from '@/i18n';
 import { loadContentLines } from '@/i18n/content';
 import { standingLights } from '@/empire/lights/lighthouses/goals';
@@ -45,15 +46,15 @@ import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDIN
 import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
-import { readRecord, toRecord } from '@/world/big/save';
+import { readRecord, toRecord, worldsSeq } from '@/world/big/save';
 import { openShelf, UNREAD, type Shelf } from './shelf';
 import { debugAsked, surveyAsked } from './debug';
-import { applyGround, groundOf, outerHash, relayRecord } from '@/world/big/relay';
+import { applyGround, groundOf, mineOf, outerHash, relayRecord } from '@/world/big/relay';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
 import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
-import { cellsOfKind } from '@/world/standing';
+import { cellsOfKind, keptCells } from '@/world/standing';
 import { setDownOldWorks } from '@/empire/lights/home/old-works';
 import { beachKeepOff, postSpot } from '@/life/lights/home/market/spot';
 import { warmAudioAside } from '@/life/sound/context';
@@ -402,11 +403,50 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const boatOnly = (x: number, z: number): boolean => boat !== null && Math.hypot(x - boat.x, z - boat.z) <= boat.reach && field.ownLightsAt(x, z) === 1;
   // (Towns, Stage 3: a column only a survivor town's light reaches is not the player's either.)
   const landClear = (x: number, z: number): boolean => field.ownLightsAt(x, z) > 0 && !boatOnly(x, z);
+  // ── (World 24) The harbour lit whole by her first Dock, and the water round every island won (src/empire/wash.ts) ──
+  // The picture shows it lit and the gate lets her build there. To the rules it is her land only where a thing of hers
+  // stands (within 2 columns, as src/empire/lights/shared/own.ts `near`): that earns, and nothing else moves: no gold, no
+  // Discovery of what the world has there, no foe who notices more light.
+  const chart = { size: boot.plan.size, height: boot.terrain.height };
+  const owned = mineOf((boot.state.empire as Record<string, unknown> | undefined) ?? null), hersFrom = owned.baseSeq ?? world.nextSeq;
+  const hers = keptCells((b) => !worldsSeq(b.seq, hersFrom, owned.laid)), docks = keptCells((b) => b.kind === 'dock' && !worldsSeq(b.seq, hersFrom, owned.laid));
+  /** The places already washed, by their lights' ids. */
+  const washed = new Set<string>();
+  let dock: (Light & { spread: number }) | null = null;
+  const washHarbour = (w: World): void => {
+    const first = docks(w)[0];
+    if (dock || (first === undefined && boot.state.harbourLit !== true)) return;
+    const { fire: camp, cove, bay } = boot.plan.landing;
+    // (Its light spreads from the Dock.)
+    dock = { id: 'harbour', x: first === undefined ? cove.x : keyX(first), z: first === undefined ? cove.z : keyZ(first), great: false, reach: 0, spread: 3 };
+    // (Hers for good, though that Dock is taken up again.)
+    boot.state.harbourLit = true;
+    field.wash(harbourWash(chart, { fire: camp, cove, ...(bay ? { bay } : {}) }));
+  };
+  const washIsles = (ls: readonly Light[]): void => {
+    for (const l of ls) {
+      if (l.town !== undefined || l.asleep || washed.has(l.id) || !/^(beacon|fort|place|town):/.test(l.id)) continue;
+      washed.add(l.id);
+      field.wash(isleWash(chart, l));
+    }
+  };
+  let standsAt: { world: World; places: number; harbour: boolean; at: Set<number> } | null = null;
+  const herThings = (): Set<number> => {
+    if (standsAt?.world === current && standsAt.places === washed.size && standsAt.harbour === (dock !== null)) return standsAt.at;
+    const at = new Set<number>();
+    for (const c of hers(current)) {
+      const x = keyX(c), z = keyZ(c);
+      if (field.inWash(x, z)) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) at.add(x + dx + (z + dz) * field.size);
+    }
+    standsAt = { world: current, places: washed.size, harbour: dock !== null, at };
+    return at;
+  };
+  // ── end World 24 ──
   const landMask: LightMask = {
     get size() {
       return field.size;
     },
-    clear: landClear,
+    clear: (x, z) => landClear(x, z) || (field.inWash(x, z) && herThings().has(x + z * field.size)),
     seen: (x, z) => field.seen(x, z),
     mendable: (x, z) => field.mendable(x, z),
     theirs: (x, z) => field.theirs(x, z),
@@ -419,7 +459,20 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   };
   // (Lighthouses 11: nor under the Great Lighthouse's drawn tower.)
   const ruins = new Set([...ruinGround(boot.plan.finds), ...pharosGround()]);
-  setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(landMask, e));
+  const gateMask: LightMask = {
+    size: field.size,
+    clear: (x, z) => landClear(x, z) || field.inWash(x, z),
+    seen: landMask.seen,
+    mendable: landMask.mendable,
+    theirs: (x, z) => field.theirs(x, z),
+    get version() {
+      return field.version;
+    },
+    get bytes() {
+      return field.bytes;
+    },
+  };
+  setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(gateMask, e));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;
   /**
@@ -448,8 +501,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     great.push(...more);
     lights = lightsNow(current, shapeNow);
     field.setLights(lights);
+    washIsles(more);
   };
   for (const l of empire.lights()) addGreat(l);
+  washHarbour(world);
   // (Home 35) A ruin mended whose gift is the sight of the land round it: as its last piece lands.
   empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.shows.x, p.shows.z, p.sight), RUIN_UP_MS)));
   // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
@@ -501,6 +556,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     townsLit.add(t.id);
     lights = lightsNow(current, shapeNow);
     field.setLights(lights);
+    washIsles(great);
     guarded('look after an ally joined', () => empire.see(current, shapeNow, dressing, landMask));
   });
   // Pieces (Stage 5a, marked): the rules are told where the sea is, so Path, Plaza or Arch over water is a bridge
@@ -588,6 +644,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       shapeNow = s;
       lights = lightsNow(w, s);
       field.setLights(lights);
+      washHarbour(w);
       owed = later ?? false;
       if (!later) guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
       if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
@@ -641,7 +698,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       changedSince = true;
     },
     get lights() {
-      return boat ? lights.filter((l) => l !== boat) : lights;
+      const shore = boat ? lights.filter((l) => l !== boat) : lights;
+      return dock ? [...shore, dock] : shore;
     },
     setBoat,
     landClear,

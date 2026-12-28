@@ -1,7 +1,8 @@
 // The Empire shell's keeping (plan Review Focus 4): storage blocked, a broken or newer save, a save
 // that comes back, two tabs. Nothing is ever written over that could not be read.
 import { afterAll, describe, expect, test } from 'vitest';
-import { setMapSize } from '@/core/grid';
+import { key, keyX, keyZ, setMapSize } from '@/core/grid';
+import type { Block, World } from '@/core/world';
 import { resolveShape } from '@/resolve/index';
 import { LANDING } from '@/world/big/empire-world';
 import { RECORD_VERSION, toRecord } from '@/world/big/save';
@@ -121,5 +122,27 @@ describe('the sky runs by itself (Derek 2026-12-09)', () => {
     const old = skyStart({ fresh: false, state: {} });
     expect(skyNow(old.phase).part).toBe('day');
     expect(skyStart({ fresh: false, state: { sky: { phase: 'x' } } })).toEqual(old);
+  });
+});
+
+describe('her first Dock lights the harbour (World 24)', () => {
+  test('all the bay is shown lit and may be built on, from the Dock on and in the save; the rules own no more land for it', async () => {
+    const shelf = memoryShelf(), b = (await bootLights(params('empire=1&seed=7'), 1, async () => shelf))!, shape = seen(b);
+    const { bay } = b.plan.landing, size = b.plan.size, i = bay!.x + bay!.z * size;
+    const run = runLights(b, b.world, shape, () => {}, () => 5), bytes = run.field.bytes.slice();
+    expect(run.field.shown[i]).not.toBe(2);
+    const water = [...Array(400).keys()].map((k) => key(bay!.x - 10 + (k % 20), 0, bay!.z - 10 + Math.floor(k / 20))).find((c) => b.terrain.height[keyX(c) + keyZ(c) * size] === 0)!;
+    const w: World = { ...b.world, nextSeq: b.world.nextSeq + 1, blocks: new Map([...b.world.blocks, [water, { kind: 'dock', color: 0, seq: b.world.nextSeq } as Block]]) };
+    run.update(w, shape);
+    expect(run.field.shown[i]).toBe(2);
+    // (Away from the Dock it is not the rules' land, and nothing that reads the field itself sees more.)
+    const far = [bay!.x + bay!.out.x * 25, bay!.z + bay!.out.z * 25] as const;
+    expect([run.field.inWash(...far), run.landMask.clear(...far)]).toEqual([true, false]);
+    expect(run.landMask.clear(keyX(water), keyZ(water))).toBe(true);
+    expect(run.field.bytes.every((v, k) => v === bytes[k])).toBe(true);
+    run.flush();
+    await settle();
+    const again = (await bootLights(params('empire=1'), 2, async () => shelf))!;
+    expect(runLights(again, again.world, shape, () => {}, () => 9).field.shown[i]).toBe(2);
   });
 });
