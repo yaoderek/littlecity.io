@@ -99,9 +99,9 @@ scenes `war-darts`, `war-gunboats`, `war-firstrate`, `war-cruiser`, `war-battles
 | --- | --- | --- | --- |
 | dart | 5, weaving | 1; 3; 3 | one shot along its bow, 1.1 s, 4% of a hull |
 | gunboat | 4.3, weaving, turns about | 4; 16; 16 | one round, 1.4 s, 6% |
-| ship of the line | 2 | 40; 216; 420 at the most | nine rounds in a row, 2.4 s, 22% at the most |
-| cruiser | 2.4 | 36; 183; 320 at the most | three rounds, 2.3 s, 26% at the most |
-| battleship | 1.6 | 60; about 370; 690 | three wide rounds, 3.1 s, 36% at the most; small guns inside 14 columns |
+| ship of the line | 2 | 40; 216; 418 | nine rounds in a row, 2.4 s, 22% at the most |
+| cruiser | 2.4 | 36; 183; 320 | three rounds, 2.3 s, 26% at the most |
+| battleship | 1.6 | 60; 354; 690 | three wide rounds, 3.1 s, 36% at the most; small guns inside 14 columns |
 
 | Strength | Red Sails | Iron Fleet |
 | --- | --- | --- |
