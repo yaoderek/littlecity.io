@@ -45,7 +45,6 @@
   "Get a roof up and a fire lit before dark": "Bring vor Einbruch der Dunkelheit ein Dach hoch und ein Feuer in Gang",
   "Settle twelve people and get a stall earning": "Siedle zwölf Leute an und bring einen Stand zum Verdienen",
   "Repair the boat and relight a dead beacon": "Repariere das Boot und entzünde ein erloschenes Leuchtfeuer neu",
-  "Trade with a survivor town, and see off a raid or mend after it": "Treibe Handel mit einer Stadt von Überlebenden, und schlage einen Überfall zurück oder repariere danach",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "Wachse auf 80 Leute und lass ein Schiff von einer Werft vom Stapel: ein langer Steg ins Wasser, ein Steg am Ufer entlang, ein kleines Haus und ein hohes, aneinander gesetzt",
   "Build a bridge and beat the Red Sails": "Baue eine Brücke und besiege die Roten Segel",
   "Global Village can't be reached right now.": "Globales Dorf ist gerade nicht erreichbar.",
@@ -404,7 +403,6 @@
     "other": "Noch {n} Leute anzusiedeln"
   },
   "Get a stall earning": "Bring einen Stand zum Verdienen",
-  "Trade with a survivor town": "Handle mit einer Stadt von Überlebenden",
   "friendly": "freundlich",
   "neutral": "neutral",
   "wary": "misstrauisch",

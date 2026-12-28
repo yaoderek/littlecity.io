@@ -45,7 +45,6 @@
   "Get a roof up and a fire lit before dark": "暗くなる前に屋根を上げ、火をおこそう",
   "Settle twelve people and get a stall earning": "12人を住まわせ、屋台で稼ごう",
   "Repair the boat and relight a dead beacon": "船を直し、消えたのろしをもう一度ともそう",
-  "Trade with a survivor town, and see off a raid or mend after it": "生き残りの町と交易し、海賊の襲撃を退けるか、そのあとを修理しよう",
   "Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching": "80人に増やし、造船所から船を進水させよう。水へ延びる長い桟橋、岸沿いの桟橋、小さな家と高い家をくっつけて置く",
   "Build a bridge and beat the Red Sails": "橋をかけ、赤い帆を打ち負かそう",
   "Global Village can't be reached right now.": "いまは地球村につながりません。",
@@ -394,7 +393,6 @@
     "other": "あと{n}人を住まわせよう"
   },
   "Get a stall earning": "屋台で稼ごう",
-  "Trade with a survivor town": "生き残りの町と交易する",
   "friendly": "友好的",
   "neutral": "中立",
   "wary": "警戒",

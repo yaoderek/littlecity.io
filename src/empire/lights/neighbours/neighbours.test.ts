@@ -90,6 +90,28 @@ describe('standing', () => {
     expect(standing('hale')).toBe(s1 + STANDING.deal);
   });
 
+  test('with her ship drawn she is here only once made fast; a save that had her here with no ship keeps her call (Sea 53)', () => {
+    const { e, at, n } = start({ gold: 5000 });
+    n.traderSails();
+    let t = play(e, 100, at);
+    expect(e.traderHere()).toBeNull();
+    expect(e.towns()[0]!.visitDue).toBe(0);
+    expect(n.traderFast()).toBe(true);
+    expect(n.traderFast()).toBe(false);
+    expect(e.raidDue).toBeGreaterThan(0); // the first raid's clock: her visit, no deal
+    t = play(e, 110, t);
+    n.traderStays(60);
+    t = play(e, 40, t);
+    expect(e.traderHere()).not.toBeNull();
+    const old = start({ ...(e.snapshot() as object) });
+    old.n.traderSails();
+    expect(old.e.traderHere()).not.toBeNull();
+    old.n.traderNotIn();
+    expect(old.e.traderHere()).toBeNull();
+    expect(old.e.towns()[0]!.visitDue).toBe(0);
+    expect(old.n.traderFast()).toBe(true);
+  });
+
   test('a town day with none of these drifts her 1 toward 25; not before met, nor once joined', () => {
     const { e, at, n, standing } = start({ chapter: 3 }); // no trader calling
     const farLow = standing('far');
