@@ -11,7 +11,7 @@
 //               is. North up read worse: every look round had to be turned in the head before a turn of the wheel
 //   her ship    the map's own boat (src/render/mapmarks.ts), in the middle, pointing her way
 //   her fleet   (Sea 47) every ship of hers near, the same boat smaller; those close together one mark with their number (./her-ships.ts)
-//   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in her gold
+//   foes        the duel's red, a dot each, those on water she has seen; her fleet's target ringed in the same red (its crosshair's on the water)
 //   the marks   home, her lights and the dead ones, met towns and forts, as the map draws them (its own drawings,
 //               small), and the places the map marks (a guarded one red, then gold once it is hers)
 //   missions    (Sea 47) a gold pin at each mission's place, or, the first few while they are further than the chart
@@ -93,7 +93,7 @@ export interface ChartDot {
   z: number;
   /** Her gold (her fleet, a place she took), the foes' red, or ink (a place marked). */
   tone: 'gold' | 'red' | 'ink';
-  /** Her fleet's target: her gold ring round it. */
+  /** Her fleet's target: a red ring round it, as its crosshair on the water. */
   ringed?: boolean;
   /** (Lighthouses 10) Past the rim it still shows, small, on the rim the way it lies (Wreckers' Rock's power). */
   rim?: boolean;
@@ -408,7 +408,7 @@ export function mountHelmChart(parent: HTMLElement, src: ChartSource, touch = fa
         g.strokeStyle = PAPER;
         g.lineWidth = 3.4;
         g.stroke();
-        g.strokeStyle = GOLD;
+        g.strokeStyle = RED;
         g.lineWidth = 1.8;
         g.stroke();
       }

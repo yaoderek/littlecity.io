@@ -20,7 +20,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -110,7 +110,7 @@ function drawBrigs(st: State, all: readonly BrigView[], her: { x: number; z: num
     if (b.sunk) d.sink = Math.min(1, d.sink + dt / DOWN);
     d.wake -= dt;
     if (b.way > 0.2 && d.wake <= 0 && !b.sunk) {
-      wakeRing(st.stage, d.x - fx * h.long * 0.45, d.z - fz * h.long * 0.45, 0.4, 2.6, 1.6);
+      shipWake(st.stage, d.x, d.z, Math.atan2(fx, fz), h.long, b.way);
       d.wake = 0.5;
     }
     const w = signals.wind(d.x, d.z);

@@ -19,7 +19,7 @@
 //   fir         a tall dark fir of the good timber, about 2.7 tall: it stands over the tree it marks
 //   reefCap     broken rocks heaped on a reef's rock column (the voyage's), and reefFoot: foam and weed round it
 //   beam        the relit beacon's warm beam at night
-//   shoal       a patch of darker water with a bar of breaking foam; fish shadows, a leaping fish, gulls in flight
+//   shoal       a patch of darker water; fish shadows, a leaping fish, gulls in flight
 //   bottle      a green corked bottle with a chart rolled inside, lying in the water
 //
 // Frames: everything stands at the origin on the ground (y = 0), except the wreck and the reef, whose
@@ -578,14 +578,13 @@ export function beaconBeamMesh(): MeshData {
 // ─────────────────────────────────────────────── a shoal, and a bottle ──
 
 /**
- * A shoal: a wash of darker water about 3 columns across lying on the sea (y = 0), deeper in its middle, and
- * broken dashes of foam where the swell breaks over its bar. MIST: soft, translucent, never inked (the
+ * A shoal: a wash of darker water about 3 columns across lying on the sea (y = 0), deeper in its middle. MIST: soft, translucent, never inked (the
  * instance's param a is its strength).
  */
 export function shoalMesh(): MeshData {
   return cached('finds-shoal', () => {
     const b = new MeshBuilder({ ink: 'finds-shoal' });
-    // (Look 09) Rounds with a slow waver, gone at their rims, and curls that taper: it was a cut-out with corners, ringed by oblongs.
+    // (Look 09) Rounds with a slow waver, gone at their rims: it was a cut-out with corners. No foam on its bar: an arc of pale leaves on the open water, it said nothing.
     const n = 32, round = (k: number, ox: number, oz: number): [number, number][] =>
       Array.from({ length: n }, (_, i) => {
         const a = (i / n) * Math.PI * 2, r = k * (0.94 + 0.09 * Math.sin(a * 3 + k) + 0.05 * Math.cos(a * 5 + 1.3));
@@ -594,20 +593,6 @@ export function shoalMesh(): MeshData {
     b.setColor(F.shoalDeep).setPattern(MIST).setInk('shoal');
     lyingSoft(b, [0, 0], round(1.72, 0, 0), 0.3, 0.03);
     lyingSoft(b, [0.2, 0.1], round(0.95, 0.2, 0.1), 0.2, 0.035);
-    // Foam on the bar: short broken curls along one side.
-    b.setColor(F.foam).setInk('bar');
-    for (let i = 0; i < 6; i++) {
-      const a0 = 0.35 + i * 0.32, long = 0.18 + 0.06 * rnd(i, 70), r = 1.15 + 0.1 * rnd(i, 71), steps = 6;
-      const at = (k: number, side: number): [number, number] => {
-        const a = a0 + (long * k) / steps, w = r + side * 0.045 * Math.sin((k / steps) * Math.PI);
-        return [Math.cos(a) * w, -Math.sin(a) * w];
-      };
-      for (let k = 0; k < steps; k++) {
-        const [p, q, s, t] = [at(k, 1), at(k + 1, 1), at(k + 1, -1), at(k, -1)].map(([x, z]): Vec3 => [x, 0.04, z]) as [Vec3, Vec3, Vec3, Vec3], up: Vec3 = [0, 1, 0];
-        b.tri(p, q, s, { normals: [up, up, up] });
-        b.tri(p, s, t, { normals: [up, up, up] });
-      }
-    }
     return b.build();
   });
 }

@@ -19,7 +19,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { shipWake } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
@@ -133,7 +133,7 @@ function drawShips(st: State, all: readonly IronView[], her: { x: number; z: num
     d.wake -= dt;
     const h = hullOfIron(s.kind);
     if (s.way > 0.2 && d.wake <= 0 && !s.sunk) {
-      wakeRing(st.stage, d.x - fx * h.long * 0.45, d.z - fz * h.long * 0.45, 0.45, 2.8, 1.7);
+      shipWake(st.stage, d.x, d.z, Math.atan2(fx, fz), h.long, s.way);
       d.wake = 0.55;
     }
     const w = signals.wind(d.x, d.z);

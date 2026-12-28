@@ -213,7 +213,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
         g.beginPath();
         g.arc(x, y, PX.ring, 0, Math.PI * 2);
         g.lineWidth = 2;
-        g.strokeStyle = GOLD;
+        g.strokeStyle = RED;
         g.stroke();
       }
       g.beginPath();

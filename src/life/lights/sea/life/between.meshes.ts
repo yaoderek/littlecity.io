@@ -5,8 +5,10 @@
 // Sizes in columns; whatever has a front faces +Z.
 
 import { MIST } from '@/gen/airborne';
+import type { Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { ball } from '@/parts/actors/kit';
+import { tube } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 import { fin, lying, loft, mix, smooth, type Rgb } from './sealife.meshes';
@@ -18,6 +20,7 @@ export const BETWEEN_LOOK = {
   sand: '#f2e4b8',
   buoy: '#d9584a',
   buoyBand: '#f6f1e4',
+  rope: '#b99c72',
   seal: '#7f8790',
   sealBelly: '#c3c6c4',
   bird: '#fbfaf4',
@@ -107,15 +110,24 @@ export function buoyMesh(): MeshData {
   });
 }
 
-/** The corks of a net set in a ring, about 1.7 across, on the water. */
+/**
+ * A net shot from a boat lying at (1.75, 0): its rope out from her side, then round in a wide open curve, corks along it.
+ * (Look 09: it was a closed ring of corks by itself, a dotted circle on the open water that nobody could tell the use of.)
+ */
 export function netMesh(): MeshData {
   return cached('between-net', () => {
-    const b = new MeshBuilder({ ink: 'between-net' });
-    b.setPattern(PATTERN.none).setInk('corks');
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2, r = 0.85 + 0.06 * Math.sin(a * 3);
-      b.setColor(i % 4 ? PALETTE.yellow : BETWEEN_LOOK.buoy);
-      ball(b, Math.cos(a) * r, 0.02, Math.sin(a) * r, 0.055, 0.045, 0.055, 6, 4);
+    const b = new MeshBuilder({ ink: 'between-net' }), n = 30;
+    const at = (i: number): Vec3 => {
+      const a = (i / n) * 4.4, r = 0.85 + 0.6 * Math.max(0, 1 - a / 1.1) ** 2;
+      return [Math.cos(a) * r, 0.02, Math.sin(a) * r];
+    };
+    b.setPattern(PATTERN.none).setInk('rope').setColor(BETWEEN_LOOK.rope);
+    tube(b, Array.from({ length: n + 1 }, (_, i) => at(i)), 0.016, { seg: 3 });
+    b.setInk('corks');
+    for (let i = 6; i <= n; i += 2) {
+      const [x, y, z] = at(i);
+      b.setColor(i % 8 ? PALETTE.yellow : BETWEEN_LOOK.buoy);
+      ball(b, x, y, z, 0.055, 0.045, 0.055, 6, 4);
     }
     return b.build();
   });
