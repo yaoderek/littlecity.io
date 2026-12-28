@@ -5,3 +5,5 @@
 .lc-runway-card p.lc-yard-slip-free { margin: 6px 0 0; }
 .lc-runway-away .lc-ship-portrait { opacity: 0.45; }
 .lc-runway-away .lc-yard-tile-role { font-weight: 700; opacity: 1; font-variant-numeric: tabular-nums; }
+.lc-runway-card .lc-yard-tile-buy.lc-text-btn { justify-content: center; }
+.lc-runway-card .lc-yard-tile-buy.lc-primary .lc-yard-tile-word { font-size: 13px; }

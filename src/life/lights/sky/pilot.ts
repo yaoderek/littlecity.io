@@ -127,7 +127,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
   /** (The strip is open air down to its paving, the hangar a wall as high as its square.) */
   const air: Air = { ...over, solid: (x, y, z) => over.solid(x, y, z) && !(sky.on && offStrip(sky.on.strip, x, z) === 0 && alongStrip(sky.on.strip, x, z).along > STRIP.shed - 0.5) };
   let ctx: JobContext | null = null;
-  let camYaw = 0, camPitch = 0, fov = 66, roll = 0, clock = 0, sinceDrop = 9, sinceBullet = 9, pressed = true, looked = -9, lastShot = -9, away = false, asked = false, joinFrom: EyePose | null = null, last: EyePose | null = null, joinT = 9;
+  let camYaw = 0, camPitch = 0, beside = 1, fov = 66, roll = 0, clock = 0, sinceDrop = 9, sinceBullet = 9, pressed = true, looked = -9, lastShot = -9, away = false, asked = false, joinFrom: EyePose | null = null, last: EyePose | null = null, joinT = 9;
   const nextShot = new Map<string, number>();
 
   const to = (o: Aloft, phase: Aloft['phase']): void => void Object.assign(o, { phase, t: 0, mark: null });
@@ -209,7 +209,18 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     y = Math.max(y, SEA_Y + 0.6, air.ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.8);
     for (let i = 0; i < 24 && over.solid(x, y - 0.3, z); i++) y += 0.4;
     const [fx, , fz] = noseOf({ heading: p.heading, pitch: 0 }), look = ground ? 9 : 8 + 7 * Math.min(1, high / 14);
-    return { eye: [x, y, z], yaw: camYaw, pitch: camPitch * 0.8 - look - (stays ? Math.min(12, o.t * 8) : 0), fov, roll, stream: [p.x + fx * 30, p.z + fz * 30, 0] };
+    const behind: EyePose = { eye: [x, y, z], yaw: camYaw, pitch: camPitch * 0.8 - look - (stays ? Math.min(12, o.t * 8) : 0), fov, roll, stream: [p.x + fx * 30, p.z + fz * 30, 0] };
+    // (By the hangar there is no room behind her: she is seen from her side, and the eye swings in behind her as she runs.)
+    const at = alongStrip(o.strip, p.x, p.z).along, want = o.phase === 'stand' ? 1 : o.phase === 'run' ? 1 - Math.min(1, Math.max(0, (at - STRIP.stand) / 4.2)) : o.phase === 'land' && o.t > PILOTING.down + PILOTING.roll * 0.4 ? 1 : 0;
+    beside += (want - beside) * (1 - Math.exp(-dt / (o.phase === 'land' ? 0.5 : 0.16)));
+    if (beside < 0.004) return behind;
+    const s = o.strip, big = o.kind === 'blimp' ? 1.9 : 1, k1 = smooth(beside), mid = PLANES[o.kind].top * 0.4;
+    const ex = p.x + s.ax * 1.2 * big - s.az * 4 * big, ez = p.z + s.az * 1.2 * big + s.ax * 4 * big, ey = p.y + 1.5 * big;
+    const dx = p.x + s.ax * 1.3 * big - ex, dz = p.z + s.az * 1.3 * big - ez, side: number = Math.atan2(-dx, -dz) / DEG, down = Math.atan2(p.y + mid - ey, Math.hypot(dx, dz)) / DEG;
+    // (Round her, never through her.)
+    const a0 = Math.atan2(x - p.x, z - p.z), a1 = Math.atan2(ex - p.x, ez - p.z), d0 = Math.hypot(x - p.x, z - p.z), d1 = Math.hypot(ex - p.x, ez - p.z);
+    const a = a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) * k1, d = d0 + (d1 - d0) * k1;
+    return { ...behind, eye: [p.x + Math.sin(a) * d, y + (ey - y) * k1, p.z + Math.cos(a) * d], yaw: camYaw + turnTo(camYaw, side) * k1, pitch: behind.pitch + (down - behind.pitch) * k1, fov: fov + (54 - fov) * k1, roll: roll * (1 - k1) };
   };
   const show = (o: Aloft, dt: number): void => {
     let pose = chase(o, dt);
@@ -305,6 +316,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       camPitch = -4;
       fov = EYE[kind].fov;
       roll = 0;
+      beside = 1;
       joinFrom = null;
       pressed = true;
       nextShot.clear();

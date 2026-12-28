@@ -64,7 +64,7 @@ export function skyHud(layer: HTMLElement, drop: () => void, screen: (p: readonl
       const cx = q.w / 2, cy = q.h / 2, edge = 46;
       let dx = q.x - cx, dy = q.y - cy;
       if (q.behind) [dx, dy] = [-dx, Math.abs(dy) + q.h];
-      const k = Math.min(1, (cx - edge) / Math.max(1, Math.abs(dx)), (cy - edge - (dy < 0 ? 70 : 0)) / Math.max(1, Math.abs(dy)));
+      const k = Math.min(1, (cx - edge) / Math.max(1, Math.abs(dx)), (cy - edge - (dy < 0 ? 70 : 34)) / Math.max(1, Math.abs(dy)));
       home.style.transform = `translate(${(cx + dx * k - 17).toFixed(0)}px, ${(cy + dy * k - 17).toFixed(0)}px)`;
     },
     remove: () => [clock, bombs, home].forEach((e) => e.remove()),

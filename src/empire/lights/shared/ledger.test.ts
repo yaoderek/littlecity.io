@@ -94,3 +94,12 @@ describe('the Blocks’ price', () => {
     expect(e.blockPrice(1)).toBe(old(32, 1));
   });
 });
+
+// (Fighting 48) Refused with "No Blocks left" till then: the tree's felling was taken for a part of it already laid.
+test('a building set over a tree is still to be bought, and is laid whole once it is', () => {
+  const { e, give } = given();
+  const edits = [{ type: 'eraseBlock', cell: 40 }, { type: 'placeBlock', cell: 40, kind: 'factory', color: 0, rot: 0, from: null }] as unknown as Parameters<typeof e.allows>[0];
+  expect(e.allows(edits)).toEqual({ ok: false, why: 'special' });
+  give('factory');
+  expect(e.allows(edits)).toEqual({ ok: true, edits });
+});

@@ -1,14 +1,14 @@
 // What the scenes of her runway share (Fighting 48): a harbour with a ship launched, the runway laid on open ground, planes on it.
-import { launchAll, tellSea, tillDay } from '@/app/ready/harbour-town';
-import type { SceneHandle, SceneKit } from '@/app/ready/scene';
-import { setDown } from '@/app/ready/works-lots';
+import { launchAll, tellSea, tillDay } from './harbour-town';
+import type { SceneHandle, SceneKit } from './scene';
+import { setDown } from './works-lots';
 import { keyX, keyZ } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
-import type { Ready } from '@/app/lights-ready';
-import { openCard } from '../hook';
-import planesRules from '../planes.rules';
-import { onStrip, STRIP, stripsOf } from '../strip';
+import type { Ready } from '../lights-ready';
+import { openCard } from '@/life/lights/sky/hook';
+import planesRules from '@/life/lights/sky/planes.rules';
+import { onStrip, STRIP, stripsOf } from '@/life/lights/sky/strip';
 
 /** The runway stands, these planes built (WRITTEN: their gold and Blocks); the first of them out on the strip. */
 export function runwayTown({ st, state }: SceneKit, planes: readonly PlaneKind[], left: { gold: number; blocks: number }): Ready['look'] {

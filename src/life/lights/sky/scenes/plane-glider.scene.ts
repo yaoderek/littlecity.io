@@ -1,6 +1,6 @@
 // `?empire=new&ready=plane-glider` (Fighting 48).
 import { defineScene } from '@/app/ready/scene';
-import { cardUp, runwayTown } from './kit';
+import { cardUp, runwayTown } from '@/app/ready/runway-kit';
 
 export default defineScene({
   id: 'plane-glider',

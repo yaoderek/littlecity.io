@@ -20,3 +20,29 @@ The glider leaves ships and the ship's shop: a player who has bought it keeps it
 Performance is Derek's chief complaint today: nothing made at take-off or at a crash that could be made before, no frame over 33 ms, phones included.
 
 First send me: a sheet with the runway and the three planes, day and night, beside the shipyard and a frigate; then go on with 1 to 3 and push as soon as one can take off, fly and land. A prepared scene for each piece (ready=runway, plane-biplane and so on).
+
+## Result
+
+### Pieces 1 to 3: the runway, the three planes, the clock (Flight 01, 2026-12-27)
+
+- **Runway.** In Buildings once her first ship is launched; 900 gold, each further one half as dear again. 3 x 12 squares, any of the
+  four ways (R). Counted before its rules were written: 60 landings of each start shape 15, 7, 3, 2 and 1 with 0, 80, 160 and 260
+  squares of town packed round the fire; 25 landings of shapes 15 and 1 with up to 200 single squares strewn within 16 columns; the
+  scenes golden-town and town-siege on four seeds each; the old save `before-ridges`. It fits on every one (fewest places: 14, a start
+  of shape 1, 2 or 3 with 260 squares built). So it is not shortened, and the ground is not smoothed.
+- **Card.** The shipyard's tiles. Build once, then Fly (F while the card is open). A plane away says the seconds left, "Now" for gold.
+- **Flying.** WASD or the mouse as the missile. Click: a bomb; the biplane's click is her guns (held). Space: a bomb, on all three.
+  Shift: the biplane's push. Low over the strip she lands by herself. Escape: called home.
+- **Never lost** (proposal, in the code):
+
+| Plane | Gold | Blocks | In the air | Bombs | Hits | Fetched | Built anew | At once |
+|---|---|---|---|---|---|---|---|---|
+| Glider | 600 | 12 | 45 s | 3 | 2 | 12 s | 45 s | 30 |
+| Biplane | 9,000 | 180 | 75 s | 4, guns | 3 | 15 s | 90 s | 450 |
+| Blimp | 28,000 | 520 | 150 s | 12 | 6 | 20 s | 150 s | 1,400 |
+
+- **A Shop glider** (proposal, in the code): hers at the runway, and one runway is given into her hand, once. The glider has not left
+  the ships and the Shop yet: for now it is in both.
+- **Fixed on the way:** any building laid whole over a tree was refused with "No Blocks left" (`ledger.ts` `allows`).
+- **Scenes:** `runway`, `plane-glider`, `plane-biplane`, `plane-blimp`.
+- **Not done:** pieces 4 to 9; the runway on the map; phones not looked at; frames not yet timed without pictures being taken.
