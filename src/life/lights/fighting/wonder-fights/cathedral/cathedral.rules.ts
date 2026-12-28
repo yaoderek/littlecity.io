@@ -6,7 +6,7 @@
 //
 //   a ring      any shot of hers on it: her guns, her mortar, a rocket, the missile; her fleet's once she has struck it or picked it (T).
 //               It swings and tolls, and rings again once it hangs still (`settles`): what strikes it before only sounds
-//   the first   ghost boats come up and row at her: a ball sinks one, and in a while it fades
+//   the first   a ghost boat comes up and rows at her (two at a fleet): a ball sinks one, and in a while it fades
 //   the second  the drowned choir rises under the bell, and their song draws her in. Where they reach is washed on the water first.
 //               She sails against it. They may be hushed, each one hushed draws less; they need not be: the bell ends it
 //   the third   it is at peace, and its light comes on
@@ -242,8 +242,8 @@ export default defineRules<ChoirBag, Choir>({
     };
 
     // ── the ghost boats ──
-    const launch = (her: Ship): void => {
-      const at = RISES.map((w) => ({ ...w, d: Math.hypot(w.x - her.x, w.z - her.z) })).filter((w) => w.d > F.boats.from).sort((a, b) => a.d - b.d).slice(0, now.rings);
+    const launch = (her: Ship, crowd: number): void => {
+      const at = RISES.map((w) => ({ ...w, d: Math.hypot(w.x - her.x, w.z - her.z) })).filter((w) => w.d > F.boats.from).sort((a, b) => a.d - b.d).slice(0, crowd);
       if (!at.length) return;
       for (const w of at) now.boats.push({ n: boatN++, x: w.x, z: w.z, a: Math.atan2(her.x - w.x, her.z - w.z) + 0.5 * (rand(seed, 'boats', boatN) - 0.5), t: 0, gone: 0, how: null });
       tell('boats', at[0]!.x, at[0]!.z, { first: once('boats') });
@@ -371,8 +371,10 @@ export default defineRules<ChoirBag, Choir>({
       }
       way.step(her, dt, push);
       row(ships, dt);
-      if (now.rings >= 1 && her && (boatAt -= dt) <= 0 && !now.boats.length) {
-        launch(her);
+      // (One at a ship alone, two at a fleet; none once the choir is their guard. Played: a lone cog that lies still and shoots
+      // was sunk one ring short of it by both together.)
+      if (now.rings === 1 && her && (boatAt -= dt) <= 0 && !now.boats.length) {
+        launch(her, ships.length > 1 ? 2 : 1);
         boatAt = F.boats.every;
       }
       switch (now.phase) {
