@@ -1599,7 +1599,7 @@ export default defineRules<Bag, Harpooners>({
     };
     const clearNow = (her: Readonly<Her>): boolean => {
       if (her.kind === 'dinghy' || gunsAboard(ctx, atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null }) <= 0) return false;
-      for (const k of ['kraken', 'serpent']) {
+      for (const k of ['kraken', 'serpent', 'angler']) {
         const at = num(bagOf(s.content[k]).last, -Infinity);
         if (s.played - at < HUNT.after) return false;
       }

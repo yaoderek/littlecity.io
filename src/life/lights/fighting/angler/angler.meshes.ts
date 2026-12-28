@@ -135,7 +135,7 @@ const lipAt = (side: number): number => HEAD.lip - 15 * Math.sin(side * RAD) ** 
 
 /** The outside of its head and body at (up, side), `k` times the ball: the brows, the hump, the long back drawn out behind. */
 function hide(up: number, side: number, k = 1): Vec3 {
-  const p = onHead(up, side, k), a = up * RAD;
+  const p: [number, number, number] = [...onHead(up, side, k)], a = up * RAD;
   // The back drawn out long, and flatter as it goes.
   if (p[2] < 0) {
     const t = -p[2] / (HEAD.r * k);
@@ -415,11 +415,7 @@ export function jawMesh(): MeshData {
       const s = -70 + (140 * i) / (n - 1) + 6 * (hash(i, 21) - 0.5), at = onHead(lipAt(s), s, 1.045), mast = i === 2 || i === 8, long = mast ? 7.6 : (2.9 + 3.4 * hash(i, 27)) * (0.55 + 0.45 * Math.cos(s * RAD));
       tooth(b, at, [at[0] * 0.022, 1, 0.24 * Math.cos(s * RAD)], [-at[0] * 0.008, 0, -0.16], long, mast ? 0.78 : 0.5 + 0.075 * long, mast ? 'mast' : i === 5 || i === 10 ? 'split' : 'bone', i + 20);
     }
-    // A beard of weed, and an anchor hooked through its lip like a ring.
-    for (let i = 0; i < 9; i++) {
-      const s = -52 + 13 * i;
-      weed(b, onHead(-20 - 8 * hash(i, 3), s, 1.11), 2.6 + 2.2 * hash(i, 31), 0.3, i, [Math.sin(s * RAD), 0.2, Math.cos(s * RAD)]);
-    }
+    // Barnacles, and an anchor hooked through its lip like a ring.
     for (const [up, s, size, many] of [[-14, 38, 0.5, 6], [-24, -33, 0.62, 8], [-12, -60, 0.5, 6], [-30, 12, 0.45, 6]] as const) barnacles(b, onHead(up, s, 1.07 + 0.08 * Math.exp(-((s / 44) ** 2))), onHead(up, s), size, many, Math.round(s) + 70);
     const h = onHead(lipAt(24) - 4, 24, 1.12);
     b.setPattern(NONE).setInk('anchor').setColor(HUE.iron);

@@ -174,7 +174,7 @@ export class AnglerBody {
     this.bait.hide();
   }
   remove(): void {
-    for (const h of this.parts) h.remove();
+    for (const h of this.parts) h.release();
     this.bait.remove();
   }
 }
@@ -224,6 +224,6 @@ export class Bait {
     for (const h of this.all()) h.setMatrix(HIDDEN);
   }
   remove(): void {
-    for (const h of this.all()) h.remove();
+    for (const h of this.all()) h.release();
   }
 }
