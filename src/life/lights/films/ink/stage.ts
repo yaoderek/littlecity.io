@@ -400,7 +400,7 @@ export class InkStage {
       gl.vertexAttribDivisor(first + k, 1);
     }
     gl.bindVertexArray(null);
-    return { vao, corners: position.length / 3, each, buffers, count: 0 };
+    return { vao, corners: position.length / 3, each, buffers, floats, count: 0 };
   }
   place(m: Many, data: Float32Array, count: number, moving = false): void {
     const gl = this.gl;
