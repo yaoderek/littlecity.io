@@ -85,7 +85,7 @@ export const BAIT = {
 
 export const ANGLER = {
   // ── health ──
-  one: 62,
+  one: 56,
   more: 24,
   most: 900,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
