@@ -3,7 +3,7 @@
 // The opening film in one take out of the game as it plays, not held: the page's own clock is stepped a frame at a time, so it is as
 // even as on a machine that never drops one, and everything on the beach lives as it does in play (the two, the water, the smoke), into
 // the first seconds of the game. Through tools/turn.sh gpu only; a real second is about ten of these.
-//   tools/turn.sh gpu node tools/film/take.mjs --label final [--fps 60] [--to 39] [--width 1280 --height 720] [--dist dir] [--sound wav]
+//   tools/turn.sh gpu node tools/film/take.mjs --label final [--fps 60] [--from 0] [--to 39] [--width 1280 --height 720] [--dist dir] [--sound wav]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,10 +49,13 @@ try {
       raf(() => raf(() => ok(window.__lcOpening?.t ?? null)));
     });
   });
-  await page.goto(`${server.url}/?empire=new&seed=7`);
+  await page.goto(`${server.url}/?empire=new&seed=7${flags.from ? `&openingAt=${n('from', 0)}` : ''}`);
   await page.waitForFunction(() => window.__lcOpening?.t > 0, null, { timeout: 120000, polling: 'raf' });
+  if (flags.from) await page.waitForFunction(() => window.__lcOpening.up(), null, { timeout: 60000 }), await page.waitForTimeout(4000);
   const log = [];
-  while (count < n('to', 39) * fps) {
+  while (count < (n('to', 39) - n('from', 0)) * fps) {
+    // (A part of it: the film is held, and set to each moment.)
+    if (flags.from) await page.evaluate((at) => window.__lcOpening.seek(at), n('from', 0) + count / fps);
     const t = await page.evaluate((ms) => window.__frame(ms), 1000 / fps);
     // (Its clock waits on the lantern while the rest is built: those are left out.)
     if (t !== null && t < 1 && t <= (log.at(-1) ?? -1) + 1e-4) continue;

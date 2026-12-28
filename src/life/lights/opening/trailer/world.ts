@@ -172,7 +172,8 @@ export class World {
     } else if (g) this.water.wall(g, T, 1, false, true);
     const under = beast(t), wet = smooth(AT.sail - 0.4, AT.sail + 0.6, t) * smooth(8, 16, far) * (1 - smooth(AT.grip + 0.1, AT.grip + 0.6, t)) * 0.8;
     const N = [hue('#050c1a'), hue('#0b1b31'), mix3(hue('#1f3f5c'), hue('#34777c'), near), hue('#cfe0e0')];
-    ink.sea({ uSeaC: mixAll(N, STORM.sea.uSeaC, m), uSeaK: [on, lerp(0, track([[AT.speck, 1], [AT.under, 0.55], [AT.lands, 0.55], [AT.top, 1]], t), m) * smooth(AT.wind + 0.4, AT.wind + 0.9, t), lerp(0.5, 0.85, m), lerp(0.2, 0.5, m)], uGlint: PALE, ...seaTold(sea), uHull: [b.at[0], b.at[2], b.yaw, wet], uBeast: under, uBeastC: hue('#02040c') });
+    // (Not once all of it has opened: unseen, its swell would still hide the bay's floor.)
+    if (!run || run.clear.far < 5000) ink.sea({ uSeaC: mixAll(N, STORM.sea.uSeaC, m), uSeaK: [on, lerp(0, track([[AT.speck, 1], [AT.under, 0.55], [AT.lands, 0.55], [AT.top, 1]], t), m) * smooth(AT.wind + 0.4, AT.wind + 0.9, t), lerp(0.5, 0.85, m), lerp(0.2, 0.5, m)], uGlint: PALE, ...seaTold(sea), uHull: [b.at[0], b.at[2], b.yaw, wet], uBeast: under, uBeastC: hue('#02040c') });
     if ((!w || w.tall < 30) && t < AT.arm) ink.puffs(this.mist, { uCloudLit: mix3(mix3(hue('#0b1322'), hue('#b9c3a8'), near), hue('#22305a'), m), uCloudMid: mix3(mix3(hue('#080e1b'), hue('#6f8a8a'), near), hue('#17213f'), m), uCloudShade: mix3(mix3(hue('#060a14'), hue('#36505c'), near), hue('#0e152b'), m), uCloudDeep: hue('#04070f'), uCloudK: [60, 200, 1, 0], uDrift: [t * 2, 0, 0] });
     this.sprays(t, b, day);
     // One sky: the storm's cloud opens at the dead lamp, and turns about it to the end.

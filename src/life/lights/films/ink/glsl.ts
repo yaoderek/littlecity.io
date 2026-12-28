@@ -797,9 +797,14 @@ void main(){
     float whole = smoothstep(1.0, 1.95, vAge);
     // (Run out, it is white only at its front and in what that leaves: behind it the sea comes after, clear, foam drawn out on it.)
     float far = uWallB.w > 0.5 ? 1.0 + (1.0 - v) : v, rent = smoothstep(1.9, 2.8, vAge) * smoothstep(0.4, 0.8, far + 0.3 * (no3(vec3(vP.xz * 0.05, 0.4)).r - 0.5));
+    // (Nearly gone, its front thins with the rest: the clear sheet runs on from there.)
+    rent = max(rent, smoothstep(1.2, 0.5, H) * step(1.9, vAge));
     if (rent > 0.02) {
       float net = min(no3(vec3(vP.x * 0.2 + warp.x * 0.3, vP.z * 0.13, 0.35)).b, no3(vec3(vP.x * 0.44, vP.z * 0.3, 0.6)).b * 1.2);
       vec3 sea = mix(uWallC[2], uWallC[3], 0.55); sea = mix(sea, mix(uWallC[3], vec3(0.72, 0.92, 0.9), 0.35), cut(no3(vec3(vP.x * 0.11, vP.z * 0.3, 0.8)).g - 0.52, 0.02));
+      // (As it goes down it opens, hole by hole between its foam, on the sea that is there; and far out it has done so already.)
+      float full = smoothstep(0.1, 1.5, vP.y + 0.6 * (no3(vec3(vP.xz * 0.04, 0.9)).r - 0.5)) * (1.0 - smoothstep(12.0, 40.0, length(vP.xz - uKeel.xy)) * smoothstep(7.0, 2.5, H));
+      if (net > mix(0.2, 1.05, full) || full < 0.03) discard;
       if (rent > 0.5 || net > 0.3) { c = mix(sea, uWallC[4], 1.0 - cut(net - 0.5 + 0.22 * rent, 0.015)); foam = 1.0; id = 34.0; ink = 0.2; whole = 0.0; }
     }
     if (whole > 0.0 && l + 0.6 > 1.6 - whole * 1.5) {
@@ -814,6 +819,7 @@ void main(){
     float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.3 - 0.085 * max(0.0, -r.y - 1.0) - 0.5 * smoothstep(2.0, 9.0, -r.y);
     if (q2 > 0.0 || (wake > 0.0 && r.y < -0.5 && far > 0.0)) { c = mix(uWallC[4] * vec3(0.62, 0.78, 0.96), uWallC[4], cut(max(q2, min(wake, far * 2.0)) - 0.16, 0.02)); id = 34.0; ink = 0.25; }
   }
+  if (uNear > 0.5 && uWallB.w > 0.5 && uDawn.w > 0.5 && vP.y < 0.05 * H) discard;
   if (uNear > 0.5 && uWallB.w < 0.5) {
     // Its foot: not a rim where it goes under, but white water run out in lobes.
     float low = vP.y - uFoot - min(1.0, H / 40.0) * (3.4 * (no3(vec3(vP.xz * 0.021, uTwo * 0.03)).r - 0.5) + 1.3 * (no3(vec3(vP.xz * 0.075, 0.4 + uTwo * 0.04)).g - 0.5));
@@ -870,7 +876,7 @@ void main(){
     float rip = sin(d * 5.2 + n1 * 14.0 + n2 * 7.0);
     LAY(wet * 0.9, cut(rip - 0.55, 0.05) * cut(in_ - 0.5, 0.05) * on * 0.5)
     // (Long films of water, along the way it went out: wide by the sea, few by the land.)
-    float film = no3(vec3(q.x * 0.028 + n1 * 0.1, d * 0.085, 0.45)).g - 0.5;
+    float film = no3(vec3(q.x * 0.03 + n1 * 0.14, q.y * 0.05 + d * 0.03 + n2 * 0.05, 0.45)).g - 0.5;
     LAY(mix(sky, vec3(0.5, 0.7, 0.76), 0.35), cut(film + 0.1 * n2 + 0.05 - 0.014 * in_, 0.012) * cut(in_ - 0.3, 0.05) * on * 0.62)
   }
   // Wet: darker, and shining where it lies level.
