@@ -18,7 +18,7 @@ Derek, 2026-12-27: things at sea "spawn literally right in front of you … it s
 | Hulk | laid in the picture | only out of sight |
 | Squadrons (darts to battleships) | 60 columns off, any way round her, so in the picture as often as not | 38 to 64 columns, off to one side past the picture, and they steer for her |
 | Harpooners, the merchant they hunt | 62 columns off, any way round her, so in the picture as often as not | 50 to 74 columns, off to one side, and they make for her; none goes before her eyes |
-| Kraken | up at once where it was dealt | dealt in sight, the water boils from nothing for 2.8 s first, going with her |
+| Kraken | up at once where it was dealt | dealt in sight, the water boils for 2.8 s first and its shadow grows from nothing, going with her |
 | Serpent | breached ahead of her | comes up out of her sight, 15 to 28 columns off, and swims to her |
 | Wreckage | sank by its clock | stays till she looks away |
 
@@ -29,3 +29,5 @@ A prepared scene may still lay things where it likes: in a page's first 3 s anyt
 **The Iron City's row** in the Missions says its gift, and stands in the next light's place; its light waits till the city stands.
 
 Others' files changed: `src/empire/lights/places/tuning.ts`, `raid/voyage.ts`, `raid/raid.system.ts`, `films/raid/raid.film.ts`, `fighting/town-attack/*`, `wonder-task.rules.ts`.
+
+**Seen on a page** (helm, and town at a wide zoom): squadron, Harpooners and serpent first stood out of the picture and came in over its edge; the kraken grew; a raider on the town sailed in and out over the edge.
