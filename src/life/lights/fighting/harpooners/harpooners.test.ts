@@ -72,7 +72,10 @@ describe('what they take', () => {
     const snap = s.e.snapshot() as { content: Record<string, { prizes: { ship: number; levels: unknown }[] }> };
     expect(snap.content.harpooners!.prizes).toMatchObject([{ ship: 9, kind: 'frigate', levels: UP, free: false }]);
     const t = s.h.hunt!.turned[0]!;
-    for (let i = 0; i < 400 && !w.has('back'); i++) (strikeFoe(s.ctx(), t.id), w.look());
+    for (let i = 0; i < 400 && !w.has('back'); i++) {
+      strikeFoe(s.ctx(), t.id);
+      w.look();
+    }
     expect(s.h.hunt?.turned ?? []).toHaveLength(0);
     expect(s.h.captives).toHaveLength(0);
     const back = s.e.snapshot() as { ships: { id: number; kind: string }[]; sea: { up: Record<string, unknown> } };

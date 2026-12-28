@@ -709,7 +709,7 @@ export default defineRules<Bag, Harpooners>({
     };
     /** The count is out: the ship is theirs, and turns on her. */
     const take = (p: Pirate, m: Mark): void => {
-      const c = m.craft!, first = c.ship === null, ship = c.ship ?? FIRST, key = craftKey(c), up = craftUpKey(c);
+      const c = m.craft!, first = c.ship === null, ship = c.ship ?? FIRST, key = craftKey(c), up = craftUpKey(c)!;
       const shop = bagOf(s.content.shop), on = bagOf(shop.on)[up], look = bagOf(shop.looks)[up], fits = bagOf(bagOf(s.content.gun).fits)[key], item = itemOf(s.content, c);
       const levels = levelsOf(s.sea?.up, up), lair = lairFrom(m.x, m.z, ship);
       const captive: Captive = {

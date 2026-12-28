@@ -240,7 +240,7 @@ describe('one ship against one ship', () => {
     expect(back.hull().sunk).toBe(true);
   });
 
-  test('never stuck: with no ship and no yard, or a yard but not the gold for its cheapest ship, the first boat is laid at her berth again, free, no gun', () => {
+  test('never stuck: with no ship and no yard, or a yard but not the gold for its cheapest ship, the first boat is laid at her berth again, free, her own gun on it', () => {
     const sinkHer = (o: { yard?: number; gold: number; ships?: unknown[] }) => {
       const s = sea(mark({ at: BEAM }), { gold: o.gold, saved: o.ships ? { ships: o.ships, nextShip: 9 } : {} });
       if (o.yard !== undefined) s.ctx().yardList.push({ key: 'yard@1', at: 0 as never, slip: o.yard });
@@ -252,7 +252,9 @@ describe('one ship against one ship', () => {
     expect(noYard.d.firstLost).toBe(false);
     expect(noYard.d.told.find((x) => x.what === 'first-back')).toMatchObject({ why: 'yard' });
     expect(noYard.d.next()).toBe('first');
-    expect(noYard.g.guns()).toBe(0);
+    // (Sea 56: she is whole again. She was still told of as sunk, and her gun, always hers since Home 32, was silent.)
+    expect(noYard.d.hull().sunk).toBe(false);
+    expect(noYard.g.guns()).toBe(1);
     expect(lines.line('duel.first-back.yard')).toBe('No ship and no shipyard, so your first boat is back at the pier.');
     // A yard (Sea 24: its first tier, a skiff, 150) and 149 gold: poor. 150: she buys one.
     const poor = sinkHer({ yard: 1, gold: 149 });

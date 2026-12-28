@@ -61,7 +61,7 @@ import { Boarding, deckOfBox, deckOfHers, type Timing } from './boarders.draw';
 import { CountDrawing } from './count.draw';
 import { Dread, leanTo, type Dreaded } from './dread';
 import lines from './harpooners.lines';
-import harpooners, { HOOK, LANCE, MERCHANT_KEY, type Harpooners, type HarpoonersTold, type Hunt, type Pirate, type Turned } from './harpooners.rules';
+import harpooners, { LANCE, MERCHANT_KEY, type Harpooners, type HarpoonersTold, type Hunt, type Pirate, type Turned } from './harpooners.rules';
 import { HIDDEN, PirateDrawing, wrap, type PirateLook } from './pirate.draw';
 import { Ropes, type Point } from './ropes.draw';
 import { STRIKES, TurnedDrawing } from './turned.draw';
