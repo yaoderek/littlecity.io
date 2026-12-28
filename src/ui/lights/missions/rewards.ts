@@ -150,7 +150,7 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
     case 'angler-bait':
       return [{ gold: contentOf(e, angler)?.pays ?? 0 }];
     case 'sirens': {
-      const m = PAY.monsters[contentOf(e, sirens)?.won ? 'sirens' : 'sirensFirst'], at = s.at;
+      const m = PAY.monsters[contentOf(e, sirens)?.won ? 'sirens' : 'sirensFirst'], at = contentOf(e, sirens)?.at ?? s.at;
       return at ? [{ gold: m.pieces * ofStage(m.gold, water()) }, { surprise: true }] : [];
     }
     case 'kraken':
