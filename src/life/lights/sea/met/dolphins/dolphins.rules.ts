@@ -121,6 +121,9 @@ export default defineRules<{ last: number | null }, Dolphins>({
         if (p.left <= 0 || p.ridden >= DOLPHINS.most || p.idle > (p.forced ? DOLPHINS.idleScene : DOLPHINS.idle) || waterWarmth(her.x, her.z) < DOLPHINS.cold || fightNear(ctx, her)) p.going = 0;
         return true;
       },
+      off() {
+        if (pod) pod.going ??= 0;
+      },
       cut() {
         if (pod) bag.last = s.played;
         pod = null;

@@ -39,6 +39,7 @@ import { atHelmOf, craftKey, shipsSeen, type FoeClaim } from '@/empire/lights/fi
 import { claimSeaAttacks, theftOf } from '@/empire/lights/fighting/raids';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
+import { inSight, mayGo, unseenSpot } from '@/empire/lights/shared/births';
 import { aidGiven, aidOwed, revengeOver, revengeUndone } from '@/empire/lights/neighbours/memory';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import { strikeOf } from '../blast/arc';
@@ -262,6 +263,8 @@ export interface TownAttackBag {
 }
 export interface TownAttack {
   readonly now: Readonly<Attack> | null;
+  /** (Fighting 48) Those of the last still sailing off in her sight, or going down. */
+  readonly offs: readonly Attacker[];
   readonly balls: readonly AttackBall[];
   readonly falls: readonly AttackFall[];
   /** The last one ended, and how many have (the interface says each once). */
@@ -371,29 +374,29 @@ export default defineRules<TownAttackBag, TownAttack>({
     const paceNow = (s: Attacker): number => (s.split ? 0.5 : 1) * (ctx.s.played < slowTill ? 0.5 : 1);
     const helm = helmsman<AttackerKind>(ctx, DIMS, 0.8);
 
+    /** (Fighting 48) Those of an attack that is over still sailing off in her sight: hers to hit till they are out of it. */
+    let offs: Attacker[] = [];
     const claims = new Map<string, FoeClaim>();
-    let listed: FoeClaim[] = [];
     const NONE: FoeClaim[] = [];
     const afloat = (s: Attacker): boolean => s.mode !== 'sunk';
     /** The same claims, moved in place, while the same ships are afloat. */
     const list = (): readonly FoeClaim[] => {
-      if (!a) return hulls.length ? hulls.map((h) => ({ id: h.id, x: h.x, z: h.z, heading: h.heading, r: SHIPS.longship.beam * 0.8, long: SHIPS.longship.long, beam: SHIPS.longship.beam, hits: h.hits, taken: h.taken, afloat: true, armed: null, moves: 'drift' as const })) : NONE;
-      let same = 0;
+      const landing = !a && hulls.length ? hulls.map((h) => ({ id: h.id, x: h.x, z: h.z, heading: h.heading, r: SHIPS.longship.beam * 0.8, long: SHIPS.longship.long, beam: SHIPS.longship.beam, hits: h.hits, taken: h.taken, afloat: true, armed: null, moves: 'drift' as const })) : NONE;
+      if (!a && !offs.length) return landing;
       // They fire on her only at a helm in their reach, and on no other ship of hers: those that lie in harbour fight for the
       // town, and none is ever lost there.
       const her = atHelmOf(ctx), hers = her ? craftKey(her.craft ?? { kind: 'first', ship: null }) : null;
-      for (const s of a.ships) {
-        if (!afloat(s)) continue;
+      const here = new Set<string>();
+      for (const s of a ? [...a.ships, ...offs] : offs) {
+        if (!afloat(s) || s.id.endsWith('-ally')) continue;
         const was = claims.get(s.id);
-        const armed = her && s.kind !== 'longship' && s.mode !== 'runs' && hyp(her.x - s.x, her.z - s.z) < ARMS[s.kind].reach ? ARMS[s.kind] : null;
+        const armed = her && s.kind !== 'longship' && s.mode !== 'runs' && !offs.includes(s) && hyp(her.x - s.x, her.z - s.z) < ARMS[s.kind].reach ? ARMS[s.kind] : null;
         if (was) Object.assign(was, { x: s.x, z: s.z, heading: s.heading, taken: s.taken, armed, prefer: hers });
         else claims.set(s.id, { id: s.id, x: s.x, z: s.z, heading: s.heading, r: SHIPS[s.kind].beam * 0.8, long: SHIPS[s.kind].long, beam: SHIPS[s.kind].beam, hits: s.hits, taken: s.taken, afloat: true, armed, prefer: hers, moves: 'drift' });
-        same++;
+        here.add(s.id);
       }
-      if (same !== listed.length || claims.size !== same) {
-        for (const s of a.ships) if (!afloat(s)) claims.delete(s.id);
-      }
-      return (listed = [...claims.values()]);
+      for (const id of claims.keys()) if (!here.has(id)) claims.delete(id);
+      return [...claims.values(), ...landing];
     };
 
     const sink = (s: Attacker): void => {
@@ -415,6 +418,13 @@ export default defineRules<TownAttackBag, TownAttack>({
         if (hers && !sure && atHelmOf(ctx) === null && ctx.s.played - last < ATTACK.moored) return;
         if (hers) told.set(id, ctx.s.played);
         return hitOf(id);
+      }
+      const gone = offs.find((q) => q.id === id);
+      if (gone && afloat(gone)) {
+        if (++gone.taken < gone.hits) return;
+        [gone.mode, gone.t] = ['sunk', 0];
+        leaveWreck(ctx, gone.x, gone.z, ATTACK.prize[gone.kind], 'foe', gone.kind === 'great' ? 'warship' : undefined);
+        return void ctx.emit('changed', null);
       }
       const s = a?.ships.find((q) => q.id === id);
       if (!a || !s || !afloat(s)) return;
@@ -585,6 +595,7 @@ export default defineRules<TownAttackBag, TownAttack>({
     function sendAlly(): void {
       const who = byTown(aidOwed(ctx)), at = who && a ? [...spots].reverse().find((q) => !a!.ships.some((s) => s.at === q)) : undefined;
       if (!a || !who || !at || a.by?.town === who.town) return;
+      farOut(at, 'brig');
       a.ally = { ...who, ship: { id: `${ATTACK_PREFIX}${a.id}-ally`, kind: 'brig', wave: 0, x: at.from.x, z: at.from.z, heading: headingOf(at.x - at.from.x, at.z - at.from.z), mode: 'comes', hits: 99, taken: 0, shots: 99, load: 2, turned: 0, t: 0, way: 0, held: 0, spared: 0, reach: ATTACK.ally.reach, at, town: who.seed } };
     }
     function allied(dt: number): void {
@@ -593,7 +604,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       const x = s.x, z = s.z, foes = a.ships.filter((q) => afloat(q) && q.mode !== 'leaves');
       s.t += dt;
       if (s.mode === 'comes') {
-        if (helm.sailTo(s.id, s, s.at, ATTACK.ally.pace, 50, dt) < 0.8 || s.t > LANE_MOST) [s.mode, s.t] = ['fires', 0];
+        if (helm.sailTo(s.id, s, s.at, ATTACK.ally.pace, 50, dt) < 0.8 || s.t > laneMost(s)) [s.mode, s.t] = ['fires', 0];
       }
       s.way = dt > 0 ? hyp(s.x - x, s.z - z) / dt : 0;
       s.load = Math.max(0, s.load - dt);
@@ -624,7 +635,11 @@ export default defineRules<TownAttackBag, TownAttack>({
       claims.clear();
       const rate = t.targets.reduce((n, q) => n + q.rate, 0);
       cap = { n: Math.max(1, Math.min(ATTACK.broken.most[kind], Math.round(t.targets.length * ATTACK.broken.share))), rate: rate * ATTACK.broken.rate };
+      const was = new Map(spots.map((q) => [q, hyp(q.from.x - q.x, q.from.z - q.z)]));
       muster(waves[0]!);
+      // (Fighting 48: from further out they set off that much sooner, never before she has been told.)
+      const later = Math.max(0, ...a.ships.map((s) => (hyp(s.at.from.x - s.at.x, s.at.from.z - s.at.z) - (was.get(s.at) ?? 0)) / SHIPS[s.kind].pace));
+      if (later > 0) a.lead = Math.max(Math.min(a.lead, FAR.told), a.lead - later);
       // (Fighting 42) `small`: she has no ship to fight them, and her town's guns can meet it.
       if (small || lone) for (const s of a.ships) s.hits = Math.min(s.hits, ATTACK.lone);
       if (lone) delete bag.lone;
@@ -634,6 +649,25 @@ export default defineRules<TownAttackBag, TownAttack>({
       bag.next = null;
       ctx.emit('changed', null);
       return true;
+    }
+    /**
+     * (Fighting 48) A station's way in begins out of her sight (the one rule: src/empire/lights/shared/births.ts): further out the
+     * way it lies, else the nearest such water round there. (Never dropped for it: with the whole sea in her picture, as far out as may be.)
+     */
+    function farOut(at: Station, kind: AttackerKind): void {
+      const f = at.from, d = hyp(f.x - at.x, f.z - at.z) || 1, ux = (f.x - at.x) / d, uz = (f.z - at.z) / d, h = headingOf(-ux, -uz);
+      const free = (x: number, z: number): boolean => helm.fits(kind, x, z, h) && !a!.ships.some((o) => afloat(o) && hyp(o.x - x, o.z - z) < SHIPS[o.kind].long / 2 + SHIPS[kind].long / 2 + 1.5);
+      if (!inSight(ctx, f.x, f.z, FAR.tall)) return;
+      let last = f;
+      for (let k = FAR.step; k <= FAR.most; k += FAR.step) {
+        const x = f.x + ux * k, z = f.z + uz * k;
+        if (!free(x, z)) continue;
+        last = { x, z };
+        if (inSight(ctx, x, z, FAR.tall)) continue;
+        at.from = last;
+        return;
+      }
+      at.from = unseenSpot(ctx, { x: f.x, z: f.z, near: 8, far: FAR.most, way: Math.atan2(uz, ux), tall: FAR.tall, ok: free }) ?? last;
     }
     /** A wave comes up out of the open sea, each to a station of its own. */
     function muster(wave: readonly AttackerKind[]): void {
@@ -650,6 +684,7 @@ export default defineRules<TownAttackBag, TownAttack>({
         const free = spots.filter((q) => !held(q));
         const at = free[0];
         if (!at) return;
+        farOut(at, kind);
         a!.ships.push({ id: `${ATTACK_PREFIX}${a!.id}-${a!.wave}-${i}`, kind, wave: a!.wave, x: at.from.x, z: at.from.z, heading: headingOf(at.x - at.from.x, at.z - at.from.z), mode: a!.lead > a!.t ? 'waits' : 'comes', hits: hullAgainst(kind, fleet, weightOf(town?.guns ?? []), a!.kind === 'siege'), taken: 0, shots: SHIPS[kind].shots, load: 1.5 + rand(seed, 'town-attack-load', a!.id, a!.wave, i) * 3, turned: 0, t: 0, way: 0, held: 0, spared: 0, reach: ATTACK.reach, at, ...(a!.by ? { town: a!.by.seed } : {}) });
       });
       a.wave++;
@@ -871,7 +906,7 @@ export default defineRules<TownAttackBag, TownAttack>({
           }
           // (There, or as near as the hulls before it let it: with something in reach it fires from where it lies.)
           s.held = hyp(s.x - x, s.z - z) < 0.3 * dt ? s.held + dt : 0;
-          if (d < 0.8 || s.t > LANE_MOST || (s.held > HELD && aimOf(s))) [s.mode, s.t] = ['fires', 0];
+          if (d < 0.8 || s.t > laneMost(s) || (s.held > HELD && aimOf(s))) [s.mode, s.t] = ['fires', 0];
           else if (s.held > HELD) {
             // (Something lies in its way, a ship of hers or a wreck: another place.)
             s.held = 0;
@@ -894,6 +929,19 @@ export default defineRules<TownAttackBag, TownAttack>({
       rob(dt);
       if (a.loot) chase(dt);
       else waves(dt);
+    }
+    /** (Fighting 48) They sail on out to sea till she sees them no more. */
+    function sailOff(dt: number): void {
+      offs = offs.filter((s) => {
+        s.t += dt;
+        if (s.mode === 'sunk') return s.t < FAR.sinks;
+        const d = hyp(s.at.from.x - s.at.x, s.at.from.z - s.at.z) || 1, x = s.x, z = s.z, spec = SHIPS[s.kind];
+        // (Past where it came from, on the same way.)
+        if (hyp(s.at.from.x - s.x, s.at.from.z - s.z) < 5) s.at = { ...s.at, from: { x: s.at.from.x + ((s.at.from.x - s.at.x) / d) * 20, z: s.at.from.z + ((s.at.from.z - s.at.z) / d) * 20 } };
+        helm.sailTo(s.id, s, s.at.from, spec.pace * 1.4, spec.turn, dt);
+        s.way = dt > 0 ? hyp(s.x - x, s.z - z) / dt : 0;
+        return !mayGo(ctx, s.x, s.z, FAR.tall);
+      });
     }
     function fly(dt: number): void {
       for (const b of balls) b.age += dt;
@@ -938,6 +986,7 @@ export default defineRules<TownAttackBag, TownAttack>({
       last = a;
       ended++;
       if (a.ally) [a.ally.ship.mode, a.ally.ship.t] = ['leaves', 0];
+      offs.push(...[...a.ships, ...(a.ally ? [a.ally.ship] : [])].filter((s) => s.mode === 'leaves' && !mayGo(ctx, s.x, s.z, FAR.tall)));
       const burnt = a.broken.length;
       const open = !a.closed;
       a = null;
@@ -998,6 +1047,9 @@ export default defineRules<TownAttackBag, TownAttack>({
       },
       get last() {
         return last;
+      },
+      get offs() {
+        return offs;
       },
       get ended() {
         return ended;
@@ -1109,6 +1161,7 @@ export default defineRules<TownAttackBag, TownAttack>({
           a = null;
           claims.clear();
         }
+        if (offs.length) sailOff(Math.min(dt, 0.25));
         if (a) {
           if (world !== ctx.world) {
             // Her town changed under it (a gun built, a tower fallen): its guns and walls as they stand now.
@@ -1140,8 +1193,14 @@ export default defineRules<TownAttackBag, TownAttack>({
 type Prey = { id: string; x: number; z: number; heading?: number; way?: number };
 const hitsOf = (by: AttackBall['by']): number => (by === 'them' ? 1 : GUNS[by].hits);
 
-/** Seconds a ship takes to its station at the very most. */
+/** Seconds a ship takes to its station at the very most: more from further out. */
 const LANE_MOST = 75;
+const laneMost = (s: Attacker): number => Math.max(LANE_MOST, (hyp(s.at.from.x - s.at.x, s.at.from.z - s.at.z) / SHIPS[s.kind].pace) * 1.5);
+/**
+ * (Fighting 48) How much further out than their way in they may begin (columns, a step at a time); how high they stand; the
+ * seconds she is told of them before they set off, at the least; the seconds one going down is still drawn.
+ */
+const FAR = { most: 120, step: 5, tall: 4, told: 14, sinks: 8 } as const;
 /** Held up this long, it fires from where it is (seconds). */
 const HELD = 3;
 function turnTo(from: number, to: number, most: number): number {

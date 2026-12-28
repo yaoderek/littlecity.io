@@ -74,7 +74,7 @@ export function chartSource(h: ChartHost): ChartSource {
     // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
     hunt() {
       const r = raceNow();
-      return r ? { route: { pts: r.pts, at: 0 }, x: null, lead: null, gate: r.next } : huntNow();
+      return r ? { route: r.pts, x: null, gate: r.next } : { route: null, x: huntNow()?.x ?? null, gate: null };
     },
     still(reach = 200) {
       const lights: { x: number; z: number; lit: boolean; name?: string }[] = [];

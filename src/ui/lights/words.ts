@@ -88,6 +88,7 @@ export function kindName(kind: string): string {
     glassworks: t('Glassworks'),
     exchange: t('Great exchange'),
     mint: t('Mint'),
+    runway: t('Runway'),
     cannon: t('Cannon'),
     longgun: t('Long gun'),
     greatgun: t('Great gun'),
@@ -151,7 +152,7 @@ export function entryOf(id: string): { id: string; name: string; how: string } |
 /** The pieces that cost Blocks (design 7.1): the Build drawer's, and Fence and Wall at one per three squares. */
 export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'fence', 'wall']);
 /** The pieces bought with gold one at a time (design 7.1). */
-export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
+export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['runway', 'stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
 
 /** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
 export const TOOLS_FROM = 4;
@@ -180,15 +181,6 @@ export function chapterPlayable(n: number, o: { finds: boolean; ready?: number }
 }
 
 // ── Stage 3: towns, the trader, raids ────────────────────────────────────
-
-/** Chapter 4's goal in its two parts, as The town asks ticks them: a trade, then a raid seen off or mended after. */
-export function chapterFourParts(done: number): { line: string; done: boolean }[] {
-  // (The first raid comes only after the first deal, so the first part met is always the trade.)
-  return [
-    { line: t('Trade with a survivor town'), done: done >= 1 },
-    { line: t('See off a raid, or mend after it'), done: done >= 2 },
-  ];
-}
 
 /** Where the player stands with a town, in a word. */
 export function stanceWord(s: Stance): string {

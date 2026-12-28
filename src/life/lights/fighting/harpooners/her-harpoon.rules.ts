@@ -49,8 +49,9 @@ export const HERS = {
   board: 0.9,
   /** Seconds her men fight on its deck before it is hers to rob (27b: seen, ./boarders.draw.ts). */
   fight: 3,
-  /** What boarding does: a share of its hits, at least so many; and the gold brought back. */
+  /** What boarding does: a share of its hits, (Fighting 47) of a great ship never over `most` times the root of them, at least so many; and the gold brought back. */
   blow: 0.35,
+  most: 4.2,
   least: 4,
   crash: 3,
   aground: 2,
@@ -194,7 +195,7 @@ export default defineRules<Record<string, never>, HerHarpoon>({
         slowFoe(ctx, f.id, 0.1, s.played + 0.4);
       }
       if (r.aboard >= HERS.fight) {
-        const n = Math.max(HERS.least, Math.ceil(f.hits * HERS.blow));
+        const n = Math.max(HERS.least, Math.ceil(Math.min(f.hits * HERS.blow, HERS.most * Math.sqrt(f.hits))));
         const g = coin(ctx, f.x, f.z, PAY.harpooned + n);
         tell('aboard', f, { foe: f.id, n: g });
         slowFoe(ctx, f.id, 0.1, s.played + 5);

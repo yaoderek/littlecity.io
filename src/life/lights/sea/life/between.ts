@@ -97,7 +97,7 @@ function buoy(stage: LifeStage): Drawing {
   });
 }
 
-/** A fishing boat lying off its net: she faces the corks, creeps round them and stops, creeps and stops. */
+/** A fishing boat and her net, its rope to her side: she creeps round with it and stops, creeps and stops. */
 function fishers(stage: LifeStage, look: number): Drawing {
   const net = stage.spawnMesh(netMesh(), HIDDEN);
   let boat: InstanceHandle | null = null;
@@ -110,7 +110,7 @@ function fishers(stage: LifeStage, look: number): Drawing {
     draw(r, f) {
       const p = r.r * 50, t = f.t, hop = t / 14 + p, k = Math.floor(hop), a = (k + easeInOut(Math.min(1, (hop - k) * 2.2))) * 0.7;
       const [nx, nz] = aside(r.x, r.z, f, 4), bx = nx + Math.cos(a) * 1.75, bz = nz + Math.sin(a) * 1.75, [x, z] = aside(bx, bz, f, 3.4);
-      net.setMatrix(place(nx, SEA_Y + 0.015 * Math.sin(t * 1.3 + p), nz, p, 1, 1, 1, M));
+      net.setMatrix(place(nx, SEA_Y + 0.015 * Math.sin(t * 1.3 + p), nz, -a, 1, 1, 1, M));
       boat?.setMatrix(fly(x, SEA_Y + 0.03 * Math.sin(t * 1.1 + p), z, -a, 0.03 * Math.sin(t * 0.8 + p), 0.05 * Math.sin(t * 0.95 + p), 1.15, M));
     },
     hide() {
@@ -211,7 +211,7 @@ export function makeBetween(stage: LifeStage, name: Exclude<BetweenName, 'flock'
     case 'kelp':
       return under(stage, kelpMesh(variant), 0.5, 0.12, 1.1);
     case 'sandbar':
-      return under(stage, sandbarMesh(), 0.34, 0, 1.2);
+      return under(stage, sandbarMesh(), 0.42, 0, 1.2);
     case 'buoy':
       return buoy(stage);
     case 'fishers':

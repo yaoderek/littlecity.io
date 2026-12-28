@@ -52,6 +52,7 @@ import { joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 import { claimBattle, claimDangers, type Danger } from '../mate/danger';
 import { BODY, girth, halfGap, JOINTS, lieOut, loopsOf, onCoil, pose, Trail, type Coil, type Lie, type Loop } from './body';
 import { clears, hullFrom, sailOn, sailTo, waysOut, type Sailing } from './dodge';
+import { inSight, unseenSpot } from '@/empire/lights/shared/births';
 
 export const SERPENT = {
   // ── when and where ──
@@ -1107,6 +1108,9 @@ export default defineRules<SerpentBag, Serpent>({
           [x, z] = [px, pz];
           break;
         }
+        // (Fighting 48: where she is looking it never breaks out of the sea: up out of her sight, it swims to her, its loops showing.)
+        const hid = !bag.prep && inSight(ctx, x, z, 2, 4) ? (unseenSpot(ctx, { x: her.x, z: her.z, near: 15, far: 28, way: Math.atan2(fz, fx) + side0 * 1.3, luck: rand(seed, 'serpent', bag.met, 'far'), tall: 2, wide: 4, ok: (px, pz) => wet(px, pz, 4) }) ?? at) : null;
+        if (hid) [x, z] = [hid.x, hid.z];
         // (Along the clearer water of the two ways across her bow.)
         const out = Math.atan2(x - her.x, z - her.z);
         const clear = (d: 1 | -1): number => {
@@ -1116,7 +1120,7 @@ export default defineRules<SerpentBag, Serpent>({
           return q;
         };
         const dir: 1 | -1 = clear(side0) >= clear(side0 === 1 ? -1 : 1) ? side0 : side0 === 1 ? -1 : 1;
-        const yaw = wrap(out + (Math.PI / 2) * dir);
+        const yaw = hid ? wrap(out + Math.PI) : wrap(out + (Math.PI / 2) * dir);
         const trail = new Trail(BODY.long * size * 1.05);
         trail.reset(x, z, yaw);
         const k: SerpentNow = {

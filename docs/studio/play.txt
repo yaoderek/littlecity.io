@@ -4,6 +4,25 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+runway | NEW: the runway | Click it to open its card, build a plane and fly. Land low over the strip.
+plane-glider | NEW: fly the glider | WASD to fly, Space drops a bomb. Light and quick.
+plane-biplane | NEW: fly the biplane | Click for guns, Space for bombs, Shift for speed.
+plane-blimp | NEW: fly the blimp | Slow, stays up long, twelve bombs.
+harpooner-broadside | NEW: the Harpooners, scary now | They harpoon you and drag you, ram, and fire all together.
+harpooner-ram | NEW: a Harpooner rams | Turn away when it starts its run.
+war-battleship | NEW: an Iron Fleet battleship | Watch its turrets turn. Bring everything.
+war-cruiser | NEW: an Iron Fleet cruiser | Half way to the battleship.
+war-gunboats | NEW: gunboats | Small and fast. Aim ahead of them.
+war-darts | NEW: darts | Tiny, and three at a time.
+war-firstrate | NEW: the Red Sails' great ship | Too many sails and too many guns.
+cathedral-fleet | NEW: the Drowned Cathedral | Shoot the bells to light it, with your whole fleet.
+light-upside-down | NEW: win the Upside-Down City | Sail up to it and press E.
+two-guns-left | NEW: every wonder says what to do | Two guns left at the Star Fortress. Arrows point at them, and winning lights it.
+treasure-found | NEW: treasure maps, made again | One X and one pin, just past what you have explored.
+treasure-guarded | NEW: a treasure with guards | You see them before they see you.
+harbour-lit | NEW: a dock lights the whole harbour | Watch the light run out.
+island-lit | NEW: a won island lights its shores | The water round it too.
+trader-docks | NEW: the trader ties up at your dock | Then click Trade.
 iron-city | NEW: the Iron City, fair now | Break the boom, silence the guns. Bring your best fleet.
 iron-light | NEW: the Iron City won | The great light comes on and its treasury floats out to you.
 red-pair-coming | NEW: the Red Sails warn you first | They are told while still far off, and leave your home water alone at first.
@@ -177,9 +196,7 @@ light-map | The lighthouses on the map | NEW: the yellow lines are gone.
 ship-shop | The ship's shop | Buying gear for a ship.
 ship-card | A ship's card | Everything about one ship.
 # Exploring
-treasure-found | NEW: find a treasure map and follow it | The map stays in the corner and the ink line on the sea leads to the X. About three minutes.
 treasure-route | NEW: on the way to the X | Partway along the first map.
-treasure-guarded | NEW: a treasure with guards | A later map, with wreckers near the X.
 treasure-items | NEW: what the treasures do | Treasures at work in a fight.
 treasure-great | NEW: the last treasure | Press E to ring the bell and see what comes up.
 treasure-moonpool | The Moon Pool | Where the best map leads.

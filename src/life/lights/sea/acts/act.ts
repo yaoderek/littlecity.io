@@ -27,6 +27,8 @@ export interface ActTarget {
   reach: number;
   /** (Sea 39) Offered from any distance too, while the player points at it (`offered`'s `far`). */
   point?: boolean;
+  /** (Wonders 02) Too big for a ring on the water, a wonder: the word alone, over her. */
+  bare?: boolean;
   /** The ring's radius on the water (columns). Left out: 1.5. */
   r?: number;
   /** A foe (a bandit sloop, a serpent): what the gun is offered on. */
@@ -45,7 +47,7 @@ export interface ActTarget {
 /** What an act is handed: the rules, the boat, the finds, and the town's hands. */
 export interface ActWorld {
   empire: Empire;
-  voyage: Pick<Voyage, 'boat' | 'craft' | 'reached' | 'offersRelight' | 'relight'> & Partial<Pick<Voyage, 'helm'>>;
+  voyage: Pick<Voyage, 'boat' | 'craft' | 'reached' | 'offersRelight' | 'relight'> & Partial<Pick<Voyage, 'helm' | 'light'>>;
   /** The world's finds. */
   finds: readonly Find[];
   /** What has become of a find. */

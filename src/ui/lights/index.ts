@@ -88,6 +88,7 @@ import { REALM_ID, realmStep } from './guide/realm-todo';
 import { NEXT_ID } from './guide/todo';
 import { createCharterUi, type CharterUi } from './works/charter-ui';
 import { createGreatUi, type GreatUi } from './works/great-ui';
+import { createRunwayUi, type RunwayUi } from './runway/runway-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { landingOf } from '@/life/lights/empire';
 import { passLine } from '@/life/lights/tag/passing';
@@ -217,6 +218,8 @@ export interface LightsUi {
   readonly guide: Guide | null;
   /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
   openTrader(): void;
+  /** (Sea 53) The trader's card is open. */
+  trading(): boolean;
   /**
    * Stage 3: what the map draws of chapter 4 (the shell hands it to `view.setMist`): the survivor towns (met:
    * banner and name; not: smoke) and where a raid under way came from.
@@ -421,6 +424,7 @@ export function createLightsUi(o: {
           glide(a.x, a.z, Math.max(2.2, getCam?.().zoom ?? 2.2));
         },
         take: () => awayOf(view.stage)?.take(),
+        said: () => [...(root?.querySelectorAll<HTMLElement>('.lc-tutor-say') ?? [])].some((n) => !n.hidden && n.textContent === seaLines.line('sea.take-helm')),
         cards: () => [...(root?.querySelectorAll<HTMLElement>(RAID_MARK_CLEAR) ?? [])].filter(shows).map((n) => n.getBoundingClientRect()),
       })
     : null;
@@ -796,6 +800,7 @@ export function createLightsUi(o: {
     works?.close();
     market?.close();
     great?.close();
+    runway?.close();
     charter?.close();
     phone.close();
     lightsTray.close();
@@ -913,6 +918,22 @@ export function createLightsUi(o: {
           only(almanac);
           if (phone.on) almanac.close();
         },
+      })
+    : null;
+  // (Fighting 48) Her runway: its card builds her planes and takes one up (./runway/runway-ui.ts).
+  const runway: RunwayUi | null = view
+    ? createRunwayUi({
+        empire,
+        stage: view.stage,
+        world: () => o.game.world,
+        worldToScreen: (p) => view.worldToScreen(p),
+        ...(view.screenToRay ? { screenToRay: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
+        only: () => {
+          only(almanac);
+          if (phone.on) almanac.close();
+        },
+        shortGold: () => count.bump(false),
+        track,
       })
     : null;
   // (Home 18) A settlement's charter: the tag over its undyed standard, its card (./works/charter-ui.ts).
@@ -1104,6 +1125,7 @@ export function createLightsUi(o: {
       almanac.close();
       towns.openTrader();
     },
+    trading: () => towns?.open === 'trader',
     mapTowns() {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
@@ -1121,6 +1143,7 @@ export function createLightsUi(o: {
       works?.at(x, y);
       market?.at(x, y);
       great?.at(x, y);
+      runway?.at(x, y);
       charter?.at(x, y);
       raidTools?.hover(x, y);
       tells?.at(x, y);
@@ -1143,7 +1166,7 @@ export function createLightsUi(o: {
       if (!canvasEl) return;
       const now = canvasEl.style.cursor;
       if (now !== '' && now !== 'pointer' && !isAxeCursor(now)) return;
-      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!charter?.over(x, y) || !!tells?.offers()))) ? 'pointer' : '';
+      const want = axe != null ? AXE_CURSOR : x !== null && y !== undefined && (pointerTakes(x, y) || (!pieceHeld() && !isMap() && (!!works?.over(x, y) || !!market?.over(x, y) || !!great?.over(x, y) || !!runway?.over(x, y) || !!charter?.over(x, y) || !!tells?.offers()))) ? 'pointer' : '';
       if (now !== want) canvasEl.style.cursor = want;
     },
     kept: (c) => keptSquare(o.host.guide?.fire ?? null, keyX(c), keyZ(c)),
@@ -1211,6 +1234,7 @@ export function createLightsUi(o: {
       if (tells) r.prepend(tells.el);
       if (roads) r.prepend(roads.el);
       if (great) r.append(great.el);
+      if (runway) r.append(runway.el);
       if (charter) r.append(charter.el);
       if (alert) r.append(alert.el);
       if (attack) r.append(attack.tag, attack.el);
@@ -1375,7 +1399,7 @@ export function createLightsUi(o: {
       const c = finds?.close() ?? false;
       const f = fire?.close() ?? false;
       const w = towns?.close() ?? false;
-      const k = [works?.close(), market?.close(), great?.close(), charter?.close()].some(Boolean);
+      const k = [works?.close(), market?.close(), great?.close(), runway?.close(), charter?.close()].some(Boolean);
       const y = awayTag.close();
       const p = phone.close();
       return lightsTray.close() || k || p || a || b || c || f || w || y;
@@ -1421,6 +1445,7 @@ export function createLightsUi(o: {
       market?.frame({ map, free: !pieceHeld() });
       if (view) greatInHand(view.stage, tray && !tray.state.idle && !map ? tray.state.item : null);
       great?.frame({ map, free: !pieceHeld() });
+      runway?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
       tells?.frame({ free: !map && !pieceHeld() && !reading && !almanac.isOpen && !gold.isOpen && !view?.getEyeCamera?.(), clear: noOtherTag });
       roads?.frame({ map, item: pieceHeld() ? tray!.state.item : null, pointed: tells?.told() ?? null });
@@ -1534,6 +1559,7 @@ export function createLightsUi(o: {
       works?.dispose();
       market?.dispose();
       great?.dispose();
+      runway?.dispose();
       charter?.dispose();
       tells?.dispose();
       roads?.dispose();

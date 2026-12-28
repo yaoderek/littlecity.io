@@ -70,12 +70,12 @@ describe('Sea 19c: every lane gets there', () => {
 
   test('the trader on a walled way does not cast off for a call, and comes about if she was out', () => {
     const boat = new TraderBoat(60);
-    boat.step(0, { due: null, here: false, route: false });
-    for (let i = 0; i < 300; i++) boat.step(0.1, { due: 5, here: false, route: true, walled: true });
+    boat.step(0, { due: null, here: false });
+    for (let i = 0; i < 300; i++) boat.step(0.1, { due: 5, here: false, walled: true });
     expect([boat.state, boat.p]).toEqual(['home', 0]);
-    for (let i = 0; i < 30; i++) boat.step(0.1, { due: 30, here: false, route: true });
+    for (let i = 0; i < 30; i++) boat.step(0.1, { due: 30, here: false });
     expect(boat.state).toBe('out');
-    for (let i = 0; i < 600 && boat.state !== 'home'; i++) boat.step(0.1, { due: 30, here: false, route: true, walled: true });
+    for (let i = 0; i < 600 && boat.state !== 'home'; i++) boat.step(0.1, { due: 30, here: false, walled: true });
     expect([boat.state, boat.p]).toEqual(['home', 0]);
   });
 

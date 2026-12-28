@@ -52,6 +52,8 @@ export const SIEGE = {
   over: 3.2,
   /** Seconds from the inner ring's last gun down to the Iron Light coming on. */
   lights: 1.5,
+  /** ... which waits till the city stands before her (`Siege.stands`), so many seconds at the longest. */
+  waits: 20,
   /** The treasury floats within this of the light's foot (columns). */
   about: 16,
   /** Levels of Hull and Guns the city's iron plate gives every ship of hers. */
@@ -95,6 +97,8 @@ export interface Siege {
   /** Each step's guns or ships: standing (afloat) and in all. */
   counts(): { gate: [number, number]; wall: [number, number]; inner: [number, number]; fleet: [number, number] };
   readonly told: readonly SiegeTold[];
+  /** (Fighting 47) Whether the city stands built before her: the page says (./iron-city.show.ts); with no page it does. */
+  stands: () => boolean;
 }
 
 const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
@@ -117,6 +121,8 @@ export default defineRules<SiegeBag, Siege>({
     let near = false, standing = 0, putOut = -Infinity;
     /** When the inner ring fell in her sight, its light still dark: not saved. */
     let fell = Infinity;
+    /** ... and since when that was so, the city perhaps still being built on the page. */
+    let since = Infinity;
     const tell = (what: SiegeTold['what'], n?: number): void => void told.push({ what, at: s.played, ...(n === undefined ? {} : { n }) });
 
     const holds = (): boolean => !bag.boom;
@@ -206,6 +212,7 @@ export default defineRules<SiegeBag, Siege>({
       get told() {
         return told;
       },
+      stands: () => true,
     };
 
     return {
@@ -238,9 +245,12 @@ export default defineRules<SiegeBag, Siege>({
           if (near) tell('second');
         }
         // Won: the Iron Light comes on by itself. (An old save won and left dark: as she next comes near.)
-        if (lit() || !innerSilenced() || d > SIEGE.sight) fell = Infinity;
-        else if (fell === Infinity) fell = s.played;
-        else if (s.played - fell >= SIEGE.lights) {
+        // (Fighting 47) Never over a bare hill: a page opened beside it waits for its houses and towers.
+        if (lit() || !innerSilenced() || d > SIEGE.sight) fell = since = Infinity;
+        else if (since === Infinity) since = s.played;
+        else if (fell === Infinity) {
+          if (api.stands() || s.played - since >= SIEGE.waits) fell = s.played;
+        } else if (s.played - fell >= SIEGE.lights) {
           ctx.lightUp('wonder-iron-city');
           changed = true;
         }

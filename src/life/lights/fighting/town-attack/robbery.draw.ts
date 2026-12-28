@@ -209,9 +209,9 @@ export class RobberyDraw {
       this.long = { id: s.id, v, stroke: 0, crew: [0, 1, 2, 3, 4, 5].map((i) => new Figure(this.stage, 330 + look * 7 + i, i === 0 ? 'chief' : BARBARIANS[(look + i) % 8]!, `runaway-${s.id}-${i}`)) };
     }
     const { v, crew } = this.long, [fx, fz] = directionOf(s.heading), t = signals.time.seconds;
-    const on = s.mode === 'leaves' ? after * CHASE.pace.longship : 0, turn = Math.atan2(fx, fz) - v.yaw;
-    v.x = s.x + fx * on;
-    v.z = s.z + fz * on;
+    const turn = Math.atan2(fx, fz) - v.yaw;
+    v.x = s.x;
+    v.z = s.z;
     v.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
     this.sink = s.mode === 'sunk' ? Math.min(1, this.sink + dt / DOWN) : 0;
     v.sink = this.sink > 0 ? 0.1 + 0.9 * this.sink : (s.taken / s.hits) * 0.12;

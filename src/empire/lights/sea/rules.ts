@@ -11,6 +11,7 @@ import type { Edit } from '@/core/world';
 import type { Empire, Yard } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import type { LightsState } from '../shared/state';
+import { slotOfLight } from '../lighthouses/around';
 import { powerOf } from '../lighthouses/powers';
 import { slipOfHouse } from './boatyard';
 import { SHIP_LIST, shipBlocks } from './tuning';
@@ -269,8 +270,9 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     relight(id) {
       const f = ctx.findsById.get(id);
+      // (A wonder is lit from any side of it: she need not have seen the water its find stands on.)
       // The lights say whether it may be lit now (held, or the Great one asleep). Lighting is free.
-      if (!f || f.kind !== 'beacon' || !s.boatRepaired || !s.seen.includes(id) || ctx.relightBlock(id)) return null;
+      if (!f || f.kind !== 'beacon' || !s.boatRepaired || (!s.seen.includes(id) && !slotOfLight(id)) || ctx.relightBlock(id)) return null;
       return ctx.lightUp(id);
     },
     mend(id) {

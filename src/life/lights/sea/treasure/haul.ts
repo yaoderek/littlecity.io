@@ -14,8 +14,6 @@
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { MeshData } from '@/gen/mesh';
-import { MeshBuilder, PATTERN } from '@/gen/mesh';
-import { airborne } from '@/gen/airborne';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/lights/sea/wake.show';
 import type { Fx } from '@/life/lights/sea/acts/gun.show';
@@ -24,32 +22,15 @@ import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { arc, clamp01, easeIn, easeInOut, easeOut, lerp, pop, settle, span } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { firelightMesh } from '@/life/mischief/meshes';
-import { cached } from '@/parts/lights/art';
 import { dustPuffMesh } from '@/parts/lights/battle';
 import { splash } from '../life/splash';
+import { glintMesh } from './glint';
 import { keepsakeMesh } from './keepsakes';
 import type { Keepsake, MapDef } from './maps';
 import { CHEST, chestBodyMesh, chestLidMesh, moonMesh, shineMesh } from './meshes';
-import { HIDDEN } from './trail';
+import { HIDDEN } from './cross';
 
 export const HAUL = { up: 1.7, open: 2.9, rise: 3.3, held: 4.5, go: 6.6, there: 7.5, down: 7.8, over: 9.2, size: 1.75, high: 4.1, tall: 2.5 } as const;
-
-/** One glint of gold: a fat four-pointed star, 1 across, flat in its X and Y (turned to the eye as it is posed). */
-export function glintMesh(): MeshData {
-  return cached('treasure-glint', () => {
-    const b = new MeshBuilder({ ink: 'treasure-glint' });
-    b.setPattern(airborne(PATTERN.glow)).setColor('#ffd65c').setInk('star');
-    const p = (i: number): [number, number, number] => {
-      const a = (i / 8) * Math.PI * 2, r = i % 2 ? 0.19 : 0.5;
-      return [Math.sin(a) * r, Math.cos(a) * r, 0];
-    };
-    for (let i = 0; i < 8; i++) {
-      b.tri([0, 0, 0], p(i + 1), p(i));
-      b.tri([0, 0, 0], p(i), p(i + 1));
-    }
-    return b.build();
-  });
-}
 
 /** How far a drawing reaches: its lowest and highest point, and half its width. */
 const sizes = new Map<string, { lo: number; hi: number; wide: number }>();

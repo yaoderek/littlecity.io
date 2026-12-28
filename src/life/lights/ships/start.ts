@@ -38,7 +38,7 @@ import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { PART_OF } from '@/empire/lights/sea/yard';
 import { rayBox, YardHover, yardBoxes, yardHit, yardOnScreen, type Pointed } from './yard-hover';
 import { isGun } from '@/core/guns';
-import { landingFor, type Landing } from '../towns/landing';
+import { landingFor, openBy, type Landing } from '../towns/landing';
 import { Director } from './director';
 import { fleetOf } from './fleet.system';
 import { dockShips, dockSquares, type DockShip } from './dock';
@@ -192,7 +192,7 @@ export function startShips(host: ShipsHost): Ships {
   const quay = (): Landing | null => {
     const sea = seaBlocks();
     if (quayAt && quayAt.world === world) return quayAt.q;
-    quayAt = { world, q: landingFor(plan, host.height, sea, host.landClear, docks()) };
+    quayAt = { world, q: landingFor(plan, host.height, sea, host.landClear, docks(), undefined, (towns[0] && openBy(size, host.height, sea, towns[0].berth)) ?? undefined) };
     return quayAt.q;
   };
 

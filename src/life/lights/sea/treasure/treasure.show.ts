@@ -1,25 +1,23 @@
 // The treasure hunt as it is played (Sea 42). Owner: Sea.
 //
-//   to be found   the next map lies where its place says: a bottle, a chest among timbers, a gift on a raft (./meshes.ts),
-//                 rocking on the water. She sails to it and it comes aboard; a captain beaten may have it in his chest too
-//   in hand       it unrolls (./card.ts), and its route is laid on the sea before her (./trail.ts), on the helm's chart
-//                 (./hunt.ts, ../chart/chart.ts) and on the big map (./map.show.ts). It is asked again only when she has
-//                 strayed from it. One row in the Missions, the next thing on the way
+//   to be found   the next map drifts in her way as she sails: a bottle, a chest among timbers, a gift on a raft (./meshes.ts),
+//                 rocking on the water under a ray of light. She sails to it and it comes aboard; a captain beaten may have it in
+//                 his chest too
+//   in hand       it unrolls (./card.ts), and its X is laid (./lay.ts). (World 25) An ordinary mission: one row that says what the chest
+//                 pays, a pin at the X, after every other until she picks it. No way is drawn: only the X, in its shaft of light
 //   at the X      E hauls it up (../acts/treasure.act.ts): ./haul.ts. Then a quarter of the great map is shown laid with the
-//                 others, and where the next map lies is said
+//                 others
 //   ever after    the Moon Pool (./pool.ts) and the old whale (./old-whale.ts)
 //
-// Every frame costs two distances and a look along 24 points of the line. Nothing is made before it is near.
+// Every frame costs a few distances. Nothing is made before it is near.
 
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import treasureLines from './treasure.lines';
 import { contentOf } from '@/empire/lights/shared/content';
-import { t as say } from '@/i18n';
 import type { ShapePlan } from '@/resolve/plan';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/lights/sea/wake.show';
-import { phoneSized } from '@/life/quality';
 import { empireOf } from '@/life/lights/empire';
 import { dropOpen } from '@/life/lights/fighting/wonder-gifts/drop-card';
 import giftRules from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
@@ -38,19 +36,21 @@ import { watersOf, type Waters } from '../life/waters';
 import { splash } from '../life/splash';
 import { TOWERS } from '@/world/big/towers';
 import { MapCard, seedOf, useTreasureKeys, type CardAsk } from './card';
-import { glintMesh, Haul } from './haul';
+import { glintMesh } from './glint';
+import { Haul } from './haul';
 import { endHunt, huntOf, type Hunt } from './hunt';
 import { GREAT, mapOf, QUARTERS, type How, type MapDef, type P } from './maps';
-import { bigBottleMesh, chestShutMesh, giftMesh, scrollMesh, shineMesh } from './meshes';
+import { bigBottleMesh, chestShutMesh, giftMesh, scrollMesh, shaftMesh } from './meshes';
 import { OldWhale } from './old-whale';
 import { Pool } from './pool';
-import { clearOf, follow, plot, ROUTE } from './route';
-import { HIDDEN, Trail } from './trail';
+import { Cross, HIDDEN } from './cross';
 import itemRules from './items.rules';
-import treasure, { TREASURE, type Treasure } from './treasure.rules';
+import treasure, { type Ask, type Treasure } from './treasure.rules';
 
 /** Columns off at which a map adrift is drawn; seconds the parchment stays open by itself; seconds a map takes to come aboard. */
 const NEAR = 110, LOOK = 3.6, ABOARD = 1.05;
+/** Seconds between two tries to lay a thing; seconds her way is remembered over; columns a second under which she is not under way. */
+const TRY = 2.5, WAY = 15, UNDER_WAY = 0.8;
 const DECK = SEA_Y + 1.1;
 /** (Sea 45) How much further she sees by night with the jar of fireflies up. */
 const SEES = 2;
@@ -61,7 +61,7 @@ interface State {
   stage: LifeStage;
   hunt: Hunt;
   fx: Fx;
-  trail: Trail;
+  cross: Cross;
   card: MapCard;
   api: Treasure | null;
   shape: ShapePlan | null;
@@ -78,11 +78,10 @@ interface State {
   whale: OldWhale | null;
   /** Seconds since the bell was rung for the whale (null: not now). */
   bell: number | null;
-  /** The map whose route is drawn, its leg then, and the seconds before it may be asked again. */
-  of: string;
-  leg: number;
+  /** Seconds before a thing is tried to be laid again; how far the X is drawn; which way she has been going (columns a second). */
   again: number;
-  cross: number;
+  drawn: number;
+  going: P;
   seenWreck: number;
   seenPrize: number;
   /** What the lead says was said for this map. */
@@ -93,37 +92,26 @@ interface State {
   her: P;
 }
 
-const cap = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 const M: Mat4 = new Array<number>(16).fill(0);
 
-/** Where the next map lies, in words. */
-export function leadLine(m: MapDef): string {
-  const l = m.lies!;
-  return l.at === 'town' ? treasureLines.line('treasure.lead-home') : treasureLines.line(`treasure.lead-${l.how}`, { place: cap(say(l.place)) });
-}
-
 function pictureOf(st: State, api: Treasure): CardAsk | null {
-  const m = api.up, r = st.hunt.route, x = st.hunt.x;
-  if (m && r && x)
+  const m = api.up, x = st.hunt.x;
+  if (m && x)
     return {
       title: treasureLines.line(m === GREAT ? 'treasure.great-title' : 'treasure.title'),
-      picture: { pts: r.pts.slice(r.at), x, by: api.spot(m.id)?.by.slice(api.leg).filter((p) => sight(m, p)) ?? [], hint: m.hint, watched: TOWERS, ground: api.ground, seed: seedOf(m.id) },
+      picture: { her: { ...st.her }, x, hint: m.hint, watched: TOWERS, ground: api.ground, seed: seedOf(m.id) },
       quarters: m === GREAT ? QUARTERS : null,
     };
-  const q = api.quarters;
-  if (q > 0 && !api.dug.includes(GREAT.id)) return piecesOf(api);
-  return null;
+  return api.quarters > 0 && !api.dug.includes(GREAT.id) ? piecesOf(api) : null;
 }
 
-/** A point of the route is by something worth ringing, not only a bend round a foe (./lay.ts). */
-const sight = (m: MapDef, p: P): boolean => m.by.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < (q.off ?? 6) + 24);
-
+/** Where the great map's quarters show, before its X is laid: the middle of the world. */
+const PIECES: P = { x: 520, z: 500 };
 /** The pieces of the great map she has, laid together. */
 function piecesOf(api: Treasure): CardAsk {
-  const x = GREAT.x as P;
   return {
     title: treasureLines.line('treasure.quarter', { n: api.quarters, of: QUARTERS }),
-    picture: { pts: [{ x: x.x - 250, z: x.z - 170 }, { x: x.x + 250, z: x.z + 170 }], x, by: [], hint: GREAT.hint, watched: [], ground: api.ground, seed: seedOf(GREAT.id) },
+    picture: { her: null, x: PIECES, hint: GREAT.hint, watched: [], ground: api.ground, seed: seedOf(GREAT.id) },
     quarters: api.quarters,
   };
 }
@@ -138,18 +126,19 @@ function hideAdrift(st: State): void {
 /** The map to be found, where it lies: rocking, a ray of light over it, a glint now and then. */
 function drawAdrift(st: State, api: Treasure, at: P | null, dt: number, s: number): void {
   const m = api.next;
-  if (!at || !m?.lies || Math.hypot(at.x - st.her.x, at.z - st.her.z) > NEAR || mapK() > 0.6) return hideAdrift(st);
-  const how: How = m.lies.how;
+  if (!at || !m?.how || Math.hypot(at.x - st.her.x, at.z - st.her.z) > NEAR || mapK() > 0.6) return hideAdrift(st);
+  const how: How = m.how;
   if (st.adrift?.how !== how) {
     hideAdrift(st);
     const mesh = how === 'bottle' ? bigBottleMesh() : how === 'gift' ? giftMesh() : chestShutMesh();
-    st.adrift = { how, h: st.stage.spawnMesh(mesh, HIDDEN), ray: st.stage.spawnMesh(shineMesh(), HIDDEN) };
+    st.adrift = { how, h: st.stage.spawnMesh(mesh, HIDDEN), ray: st.stage.spawnMesh(shaftMesh(), HIDDEN) };
+    st.adrift.ray.setParams(0.75, 0, -2);
   }
   const a = st.adrift!, bob = 0.07 * Math.sin(s * 1.7);
   const size = how === 'gift' ? 1.35 : how === 'bottle' ? 1.25 : 1.15;
   fly(at.x, SEA_Y + bob + (how === 'bottle' ? 0.05 : how === 'gift' ? 0.02 : -0.22), at.z, 0.7 + 0.25 * Math.sin(s * 0.31), 0.1 * Math.sin(s * 1.3), 0.13 * Math.sin(s * 1.05 + 1), size, M);
   a.h.setMatrix(M);
-  a.ray.setMatrix(place(at.x, SEA_Y + 0.15, at.z, s * 0.2, 1.7, 3.4, 1.7, M));
+  a.ray.setMatrix(place(at.x, SEA_Y + 0.15, at.z, s * 0.2, 2.2, 10, 2.2, M));
   if ((st.glint -= dt) <= 0) {
     st.glint = 1.6;
     const gx = at.x + 0.5 * Math.sin(s * 7), gz = at.z + 0.5 * Math.cos(s * 5);
@@ -183,39 +172,10 @@ function drawAboard(st: State, dt: number): void {
   a.h.setMatrix(M);
 }
 
-const room = (api: Treasure): ReturnType<typeof clearOf> => clearOf((x, z) => api.ground(x, z) === 0);
-
-/** The route kept: laid when there is none for this map, followed, asked again when she has strayed. */
-function route(st: State, api: Treasure, v: NonNullable<ReturnType<typeof seaOf>>['voyage'], dt: number): void {
-  const m = api.up, h = st.hunt, spot = m ? api.spot(m.id) : null;
-  if (!m || !spot) {
-    h.route = null;
-    h.x = null;
-    st.of = '';
-    return;
-  }
-  if (!h.x || h.x.x !== spot.x || h.x.z !== spot.z) h.x = { x: spot.x, z: spot.z };
-  st.again -= dt;
-  const boat = v.boat;
-  if (st.of !== m.id || !h.route) {
-    if (st.again > 0 && st.of === m.id) return;
-    st.of = m.id;
-    st.leg = api.leg;
-    st.again = ROUTE.again;
-    h.route = plot((a, b) => v.way(a, b), boat, spot.by.slice(api.leg), spot.lie, null, room(api));
-    return;
-  }
-  const r = h.route, off = follow(r, boat.x, boat.z);
-  // What it goes by is behind her once she has been near it, or sailed past it along the line.
-  const by = spot.by[api.leg];
-  if (by && r.by.length && (r.at >= r.by[0]! || Math.hypot(by.x - boat.x, by.z - boat.z) < TREASURE.pass)) {
-    api.pass(api.leg + 1);
-    r.by.shift();
-  }
-  if (off > ROUTE.astray && st.again <= 0) {
-    st.again = ROUTE.again;
-    h.route = plot((a, b) => v.way(a, b), boat, spot.by.slice(api.leg), spot.lie, r, room(api)) ?? r;
-  }
+/** What the rules ask of the voyage to lay a thing. */
+function askOf(st: State, sea: NonNullable<ReturnType<typeof seaOf>>): Ask {
+  const v = sea.voyage, d = Math.hypot(st.going.x, st.going.z);
+  return { way: (a, b) => v.way(a, b), seen: sea.seen ?? (() => false), home: v.berth, her: { ...st.her }, to: d > 0.15 ? { x: st.going.x / d, z: st.going.z / d } : null };
 }
 
 function startHaul(st: State, m: MapDef, api: Treasure): void {
@@ -260,25 +220,19 @@ function openPool(st: State, api: Treasure, now: boolean): void {
   st.pool = new Pool(st.stage, s, now, (x, z) => api.ground(Math.floor(x), Math.floor(z)) === 0);
 }
 
-/** Where the next map lies is said, once each, when nothing else is being shown. */
+/** A map adrift ahead of her is said, once each, when nothing else is being shown. */
 function sayLead(st: State, api: Treasure): void {
-  const n = api.next;
-  if (!n || !api.lead || st.told === n.id) return;
+  const n = api.next, l = api.lead;
+  if (!n || !l || st.told === n.id || Math.hypot(l.x - st.her.x, l.z - st.her.z) > NEAR) return;
   st.told = n.id;
-  passLine(st.stage, { key: 'treasure-lead', text: leadLine(n), life: 6 });
+  passLine(st.stage, { key: 'treasure-lead', text: treasureLines.line('treasure.lead'), life: 5 });
 }
 
+/** (World 25) The one row: what the chest pays. It can wait, so it is after every other until she picks it. */
 function rows(st: State): TodoLine[] {
-  const api = st.api;
-  if (!api || (!st.helm && !api.found.length)) return [];
-  const m = api.up;
-  if (m) {
-    const s = api.spot(m.id), by = s?.by[api.leg];
-    return s ? [{ id: 'treasure', text: treasureLines.line('treasure.go'), picture: 'guide', at: by ?? { x: s.x, z: s.z }, hint: treasureLines.line(phoneSized() ? 'treasure.go-touch' : 'treasure.go-hint') }] : [];
-  }
-  const n = api.next;
-  if (!n || !api.lead) return [];
-  return [{ id: `treasure-lead-${n.id}`, text: leadLine(n), picture: 'guide', at: { x: api.lead.x, z: api.lead.z }, ...(n.lies?.how === 'captain' ? { hint: treasureLines.line('treasure.captain-hint') } : {}) }];
+  const api = st.api, m = api?.up, s = m && api?.spot(m.id);
+  if (!api || !s) return [];
+  return [{ id: 'treasure', text: m === GREAT ? treasureLines.line('treasure.go-great') : treasureLines.line('treasure.go', { n: api.holds.toLocaleString() }), picture: 'guide', at: { x: s.x, z: s.z }, waits: true }];
 }
 
 /** (Sea 50) The map just given her (out of a wreck) unrolls, as one taken up from the water does. */
@@ -294,12 +248,12 @@ export default defineSystem<State>({
   order: -5,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, hunt: huntOf(ctx.stage), fx: new Fx(ctx.stage), trail: new Trail(ctx.stage), card: null as unknown as MapCard, api: null, shape: null, waters: null, terrain: null,
-      adrift: null, aboard: null, later: null, dug: -1, haul: null, pool: null, whale: null, bell: null, of: '', leg: 0, again: 0, cross: 0, seenWreck: 0, seenPrize: 0, told: '', glint: 0, untodo: null, helm: false, her: { x: 0, z: 0 },
+      stage: ctx.stage, hunt: huntOf(ctx.stage), fx: new Fx(ctx.stage), cross: null as unknown as Cross, card: null as unknown as MapCard, api: null, shape: null, waters: null, terrain: null,
+      adrift: null, aboard: null, later: null, dug: -1, haul: null, pool: null, whale: null, bell: null, again: 0, drawn: 0, going: { x: 0, z: 0 }, seenWreck: 0, seenPrize: 0, told: '', glint: 0, untodo: null, helm: false, her: { x: 0, z: 0 },
     };
+    st.cross = new Cross(ctx.stage, st.fx);
     st.card = new MapCard(
       {
-        hunting: () => !!st.api?.up && !!st.hunt.x,
         ask: () => (st.api ? pictureOf(st, st.api) : null),
         frame: () => (globalThis as { __lc?: { jobs?: { frame?: { escapeFirst: (() => boolean) | null } } } }).__lc?.jobs?.frame,
         sound: (open) => soundAt(st.stage, 'sail', null, { gain: 0.5, rate: open ? 1.7 : 2.1 }),
@@ -327,6 +281,10 @@ export default defineSystem<State>({
     }
     st.api = api;
     st.helm = helm;
+    // Which way she has been going, over the last while (a helm taken elsewhere is no way sailed).
+    const [dx, dz] = [v.boat.x - st.her.x, v.boat.z - st.her.z], k = Math.min(1, dt / WAY), moved = Math.hypot(dx, dz);
+    if (helm && dt > 0 && moved < 4) st.going = { x: st.going.x + (dx / dt - st.going.x) * k, z: st.going.z + (dz / dt - st.going.z) * k };
+    else if (moved >= 4) st.going = { x: 0, z: 0 };
     st.her.x = v.boat.x;
     st.her.z = v.boat.z;
     // The fireflies: she sees far round her in the dark.
@@ -340,14 +298,19 @@ export default defineSystem<State>({
       const w = contentOf(empire, wreckageRules);
       st.seenWreck = w ? Math.max(0, ...w.taken.map((t) => t.at)) : 0;
     }
-    // One thing laid a frame, and only when something is not.
-    api.lay((a, b) => v.way(a, b), v.berth, v.boat);
+    // The X of a map found; else the next map, in her way while she is under way and nothing hunts her.
+    if ((st.again -= dt) <= 0 && (api.up ? !api.spot(api.up.id) : helm && !sea.fighting && !st.haul && Math.abs(v.boat.speed) > UNDER_WAY)) {
+      st.again = TRY;
+      if (api.up) api.lay(askOf(st, sea));
+      else api.drift(askOf(st, sea));
+    }
     const lead = api.lead;
-    st.hunt.lead = lead ? { x: lead.x, z: lead.z } : null;
     if (helm && !st.haul) {
       const from = lead ? { x: lead.x, z: lead.z } : null;
-      if (from && api.sail(v.boat.x, v.boat.z)) takeAboard(st, from);
-      else if (api.next?.lies?.how === 'captain') captains(st, api, empire);
+      if (from && api.sail(v.boat.x, v.boat.z)) {
+        takeAboard(st, from);
+        st.again = 0;
+      } else if (api.next?.how === 'captain') captains(st, api, empire);
     }
     // Something was hauled up.
     if (api.dug.length > st.dug) {
@@ -357,13 +320,11 @@ export default defineSystem<State>({
       if (m) startHaul(st, m, api);
     }
     const busy = !!st.haul || !!st.aboard || st.bell !== null;
-    route(st, api, v, dt);
-    const flat = mapK() > 0.5;
-    st.trail.step(st.hunt.route, !flat && !busy && st.later === null, dt);
-    const x = st.hunt.x, up = x && api.up ? api.spot(api.up.id) : null;
-    st.cross = up && !busy ? Math.min(1, st.cross + dt * 1.6) : 0;
-    st.trail.mark(up ?? null, up?.land ? groundY(st.shape, up.x, up.z) + 0.03 : SEA_Y + 0.016, flat ? 0 : st.cross, st.her, up ? Math.atan2(up.x - up.lie.x, up.z - up.lie.z) : 0);
-    drawAdrift(st, api, busy ? null : st.hunt.lead, dt, s);
+    const x = api.up ? api.spot(api.up.id) : null;
+    if (st.hunt.x?.x !== x?.x || st.hunt.x?.z !== x?.z) st.hunt.x = x && { x: x.x, z: x.z };
+    st.drawn = x && !busy ? Math.min(1, st.drawn + dt * 1.6) : 0;
+    st.cross.step(x, x?.land ? groundY(st.shape, x.x, x.z) + 0.03 : SEA_Y + 0.016, mapK() > 0.5 ? 0 : st.drawn, st.her, x ? Math.atan2(x.x - x.lie.x, x.z - x.lie.z) : 0, dt, s);
+    drawAdrift(st, api, busy ? null : lead, dt, s);
     drawAboard(st, dt);
     if (st.haul && st.hunt.dig) st.hunt.dig.t = st.haul.t;
     if (st.haul && !st.haul.step(dt, s, signals.time.light)) {
@@ -377,7 +338,7 @@ export default defineSystem<State>({
     st.pool?.step(dt, s, st.her);
     whaleStep(st, api, dt, s, v, signals.wind(v.boat.x, v.boat.z), !!sea.fighting);
     // The parchment, once nothing else is asked of her eyes.
-    if (st.later && helm && !busy && !sea.fighting && (st.later.what === 'quarter' || st.hunt.route)) {
+    if (st.later && helm && !busy && !sea.fighting && (st.later.what === 'quarter' || st.hunt.x)) {
       const ask = st.later.what === 'found' || api.up === GREAT ? pictureOf(st, api) : piecesOf(api);
       st.later = null;
       if (ask) st.card.show({ ...ask, life: LOOK });
@@ -385,7 +346,6 @@ export default defineSystem<State>({
     if (helm && !busy && !st.later && !st.card.open && !sea.fighting) sayLead(st, api);
     st.card.tagShown(helm && !busy && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
     st.card.step(dt, helm);
-    if (up) st.card.corner.step(st.her, v.boat.heading, st.hunt.route, x, api.up && up.by[api.leg] && sight(api.up, up.by[api.leg]!) ? up.by[api.leg]! : null, api.ground);
     st.fx.step(dt);
   },
   dispose(st) {
@@ -396,7 +356,7 @@ export default defineSystem<State>({
     st.haul?.release();
     st.pool?.release();
     st.whale?.release();
-    st.trail.release();
+    st.cross.release();
     st.card.dispose();
     st.fx.release();
     endHunt(st.stage);

@@ -19,10 +19,22 @@ export function toGo(t: number): number {
 /** Seconds till they lie still. */
 export const COMING_SECONDS = COMING.from / COMING.pace + 0.8;
 
-const staged = new WeakMap<LifeStage, number>();
-/** The film's: they are `t` seconds on their way; null: they come by themselves (from there on). */
-export const stageAttack = (stage: LifeStage, t: number | null): void => void (t === null ? staged.delete(stage) : staged.set(stage, t));
-export const stagedAttack = (stage: LifeStage): number | null => staged.get(stage) ?? null;
+/**
+ * (Fighting 47) The film holds them only while it says so, frame by frame: this many frames drawn after it last did, they are
+ * their rules' own again (frames, not seconds: one long frame as far water is built is no word taken back). Held for good (a
+ * missile launched as the film stood ready, another film begun before it), they lay drawn a ship's length and more from where
+ * they were: a brig nobody could hit, that never moved.
+ */
+const HELD_FOR = 20;
+const staged = new WeakMap<LifeStage, { t: number; left: number }>();
+/** The film's: they are `t` seconds on their way (told every frame, or it holds them no longer); null: they come by themselves (from there on). */
+export const stageAttack = (stage: LifeStage, t: number | null): void => void (t === null ? staged.delete(stage) : staged.set(stage, { t, left: HELD_FOR }));
+export const stagedAttack = (stage: LifeStage): number | null => staged.get(stage)?.t ?? null;
+/** A frame drawn of it: the word runs out with the last. */
+function drawn(stage: LifeStage): void {
+  const s = staged.get(stage);
+  if (s && --s.left <= 0) staged.delete(stage);
+}
 
 /** Columns the cloud over the sea parts round each of them, as it does round her own ships: seen coming, not a shadow in the mist. */
 const PARTS = 9;
@@ -45,6 +57,7 @@ export class Coming {
   private shown: Attack | null = null;
 
   step(a: Readonly<Attack> | null, stage: LifeStage, dt: number, solid: ((x: number, z: number) => boolean) | null): Readonly<Attack> | null {
+    drawn(stage);
     if (!a) {
       this.id = this.shown = null;
       return a;
@@ -54,7 +67,7 @@ export class Coming {
       this.t = 0;
       this.room = [];
     }
-    const film = staged.get(stage);
+    const film = stagedAttack(stage) ?? undefined;
     this.t = film ?? this.t + dt;
     const left = toGo(this.t);
     if (left <= 0 && film === undefined) return a;

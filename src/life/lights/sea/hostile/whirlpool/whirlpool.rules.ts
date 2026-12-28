@@ -7,13 +7,14 @@
 // lighthouse and wonder). Each has a reach (`r`, columns): inside it the sea runs round and in toward its eye.
 //
 //   the current  at `d` columns from the eye, u = 1 - d / r (0 at its rim, 1 at the eye): the water runs round the
-//                eye at POOL.swirl × u^1.1 columns a second (anticlockwise seen from above) and in toward it at
-//                POOL.pull × u^1.7, and turns a ship's bow round with it at POOL.turn × u^1.3 degrees a second
+//                eye at POOL.swirl × u^0.7 columns a second (anticlockwise seen from above) and in toward it at
+//                POOL.pull × u^1.5, and turns a ship's bow round with it at POOL.turn × u^1.3 degrees a second
 //                (`flowAt`). Her ship at the helm is carried so by the sea (src/life/lights/sea/start.ts): under full
 //                sail straight out she escapes from all but its inner part; a slow ship, or one her hits have
 //                crippled (the duel's limp), struggles from further out.
 //   the eye      a ship of hers whose middle comes within the eye (POOL.eye, at least, or POOL.eyeOf of its reach) is
 //                dragged under and lost for good: the duel sinks it (`hurtShip`, as a fight does: Fighting 12).
+//                (Sea 51) Never the first boat: past THROWN of the way in it is thrown out again, a hit the worse, its last never.
 //   her fleet    a ship of hers following her that strays within POOL.catch of its reach is caught (the kraken's grip,
 //                ../../../fighting/kraken/held.ts: it goes where the current takes it and fires no gun), fighting
 //                its way out toward her at POOL.resist columns a second (less as its hull is hurt); out of the catch it
@@ -53,8 +54,8 @@ export const WHIRLPOOLS: readonly Whirlpool[] = [
 
 export const POOL = {
   /** Columns a second the water runs round the eye, and in toward it, at the eye (less outward: `flowAt`). */
-  swirl: 3.2,
-  pull: 3.6,
+  swirl: 4.4,
+  pull: 4.2,
   /** Degrees a second it turns a ship's bow round with it, at the eye. */
   turn: 38,
   /** The eye: columns at least, or this share of the reach. */
@@ -62,7 +63,7 @@ export const POOL = {
   eyeOf: 0.075,
   /** Her fleet: caught within this share of the reach; fighting out toward her at `resist` columns a second (whole). */
   catch: 0.72,
-  resist: 1.15,
+  resist: 1.55,
   /** A hurt ship of her fleet fights the current this much less at its last hit. */
   hurt: 0.6,
   /** She has seen a whirlpool within this many columns of its rim. */
@@ -88,7 +89,7 @@ export interface Flow {
 
 /** What a whirlpool did, told for the show (kept a few seconds). */
 export interface WhirlpoolTold {
-  what: 'lost' | 'caught';
+  what: 'lost' | 'caught' | 'held' | 'thrown';
   pool: string;
   key: string;
   helm: boolean;
@@ -128,8 +129,19 @@ export function flowOf(p: Whirlpool, x: number, z: number): Flow | null {
   const ix = d > 1e-6 ? -dx / d : 0, iz = d > 1e-6 ? -dz / d : 0;
   // (Round: anticlockwise from above, x east and z south: the tangent is the inward way turned a quarter.)
   const tx = -iz, tz = ix;
-  const round = POOL.swirl * u ** 1.1, inward = POOL.pull * u ** 1.7;
+  const round = POOL.swirl * u ** 0.7, inward = POOL.pull * u ** 1.5;
   return { id: p.id, vx: tx * round + ix * inward, vz: tz * round + iz * inward, turn: POOL.turn * u ** 1.3, u, eye: d < eyeOf(p) };
+}
+
+/** (Sea 51) The first boat: past `at` of the way in the water runs out again, at `out` columns a second; `again` seconds before it costs another hit. A ship at the helm within `tells` columns of a rim is told it has her (in time for every ship of hers to come about, whichever way she turns: the test). */
+export const THROWN = { at: 0.55, out: 3.4, again: 12, tells: 5 } as const;
+export function throwOut(f: Flow, x: number, z: number, p: Whirlpool | undefined): void {
+  const d = p ? Math.hypot(x - p.x, z - p.z) : 0;
+  if (!p || f.u < THROWN.at || d < 1e-6) return;
+  // (Its pull taken off, and that much the other way.)
+  const by = THROWN.out + POOL.pull * f.u ** 1.5;
+  f.vx += ((x - p.x) / d) * by;
+  f.vz += ((z - p.z) / d) * by;
 }
 
 const flowFrom = (list: readonly Whirlpool[], x: number, z: number): Flow | null => {
@@ -162,6 +174,8 @@ export default defineRules<Bag, Whirlpools>({
     /** Her ships sent under (never twice). */
     const under = new Set<string>();
     const told: WhirlpoolTold[] = [];
+    /** The whirlpool that holds her now, and when one last threw the first boat out (seconds of play). */
+    let holds: string | null = null, thrown = -Infinity;
     const tell = (t: Omit<WhirlpoolTold, 'at'>): void => {
       told.push({ ...t, at: ctx.s.played });
     };
@@ -204,6 +218,22 @@ export default defineRules<Bag, Whirlpools>({
           const f = flowAt(s.x, s.z);
           if (s.helm) {
             // Her own ship: the sea carries her (the shell); here only the eye.
+            const by = nearest(s.x, s.z);
+            if (!by || by.d > THROWN.tells + 3) holds = null;
+            else if (by.d <= THROWN.tells && holds !== by.pool.id) {
+              holds = by.pool.id;
+              tell({ what: 'held', pool: by.pool.id, key: s.key, helm: true, x: s.x, z: s.z });
+            }
+            if (s.craft.kind === 'first') {
+              if (f && f.u >= THROWN.at && now - thrown > THROWN.again) {
+                thrown = now;
+                const h = hullLeft(ctx, s.craft);
+                if (h && h.of - h.hits > 1) hurtShip(ctx, s.craft, 1);
+                tell({ what: 'thrown', pool: f.id, key: s.key, helm: true, x: s.x, z: s.z });
+                changed = true;
+              }
+              continue;
+            }
             if (f?.eye) {
               lose(s.craft, s.key, f.id, true, s.x, s.z);
               changed = true;
