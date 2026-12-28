@@ -27,7 +27,8 @@ import { appView, facingCamera } from '@/life/lights/view';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
-import { lampGlowMesh } from '@/parts/lights/lighthouse';
+import { firelightMesh } from '@/life/mischief/meshes';
+import { lampGlowMesh, towerSize } from '@/parts/lights/lighthouse';
 import { douseLamps, setGloom } from '@/render/gloom';
 import { Cast, Fresh } from '../../sea/met/kit/cast';
 import { shakeView } from '../blast/shake';
@@ -188,7 +189,7 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
   st.wet = Math.max(0, Math.min(1, st.wet + Math.max(0, up - st.wasUp) * 0.11 - dt * 0.13));
   st.wasUp = up;
   st.hurt = Math.max(0, st.hurt - dt);
-  const seen = up > -HEAD.r * SIZE * 1.25 || (k.pitch > 0.8 && up > -24);
+  const seen = (k.phase === 'loom' && k.pt >= HOLD.lifts) || up > -HEAD.r * SIZE * 1.25 || (k.pitch > 0.8 && up > -24);
   if (!seen) body.hide();
   const dying = k.phase === 'dying', torn = dying && k.pt > 1.2;
   if (torn && !st.loose) {
@@ -199,6 +200,7 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
   if (!seen) {
     // (Its lamp alone, over the water it swims under.)
     body.bait.pose(lure, night, t, eye);
+    if (k.phase === 'dark' && k.lure.lit > 0.05) lampAlone(st, k, t);
     return;
   }
   // (Its fins and tail go as such great things go: one time for all it does, so they never leap.)
@@ -209,6 +211,13 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
     jaw: k.jaw, drinks: st.drinks, fin: 0.7 * Math.sin(k.t * quick), tail: 0.35 * Math.sin(k.t * quick * 0.8 + 1), look: [her.x, SEA_Y + 1.5, her.z], lids: st.hurt > 0 ? 0.05 : st.blink < 0.14 ? 0 : k.lids, angry: k.angry,
     foam: clamp01(1.4 - Math.abs(up) / 14), wet: st.wet, lure,
   }, night, t, eye);
+}
+
+/** In its dark, the one light there is: a great soft glow at its lamp, and the light of it on the black water. */
+function lampAlone(st: State, k: Readonly<Hold>, t: number): void {
+  const l = k.lure, on = Math.min(1, l.lit) * k.gloom * (1 + 0.04 * Math.sin(t * 2.3)), y = SEA_Y + l.y + ISLE.top + towerSize('harbour').lamp;
+  st.cast.put('angler-lamp-glow', lampGlowMesh, facingCamera(l.x, y, l.z, 7.5, st.m), 0.75 * on, 0, -2);
+  for (const [r, a] of [[17, 0.13], [9, 0.16]] as const) st.cast.put('angler-lamp-pool', firelightMesh, place(l.x, SEA_Y + 0.5, l.z, 0, r, r * 0.5, r, st.m), a * on);
 }
 
 /** The rock lifted: the sea falls from under it, stones with it, and its landing breaks off. */
@@ -243,7 +252,7 @@ function drawUnder(st: State, k: Readonly<Hold>, t: number): void {
   const p = k.pt;
   let r = 0, dark = 0, eyes = 0;
   if (k.phase === 'loom') [r, dark] = [8 + 16 * easeOut(clamp01(p / 3)), 0.8 * clamp01(p / 2) * clamp01((6.5 - p) / 2)];
-  else if (k.phase === 'dark') eyes = 0.8 * clamp01((p - ANGLER.lit) / 1.2);
+  else if (k.phase === 'dark') [r, dark, eyes] = [17, 0.8 * clamp01((p - ANGLER.lit) / 1.2), 0.85 * clamp01((p - ANGLER.lit) / 1.2)];
   else if (k.phase === 'prowl') [r, dark] = [17, 0.75 * clamp01(p / 0.8)];
   else if (k.phase === 'hunt') [r, dark, eyes] = [15 + 5 * clamp01(p / 1.5), 0.5 + 0.4 * clamp01(p), clamp01((p - 0.5) / 0.4)];
   else if (k.phase === 'bite') [r, dark] = [20 - 3 * clamp01(p / k.signs), 0.95];
@@ -254,9 +263,9 @@ function drawUnder(st: State, k: Readonly<Hold>, t: number): void {
     const ahead = 2, open = st.blink < 0.14 ? 0.06 : 1, s = Math.sin(k.yaw), c = Math.cos(k.yaw);
     for (const q of [1, -1]) {
       const x = k.x + c * 6.6 * q + s * ahead, z = k.z - s * 6.6 * q + c * ahead;
-      // (An eye laid flat, looking up.)
-      mulInto(st.m2, place(x, SEA_Y + 0.13, z, k.yaw, 3.1 * eyes, 0.03, 3.1 * eyes * open, st.m), fly(0, 0, 0, 0, Math.PI / 2, 0, 1, mat()));
-      st.cast.put('angler-eye-red', () => eyeMesh(true), st.m2, 1);
+      // (An eye laid flat, looking up; narrowed, and turned in toward the other: it glares.)
+      mulInto(st.m2, place(x, SEA_Y + 0.13, z, k.yaw - 0.3 * q, 3.1 * eyes, 0.03, 1.35 * eyes * open, st.m), fly(0, 0, 0, 0, Math.PI / 2, 0, 1, mat()));
+      st.cast.put('angler-eye-red', () => eyeMesh(true), st.m2, k.phase === 'dark' ? 0.45 : 1);
     }
   }
 }
