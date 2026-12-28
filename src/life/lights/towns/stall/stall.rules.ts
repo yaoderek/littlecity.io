@@ -11,7 +11,8 @@
 //              STALL.asks or more waits for a second click (the card's). What there is only one of is remembered (`sold`):
 //              no wreck gives it again, and a trader brings it back for more than she paid
 //
-// A port's level is the water whose goods are sold there: at home, one under the stage of the player's ships.
+// A port's level is the water whose goods are sold there: at home, one under the stage of the player's ships; at a port she
+// won (../rounds), the water it lies in, so the further out, the rarer. And each port has its taste (./goods.ts `tasteOf`).
 
 import { rand } from '@/core/rand';
 import { atHelmOf, burnFoe, enemy, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
@@ -22,7 +23,8 @@ import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { treasureOf } from '../../sea/treasure/treasure.rules';
-import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, NEVER, OWN, OWN_IDS, ownPay, payFor, STALL, type OwnId } from './goods';
+import { roundsOf } from '../rounds/rounds.rules';
+import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, NEVER, OWN, OWN_IDS, ownPay, payFor, STALL, tasteOf, type OwnId } from './goods';
 
 /** The player's own shore, as a port. */
 export const HOME = 'home';
@@ -127,8 +129,8 @@ export default defineRules<StallBag, Stall>({
     const gear = (): GearBag => s.content.shop as GearBag;
     const kinds = (): { ship: 'first' | number; kind: GearKind }[] => [...s.ships.filter((q) => q.state !== 'building').map((q) => ({ ship: q.id as number, kind: q.kind as GearKind })), ...(s.boatRepaired ? [{ ship: 'first' as const, kind: 'first' as GearKind }] : [])];
     /** The call of the trader at this port, or null: none is here. */
-    const callAt = (port: string): number | null => (port === HOME && s.trader.here ? s.trader.calls : null);
-    const levelOf = (_port: string): Stage => Math.max(1, stageWith(s.ships) - 1) as Stage;
+    const callAt = (port: string): number | null => (port === HOME ? (s.trader.here ? s.trader.calls : null) : (roundsOf(ctx)?.call(port) ?? null));
+    const levelOf = (port: string): Stage => (port === HOME ? (Math.max(1, stageWith(s.ships) - 1) as Stage) : (roundsOf(ctx)?.water(port) ?? 1));
     const has = (id: GearId): boolean => {
       const b = gear();
       return (b.store[id] ?? 0) > 0 || Object.values(b.on).some((on) => on.includes(id)) || (LOOKS.includes(id) && openIn(b, id)) || (id === 'net' && hasRare(b, 'goldnet'));
@@ -136,7 +138,7 @@ export default defineRules<StallBag, Stall>({
     const owned = (id: string): boolean => (isRareId(id) ? hasRare(gear(), id) : isOwnId(id) ? gear().own.includes(id) : isItem(id) && hasItem(s.content, id));
 
     const draw = (port: string, call: number): Good[] => {
-      const goods: Good[] = [], b = gear(), level = levelOf(port), stage = stageWith(s.ships);
+      const goods: Good[] = [], b = gear(), level = levelOf(port), taste = tasteOf(port), stage = stageWith(s.ships);
       const r = (what: string): number => rand(seed, 'stall', port, call, what);
       const pick = <T>(list: readonly T[], what: string): T | undefined => list[Math.floor(r(what) * list.length)];
       const own = (upTo: number): OwnId | undefined => pick(OWN_IDS.filter((id) => OWN[id].from <= upTo && !owned(id) && !isSold(s.content, id) && !goods.some((g) => g.kind === 'own' && g.id === id)), `own${goods.length}`);
@@ -145,7 +147,9 @@ export default defineRules<StallBag, Stall>({
         const all = GEAR_IDS.filter((id) => !NEVER.includes(id) && !STOCKED.includes(id) && !COUNTED.includes(id) && !OWNED.includes(id) && !has(id) && fits.some((k) => fitsKind(id, k)) && !goods.some((g) => g.kind === 'gear' && g.id === id));
         // (What a voyage of hers pays, and not the small things of the ships she had before.)
         const trip = rowAt(TRIP.gold, stage), fair = all.filter((id) => askFor(id, openIn(b, id)) <= trip && askFor(id, openIn(b, id)) >= trip * 0.05);
-        const id = pick(fair.length ? fair : all, `gear${goods.length}`);
+        // (Two of what the port trades in, while there are.)
+        const liked = goods.filter((g) => g.kind === 'gear').length < 2 ? fair.filter((id) => taste.includes(id)) : [];
+        const id = pick(liked.length ? liked : fair.length ? fair : all, `gear${goods.length}`);
         if (id) goods.push({ kind: 'gear', id });
       };
       const lot = (): boolean => {
@@ -160,7 +164,7 @@ export default defineRules<StallBag, Stall>({
       item();
       if (treasureOf(ctx)?.next && call % 2 === 1) goods.push({ kind: 'map' });
       else item();
-      const back = pick(bag.sold, 'back'), more = r('rare') < 0.3 ? own(level + 1) : undefined;
+      const back = pick(bag.sold, 'back'), more = r('rare') < (port === HOME ? 0.3 : 0.2 + level * 0.12) ? own(level + 1) : undefined;
       if (more) goods.push({ kind: 'own', id: more });
       else if (back && once(back.id)) goods.push({ kind: 'back', id: back.id });
       else if (call % 2 === 1 || !lot()) item();
@@ -231,7 +235,7 @@ export default defineRules<StallBag, Stall>({
       return ids.length ? { ids, gold: ids.reduce((n, id) => n + payFor(id) * b.store[id]!, 0) } : null;
     };
     const paid = (port: string, gold: number): number => {
-      const quay = ctx.landingAt();
+      const quay = port === HOME ? ctx.landingAt() : null;
       if (quay !== null) ctx.payGold(gold, quay, 'deal');
       else s.gold += gold;
       thanked(port);

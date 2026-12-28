@@ -21,6 +21,7 @@ import { t } from '@/i18n';
 import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
 import type { AreasOnMap } from '../areas/names';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } from './her-ships';
+import stallLines from '../../towns/stall/stall.lines';
 import { inkCross, inkRoute, PITCH } from '../treasure/ink';
 import type { homeButton } from '../../fighting/fleet/home-acts';
 import { ask, askClose, unask } from '../../ask/ask';
@@ -34,6 +35,42 @@ export const WORLD = { most: 700, room: { x: 24, y: 226 }, near: 110, first: 420
 const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3, area: 19, areaH: 21 } as const;
 const RED = '#c8412f', GOLD = 'rgb(214, 146, 28)', INK = '#3a2f2a', PAPER = '#fbf7ee';
 const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'boat'];
+
+/** A trader's ship at anchor, side on, in the map's ink: hull, mast, and a striped sail. */
+function drawTrader(g: CanvasRenderingContext2D, x: number, y: number): void {
+  g.save();
+  g.translate(x, y);
+  [g.lineWidth, g.strokeStyle, g.lineJoin, g.lineCap] = [1.3, INK, 'round', 'round'];
+  g.beginPath();
+  g.arc(0, -1, 11.5, 0, Math.PI * 2);
+  g.fillStyle = PAPER;
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-7.5, 2.5);
+  g.quadraticCurveTo(-6, 7, -3, 7);
+  g.lineTo(4, 7);
+  g.quadraticCurveTo(7, 6.5, 8, 2);
+  g.closePath();
+  g.fillStyle = '#a2744f';
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0.5, 2.5);
+  g.lineTo(0.5, -9.5);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-5, -7.5);
+  g.lineTo(5.5, -7.5);
+  g.quadraticCurveTo(7.5, -3.5, 5.5, 0);
+  g.lineTo(-5, 0);
+  g.quadraticCurveTo(-3.2, -3.5, -5, -7.5);
+  g.closePath();
+  g.fillStyle = '#e8b44c';
+  g.fill();
+  g.stroke();
+  g.restore();
+}
 
 export interface MapLook {
   x: number;
@@ -226,6 +263,15 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       const box: Box = { x: x - 6, y: y - 6, w: 12, h: 12 };
       boxes.push(box);
       if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
+    }
+    // (Sea 54) A trader lying at a port of hers: a small ship side on, her name beside it.
+    for (const q of src.traders?.() ?? []) {
+      const [x, y] = at(q.x, q.z);
+      if (!inside(x, y, 8)) continue;
+      drawTrader(g, x, y);
+      const box: Box = { x: x - 10, y: y - 11, w: 20, h: 20 };
+      boxes.push(box);
+      names.push({ id: `trader@${q.x},${q.z}`, name: stallLines.line('stall.trader'), box, rank: RANK.town });
     }
     if (hunt?.x) {
       const [sx, sy] = at(hunt.x.x, hunt.x.z);

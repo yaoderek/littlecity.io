@@ -217,9 +217,9 @@ export interface LightsUi {
   /** The guide (./guide): the note and its pointer; Empire's menu shows it again or hides it. Null without a view. */
   readonly guide: Guide | null;
   /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
-  openTrader(): void;
+  openTrader(port?: string): void;
   /** (Sea 53) The trader's card is open. */
-  trading(): boolean;
+  trading(): string | null;
   /**
    * Stage 3: what the map draws of chapter 4 (the shell hands it to `view.setMist`): the survivor towns (met:
    * banner and name; not: smoke) and where a raid under way came from.
@@ -1118,14 +1118,14 @@ export function createLightsUi(o: {
     towns,
     raid,
     guide,
-    openTrader() {
+    openTrader(port) {
       if (!towns) return;
       if (towns.open === 'trader') return void towns.close();
       only(almanac);
       almanac.close();
-      towns.openTrader();
+      towns.openTrader(port);
     },
-    trading: () => towns?.open === 'trader',
+    trading: () => (towns?.open === 'trader' ? towns.port : null),
     mapTowns() {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island

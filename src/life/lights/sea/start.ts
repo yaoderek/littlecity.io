@@ -59,6 +59,7 @@ import { areasOf } from '@/world/big/areas';
 import { sailedIn } from './areas/sailed';
 import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
+import roundsRules from '../towns/rounds/rounds.rules';
 import { seaWay } from '@/empire/voyage/sea-way';
 import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, drawnHullOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, mastheadOf, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
@@ -358,6 +359,11 @@ export function startSea(host: SeaHost): Sea {
       const [long, beam] = craftHull('cog');
       out.push({ what: 'trader', x: tb.x, z: tb.z, heading: tb.heading, long, beam });
     }
+    // (Sea 54) The traders at her other ports.
+    (contentOf(empire, roundsRules)?.rovers ?? []).forEach((r, i) => {
+      const [long, beam] = craftHull('cog');
+      out.push({ what: `rover:${i}`, x: r.x, z: r.z, heading: r.heading, long, beam });
+    });
     // (Sea 37) The ships that call at the town's quays, those passing far out, and the barges.
     bigShipsOf(view.stage).forEach((s, i) => {
       const mid = (s.stern + s.bow) / 2;

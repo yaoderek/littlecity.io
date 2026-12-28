@@ -5,6 +5,9 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('stall', {
   en: {
     'stall.trader': 'Trader',
+    'stall.here': 'A trader lies at {place}',
+    'stall.home': 'Trader at home · {n} min',
+    'stall.map-helm': 'The map opens at the helm',
     'stall.only': 'Only here',
     'stall.sell': 'Sell your finds',
     'stall.rest': 'Sell the rest',
@@ -39,6 +42,9 @@ export default defineLines('stall', {
   },
   zh: {
     'stall.trader': '商人',
+    'stall.here': '商人停在{place}',
+    'stall.home': '商人在家里的港口 · {n}分钟',
+    'stall.map-helm': '掌舵时地图就会展开',
     'stall.only': '仅此一家',
     'stall.sell': '出售你的收获',
     'stall.rest': '其余全卖',
@@ -73,6 +79,9 @@ export default defineLines('stall', {
   },
   es: {
     'stall.trader': 'Mercader',
+    'stall.here': 'Hay un mercader en {place}',
+    'stall.home': 'Mercader en casa · {n} min',
+    'stall.map-helm': 'El mapa se abre al timón',
     'stall.only': 'Solo aquí',
     'stall.sell': 'Vende tus hallazgos',
     'stall.rest': 'Vender el resto',
@@ -107,6 +116,9 @@ export default defineLines('stall', {
   },
   fr: {
     'stall.trader': 'Marchand',
+    'stall.here': 'Un marchand mouille ici : {place}',
+    'stall.home': 'Marchand à la maison · {n} min',
+    'stall.map-helm': 'La carte s’ouvre à la barre',
     'stall.only': 'Ici seulement',
     'stall.sell': 'Vends tes trouvailles',
     'stall.rest': 'Vendre le reste',
@@ -141,6 +153,9 @@ export default defineLines('stall', {
   },
   pt: {
     'stall.trader': 'Mercador',
+    'stall.here': 'Há um mercador em {place}',
+    'stall.home': 'Mercador em casa · {n} min',
+    'stall.map-helm': 'O mapa abre no leme',
     'stall.only': 'Só aqui',
     'stall.sell': 'Venda seus achados',
     'stall.rest': 'Vender o resto',
@@ -175,6 +190,9 @@ export default defineLines('stall', {
   },
   ja: {
     'stall.trader': '商人',
+    'stall.here': '商人が来ている：{place}',
+    'stall.home': '商人が家の港に · あと{n}分',
+    'stall.map-helm': '地図は舵を取ると開く',
     'stall.only': 'ここだけ',
     'stall.sell': '見つけた物を売る',
     'stall.rest': '残りを売る',
@@ -209,6 +227,9 @@ export default defineLines('stall', {
   },
   ko: {
     'stall.trader': '상인',
+    'stall.here': '상인이 와 있어요: {place}',
+    'stall.home': '집에 상인 · {n}분',
+    'stall.map-helm': '지도는 키를 잡으면 펼쳐져요',
     'stall.only': '여기서만',
     'stall.sell': '찾은 물건 팔기',
     'stall.rest': '나머지 팔기',
@@ -243,6 +264,9 @@ export default defineLines('stall', {
   },
   de: {
     'stall.trader': 'Händler',
+    'stall.here': 'Ein Händler liegt hier: {place}',
+    'stall.home': 'Händler zu Hause · {n} Min.',
+    'stall.map-helm': 'Die Karte öffnet sich am Steuer',
     'stall.only': 'Nur hier',
     'stall.sell': 'Verkauf deine Funde',
     'stall.rest': 'Rest verkaufen',
@@ -277,6 +301,9 @@ export default defineLines('stall', {
   },
   tr: {
     'stall.trader': 'Tüccar',
+    'stall.here': 'Bir tüccar burada: {place}',
+    'stall.home': 'Evde tüccar · {n} dk',
+    'stall.map-helm': 'Harita dümende açılır',
     'stall.only': 'Yalnız burada',
     'stall.sell': 'Bulduklarını sat',
     'stall.rest': 'Kalanını sat',

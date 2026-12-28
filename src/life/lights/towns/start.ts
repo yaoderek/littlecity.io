@@ -34,6 +34,11 @@ import { standsClear, type Slip } from './any-berth';
 import { liesClear, wayIn, type WayIn } from './way-in';
 import { ruinUninhabitable } from '@/world/damage';
 import { PIER_LIFE, StanceWatch } from './standing-seen';
+import rounds, { type Rounds } from './rounds/rounds.rules';
+import { portName } from './rounds/ports';
+import { HOME } from './stall/stall.rules';
+import { passLine } from '../tag/passing';
+import './rounds/rounds.css';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { seaOf } from '../sea/show';
 import { useTowns, type TownsShow } from './show';
@@ -58,6 +63,8 @@ const LOOK_AGAIN = 5;
 const LOOK_BERTH = 1;
 /** She stays this long after her card is shut (seconds). */
 const LINGER = 8;
+/** (Sea 54) A trader at another port is told of with the ship she steers this near (columns). */
+const NEAR_PORT = 60;
 /** Crates on her deck as she sets out. */
 const CRATES = 5;
 
@@ -78,10 +85,12 @@ export interface TownsHost {
   busy(): boolean;
   /** At the helm: hold a name up in the helm's caption (true if shown there). */
   announce?(name: string): boolean;
-  /** The Interface owner's trader card, opened from the bubble over her. */
-  openTrader?(): void;
-  /** (Sea 53) Her card is open: she does not leave under it. */
-  trading?(): boolean;
+  /** The Interface owner's trader card, opened from the bubble over her, or at the helm beside one at any port (Sea 54). */
+  openTrader?(port?: string): void;
+  /** (Sea 53) The port whose trader's card is open (she does not leave under it), or null. */
+  trading?(): string | null;
+  /** (Sea 54) The player is at a helm. */
+  atHelm?(): boolean;
 }
 
 export interface Towns {
@@ -253,8 +262,18 @@ export function startTowns(host: TownsHost): Towns {
     const p = pierOf(tw, host.world(), host.height, size);
     if (p) piers.set(tw.id, p);
   }
+  // (Sea 54) The traders at her other ports: where towns and forts stand is told to their rules.
+  const round: Rounds | null = contentOf(empire, rounds);
+  round?.know({ towns: towns.map((q) => ({ id: q.id, x: q.berth.x, z: q.berth.z })), forts: (plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z })) });
+  /** Every trader lying at a port of hers now. */
+  function tradersNow(): { port: string; x: number; z: number; heading: number }[] {
+    const out: { port: string; x: number; z: number; heading: number }[] = [], home = boat.state === 'moored' && empire.traderHere() ? traderAt(view.stage) : null;
+    if (home) out.push({ port: HOME, x: home.x, z: home.z, heading: home.heading });
+    for (const r of round?.lying() ?? []) out.push({ port: r.port, x: r.x, z: r.z, heading: round!.rovers.find((q) => q.at === r.port)?.heading ?? 0 });
+    return out;
+  }
   const stand = groundAt(host.world(), host.height, size);
-  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: () => soundAt(view.stage, 'bell') });
+  useTownsAtSea({ empire, towns, piers, stand: (x, z) => stand(Math.floor(x), Math.floor(z)), bell: () => soundAt(view.stage, 'bell'), traders: tradersNow, stall: (port) => host.openTrader?.(port) });
   const offMet = empire.on('met', () => (readIn = 0));
   const offTraded = empire.on('traded', () => (readIn = 0));
   // (Neighbours 05) A town joins (asked, or a lighthouse relit): her banner changes at the next read, her people
@@ -283,6 +302,33 @@ export function startTowns(host: TownsHost): Towns {
   });
   layer.appendChild(bubble);
   let wordWas = '';
+  // (Sea 54) At the helm: home's trader is in, and how long yet. One small word over the chart.
+  const homeWord = document.createElement('p');
+  homeWord.className = 'lc-trader-home';
+  homeWord.dataset.ui = 'trader-home';
+  homeWord.hidden = true;
+  layer.appendChild(homeWord);
+  let homeWas = '';
+  /** The ports whose trader was told of (the bell and a line, once a call, with her within NEAR_PORT). */
+  const toldOf = new Set<string>();
+  const stepPorts = (): void => {
+    const open = host.trading?.() ?? null, lying = round?.lying() ?? [], helm = host.atHelm?.() ?? false;
+    if (open !== null && open !== HOME) round?.stays(open, LINGER);
+    const here = empire.traderHere();
+    setHidden(homeWord, !(helm && here && boat.state === 'moored'));
+    if (helm && here) {
+      const text = stallLines.line('stall.home', { n: Math.max(1, Math.ceil(here.leaves / 60)) });
+      if (text !== homeWas) homeWord.textContent = homeWas = text;
+    }
+    for (const id of toldOf) if (!lying.some((q) => q.port === id)) toldOf.delete(id);
+    const her = helm ? seaOf(view.stage)?.voyage?.boat : null;
+    for (const q of lying) {
+      if (!her || toldOf.has(q.port) || Math.hypot(q.x - her.x, q.z - her.z) > NEAR_PORT) continue;
+      toldOf.add(q.port);
+      soundAt(view.stage, 'bell');
+      passLine(view.stage, { key: 'trader-here', text: stallLines.line('stall.here', { place: portName(empire, towns, q.port) }), life: 5 });
+    }
+  };
 
   /**
    * Her sailing (Sea 53). A place for her is looked for till there is one; her way is laid afresh as she sets out (Docks,
@@ -326,7 +372,7 @@ export function startTowns(host: TownsHost): Towns {
     const now = show.trader ?? tr;
     const end = now.route.at(now.route.length - (now.berth ? 0 : BOW_OFF)), at = boat.p >= 1 ? traderAt(view.stage) : null;
     const wasHome = boat.state === 'home';
-    if (here && host.trading?.()) rules.traderStays(LINGER);
+    if (here && host.trading?.() === HOME) rules.traderStays(LINGER);
     const step = boat.step(dt, { due, here, walled: !!now.walled || noPlace || barred, in: !at || Math.hypot(at.x - end.x, at.z - end.z) < 2.2, aboard: crewAboard(view.stage) });
     // (Laid afresh as she sets out, but where nothing has moved and her berth is free: a search over the sea.)
     if (wasHome && boat.state === 'out' && !(laidIn === host.world() && now.berth && standsClear(now.berth, solidNow(), othersNow()))) {
@@ -374,6 +420,7 @@ export function startTowns(host: TownsHost): Towns {
       tickHail(dt);
       tickJoin(dt);
       if (first) stepTrader(dt, first);
+      stepPorts();
       smokeKey = towns.filter((tw) => show.smoke(tw.id)).map((tw) => tw.id).join(',');
       // The bubble over her while she lies at the player's shore and the rules have her here.
       const cam = view.getCamera();
@@ -395,7 +442,7 @@ export function startTowns(host: TownsHost): Towns {
       }
     },
     bought(map) {
-      show.bought++;
+      if ((host.trading?.() ?? HOME) === HOME) show.bought++;
       if (map) unrollMap(view.stage);
     },
     smoke: () => towns.filter((tw) => show.smoke(tw.id)).map((tw) => ({ x: Math.round(tw.x), z: Math.round(tw.z) })),

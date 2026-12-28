@@ -1,0 +1,17 @@
+/* (Sea 54) At the helm, over the chart: home's trader is in, and the minutes she stays. */
+.lc-trader-home {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(206px + env(safe-area-inset-bottom));
+  width: 179px;
+  margin: 0;
+  text-align: center;
+  font: 700 12.5px/1.2 var(--lc-font);
+  color: var(--lc-ink);
+  text-shadow: 0 0 3px var(--lc-card), 0 0 3px var(--lc-card), 0 0 5px var(--lc-card), 0 0 5px var(--lc-card);
+  pointer-events: none;
+}
+.lc-trader-home[hidden] { display: none; }
+@media (pointer: coarse) {
+  .lc-trader-home { left: auto; right: calc(10px + env(safe-area-inset-right)); top: calc(132px + env(safe-area-inset-top)); bottom: auto; width: 110px; font-size: 11px; }
+}

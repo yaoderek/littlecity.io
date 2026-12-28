@@ -56,6 +56,13 @@ const round = (n: number): number => (n < 100 ? Math.max(5, Math.round(n / 5) * 
 /** Never on a stall: the glider flies from a runway, not from a ship (Flight 01). */
 export const NEVER: readonly GearId[] = ['glider'];
 
+/** What a port of hers trades in: iron and guns at the fortresses, fair winds and tricks at the other wonders, a ship's daily things in the towns. */
+const IRON: readonly GearId[] = ['heavy', 'long', 'chain', 'fire', 'swivel', 'mortar', 'mines', 'rocket', 'plating', 'ram'];
+const WINDS: readonly GearId[] = ['topsails', 'kitesail', 'keel', 'rudder', 'maiden', 'decoy', 'smoke', 'grapnel', 'spyglass'];
+const HARBOUR: readonly GearId[] = ['net', 'copper', 'pumps', 'lamp', 'hold', 'oars', 'anchor', 'bell'];
+export const tasteOf = (port: string): readonly GearId[] =>
+  port === 'home' ? [] : /^(fort:|iron-city|star-fortress|sea-wall)/.test(port) ? IRON : /^(town:|place:)/.test(port) ? HARBOUR : WINDS;
+
 const MADE: readonly GearId[] = ['firework', 'spear'];
 
 /** What she asks for one of the Shop's items, unlocked by her or not; a lot of `STALL.lot` for rockets and spears. */

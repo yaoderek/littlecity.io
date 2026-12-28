@@ -113,6 +113,8 @@ export interface ChartSource {
   reach?(): number;
   /** (Sea 47) Every ship of hers but the one she steers. Read every frame (they move). */
   ships(): readonly HerShip[];
+  /** (Sea 54) The traders lying at her ports now, home's too (the world map's alone). */
+  traders?(): readonly { x: number; z: number }[];
   /** (Sea 47) The missions that are somewhere, the chosen one first. Read a few times a second. */
   goals(): readonly Goal[];
   /** The foes she has seen: dots. Read every frame (they move). */

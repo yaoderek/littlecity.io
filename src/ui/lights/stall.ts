@@ -62,6 +62,8 @@ export function createStallCard(o: {
   /** Nothing is done now (at the helm, away from her): the reason is said, and true. */
   refused(b: HTMLElement, ev: MouseEvent): boolean;
   far(): boolean;
+  /** She is at the helm (a map bought unrolls there). */
+  helm(): boolean;
   shake(b: HTMLElement): void;
   say(line: string, x: number, y: number): void;
   short?(): void;
@@ -98,6 +100,7 @@ export function createStallCard(o: {
       o.track?.('empire_traded', { what: g.kind, id: g.kind === 'map' ? 'map' : g.id, gold: price });
       if (r.on !== undefined) o.say(shopLines.line('shop.fitted', { name: dockName(r.on) }), ev.clientX, ev.clientY);
       else if (g.kind === 'gear' && g.id !== 'dye' && g.id !== 'lanterns') o.say(lines.line('stall.store'), ev.clientX, ev.clientY);
+      else if (g.kind === 'map' && !o.helm()) o.say(lines.line('stall.map-helm'), ev.clientX, ev.clientY);
       key = '';
       o.bought(g.kind === 'map');
     });

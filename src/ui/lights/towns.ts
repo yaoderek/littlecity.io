@@ -36,7 +36,9 @@ export interface TownsSource {
   /** Take the helm and sail toward a town (the Voyage owner's). Absent: the card does not offer it. */
   sail?(town: Town): void;
   /** The top of her mast where she lies (her card stands beside it), or null. */
-  traderTop?(): { x: number; y: number; z: number } | null;
+  traderTop?(port?: string): { x: number; y: number; z: number } | null;
+  /** (Sea 54) The name of a port of hers a trader lies at. */
+  portName?(port: string): string;
   /** Where the player's boat lies (columns), or null; and whether the player is at her helm. */
   boat?(): { x: number; z: number } | null;
   atHelm?(): boolean;
@@ -84,7 +86,9 @@ export interface TownsUi {
   /** What is open: 'trader', a town's id, or null. */
   readonly open: string | null;
   /** The bubble over her was tapped (the Towns owner's `openTrader`). False: she is not here. */
-  openTrader(): boolean;
+  openTrader(port?: string): boolean;
+  /** (Sea 54) The port whose trader's card it is, or was last. */
+  readonly port: string;
   /** Opens a met town's card. False: no such town, or not met. */
   openTown(id: string): boolean;
   /**
@@ -141,13 +145,17 @@ export function createTownsUi(o: {
 
   // ── the trader's card ────────────────────────────────────────────────
   /** At the helm with the boat away from her: her deals wait until she is alongside. */
-  const farNow = (): boolean => tooFarToTrade(o.source.atHelm?.() ?? false, o.source.boat?.() ?? null, o.source.traderTop?.() ?? null);
+  /** (Sea 54) The port the card is of. One at another port than home is traded with from the helm alone. */
+  let port: string = HOME;
+  const hereNow = (): boolean => (port === HOME ? o.empire().traderHere() !== null : (stallOf(o.empire())?.goods(port).length ?? 0) > 0);
+  const farNow = (): boolean => (port !== HOME && !o.source.atHelm?.()) || tooFarToTrade(o.source.atHelm?.() ?? false, o.source.boat?.() ?? null, o.source.traderTop?.(port) ?? null);
   let stallFresh = true;
   const stall = createStallCard({
     empire: o.empire,
     far: () => farNow(),
+    helm: () => o.source.atHelm?.() ?? false,
     refused(b, ev) {
-      if (!o.empire().traderHere()) {
+      if (!hereNow()) {
         api.close();
         return true;
       }
@@ -161,15 +169,20 @@ export function createTownsUi(o: {
     ...(o.short ? { short: o.short } : {}),
     bought(map) {
       o.source.bought?.(map);
-      if (map) api.close();
+      // (It unrolls at the helm: there the card makes room for it; in town it is said.)
+      if (map && o.source.atHelm?.()) api.close();
     },
     ...(o.track ? { track: o.track } : {}),
   });
   const fillTrader = (): void => {
-    const here = o.empire().traderHere();
-    if (!here) return void api.close();
-    const rows = stall.fill(HOME, stallFresh);
-    if (stallFresh) {
+    if (!hereNow()) return void api.close();
+    const here = port === HOME ? o.empire().traderHere() : null;
+    const rows = stall.fill(port, stallFresh);
+    if (stallFresh && !here) {
+      card.dataset.town = port;
+      title.replaceChildren(el('span', { text: t("{town}'s trader", { town: o.source.portName?.(port) ?? '' }) }));
+      stallFresh = false;
+    } else if (stallFresh && here) {
       card.dataset.town = here.town;
       title.replaceChildren(el('span', { class: 'lc-town-flag', html: bannerPicture(o.source.colour(here.town), stateOf(here.town)?.stance ?? 'neutral') }), el('span', { text: t("{town}'s trader", { town: townOf(here.town)?.name ?? '' }) }));
       stallFresh = false;
@@ -214,7 +227,7 @@ export function createTownsUi(o: {
 
   // ── where the card stands ────────────────────────────────────────────
   const anchor = (): { x: number; y: number; z: number } | null => {
-    if (open === 'trader') return o.source.traderTop?.() ?? null;
+    if (open === 'trader') return o.source.traderTop?.(port) ?? null;
     const town = open ? townOf(open) : undefined;
     return town ? { x: town.x + 0.5, y: 2, z: town.z + 0.5 } : null;
   };
@@ -289,8 +302,12 @@ export function createTownsUi(o: {
     get open() {
       return open;
     },
-    openTrader() {
-      if (!o.empire().traderHere()) return false;
+    get port() {
+      return port;
+    },
+    openTrader(at: string = HOME) {
+      port = at;
+      if (!hereNow()) return false;
       show('trader');
       return true;
     },
@@ -322,8 +339,7 @@ export function createTownsUi(o: {
       onMap = map;
       if (!open) return;
       if (open === 'trader') {
-        const here = o.empire().traderHere();
-        if (!here) return void api.close();
+        if (!hereNow()) return void api.close();
         fillTrader();
       } else fillTown(open);
       if (open) place();

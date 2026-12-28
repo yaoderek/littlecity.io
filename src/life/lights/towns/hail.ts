@@ -59,6 +59,9 @@ export interface TownsAtSea {
   stand(x: number, z: number): number | null;
   /** The ship's bell (silent in tests). */
   bell(): void;
+  /** (Sea 54) The traders lying at her ports now, home's among them, and opening one's stall (its port). Left out: none. */
+  traders?(): readonly { port: string; x: number; z: number; heading: number }[];
+  stall?(port: string): void;
 }
 
 let inUse: TownsAtSea | null = null;

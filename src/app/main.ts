@@ -666,8 +666,9 @@ function syncJobs(): void {
       return true;
     },
     // (Interface, Stage 3, marked: the bubble over her opens her card.)
-    openTrader: () => ui?.lights?.openTrader(),
-    trading: () => ui?.lights?.trading() ?? false,
+    openTrader: (port) => ui?.lights?.openTrader(port),
+    trading: () => ui?.lights?.trading() ?? null,
+    atHelm: () => L!.atHelm(),
   });
   // ── end Towns owner ──
   // ── Nations (Stage 5a, marked): the Red Sails' fort, harbour and outposts alive; noticing; their assaults ──
@@ -1065,7 +1066,7 @@ function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
 }
 
 // ── Interface (Stage 3, marked): the survivor towns as the trader's card and a town's card read them ──
-function townsSource(boot: LightsBoot): TownsSource {
+function townsSource(boot: LightsBoot, run: LightsRun): TownsSource {
   const list = boot.plan.towns ?? [];
   return {
     list,
@@ -1077,7 +1078,8 @@ function townsSource(boot: LightsBoot): TownsSource {
       const w = list.find((x) => x.id === tw.id);
       if (w) void sea?.sail({ id: w.id, kind: 'shoal', x: w.berth.x, z: w.berth.z, landmass: w.landmass });
     },
-    traderTop: () => L!.drawnTrader(view.stage),
+    traderTop: (port) => (port === undefined || port === 'home' ? L!.drawnTrader(view.stage) : L!.portTraderTop(view.stage, port)),
+    portName: (port) => L!.portName(run.empire, list, port),
     // (At the helm her deals wait until the boat is alongside her.)
     boat: () => sea?.boat() ?? null,
     atHelm: L!.atHelm,
@@ -1237,7 +1239,7 @@ ui = createInterface({
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
   // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
-  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0 && !!lightsRun?.owed, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
+  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0 && !!lightsRun?.owed, towns: townsSource(lightsBoot, lightsRun), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),
