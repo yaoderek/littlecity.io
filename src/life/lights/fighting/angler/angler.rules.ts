@@ -750,6 +750,13 @@ export default defineRules<AnglerBag, Angler>({
         end();
         return false;
       }
+      // (More of her ships come up: the more there is of it, hurt as much as it was.)
+      const guns = gunsIn(all);
+      if (guns > k.guns) {
+        const of = healthFor(guns);
+        k.taken = Math.min(of - 1, (k.taken / k.of) * of);
+        [k.guns, k.of] = [guns, of];
+      }
       if ((lastIn -= dt) <= 0) {
         won(k);
         return true;
@@ -772,8 +779,6 @@ export default defineRules<AnglerBag, Angler>({
           face(k, h.x, h.z, 0.5, dt);
           drawOff(k, all, dt, ANGLER.room + 3);
           if (p < HOLD.loom) break;
-          k.guns = gunsIn(all);
-          k.of = healthFor(k.guns);
           k.attack = 'bite';
           k.struck = false;
           tell('sink', k.x, k.z);
