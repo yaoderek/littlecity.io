@@ -17,8 +17,19 @@
   filter: drop-shadow(1.5px 2.5px 0 var(--lc-shadow));
 }
 .lc-new-block-pic .lc-icon { display: block; width: 100%; height: 100%; }
-/* The words take no clicks (nothing to open). */
-.lc-unlock.lc-new-block-said { pointer-events: none; cursor: default; }
+/* The words take no clicks (nothing to open). (Look 09: on the paper every note over the bar has, ./guide/guide.css:
+   bare ink straight on the ground was lost by night.) */
+.lc-unlock.lc-new-block-said {
+  pointer-events: none;
+  cursor: default;
+  padding: 6px 14px;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 15px 13px 16px 12px / 13px 16px 12px 15px;
+  background: var(--lc-card);
+  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
+  text-shadow: none;
+}
+.lc-unlock.lc-new-block-said strong { font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: 0; }
 /* The button waits, unseen, until its picture lands on it. */
 .lc-tray[data-arriving~='marble'] .lc-item[data-item='marble'],
 .lc-tray[data-arriving~='plaza'] .lc-item[data-item='plaza'],

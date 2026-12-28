@@ -4,6 +4,10 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+iron-city | NEW: the Iron City, fair now | Break the boom, silence the guns. Bring your best fleet.
+iron-light | NEW: the Iron City won | The great light comes on and its treasury floats out to you.
+red-pair-coming | NEW: the Red Sails warn you first | They are told while still far off, and leave your home water alone at first.
+sails-seen | NEW: a word before the first raid | You are told some minutes before it comes.
 sea-wall | NEW: win the Sea Wall | Missions count its guns. All the gold can be reached now.
 star-fortress | NEW: the Star Fortress | The same. What you break stays broken for the next visit.
 first-raid-tools | NEW: find the raiders | Click "Defend your harbor" and it takes you to them.
@@ -129,7 +133,6 @@ colossus-fight | The Colossus | The bronze giant.
 colossus-fleet | The Colossus against a whole fleet | The same with more ships.
 cathedral-fight | The Drowned Cathedral | A wonder that fights back.
 floating-isles-fight | The Floating Isles | A wonder that fights back.
-iron-city | The Iron City | The enemy capital. High guns that can't be hit are being fixed.
 sea-wall-guns | The Sea Wall's guns | A fortress wall that shoots.
 star-fortress-guns | The Star Fortress's guns | A star-shaped fort.
 babel-guns | The Babel Spire's guns | The great spire that shoots.

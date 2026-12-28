@@ -91,7 +91,7 @@ export function shipParts(rig: Pick<ShipRig, 'stern' | 'bow' | 'halfBeam' | 'mas
     } else if (s.yardFore && s.yardAft) {
       const f: P3 = [ax + s.yardFore[0], ay + s.yardFore[1], az + s.yardFore[2]];
       const a: P3 = [ax + s.yardAft[0], ay + s.yardAft[1], az + s.yardAft[2]];
-      lines.push([f, a]);
+      // (Look 09: no line for a lateen's yard, which swings with the wind: the glow drew it where it hung last, a bar in the empty air. A click on it is in the sail's room.)
       room.push([f, a, [ax, Math.max(deck, ay - s.drop), az]]);
     }
   }

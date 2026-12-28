@@ -94,6 +94,7 @@ interface State {
   wasRough: boolean;
   sprayIn: number;
   untodo: (() => void) | null;
+  outFor: number;
   /** The Missions row's hint now (null: no row). */
   out: string | null;
 }
@@ -114,6 +115,9 @@ function faceOf(x: number, z: number): number {
   if (eye?.eye) return Math.atan2(eye.eye[0]! - x, eye.eye[2]! - z);
   return ((view?.getCamera?.().yaw ?? 0) * Math.PI) / 180;
 }
+
+/** Seconds the storm's Missions line keeps its words. */
+const OUT_EVERY = 8;
 
 /** Which way clear water lies from her bow, as a line. */
 function outWord(heading: number, from: { x: number; z: number }, storm: { x: number; z: number }): string {
@@ -149,6 +153,7 @@ export default defineSystem<State>({
     wasRough: false,
     sprayIn: 0,
     untodo: null,
+    outFor: Infinity,
     out: null,
   }),
   update(st, dt, signals: Signals) {
@@ -312,7 +317,10 @@ export default defineSystem<State>({
       sayAtSea({ ui: 'rough-sea-rough', text: lines.line('rough-sea.rough'), x: 0, y: 0, z: 0, life: SAID.life }, st.stage);
     }
     st.wasRough = isRough;
-    st.out = inStorm && storm && v ? outWord(v.boat.heading, v.boat, storm) : null;
+    // (Fighting 46) Asked anew every OUT_EVERY seconds only: it changed its words with every turn of her helm.
+    st.outFor += dt;
+    if (!inStorm || !storm || !v) [st.out, st.outFor] = [null, Infinity];
+    else if (st.outFor >= OUT_EVERY) [st.out, st.outFor] = [outWord(v.boat.heading, v.boat, storm), 0];
     st.untodo ??= addTodos(st.stage, () => {
       const s = r.storm;
       return st.out && s ? [{ id: 'storm', text: lines.line('rough-sea.mission'), picture: 'weather-storm', at: { x: s.x, z: s.z }, hint: st.out, lead: true }] : [];
