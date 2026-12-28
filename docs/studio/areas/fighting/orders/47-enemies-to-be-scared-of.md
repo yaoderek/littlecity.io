@@ -78,5 +78,42 @@ The glider's bombs are the same shell, so they are weaker too; the glider itself
 Once its light is lit, what is left of its three rings are no foes and fire at nothing; the walls' ironclads go to their berth,
 fire at nothing and are fired at by nothing of itself. The anchorage squadron, 120 columns east, still fights.
 
+## The Iron City stands before its light comes on
+
+A page opens with the land round her boat worked out and the rest following. It read the first small boat's place, not the
+ship she sails: with her frigate at the city and the boat at home the city came 10 s late, its hill bare. It is her ship's
+place now (`src/app/main.ts`). And the win waits till the city is worked out and drawn, 20 s at the most (`SIEGE.waits`, `Siege.stands`).
+
+## 4. Ships of every size
+
+`foes/squadrons`: `plan.ts` (the numbers, who sails together), `squadrons.rules.ts`, `squadrons.show.ts`, `squadrons.lines.ts`, five
+scenes `war-darts`, `war-gunboats`, `war-firstrate`, `war-cruiser`, `war-battleship`. The ships are Look 10's.
+
+- They sail in from far off after 560 to 780 s of open sea, 110 columns or more from home, the great ones 170. The Iron Fleet's
+  mostly within 330 columns of the Iron City, else mostly the Red Sails'. One in three comes a step lighter, so fast ones keep coming.
+- Every ball's round lies on the water first; one blow at a time on any ship of hers, on her own never one she could not sail out of.
+- 48 columns off without a shot of hers that told, or in a harbour: they turn for home.
+- Turrets, bridge, funnels and masts take hits of their own besides the hull's, and go.
+
+| Ship | Pace | Hits (one gun; a galleon and two frigates; a galleon and four) | Its blow |
+| --- | --- | --- | --- |
+| dart | 5, weaving | 1; 3; 3 | one shot along its bow, 1.1 s, 4% of a hull |
+| gunboat | 4.3, weaving, turns about | 4; 16; 16 | one round, 1.4 s, 6% |
+| ship of the line | 2 | 40; 216; 420 at the most | nine rounds in a row, 2.4 s, 22% at the most |
+| cruiser | 2.4 | 36; 183; 320 at the most | three rounds, 2.3 s, 26% at the most |
+| battleship | 1.6 | 60; about 370; 690 | three wide rounds, 3.1 s, 36% at the most; small guns inside 14 columns |
+
+| Strength | Red Sails | Iron Fleet |
+| --- | --- | --- |
+| 6 | two darts | |
+| 9 | three darts | |
+| 12 | a gunboat, two darts | two gunboats |
+| 20 / 22 | ship of the line, a gunboat, two darts | cruiser, two gunboats |
+| 34 | ship of the line, two gunboats, two darts | battleship, two gunboats |
+| 46 | | battleship, cruiser, two gunboats |
+
+Gold (`PAY.warships`): dart 180, gunboat 600, ship of the line 6,000, cruiser 7,500, battleship 16,000.
+
 Shared files changed: `src/life/lights/sea/mortar/mortar.rules.ts`, `fighting/town-attack/acting.ts`, `fighting/town-attack/town-attack.show.ts`,
-`fighting/foes/helmsman.ts`, `fighting/foes/iron-fleet`, `fighting/wonder-guns`.
+`fighting/foes/helmsman.ts`, `fighting/foes/iron-fleet`, `fighting/wonder-guns`, `src/app/main.ts`, `src/empire/lights/sea/pay.ts`,
+`src/empire/lights/fighting/raids.ts`, `fighting/wreckage`, `fighting/siege`, `fighting/wonder-fights/quiet.show.ts`, `sea/missile/missile.rules.ts` (a battleship is a boss to it).
