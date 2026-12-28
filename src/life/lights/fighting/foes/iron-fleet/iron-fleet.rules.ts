@@ -287,6 +287,8 @@ export default defineRules<IronBag, IronFleet>({
     const dims = { ironclad: hullOfIron('ironclad'), turret: hullOfIron('turret') };
     /** (Fighting 46) Not the city's own squadron in its own siege: that of another place, it keeps out of. */
     const outside = (squadron: string): boolean => !(squadron === PAIRED && siegeOf(ctx)?.place === 'iron-city');
+    /** (Fighting 47) The city is hers: its walls' squadron has struck, lies at its berth and is nobody's enemy. */
+    const struckColours = (squadron: string): boolean => squadron === PAIRED && ctx.lighthouseLit('wonder-iron-city');
     const ofHits = (sh: IronShip): number => hitsOf(sh.kind, sh.squadron);
     const all = (squadron: string): IronShip[] => Object.values(bag.ships).filter((sh) => sh.squadron === squadron);
     const afloat = (): [string, IronShip][] => Object.entries(bag.ships).filter(([, sh]) => !sh.sunk);
@@ -444,7 +446,7 @@ export default defineRules<IronBag, IronFleet>({
         hits: ofHits(sh),
         taken: sh.taken,
         afloat: true,
-        ...((sh.squadron === PAIRED ? p?.fight && bears(sh) : !p || p.fight || !outside(sh.squadron) || !staysOut(ctx, sh.x, sh.z)) ? { armed: sh.squadron === PAIRED ? WALL_ARMS[sh.kind] : k.arms } : {}),
+        ...(struckColours(sh.squadron) ? { town: 'iron-city' } : (sh.squadron === PAIRED ? p?.fight && bears(sh) : !p || p.fight || !outside(sh.squadron) || !staysOut(ctx, sh.x, sh.z)) ? { armed: sh.squadron === PAIRED ? WALL_ARMS[sh.kind] : k.arms } : {}),
         moves: 'drift',
         home: p?.water ?? null,
         muzzle: SEA_Y + 0.6 * k.scale,
@@ -494,7 +496,7 @@ export default defineRules<IronBag, IronFleet>({
       call(x, z, squadron) {
         let best: Squadron | null = null, bestId = '', d = Infinity;
         for (const [pid, p] of Object.entries(bag.squadrons)) {
-          if (p.fight || (squadron && pid !== squadron)) continue;
+          if (p.fight || struckColours(pid) || (squadron && pid !== squadron)) continue;
           const lead = afloat().filter(([, sh]) => sh.squadron === pid && sh.mode === 'line').sort((a, b) => a[1].slot - b[1].slot)[0]?.[1];
           if (!lead) continue;
           const dd = Math.hypot(lead.x - x, lead.z - z);
@@ -565,8 +567,14 @@ export default defineRules<IronBag, IronFleet>({
         for (const [pid, p] of Object.entries(bag.squadrons)) {
           const mine = ships.filter(([, sh]) => sh.squadron === pid).sort((a, b) => a[1].slot - b[1].slot);
           if (!mine.length) continue;
+          const given = struckColours(pid);
+          if (given) {
+            p.fight = p.both = p.roused = false;
+            p.called = null;
+            for (const [, sh] of mine) if (sh.mode === 'line' || sh.mode === 'rejoin') [sh.mode, changed] = ['home', true];
+          }
           // (Fighting 46) In pairs: the next puts out when none of the last is left; at peace one pair is out, the others lie at the berth.
-          if (pid === PAIRED) {
+          if (pid === PAIRED && !given) {
             const out = mine.filter(([, sh]) => sh.mode === 'line' || sh.mode === 'rejoin');
             if (siegeOf(ctx)?.place !== 'iron-city') p.both = p.roused = false;
             const to = p.roused && !p.fight && out.length ? nearestTo(seen.filter((o) => p.eager || !withinWall(o.x, o.z)), out[0]![1]) : null;

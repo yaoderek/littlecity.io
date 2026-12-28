@@ -3,6 +3,8 @@
 //   the ships      ./pirate.draw.ts: black, low, a skull with a lantern in its jaws at the stem, the great harpoon gun
 //                  swinging on her, the winch turning as it hauls, its crew
 //   the line       the lance's own line on the water while they lay it, filling as its time runs out (../wonder-fights/signs)
+//   the ram        (Fighting 47) its broad lane on the water as it gathers itself, white water at its stem as it runs; the crash
+//   the broadside  a row of rounds on the water, powder smoke down its side gun after gun, the balls over and into them
 //   the harpoon    in the air, its rope running out behind; stuck where it bit, the rope from its winch to her side: slack
 //                  it hangs in the sea, straining it is drawn thin and shivers
 //   the dark       ./dread.ts: the light goes down as they close, a black bank of weather and fog round each, a drum
@@ -24,6 +26,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf, drawnHullOf, hullMiddleOf, SKIFF_SCALE } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
+import { cannonBallMesh } from '@/life/cannon/art';
 import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
@@ -46,6 +49,7 @@ import { addFoeBar } from '../bar/bar';
 import { hitAt, leanShips, splashAt, warmHits } from '../blast/hit';
 import { shakeView } from '../blast/shake';
 import { Pool, Signs } from '../wonder-fights/signs';
+import { SALVO } from './blows';
 import { Boarding, deckOfBox, deckOfHers, type Timing } from './boarders.draw';
 import { Dread, leanTo, type Dreaded } from './dread';
 import lines from './harpooners.lines';
@@ -109,6 +113,8 @@ interface State {
   /** How far the rope holds her over now, and how fast that changes: a spring, so a bite throws her. */
   lean: { roll: number; pitch: number; vr: number; vp: number };
   foam: number;
+  /** Seconds till the next white water at the stem of one that runs at her. */
+  bow: number;
   drags: number;
   /** Each pirate's boarding: whom, seconds since its hooks went over, seconds since it had the gold. */
   boarded: Map<string, string>;
@@ -170,7 +176,7 @@ function lookOf(p: Readonly<Pirate>, st: State, hunt: Readonly<Hunt>, far: numbe
       else if (l.phase === 'held') {
         const s = shipBy(st, l.on, hunt);
         if (s) yaw = Math.atan2(s.x - p.x, s.z - p.z);
-      } else if (p.phase === 'chase' && p.after) {
+      } else if ((p.phase === 'chase' || p.phase === 'stand') && p.after) {
         // (It follows whom it hunts all the while: the gun is the first thing seen to mean it.)
         const s = shipBy(st, p.after, hunt), d = s ? Math.hypot(s.x - p.x, s.z - p.z) : 99;
         if (s && d < LANCE.reach * 2.2) {
@@ -191,10 +197,10 @@ function shaft(st: State, p: Point, yaw: number, pitch: number, roll = 0): void 
 const butt = (p: Point, yaw: number, pitch: number): Point => ({ x: p.x - Math.sin(yaw) * Math.cos(pitch) * SHAFT * SHAFT_K, y: p.y - Math.sin(pitch) * SHAFT * SHAFT_K, z: p.z - Math.cos(yaw) * Math.cos(pitch) * SHAFT * SHAFT_K });
 
 /** The line its gun lays on the water: its edges, its wash filling from the gun out, chevrons running down it, a barbed head at its end. */
-function drawLine(st: State, q: { x0: number; z0: number; x1: number; z1: number }, e: number, gone: number): void {
+function drawLine(st: State, q: { x0: number; z0: number; x1: number; z1: number }, e: number, gone: number, h: number = LANCE.half, barbed = true): void {
   const L = Math.hypot(q.x1 - q.x0, q.z1 - q.z0) || 1, ux = (q.x1 - q.x0) / L, uz = (q.z1 - q.z0) / L, yaw = Math.atan2(ux, uz);
   const at = (d: number, side: number): [number, number] => [q.x0 + ux * d - uz * side, q.z0 + uz * d + ux * side];
-  const drawn = L * Math.min(1, e * 3.2), h = LANCE.half, from = 1.1;
+  const drawn = L * Math.min(1, e * 3.2), from = 1.1;
   const n = Math.ceil((L - from) / 1.4), step = (L - from) / n;
   for (let i = 0; i < n; i++) {
     const a = from + i * step, b = a + step;
@@ -207,7 +213,7 @@ function drawLine(st: State, q: { x0: number; z0: number; x1: number; z1: number
       st.signs.stroke(x0, z0, x1, z1);
     }
   }
-  if (drawn >= L * 0.98) {
+  if (barbed && drawn >= L * 0.98) {
     // The barbed head.
     const tip = at(L + 0.7, 0);
     for (const s of [-1, 1]) {
@@ -220,8 +226,35 @@ function drawLine(st: State, q: { x0: number; z0: number; x1: number; z1: number
     const d = from + ((e * 1.9 + j / 3) % 1) * (drawn - from);
     if (d < gone || drawn < 3) continue;
     const [x, z] = at(d, 0);
-    st.signs.chevron(x, z, yaw, 0.62);
+    st.signs.chevron(x, z, yaw, Math.max(0.62, h * 0.8));
   }
+}
+
+/** (Fighting 47) The lane it means to run down, and the white water at its stem as it does; the rounds its broadside falls in. */
+function drawBlows(st: State, p: Readonly<Pirate>, d: PirateDrawing, dt: number): void {
+  const r = p.ram, half = d.dims.long / 2;
+  if (r) {
+    const L = r.of + half;
+    drawLine(st, { x0: r.x, z0: r.z, x1: r.x + r.ux * L, z1: r.z + r.uz * L }, Math.min(1, r.pt / r.for), r.run > 0 ? r.run + half : half * 0.8, r.half, false);
+    st.bow -= dt;
+    if (r.run > 0 && st.bow <= 0) {
+      st.bow = 0.09;
+      const x = p.x + r.ux * half * 0.92, z = p.z + r.uz * half * 0.92, yaw = Math.atan2(r.ux, r.uz);
+      for (const s of [-1, 1]) splash(st.fx, st.stage, x - r.uz * s * 0.5, z + r.ux * s * 0.5, 1.15, 0, yaw + s * 0.9);
+      wakeRing(st.stage, p.x - r.ux * half * 0.5, p.z - r.uz * half * 0.5, 0.6, 3.6, 1.5);
+    }
+  }
+  if (p.salvo) for (const f of p.salvo.falls) if (!f.down) st.signs.mark(f.x, f.z, SALVO.r, Math.min(1, p.salvo.pt / f.at));
+}
+/** A gun of its broadside goes: smoke at its side, and the ball over into its round. */
+function gunGoes(st: State, d: PirateDrawing, gun: number, to: { x: number; z: number }): void {
+  const a = d.rail(gun * 0.8, to), dx = to.x - a.x, dz = to.z - a.z, D = Math.hypot(dx, dz) || 1, look = Math.abs(Math.round(gun * 3)) % 4;
+  st.fx.play('ball', cannonBallMesh, SALVO.flies, (u, m) => void fly(a.x + dx * u, a.y + (SEA_Y - a.y) * u + Math.sin(u * Math.PI) * (0.8 + D * 0.12), a.z + dz * u, 0, 0, 0, 1.25, m));
+  st.fx.play(`smoke${look}`, () => powderSmokeMesh(look), 1.6, (u, m) => {
+    const s = Math.max(0.01, (0.4 + u * 1.0) * (1 - Math.max(0, u - 0.6) * 2.4));
+    fly(a.x + (dx / D) * (0.3 + u * 0.9), a.y - 0.2 + u * 0.8, a.z + (dz / D) * (0.3 + u * 0.9), gun * 1.7, 0, 0, s, m);
+  });
+  soundAt(st.stage, 'cannon', { x: a.x, z: a.z }, { gain: 0.9, rate: 0.95 + gun * 0.05 });
 }
 
 function drawRopes(st: State, p: Readonly<Pirate>, d: PirateDrawing, hunt: Readonly<Hunt>, t: number): void {
@@ -468,6 +501,52 @@ function sayTold(st: State, h: Harpooners, t: number): void {
         if (d) broadside(st, d, s ?? at);
         break;
       }
+      case 'ram':
+        soundAt(st.stage, 'horn', at, { gain: 1.5, rate: 0.8 });
+        if (tl.her && (tl.first || t - lastRam > 45)) {
+          caption(st, lines.line('harpooners.ram'), true);
+          lastRam = t;
+        }
+        break;
+      case 'runs':
+        soundAt(st.stage, 'creak', at, { gain: 1.3, rate: 0.8 });
+        soundAt(st.stage, 'splash', at, { gain: 1.2, rate: 0.7 });
+        break;
+      case 'rammed':
+      case 'aground':
+        soundAt(st.stage, 'hit-wood', at, { gain: 1.5, rate: 0.55 });
+        soundAt(st.stage, 'crumble', at, { gain: 1.1, rate: 0.9 });
+        hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z, { kill: true });
+        splashAt(st.fx, st.stage, at.x, at.z, 1.3);
+        if (tl.her) {
+          shakeView(st.stage, 1.8);
+          const boat = seaOf(st.stage)?.voyage.boat, p = hunt?.pirates.find((q) => q.id === tl.id);
+          if (boat && p) {
+            const l = leanTo(boat, p, -2.6);
+            st.lean.vr += l.roll;
+            st.lean.vp += l.pitch;
+          }
+        }
+        break;
+      case 'salvo':
+        soundAt(st.stage, 'creak', at, { gain: 1.2, rate: 1.1 });
+        if (tl.her && (tl.first || t - lastSalvo > 45)) {
+          caption(st, lines.line('harpooners.salvo'), true);
+          lastSalvo = t;
+        }
+        break;
+      case 'gun':
+        if (d) gunGoes(st, d, tl.n ?? 0, at);
+        break;
+      case 'ball':
+        hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z);
+        soundAt(st.stage, 'hit-wood', at);
+        if (tl.her) shakeView(st.stage);
+        break;
+      case 'splash':
+        splashAt(st.fx, st.stage, at.x, at.z, 1);
+        soundAt(st.stage, 'splash', at, { gain: 0.7 });
+        break;
       case 'cut':
         soundAt(st.stage, 'rope', at, { gain: 1.3, rate: 1.5 });
         whip(st, at);
@@ -516,7 +595,7 @@ function sayTold(st: State, h: Harpooners, t: number): void {
     }
   }
 }
-let lastBite = -99;
+let lastBite = -99, lastRam = -99, lastSalvo = -99;
 
 /** A rope let go: its ends whip up and fall in the sea. */
 function whip(st: State, at: { x: number; z: number }): void {
@@ -540,7 +619,7 @@ export default defineSystem<State>({
   create: (ctx) => ({
     stage: ctx.stage, fx: new Fx(ctx.stage), signs: new Signs(ctx.stage), ropes: new Ropes(ctx.stage, 170), pirates: new Map(), others: new Map(),
     shafts: new Pool(ctx.stage, () => harpoonMesh(SHAFT), 6), irons: new Pool(ctx.stage, boardingIronMesh, 12),
-    stuck: new Map(), seenTold: new WeakSet(), later: [], clank: 0, clanks: 0, music: -1, joined: '', dread: new Dread(ctx.stage), boardings: new Map(), lean: { roll: 0, pitch: 0, vr: 0, vp: 0 }, foam: 0, drags: 0, boarded: new Map(), hookFor: new Map(), robbedFor: new Map(), unbar: null, untodo: null, m: new Array<number>(16).fill(0),
+    stuck: new Map(), seenTold: new WeakSet(), later: [], clank: 0, clanks: 0, music: -1, joined: '', dread: new Dread(ctx.stage), boardings: new Map(), lean: { roll: 0, pitch: 0, vr: 0, vp: 0 }, foam: 0, bow: 0, drags: 0, boarded: new Map(), hookFor: new Map(), robbedFor: new Map(), unbar: null, untodo: null, m: new Array<number>(16).fill(0),
   }),
   update(st, dt, signals) {
     const empire = empireOf(st.stage);
@@ -579,7 +658,10 @@ export default defineSystem<State>({
       for (const p of hunt.pirates) {
         if (far(p.x, p.z) > NEAR) continue;
         const d = pirate(lookOf(p, st, hunt, far(p.x, p.z)));
-        if (d && p.phase !== 'sunk') drawRopes(st, p, d, hunt, t);
+        if (d && p.phase !== 'sunk') {
+          drawRopes(st, p, d, hunt, t);
+          drawBlows(st, p, d, dt);
+        }
         if (d) dreaded.push({ id: p.id, x: p.x, z: p.z, long: d.dims.long, reds: d.lamps() });
         if (p.winds > winds) [winds, wound, hauled] = [p.winds, Math.max(0, ...p.lances.map((l) => l.rope?.wound ?? 0)), p];
         if (d) boards(st, p, d, hunt, dt, t);
