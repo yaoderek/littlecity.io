@@ -181,22 +181,24 @@ export class Water {
   breaker(w: Wall, t: number, day: number, eye: V3, from = 15, to = 46): void {
     const g = w.ages;
     if (!g) return;
-    const N = 2400, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 700, drops = new Float32Array(D * 12);
-    const white = mix3(WHITE, hue('#fffaf0'), day), told = { uManyC: white, uManyShade: mix3(hue('#6f8fc4'), hue('#8db4e6'), day), uManyInk: 0.85 };
+    const N = 3000, claws = [0, 1, 2].map(() => new Float32Array(N * 12)), count = [0, 0, 0], D = 700, drops = new Float32Array(D * 12);
+    const white = mix3(WHITE, hue('#fbfbff'), day), told = { uManyC: white, uManyShade: mix3(hue('#6f8fc4'), hue('#8db4e6'), day), uManyInk: 0.8 };
     /** A point of its own skin, heaved as it is. */
     const skin = (x: number, v: number, behind = false): V3 => { const p = wallAt(w, [], x / w.long, v, behind), h = heapAt(this.ink, w, g, x, v, behind, t); return [p[0], p[1] + h[1], p[2] + h[0]]; };
     const ageAt = (x: number): number => { const [a, c] = agesAt(g, x); return lerp(lerp(g.age[1], g.age[0], a), g.age[2], c); };
     const highAt = (x: number): number => { const [a, c] = agesAt(g, x), top = (s: { back: number[][] }): number => Math.max(...s.back.map((p) => p[1]!)); return w.tall * lerp(lerp(top(g.at[1]), top(g.at[0]), a), top(g.at[2]), c) * letBy(g, x); };
-    const along = (i: number, k: number): number => { const h = hash(i, k); return h < 0.72 ? g.x - from + ((from + 14) * h) / 0.72 : g.x + 14 + (to - 14) * ((h - 0.72) / 0.28) ** 1.3; };
+    // (Its rolls, one behind another and higher, and where along them a claw is: thickest about her and toward the eye.)
+    const wide = Math.max(0, w.tall - 14), lead = from + wide;
+    const along = (i: number, k: number): number => { const h = hash(i, k); return h < 0.72 ? g.x - lead + ((lead + 14) * h) / 0.72 : g.x + 14 + (to + wide - 14) * ((h - 0.72) / 0.28) ** 1.3; };
     for (let i = 0; i < N; i++) {
       const x = along(i, 3), age = ageAt(x), high = highAt(x), broken = 1.12 * smooth(1.05, 1.7, age) - 0.06, turns = hash(i, 4) - broken, rank = i % 3;
       if (high < 0.15) continue;
       let p: V3, size: number;
       if (turns < 0) {
         // It rolls: up over its top, down its front, in its own time; the most of it along its very front, where it tumbles over itself.
-        const at = hash(i, 24), k = (t * (0.5 + 0.3 * hash(i, 31)) + hash(i, 32)) % 1, front = at < 0.52, v = front ? 0.015 + 0.23 * (1 - k) : k < 0.2 ? 0.2 - k : 1 - (0.8 * (k - 0.2)) / 0.8, behind = !front && k < 0.2;
+        const at = hash(i, 24), k = (t * (0.5 + 0.3 * hash(i, 31)) + hash(i, 32)) % 1, front = at < 0.46, middle = !front && at < 0.72, v = front ? 0.015 + 0.21 * (1 - k) : middle ? 0.44 + 0.19 * (1 - k) : k < 0.25 ? 0.25 - k : 1 - (0.25 * (k - 0.25)) / 0.75, behind = !front && !middle && k < 0.25;
         p = skin(x, v, behind);
-        size = (front ? Math.max(0.55, high * 0.135) : high * 0.125) * (0.55 + 0.9 * hash(i, 5) ** 1.5) * smooth(0, 0.12, k) * smooth(1, 0.88, k);
+        size = (front ? Math.max(0.5, high * 0.12) : high * 0.12) * (0.55 + 0.9 * hash(i, 5) ** 1.5) * smooth(0, 0.12, k) * smooth(1, 0.88, k);
         // (Some are flung clear of it.)
         const flung = age < 2.4 && at > 0.95 ? (t * 1.1 + hash(i, 25)) % 1 : 0;
         if (flung > 0) p = [p[0], p[1] + high * (0.25 + 0.6 * hash(i, 28)) * 4 * flung * (1 - flung) * smooth(2.4, 1.6, age), p[2] + high * 0.3 * flung];

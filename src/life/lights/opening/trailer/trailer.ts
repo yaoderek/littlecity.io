@@ -80,7 +80,7 @@ export class Trailer {
     this.shore = shore;
     if (shore && (t < AT.lit[0] + 0.1 || !this.laid) && t < AT.falls) {
       const l = laid(shore, other(shore));
-      if (!this.laid || l.to[0] !== this.laid.to[0] || l.to[1] !== this.laid.to[1] || l.flip !== this.laid.flip) this.ink.shore(bayOf(l, shore.land), BAY.wide, BAY.long);
+      if (!this.laid || l.to[0] !== this.laid.to[0] || l.to[1] !== this.laid.to[1] || l.flip !== this.laid.flip) this.ink.shore(bayOf(l, shore.ground), BAY.wide, BAY.long);
       this.laid = l;
     }
   }

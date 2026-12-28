@@ -27,8 +27,8 @@ export interface Shore {
   dir: { x: number; z: number };
   sea: number;
   strand: number;
-  /** Is there ground over the sea here? */
-  land(x: number, z: number): boolean;
+  /** What is there: the sea, sand, other ground. */
+  ground(x: number, z: number): 0 | 1 | 2;
 }
 
 const T0 = AT.falls;
@@ -56,17 +56,19 @@ export function drawn(l: Laid, x: number, y: number, z: number): V3 {
 }
 /** How far up from the water's edge each place of the bay lies, as the film's picture is told it (../../films/ink/stage.ts `shore`): over these columns of the drawn world. */
 export const BAY = { x: 26, z: -22, wide: 48, long: 56 } as const;
-export function bayOf(l: Laid, land: Shore['land']): Uint8Array {
+export function bayOf(l: Laid, ground: Shore['ground']): Uint8Array {
   const { wide: w, long: h } = BAY, c = Math.cos(l.turn), s = Math.sin(l.turn), R = 16, on = new Uint8Array((w + 2 * R) * (h + 2 * R)), W = w + 2 * R, out = new Uint8Array(w * h);
   for (let j = 0; j < h + 2 * R; j++) for (let i = 0; i < W; i++) {
     const a = (BAY.x + i - R + 0.5 - l.from[0]) * (l.flip ? -1 : 1), b = BAY.z + j - R + 0.5 - l.from[1];
-    on[j * W + i] = land(l.to[0] + a * c + b * s, l.to[1] - a * s + b * c) ? 1 : 0;
+    on[j * W + i] = ground(l.to[0] + a * c + b * s, l.to[1] - a * s + b * c);
   }
   // (To the nearest place of the other kind, in rings: most find it at once.)
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const mine = on[(j + R) * W + i + R]!;
+    const it = on[(j + R) * W + i + R]!, mine = it > 0;
     let best = R;
-    for (let r = 1; r < best + 1 && r <= R; r++) for (let q = -r; q <= r; q++) for (const [x, y] of [[q, -r], [q, r], [-r, q], [r, q]] as const) if (on[(j + R + y) * W + i + R + x] !== mine) best = Math.min(best, Math.hypot(x, y) - 0.5);
+    for (let r = 1; r < best + 1 && r <= R; r++) for (let q = -r; q <= r; q++) for (const [x, y] of [[q, -r], [q, r], [-r, q], [r, q]] as const) if (on[(j + R + y) * W + i + R + x]! > 0 !== mine) best = Math.min(best, Math.hypot(x, y) - 0.5);
+    // (What is not sand it never wets.)
+    if (it === 2) best = R;
     out[j * w + i] = Math.round(((mine ? best : -best) + 16) * 7.96875);
   }
   return out;

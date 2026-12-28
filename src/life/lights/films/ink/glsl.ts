@@ -809,9 +809,9 @@ void main(){
   if (uNear > 0.5 && uKeel.w > 0.0 && uWallB.w < 0.5) {
     // White water she tears out of it: a collar at her waterline, and what streams from her back up the face.
     vec2 r = vP.xz - uKeel.xy; float s = sin(uKeel.z), o = cos(uKeel.z); r = vec2(r.x * o - r.y * s, r.x * s + r.y * o);
-    float torn = no3(vec3(vP.xz * 0.24, uTwo * 0.35)).b - 0.42, q2 = 0.2 * uKeel.w - (length(r / vec2(0.72, 1.75)) - 1.0) + torn * 1.3;
-    float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.34 - 0.13 * max(0.0, -r.y - 1.0);
-    if (q2 > 0.0 || (wake > 0.0 && r.y < -0.5 && far > 0.0)) { c = mix(uWallC[4] * vec3(0.62, 0.78, 0.96), uWallC[4], cut(max(q2, min(wake, far * 2.0)) - 0.16, 0.02)); id = 34.0; ink = 0.7; }
+    float torn = no3(vec3(vP.xz * 0.24, uTwo * 0.35)).b * 0.6 + no3(vec3(vP.zx * 0.62, uTwo * 0.5)).b * 0.4 - 0.42, q2 = 0.2 * uKeel.w - (length(r / vec2(0.72, 1.75)) - 1.0) + torn * 1.3;
+    float wake = 0.22 + 0.34 * max(0.0, -r.y - 0.9) - abs(r.x) + torn * 1.7, far = no3(vec3(r.x * 0.34, r.y * 0.1 + uTwo * 0.3, 0.5)).b - 0.3 - 0.085 * max(0.0, -r.y - 1.0) - 0.5 * smoothstep(3.0, 7.0, -r.y);
+    if (q2 > 0.0 || (wake > 0.0 && r.y < -0.5 && far > 0.0)) { c = mix(uWallC[4] * vec3(0.62, 0.78, 0.96), uWallC[4], cut(max(q2, min(wake, far * 2.0)) - 0.16, 0.02)); id = 34.0; ink = 0.25; }
   }
   if (uNear > 0.5 && uWallB.w < 0.5) {
     // Its foot: not a rim where it goes under, but white water run out in lobes.
@@ -872,8 +872,8 @@ void main(){
   float been = uWater.z - d + n1 * 2.4 + n2 * 0.9;
   if (uWaterK.y > 0.0) {
     float k = uWaterK.y * smoothstep(-back - 1.2, -back + 0.2, d) * step(-1.0, d);
-    LAY(vec3(0.33, 0.15, 0.2), 0.36 * cut(been, 0.02) * k)
-    LAY(sky, 0.45 * k * cut(been - 0.5, 0.02) * cut(no3(vec3(q.x * 0.05, q.y * 0.21, 0.55)).g - 0.56 + 0.1 * n3, 0.02))
+    LAY(vec3(0.33, 0.15, 0.2), 0.28 * cut(been, 0.02) * k)
+    LAY(sky, 0.3 * k * cut(been - 0.5, 0.02) * cut(no3(vec3(q.x * 0.05, q.y * 0.21, 0.55)).g - 0.56 + 0.1 * n3, 0.02))
   }
   float f = uWater.x - d + (n1 * 5.0 + n2 * 2.2) * uWaterK.w + n3 * 0.5, on = uWater.w * smoothstep(-7.0, -1.0, d);
   float m = no3(vec3(q * 0.115 + n2 * 0.12, 0.35)).b, l = no3(vec3(q * 0.21 + n1 * 0.15, 0.6)).b, net = min(m, l * 1.15);

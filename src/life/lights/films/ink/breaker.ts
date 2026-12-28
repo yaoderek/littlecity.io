@@ -8,6 +8,16 @@ import { clamp, lerp, smooth } from './maths';
 export interface Section { face: number[][]; back: number[][] }
 type Points = readonly (readonly [number, number])[];
 
+/** It peaks: steep before, long behind, its lip not yet thrown. */
+const PEAK: readonly [Points, Points] = [
+  [[1.9, 0], [1.35, 0.02], [0.97, 0.065], [0.7, 0.15], [0.52, 0.26], [0.4, 0.38], [0.33, 0.51], [0.285, 0.63], [0.26, 0.74], [0.24, 0.83], [0.225, 0.9], [0.205, 0.955], [0.18, 0.985], [0.14, 1]],
+  [[0.14, 1], [0.07, 0.995], [-0.03, 0.97], [-0.16, 0.92], [-0.32, 0.85], [-0.5, 0.765], [-0.72, 0.66], [-0.97, 0.55], [-1.25, 0.43], [-1.57, 0.31], [-1.95, 0.2], [-2.45, 0.1], [-3, 0.02], [-3.8, -0.04]],
+];
+/** The lip goes over. */
+const THROWN: readonly [Points, Points] = [
+  [[1.9, 0], [1.3, 0.015], [0.87, 0.06], [0.56, 0.15], [0.34, 0.29], [0.2, 0.46], [0.17, 0.64], [0.21, 0.8], [0.32, 0.92], [0.48, 0.985], [0.62, 0.97], [0.71, 0.91], [0.76, 0.83], [0.77, 0.75]],
+  [[0.77, 0.75], [0.83, 0.83], [0.81, 0.93], [0.7, 1.02], [0.5, 1.06], [0.24, 1.03], [-0.05, 0.94], [-0.37, 0.81], [-0.73, 0.64], [-1.15, 0.45], [-1.67, 0.27], [-2.3, 0.12], [-3, 0.02], [-3.8, -0.04]],
+];
 const HOLLOW: readonly [Points, Points] = [
   [[1.9, 0], [1.25, 0.012], [0.8, 0.05], [0.46, 0.135], [0.22, 0.27], [0.09, 0.44], [0.08, 0.61], [0.18, 0.77], [0.38, 0.895], [0.64, 0.955], [0.88, 0.94], [1.07, 0.86], [1.19, 0.75], [1.25, 0.63]],
   [[1.25, 0.63], [1.32, 0.75], [1.25, 0.91], [1.05, 1.03], [0.78, 1.09], [0.46, 1.08], [0.12, 0.99], [-0.25, 0.84], [-0.65, 0.65], [-1.1, 0.45], [-1.65, 0.26], [-2.3, 0.11], [-3, 0.02], [-3.8, -0.04]],
@@ -27,11 +37,11 @@ const RUN: readonly [Points, Points] = [
   [[2.98, 0], [2.9, 0.15], [2.77, 0.31], [2.6, 0.46], [2.4, 0.58], [2.17, 0.66], [1.92, 0.72], [1.68, 0.77], [1.4, 0.8], [1.12, 0.84], [0.84, 0.88], [0.56, 0.92], [0.28, 0.96], [0, 0.97]],
   [[0, 0.97], [-0.3, 0.95], [-0.6, 0.9], [-0.9, 0.83], [-1.2, 0.75], [-1.5, 0.66], [-1.8, 0.57], [-2.1, 0.47], [-2.4, 0.37], [-2.7, 0.27], [-3, 0.18], [-3.35, 0.1], [-3.7, 0.03], [-4.1, -0.05]],
 ];
-const LIFE = [HOLLOW, FALLS, BROKE, RUN] as const;
+const LIFE = [HOLLOW, FALLS, BROKE, RUN] as const, YOUNG = [PEAK, THROWN, HOLLOW] as const;
 
-/** The section at `k` of its life (0 hollow, 1 fallen, 2 broken, 3 run out), `tall` of the whole height. */
+/** The section at `k` of its life (-1 at its peak, 0 hollow, 1 fallen, 2 broken, 3 run out), `tall` of the whole height. */
 export function sectionAt(k: number, tall = 1): Section {
-  const c = clamp(k, 0, 2.999), i = Math.floor(c), f = c - i, u = i === 0 ? f ** 1.6 : f, a = LIFE[i]!, b = LIFE[i + 1]!;
+  const young = k < 0, life = young ? YOUNG : LIFE, c = young ? clamp(k * 2 + 2, 0, 1.999) : clamp(k, 0, 2.999), i = Math.floor(c), f = c - i, u = !young && i === 0 ? f ** 1.6 : f, a = life[i]!, b = life[i + 1]!;
   const mix = (n: 0 | 1): number[][] => a[n].map((p, j) => [lerp(p[0], b[n][j]![0], u) * lerp(1, tall, 0.4), lerp(p[1], b[n][j]![1], u) * tall]);
   // (The lip falls as what is thrown falls: out, then down.)
   return { face: mix(0), back: mix(1) };
