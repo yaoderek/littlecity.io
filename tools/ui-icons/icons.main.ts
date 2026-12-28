@@ -150,6 +150,23 @@ const lighthouse = (b: MeshBuilder): void => {
   b.setInk('cap').setColor(BLUE).lathe([[0.36, 2.34], [0, 2.75]], { segments: 14 });
 };
 
+/** A port: a house and its flag on a pier over the water. */
+const port = (b: MeshBuilder): void => {
+  b.setInk('sea').setColor(PALETTE.sea).lathe([[1.5, 0], [1.5, 0.1]], { segments: 24, capTop: true });
+  b.setInk('pier').setColor(WOOD).boxAt([0.05, 0.42, 0.1], [2.1, 0.16, 1.3]);
+  b.setInk('post').setColor(DARK);
+  for (const x of [-0.8, 0.05, 0.9]) b.boxAt([x, 0.05, 0.66], [0.16, 0.4, 0.16]);
+  b.at(translation(-0.28, 0.58, -0.02), () => {
+    b.setInk('wall').setColor(PALETTE.white).boxAt([0, 0, 0], [1.1, 0.72, 0.85]);
+    b.setInk('roof').setColor(BLUE).quad([-0.7, 0.66, 0.6], [0.7, 0.66, 0.6], [0.7, 1.3, 0.02], [-0.7, 1.3, 0.02]).quad([0.7, 0.66, -0.6], [-0.7, 0.66, -0.6], [-0.7, 1.3, -0.02], [0.7, 1.3, -0.02]);
+    b.setInk('gable').setColor(PALETTE.white);
+    for (const x of [-0.55, 0.55]) b.tri([x, 0.72, 0.42], [x, 0.72, -0.42], [x, 1.18, 0]);
+    b.setInk('door').setColor(RED).boxAt([0, 0, 0.44], [0.34, 0.5, 0.05]);
+  });
+  b.setInk('pole').setColor(DARK).boxAt([0.82, 0.58, 0.1], [0.09, 1.7, 0.09]);
+  b.setInk('flag').setColor(RED).boxAt([0.5, 1.82, 0.1], [0.6, 0.4, 0.05]);
+};
+
 const crate = (b: MeshBuilder): void => {
   b.setInk('box').setColor(WOOD).boxAt([-0.35, 0, 0], [1.2, 1.05, 1.1]);
   b.setInk('slat').setColor(DARK).boxAt([-0.35, 0, 0], [1.3, 0.2, 1.2]);
@@ -171,14 +188,14 @@ const chest = (b: MeshBuilder): void => {
 /** A bent arrow standing up, thick: back, again, and round. */
 const arrow = (from: number, to: number, flip: number, color: string) => (b: MeshBuilder): void => {
   b.at(rotationX(Math.PI / 2), () => {
-    const R = 0.8, w = 0.24, n = 16, out: [number, number][] = [], inn: [number, number][] = [];
+    const R = 0.78, w = 0.3, n = 16, out: [number, number][] = [], inn: [number, number][] = [];
     for (let i = 0; i <= n; i++) {
       const t = from + ((to - from) * i) / n;
       out.push([flip * Math.cos(t) * (R + w), -Math.sin(t) * (R + w)]);
       inn.push([flip * Math.cos(t) * (R - w), -Math.sin(t) * (R - w)]);
     }
-    const P = (r: number, t: number): [number, number] => [flip * Math.cos(t) * r, -Math.sin(t) * r], tip = to + 0.75;
-    b.setInk('arrow').setColor(color).extrude([...out, P(R + 0.62, to), P(R * 1.02, tip), P(R - 0.6, to), ...inn.reverse()], -0.16, 0.16);
+    const P = (r: number, t: number): [number, number] => [flip * Math.cos(t) * r, -Math.sin(t) * r], tip = to + 0.95;
+    b.setInk('arrow').setColor(color).extrude([...out, P(R + 0.78, to), P(R * 1.05, tip), P(R - 0.72, to), ...inn.reverse()], -0.16, 0.16);
   });
 };
 
@@ -192,8 +209,9 @@ export const ICONS: Record<string, () => { w: number; h: number; colour: Uint8Ar
   blocks: () => icon(block, { turn: 52, rise: 26, ink: 6 }),
   lighthouse: () => icon(lighthouse, { rise: 12 }),
   cargo: () => icon(crate),
+  port: () => icon(port, { rise: 20 }),
   chest: () => icon(chest),
-  undo: () => icon(arrow(-0.35, 2.75, 1, GOLD), { turn: 90, rise: 0, ink: 6, fit: 0.86 }),
-  redo: () => icon(arrow(-0.35, 2.75, -1, GOLD), { turn: 90, rise: 0, ink: 6, fit: 0.86 }),
+  undo: () => icon(arrow(0.1, 2.5, 1, GOLD), { turn: 90, rise: 0, ink: 7 }),
+  redo: () => icon(arrow(0.1, 2.5, -1, GOLD), { turn: 90, rise: 0, ink: 7 }),
   ship: () => icon(cog, { turn: 72, rise: 14 }),
 };
