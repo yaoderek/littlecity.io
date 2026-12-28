@@ -32,20 +32,26 @@
 // (`answerTowerCalls`): it leaves its route and sails there for PAIRS.called seconds or until it arrives, unless it
 // finds her first.
 //
+// Her home water (Home 41). Four ships of a new player's went down to the near pairs off her own harbour. So the chart's pairs
+// leave her first water alone till she has sunk something smaller (`bold`) or has a frigate; further out they are met as
+// ever. The first time one comes near her it is told while it is still PAIRS.tell columns off, and it leaves her be for
+// PAIRS.heed seconds.
+//
 // Its bag (`state.content['red-pair']`): the pairs (route, cove, waters, the leg it is on, a lookout's call, when it
 // was beaten), each brig (its pair, slot, where, its bow, hits taken, sunk, what it is about, when its run began and
 // hits patched), the pairs laid, the mission's pair, and whether the canvas was taught. A broken bag reads empty.
 
-import { PAY } from '@/empire/lights/sea/pay';
+import { PAY, stageOf, stageWith } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { SEA_Y } from '@/core/grid';
-import { goneOf, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@/empire/lights/fighting/foes';
+import { goneOf, onFell, shipsSeen, type FoeArms, type FoeClaim, type SeenShip } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { craftUpKey, levelsOf, UPGRADE_TOP } from '@/empire/lights/sea/upgrades';
 import { directionOf, headingOf, turnFrom } from '@/empire/voyage/sailing';
 import { RED_LOOK, rigOf } from '@/parts/actors/ships/rig';
 import { answerTowerCalls } from '../../towers/towers.rules';
+import { breaksOff, outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { helmsman } from '../helmsman';
 
@@ -95,6 +101,11 @@ export const PAIRS = {
   callReach: 320,
   called: 120,
   arrive: 10,
+  /** (Home 41) Its first coming is told while it is this far off, and it leaves her be so many seconds after. */
+  tell: 60,
+  heed: 12,
+  /** (Home 41) She fired on a pair from her home water: it fights her there this long. */
+  angry: 60,
   /** Water kept between hulls (edge to edge). */
   room: 1.2,
   /** The mate's place on its leader's quarter while they sail: [across, along] the leader's bow (columns). */
@@ -155,11 +166,15 @@ export interface PairBag {
   /** Pairs she has beaten, in all; the canvas taught (the first). */
   beaten: number;
   canvas: boolean;
+  /** (Home 41) She has sunk something smaller: her home water is theirs too. */
+  bold: boolean;
+  /** (Home 41) When their first coming was told (seconds of play); null: not yet. */
+  said: number | null;
 }
 
 /** What the drawing says. */
 export interface PairTold {
-  what: 'seen' | 'first-seen' | 'runs' | 'back' | 'limps' | 'mended' | 'sunk' | 'beaten' | 'canvas' | 'called';
+  what: 'coming' | 'seen' | 'first-seen' | 'runs' | 'back' | 'limps' | 'mended' | 'sunk' | 'beaten' | 'canvas' | 'called';
   at: number;
   brig: string | null;
   pair: string | null;
@@ -278,7 +293,7 @@ export default defineRules<PairBag, RedPairs>({
       if (r && pairs[r.pair]) brigs[id] = r;
     }
     const laid = Array.isArray(o.laid) ? [...new Set(o.laid.filter((x): x is string => typeof x === 'string'))] : [];
-    return { laid, pairs, brigs, mission: typeof o.mission === 'string' && pairs[o.mission] ? o.mission : null, beaten: Math.max(0, Math.floor(num(o.beaten, 0))), canvas: o.canvas === true };
+    return { laid, pairs, brigs, mission: typeof o.mission === 'string' && pairs[o.mission] ? o.mission : null, beaten: Math.max(0, Math.floor(num(o.beaten, 0))), canvas: o.canvas === true, bold: o.bold === true, said: Number.isFinite(o.said) ? (o.said as number) : null };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
@@ -308,6 +323,24 @@ export default defineRules<PairBag, RedPairs>({
       return d;
     };
     const paceOf = (b: Brig): number => BRIG.speed * (mastLost(b.taken) ? 1 - PAIRS.mastPace : 1);
+    // (Home 41) Her home water (the first: WATER in ../../../../../empire/lights/sea/pay.ts) is left alone till she has sunk
+    // something smaller or has a frigate. The chart's own pairs only, and not while she fires on them from it.
+    const angry = new Map<string, number>();
+    const charted = (pid: string): boolean => PAIRS.pairs.some((q) => q.id === pid);
+    const spared = (): boolean => !bag.bold && bag.beaten === 0 && stageWith(s.ships) < 3;
+    const inHome = (o: { x: number; z: number }): boolean => s.fire.x !== null && stageOf(s, o.x, o.z) === 1;
+    const heeding = (): boolean => bag.said !== null && s.played - bag.said < PAIRS.heed;
+    /** Her ships this pair may go for. */
+    const preyOf = (pid: string, seen: readonly SeenShip[]): readonly SeenShip[] => {
+      if (!charted(pid) || (angry.get(pid) ?? 0) > s.played) return seen;
+      if (heeding()) return [];
+      return spared() ? seen.filter((o) => !inHome(o)) : seen;
+    };
+    onFell(ctx, (f) => {
+      if (bag.bold || !f.afloat || !f.armed || !f.long || f.passes || f.town || f.hits > BRIG.hits || isRedPair(f.id)) return;
+      bag.bold = true;
+      ctx.emit('changed', null);
+    });
     const inWater = (p: Pair, x: number, z: number): boolean => Math.hypot(x - p.water.x, z - p.water.z) <= p.water.r;
 
     /** Lays a pair and its brigs. */
@@ -330,11 +363,13 @@ export default defineRules<PairBag, RedPairs>({
       const route = p.route.map(([x, z]) => openNear(x, z)).filter((q): q is { x: number; z: number } => !!q);
       const cove = openNear(p.cove[0], p.cove[1], 3);
       if (!route.length || !cove) return false;
-      const lead = route[0]!, next = route[1 % route.length]!;
+      const from = spared() ? Math.max(0, route.findIndex((q) => !inHome(q))) : 0;
+      const lead = route[from]!, next = route[(from + 1) % route.length]!;
       const h = headingOf(next.x - lead.x, next.z - lead.z);
       const m = mateOf({ ...lead, heading: h });
       const mate = fits('brig', m.x, m.z, h) ? m : (openNear(m.x, m.z, 3) ?? lead);
       layPair(p.id, route, cove, null, [{ ...lead, heading: h }, { ...mate, heading: h }]);
+      bag.pairs[p.id]!.leg = (from + 1) % route.length;
       return true;
     };
     /** The chart's pairs, each once, when its water is the chart's (the near lanes' once she has a shipyard). */
@@ -345,6 +380,8 @@ export default defineRules<PairBag, RedPairs>({
       for (const p of PAIRS.pairs) {
         if (bag.laid.includes(p.id) || bag.pairs[p.id]) continue;
         if (p.yard && !ctx.yardList.length) continue;
+        // (Home 41) A lane that is nearly all her home water waits.
+        if (spared() && p.route.filter(([x, z]) => !inHome({ x, z })).length < 2) continue;
         bag.laid.push(p.id);
         layFresh(p);
       }
@@ -408,6 +445,9 @@ export default defineRules<PairBag, RedPairs>({
       const id = fid.slice(PAIR_PREFIX.length), b = bag.brigs[id];
       if (!b || b.sunk) return;
       b.taken++;
+      angry.set(b.pair, s.played + PAIRS.angry);
+      // (Fighting 46) Struck while it keeps out of a siege, the pair answers.
+      if (bag.pairs[b.pair]?.fight === false && provoked(ctx, b.pair, b.x, b.z)) bag.pairs[b.pair]!.fight = true;
       if (bag.mission === null) bag.mission = b.pair;
       if (b.taken >= BRIG.hits) {
         b.sunk = true;
@@ -447,15 +487,18 @@ export default defineRules<PairBag, RedPairs>({
       hits: BRIG.hits,
       taken: b.taken,
       afloat: true,
-      armed: BRIG.arms,
+      ...(bag.pairs[b.pair]?.fight === false && staysOut(ctx, b.x, b.z) ? {} : { armed: BRIG.arms }),
       moves: 'drift',
       home: bag.pairs[b.pair]?.water ?? null,
       muzzle: SEA_Y + 0.45,
       prefer,
     });
     const targets = new Map<string, string | null>();
+    const calm = (b: Brig): boolean => charted(b.pair) && !bag.pairs[b.pair]?.fight && (angry.get(b.pair) ?? 0) <= s.played;
     const rebuild = (): void => {
       claims = afloat().map(([id, b]) => claimOf(id, b, b.mode === 'hunt' ? (targets.get(id) ?? null) : null));
+      // (Home 41) A pair that leaves her be lays no gun on her as she passes.
+      if (heeding() || spared()) claims = claims.map((c) => (calm(bag.brigs[c.id.slice(PAIR_PREFIX.length)]!) ? { ...c, armed: null } : c));
     };
     ctx.claimFoes('red-pair', () => claims, struck, {
       moved(fid, x, z, heading) {
@@ -493,14 +536,18 @@ export default defineRules<PairBag, RedPairs>({
       lay(id, o) {
         layPair(id, o.route.map((p) => ({ x: p.x, z: p.z })), { ...o.cove }, o.water ?? null, o.brigs);
         if (!bag.laid.includes(id)) bag.laid.push(id);
+        // (A prepared scene's is on her at once.)
+        bag.bold = true;
+        bag.said ??= s.played - PAIRS.heed;
         rebuild();
       },
       call(x, z) {
+        if (spared() && inHome({ x, z })) return false;
         let best: Pair | null = null, bestId = '', d: number = PAIRS.callReach;
         for (const [pid, p] of Object.entries(bag.pairs)) {
           if (p.fight || p.beaten !== null) continue;
           const lead = afloat().filter(([, b]) => b.pair === pid && b.mode === 'hunt').sort((a, b) => a[1].slot - b[1].slot)[0]?.[1];
-          if (!lead) continue;
+          if (!lead || staysOut(ctx, x, z)) continue;
           const dd = Math.hypot(lead.x - x, lead.z - z);
           if (dd < d) [best, bestId, d] = [p, pid, dd];
         }
@@ -555,8 +602,20 @@ export default defineRules<PairBag, RedPairs>({
           const mine = brigs.filter(([, b]) => b.pair === pid).sort((a, b) => a[1].slot - b[1].slot);
           if (!mine.length) continue;
           const hunting = mine.filter(([, b]) => b.mode === 'hunt' || b.mode === 'run');
-          const near = (r: number): SeenShip[] => seen.filter((o) => inWater(p, o.x, o.z) && hunting.some(([, b]) => Math.hypot(o.x - b.x, o.z - b.z) <= r));
-          if (!p.fight && hunting.length && near(PAIRS.sight).length) {
+          // (Home 41) Their first coming: told while they are far off, and she has a moment to turn.
+          if (bag.said === null && charted(pid) && bag.mission === null && bag.beaten === 0) {
+            const at = preyOf(pid, seen).find((o) => o.helm && inWater(p, o.x, o.z) && hunting.some(([, b]) => Math.hypot(o.x - b.x, o.z - b.z) <= PAIRS.tell));
+            if (at) {
+              bag.said = t;
+              tell('coming', null, pid, hunting[0]![1].x, hunting[0]![1].z);
+              changed = true;
+            }
+          }
+          const prey = preyOf(pid, seen);
+          const near = (r: number): SeenShip[] => prey.filter((o) => inWater(p, o.x, o.z) && hunting.some(([, b]) => Math.hypot(o.x - b.x, o.z - b.z) <= r));
+          if (p.fight && breaksOff(ctx, hunting.map(([, b]) => b), BRIG.arms.reach)) p.fight = false;
+          const lead0 = (hunting[0] ?? mine[0]!)[1], out = !p.fight && staysOut(ctx, lead0.x, lead0.z);
+          if (!p.fight && !out && hunting.length && near(PAIRS.sight).length) {
             p.fight = true;
             p.called = null;
             const lead = hunting[0]![1];
@@ -662,9 +721,12 @@ export default defineRules<PairBag, RedPairs>({
             }
             // The leader: its route, or where a lookout called it.
             if (p.called && (t - p.called.at > PAIRS.called || Math.hypot(p.called.x - b.x, p.called.z - b.z) <= PAIRS.arrive)) p.called = null;
-            const goal = p.called ?? p.route[p.leg]!;
-            const d = sailTo(id, b, goal, p.called ? paceOf(b) : paceOf(b) * PAIRS.cruise, dt);
-            if (!p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
+            // (Home 41) The legs through her home water are passed over while they leave it alone.
+            if (charted(pid) && spared()) for (let i = 0; i < p.route.length && inHome(p.route[p.leg]!); i++) p.leg = (p.leg + 1) % p.route.length;
+            // (Fighting 46) A siege of a great place has begun there: it keeps out of it.
+            const goal = out ? outOf(ctx, [p.cove, ...p.route]) : (p.called ?? p.route[p.leg]!);
+            const d = sailTo(id, b, goal, out || p.called ? paceOf(b) : paceOf(b) * PAIRS.cruise, dt);
+            if (!out && !p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }
         rebuild();
