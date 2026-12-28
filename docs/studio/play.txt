@@ -3,6 +3,10 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+sirens-call | NEW: the Sirens call | Sound on. Your ships turn for the rocks. Fire near them to wake them.
+sirens | NEW: fight the Sirens | Sail through the gaps in their song. Hit them as they spread their wings.
+sirens-last | NEW: the last Siren | Alone and furious.
+sirens-shell-fight | NEW: what the Sirens leave you | G calls an enemy ship out of its line.
 open-sea | NEW: the ocean, drawn again | Swells, sunlight on the water. Stay for dusk and night.
 map-whirlpools | NEW: whirlpools on the map | The world map opens by itself. M closes it.
 missile-fleet | NEW: the missile, its splash and boom | Eight warships ahead. Scroll to zoom out.
