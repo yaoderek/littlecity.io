@@ -73,6 +73,8 @@ export interface Many {
   readonly corners: number;
   readonly each: WebGLBuffer;
   readonly buffers: WebGLBuffer[];
+  /** How many numbers each has. */
+  readonly floats: number;
   count: number;
 }
 
@@ -403,10 +405,14 @@ export class InkStage {
   place(m: Many, data: Float32Array, count: number, moving = false): void {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.each);
-    gl.bufferData(gl.ARRAY_BUFFER, data, moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * m.floats), moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
     m.count = count;
   }
 
+  /** A phone's page: what is very many may be fewer there, and larger. */
+  get small(): boolean {
+    return Math.min(this.canvas.clientWidth, this.canvas.clientHeight) < 520;
+  }
   /** A very large picture is drawn a step smaller while another is drawn beside it. */
   eased = false;
   private size(): void {
