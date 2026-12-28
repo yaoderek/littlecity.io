@@ -31,13 +31,20 @@ ${SHARED}
 // neither side of a swell was lit.
 const vec2 SWELL = vec2(-0.62, 0.785), SECOND = vec2(-0.97, 0.243);
 // A set of swells along d, k radians a column: its height (about -0.7 to 1, times its strength) and its slope. Broad in the
-// trough, sharper at the crest, as a sea's are; the crests bend and come in groups.
-float swellAt(vec2 p, vec2 d, float k, float pace, float bend, float wander, float seed, inout vec2 slope){
+// trough, sharper at the crest, as a sea's are; the crests bend. strong: how much of it is here (groupOf).
+float swellAt(vec2 p, vec2 d, float k, float pace, float bend, float wander, float seed, float strong, inout vec2 slope){
   vec3 w = n2g(p * bend + seed);
   float ph = dot(p, d) * k - uTime * pace + wander * w.x, s = sin(ph);
-  float strong = 0.5 + 0.5 * smoothstep(0.28, 0.64, n2(p * bend * 0.55 + seed + 7.0));
   slope += (d + wander * bend / k * w.yz) * strong * cos(ph) * 1.15 / (1.7 - s);
   return strong * (1.57 / (1.7 - s) - 1.24);
+}
+// How strong a set is at p: by dusk and night they run on, stronger here and weaker there. In full day the light shows each of them
+// plainly, and that was stripes from edge to edge: so then (day 1) they come in short groups, \`size\` the least of one along
+// its way and along its crest (1 / columns), with calm water between.
+float groupOf(vec2 p, vec2 d, float bend, float seed, vec2 size, float day){
+  float on = day < 1.0 ? 0.5 + 0.5 * smoothstep(0.28, 0.64, n2(p * bend * 0.55 + seed + 7.0)) : 0.0;
+  if (day <= 0.0) return on;
+  return mix(on, smoothstep(0.50, 0.78, n2(vec2(dot(p, d), dot(p, vec2(-d.y, d.x))) * size + seed * 3.0)), day);
 }
 #endif
 
@@ -154,14 +161,16 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   if (near1 > 0.0) {
     // Where the pixel's ray meets the swell itself: a crest stands before the water behind it.
     vec2 none = vec2(0.0), back = ray.xz / min(ray.y, -0.22 * length(ray));
-    float up = swellAt(p, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, none);
-    vec2 q = p + back * up * 0.85 * near1;
+    float day = 1.0 - smoothstep(0.0, 0.6, max(dusk, night));
+    float g1 = groupOf(p, SWELL, 0.041, 3.0, vec2(0.070, 0.060), day), g2 = near2 > 0.0 ? groupOf(p, SECOND, 0.083, 19.0, vec2(0.100, 0.125), day) : 0.0;
+    vec2 q = p;
+    if (g1 > 0.0) q += back * swellAt(p, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, g1, none) * 0.85 * near1;
     vec3 hand = n2g(q * 0.9 + 5.0);
     q += vec2(hand.x - 0.5, hand.y * 0.3) * 0.7;   // (a hand's edge, not a ruler's)
     vec2 s1 = vec2(0.0), s2 = vec2(0.0);
-    float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, s1) * near1;
-    if (near2 > 0.0) high += 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
-    wave = s1 * 0.62 * near1 + s2 * 0.30 * near2;
+    float high = g1 > 0.0 ? swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, g1, s1) * near1 : 0.0;
+    if (g2 > 0.0) high += 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, g2, s2) * near2;
+    wave = s1 * 0.62 * near1 + s2 * mix(0.30, 0.50, day) * near2;   // (the shorter ones by day more their own)
     // The light caught along the top of a swell, in dabs that ride with it.
     if (high * near1 > 0.3) {
     vec2 r = p - SWELL * uTime * 2.2;
@@ -260,7 +269,7 @@ vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
   if (night < 1.0) {
     sea *= mix(vec3(0.70, 0.90, 0.97), vec3(0.98, 1.05, 1.0), shoal);
     sea *= 1.0 - patch_ * vec3(0.40, 0.23, 0.10);
-    sea = sea * (1.0 - shade_ * vec3(0.44, 0.26, 0.11)) + (1.0 - sea) * lit * vec3(0.17, 0.30, 0.42);
+    sea = sea * (1.0 - shade_ * vec3(0.22, 0.13, 0.055)) + (1.0 - sea) * lit * vec3(0.085, 0.15, 0.21);   // (half of what dusk and night have: more drew the eye off the ships)
   }
   if (dusk > 0.0) {
     vec3 even = mix(mix(vec3(0.065, 0.225, 0.360), vec3(0.180, 0.480, 0.540), k), vec3(1.0, 0.80, 0.56), mark);

@@ -13,6 +13,8 @@ Derek: "The ocean just looks a bit flat right now ... very flat and one-dimensio
 - **The whirlpool**: swells calm toward its rim; by night its funnel is in the sea's blue.
 - The veil on sailed but unlit sea is nearly gone from the water.
 
+- **By day at the helm** (after v192, where the swells read as stripes and drew the eye off ships and marks): half the light and shade, and the swells in short groups, long ones and short ones crossing now and then, with calm water between. Dusk and night run on as they did.
+
 ## How it is paid for
 
 Worked out a pixel at a time it cost 3.8 ms. `SEA_FIELDS` works it out once in 4 x 4 pixels, into the upper half of the mist's two small pictures (the page may read no more pictures); `SEA_LOOK` mixes the colours and cuts the edges a pixel at a time. The old water's own patches and far dashes are left out under it. Low graphics and phones (`levels.ts` `sea: 0`): the colour, patches and swells, no ripples, glints or mirror.
