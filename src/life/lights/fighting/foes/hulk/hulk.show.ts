@@ -18,7 +18,6 @@ import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { wakeRing } from '@/life/lights/sea/wake.show';
 import { empireOf } from '@/life/lights/empire';
-import { riseTo } from '@/life/lights/gold.system';
 import gun from '@/life/lights/sea/acts/gun.rules';
 import { Fx, sayKept, splashAt } from '@/life/lights/sea/acts/gun.show';
 import { hullOf } from '@/life/lights/sea/boat.system';
@@ -321,9 +320,8 @@ export default defineSystem<State>({
     if (h.took && h.took.at !== st.tookAt) {
       st.tookAt = h.took.at;
       if (st.timber && st.timber.taken === null) st.timber.taken = 0;
-      else if (boat) riseTo(st.stage, boat.x, boat.y + 0.6, boat.z, h.took.blocks, { card: 'blocks' });
       const at = boat ?? { x: h.took.x, y: SEA_Y, z: h.took.z };
-      sayKept(st.back, st.stage, { ui: 'hulk-aboard', text: lines.line('hulk.aboard', { n: h.took.blocks }), x: at.x, y: SEA_Y + 2.4, z: at.z, life: 3.2 });
+      sayKept(st.back, st.stage, { ui: 'hulk-aboard', text: lines.line('hulk.aboard'), x: at.x, y: SEA_Y + 2.4, z: at.z, life: 3.2 });
     }
     if (h.lost && h.lost.at !== st.lostAt) {
       st.lostAt = h.lost.at;
@@ -363,7 +361,6 @@ export default defineSystem<State>({
       p.setMatrix(fly(x + (boat.x - x) * e, y + (boat.y + 0.35 - y) * e + arc(lift) * 0.8, z + (boat.z - z) * e, turn + lift * 3, 0, lift * 2, 2.2 - 0.8 * e, st.m));
     });
     if (tb.taken !== null && left === 0) {
-      if (boat) riseTo(st.stage, boat.x, boat.y + 0.6, boat.z, tb.blocks, { card: 'blocks' });
       st.timber = null;
     }
   },

@@ -65,7 +65,7 @@ export default defineSystem<State>({
     for (const p of on.j.paid) {
       if (st.said.has(p)) continue;
       st.said.add(p);
-      sayKept(st.back, st.stage, { ui: `jobs-${p.what}`, text: lines.line(p.what === 'cargo' ? 'jobs.delivered' : 'jobs.sunk', { n: p.gold, name: p.name }), x: p.x, y: SEA_Y + 3, z: p.z, life: 4 });
+      sayKept(st.back, st.stage, { ui: `jobs-${p.what}`, text: lines.line(p.what === 'cargo' ? 'jobs.delivered' : 'jobs.sunk', { name: p.name }), x: p.x, y: SEA_Y + 3, z: p.z, life: 4 });
     }
     const boats = on.j.boats;
     for (const [n, body] of st.bodies) {
