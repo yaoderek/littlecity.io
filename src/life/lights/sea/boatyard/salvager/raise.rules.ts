@@ -2,12 +2,16 @@
 //
 //   lost     every ship of hers that sinks is written down: what she was, her place, her upgrades and what was fitted to her
 //   raise    at a barge's helm within RAISE.reach of her, standing nearly still, F: the crane takes RAISE.takes seconds
+//   price    half of what a yard of hers asks for such a ship now (`price`), paid once as the crane takes hold; a lift broken
+//            off, the game closed in the middle of one too, gives it back
 //   afloat   she is hers again beside the barge, with half her timbers whole
 // What a barge sails through of wreckage is worth more to her too (`wreckage` in her def; ../../../fighting/wreckage).
 //
-// Its bag (`state.content.raise`): the ships lying below (`lost`), at most RAISE.most, the oldest given up first.
+// Its bag (`state.content.raise`): the ships lying below (`lost`), at most RAISE.most, the oldest given up first; what is paid
+// for the lift under way (`paid`).
 // Drawn by ./raise.show.ts; F is ../special.ts.
 
+import { key } from '@/core/grid';
 import { atHelmOf, goneOf } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';
@@ -16,7 +20,7 @@ import { levelsOf, type Levels } from '@/empire/lights/sea/upgrades';
 import { directionOf } from '@/empire/voyage/sailing';
 import { hullLeft, hurtShip, duelTold } from '../../../fighting/duel/duel.rules';
 
-export const RAISE = { reach: 5, still: 0.9, takes: 4, share: 0.5, most: 12 } as const;
+export const RAISE = { reach: 5, still: 0.9, takes: 4, share: 0.5, most: 12, price: 0.5 } as const;
 
 export interface LostShip {
   id: number;
@@ -40,7 +44,9 @@ export interface Raise {
   readonly raising: Raising | null;
   /** She is at a barge's helm. */
   readonly has: boolean;
-  may(id: number): 'ok' | 'far' | 'slower' | 'no';
+  may(id: number): 'ok' | 'far' | 'slower' | 'gold' | 'no';
+  /** What it costs to raise her, gold (0: not one lying there). */
+  price(id: number): number;
   begin(id: number): boolean;
   /** Raised of late: where and when (seconds of play). */
   readonly told: readonly { id: number; kind: ShipKind; x: number; z: number; at: number }[];
@@ -61,11 +67,11 @@ function readLost(v: unknown): LostShip | null {
   };
 }
 
-export default defineRules<{ lost: LostShip[] }, Raise>({
+export default defineRules<{ lost: LostShip[]; paid?: number }, Raise>({
   name: 'raise',
   read(saved) {
-    const list = rec(saved).lost;
-    return { lost: (Array.isArray(list) ? list : []).map(readLost).filter((l): l is LostShip => !!l).slice(-RAISE.most) };
+    const { lost: list, paid } = rec(saved);
+    return { ...(fin(paid) && paid > 0 ? { paid } : {}), lost: (Array.isArray(list) ? list : []).map(readLost).filter((l): l is LostShip => !!l).slice(-RAISE.most) };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
@@ -87,11 +93,16 @@ export default defineRules<{ lost: LostShip[] }, Raise>({
         known.set(sh.id, { kind: sh.kind, yard: sh.yard, levels: up ? { ...levelsOf(s.sea.up, k) } : null, gear: Array.isArray(gear) ? [...(gear as string[])] : [] });
       }
     };
+    /** The yard's own price (../../../../../empire/lights/home/realm.ts), at the yard that built her, else at one she has. */
+    const price: Raise['price'] = (id) => {
+      const l = bag.lost.find((x) => x.id === id), yard = ctx.yardList.find((y) => y.key === l?.yard) ?? ctx.yardList[0] ?? ctx.boatyards[0];
+      return l ? Math.round(ctx.realm.shipPrice(l.kind, yard?.at ?? key(0, 0, 0)) * RAISE.price) || 0 : 0;
+    };
     const may: Raise['may'] = (id) => {
       const h = her(), l = bag.lost.find((x) => x.id === id);
       if (!h || !l || raising) return 'no';
       if (Math.hypot(l.x - h.x, l.z - h.z) > RAISE.reach) return 'far';
-      return pace > RAISE.still ? 'slower' : 'ok';
+      return s.gold < price(id) ? 'gold' : pace > RAISE.still ? 'slower' : 'ok';
     };
     const up = (l: LostShip, h: { x: number; z: number; heading: number }): void => {
       bag.lost = bag.lost.filter((x) => x !== l);
@@ -120,8 +131,13 @@ export default defineRules<{ lost: LostShip[] }, Raise>({
         return her() !== null;
       },
       may,
+      price,
       begin(id) {
         if (may(id) !== 'ok') return false;
+        const gold = price(id);
+        s.gold -= gold;
+        if (gold > 0) bag.paid = gold;
+        ctx.emit('changed', null);
         raising = { id, share: 0 };
         return true;
       },
@@ -156,9 +172,15 @@ export default defineRules<{ lost: LostShip[] }, Raise>({
           if (!h || !l || Math.hypot(l.x - h.x, l.z - h.z) > RAISE.reach * 1.6) raising = null;
           else if ((raising.share += dt / RAISE.takes) >= 1) {
             raising = null;
+            delete bag.paid;
             up(l, h);
             changed = true;
           }
+        }
+        if (bag.paid && !raising) {
+          s.gold += bag.paid;
+          delete bag.paid;
+          changed = true;
         }
         if (told.length && told[0]!.at < s.played - 10) told = told.filter((t) => t.at >= s.played - 10);
         return changed;

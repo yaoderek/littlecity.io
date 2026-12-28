@@ -28,6 +28,7 @@ import { bigShipsOf, floatsOf, tellHers } from '@/life/ships/news';
 import { boatOf, hasDeck, hasTubes } from '@/empire/lights/sea/boats';
 import burnRules, { BURN } from './boatyard/fireship/burn.rules';
 import { mountSpecial } from './boatyard/special.tag';
+import specialLines from './boatyard/special.lines';
 import beltRules from './shop/belt/belt.rules';
 import { mountBelt } from './shop/belt/belt.tag';
 import { beltIcon } from './shop/belt/icons';
@@ -1918,7 +1919,7 @@ export function startSea(host: SeaHost): Sea {
     if (k?.canSpear) return { name: 'spear', can: true, count: k.spears };
     // (Sea 43) A boat with a job of her own: the thumb does it, unless something is offered here and now.
     const own = special.now();
-    if (own && !cur) return { name: own.name === 'lifting' ? 'lift' : own.name, can: own.can };
+    if (own && !cur) return { name: own.name === 'lifting' ? 'lift' : own.name, can: own.can, ...(own.price ? { price: num(own.price) } : {}) };
     // (Fighting 27) Her harpoon, while a foe lies in its reach and nothing else is offered.
     if (!cur) return contentOf(empire, herHarpoonRules)?.near ? { name: 'harpoon', can: true } : null;
     const price = priceOfOffer(cur);
@@ -1931,7 +1932,7 @@ export function startSea(host: SeaHost): Sea {
     return h ? (p ? h.throwAt(p) : h.throwNear()) : false;
   };
   /** (Sea 43) What F does at the helm of a boat with a job of her own: tow, lift, light, dive (./boatyard/special.ts). */
-  const special = mountSpecial(layer, empire, touch);
+  const special = mountSpecial(layer, empire, touch, (n) => passLine(view.stage, { key: 'special-short', text: specialLines.line('special.lift-short', { n: num(n) }), life: 4 }));
   /** (Sea 43) What she has from the Shop to use at the helm: a number key each (./shop/belt). */
   /** (Fighting 36) Her tube empty: another missile, for its price. */
   const missileTag = actTag({ ui: 'sea-missile', how: 'e', act: buyMissile });
