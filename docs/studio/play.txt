@@ -4,8 +4,15 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+missions-town | NEW: missions, made again | Pick one. The reward comes first, then what to do and one pin.
+missions-fleet | NEW: missions at sea | Carry a cargo: fetch it, then bring it. It pays properly now.
+trader-stall | NEW: the trader's stall | Things you can only get here. Sell your finds too.
+trader-port | NEW: a trader at a port you won | Sail up beside her, then E.
+makers | NEW: buildings that make things for your ships | Rockets, and charts of new areas.
+dragon-breath | NEW: the dragon's head | Breathes fire on a ship close ahead.
+plane-glider | NEW: your first flight | It teaches you once. Golden clouds lift you and give back time.
+plane-guns | NEW: planes under fire | Red lines show each shot. Turn away in time.
 runway | NEW: the runway | Click it to open its card, build a plane and fly. Land low over the strip.
-plane-glider | NEW: fly the glider | WASD to fly, Space drops a bomb. Light and quick.
 plane-biplane | NEW: fly the biplane | Click for guns, Space for bombs, Shift for speed.
 plane-blimp | NEW: fly the blimp | Slow, stays up long, twelve bombs.
 harpooner-broadside | NEW: the Harpooners, scary now | They harpoon you and drag you, ram, and fire all together.
@@ -59,8 +66,6 @@ wreck-rare | NEW: a rare find | Something the Shop never sells.
 golden-town | NEW: missions that lead you there | Build the Mint, or click the World Tree mission to see where it is.
 rescue-talk | NEW: E on every pop-up | A talk at sea: E continues, X is the other answer.
 treasure-x | NEW: E on a chest | Dig it up, then E fits what you found.
-plane-glider | NEW: your first flight | Fly (F). Five short steps: up, turn, a golden cloud, a bomb on the raft, land. X leaves it.
-plane-guns | NEW: planes under fire | A red line shows where a shot will pass. Turn before it goes bright.
 runway | NEW: the runway | Build the glider on the card, then Fly.
 plane-biplane | NEW: the biplane | Hold the click for its guns, Space drops a bomb, Shift is faster.
 plane-blimp | NEW: the blimp | Slow, twelve bombs.
