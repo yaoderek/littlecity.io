@@ -28,7 +28,6 @@
 import type { CameraPose, TownView } from '@/render/api';
 import { anchorPose, glide as makeGlide, slidePose, type Glide } from '@/render/camera';
 import { mapEnter, mapZoom } from '@/render/sea/plan';
-import { t } from '@/i18n';
 import './nav.css';
 
 export interface NavHost {

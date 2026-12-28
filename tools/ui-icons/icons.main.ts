@@ -126,7 +126,7 @@ const coin = (b: MeshBuilder): void => {
 };
 
 const person = (b: MeshBuilder): void => {
-  const one = (x: number, z: number, coat: string, hair: string, k: number): void => b.at(translation(x, 0, z), () => {
+  const one = (x: number, z: number, coat: string, hair: string, k: number): void => void b.at(translation(x, 0, z), () => {
     b.setInk(`c${x}`).setColor(coat).lathe([[0.42 * k, 0], [0.4 * k, 0.5 * k], [0.2 * k, 0.98 * k], [0, 1.02 * k]], { segments: 14 });
     b.at(translation(0, 1.2 * k, 0), () => {
       b.setInk(`h${x}`).setColor('#f6cfae').lathe([[0, -0.3 * k], [0.24 * k, -0.2 * k], [0.31 * k, 0], [0.31 * k, 0.03]], { segments: 14 });

@@ -28,7 +28,7 @@
 .lc-place:focus-visible { outline: 2px dashed var(--lc-ink); }
 .lc-place.lc-place-on { background: var(--lc-accent-soft, #fff3c8); }
 .lc-place span { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-place kbd { position: absolute; top: 2px; right: 5px; font: 700 9.5px/1 var(--lc-font); color: color-mix(in srgb, var(--lc-ink) 82%, transparent); }
+.lc-place kbd { position: absolute; top: 2px; right: 5px; font: 800 10px/1 var(--lc-font); color: var(--lc-ink); }
 .lc-place[aria-disabled] { opacity: 0.45; cursor: default; }
 /* (The guide asks her to look in the book: its picture breathes in the guide's ring colours until opened.) */
 .lc-place.lc-almanac-call { animation: lc-almanac-call 2.2s ease-in-out infinite; }

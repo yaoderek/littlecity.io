@@ -11,7 +11,6 @@ import { askClose, unask } from '@/life/lights/ask/ask';
 import { rand } from '@/core/rand';
 import { drawParchment, PAPER, type MapPicture } from './parchment';
 import { setTreasure, treasureButton } from '@/life/lights/frame/helm-column';
-import lines from './treasure.lines';
 import './treasure.css';
 
 export interface CardAsk {

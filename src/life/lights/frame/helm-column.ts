@@ -13,7 +13,7 @@ import type { Empire } from '@/empire/lights-api';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
 import homeLines from '@/life/lights/fighting/fleet/homeward.lines';
 import treasureLines from '@/life/lights/sea/treasure/treasure.lines';
-import { goldText, rateText } from '@/ui/lights/words';
+import { goldText, rateText } from './numbers';
 import lines from './frame.lines';
 import { createPlaces, paint, type PlaceId } from './places';
 
