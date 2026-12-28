@@ -92,6 +92,8 @@ export const ANGLER = {
   one: 56,
   more: 24,
   most: 900,
+  /** And so much more of it for each ship with her: they aim by themselves, and never stop. */
+  each: 0.4,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
   hide: 1,
   eye: 2,
@@ -364,8 +366,9 @@ export default defineRules<AnglerBag, Angler>({
     const ships = (): Ship[] => shipsNow(ctx);
     const gunsIn = (all: readonly Ship[]): number => all.reduce((n, o) => n + gunsOn(ctx, o.craft), 0);
     const share = (n: number, of: readonly [number, number, number]): number => Math.max(of[1], Math.min(of[2], Math.round(n * of[0])));
-    const healthFor = (n: number): number => {
-      return Math.min(ANGLER.most, ANGLER.one + ANGLER.more * Math.max(0, n - 1));
+    const healthFor = (all: readonly Ship[]): number => {
+      const n = gunsIn(all);
+      return Math.round(Math.min(ANGLER.most, (ANGLER.one + ANGLER.more * Math.max(0, n - 1)) * (1 + ANGLER.each * Math.max(0, all.length - 1))));
     };
     /** Its blow: a fifth of a hull; the bite a quarter. A ship of her fleet is never sunk by one. */
     const blow = (o: Ship, share = 5): void => {
@@ -751,11 +754,10 @@ export default defineRules<AnglerBag, Angler>({
         return false;
       }
       // (More of her ships come up: the more there is of it, hurt as much as it was.)
-      const guns = gunsIn(all);
-      if (guns > k.guns) {
-        const of = healthFor(guns);
+      const of = healthFor(all);
+      if (of > k.of) {
         k.taken = Math.min(of - 1, (k.taken / k.of) * of);
-        [k.guns, k.of] = [guns, of];
+        [k.guns, k.of] = [gunsIn(all), of];
       }
       if ((lastIn -= dt) <= 0) {
         won(k);
@@ -1019,7 +1021,7 @@ export default defineRules<AnglerBag, Angler>({
         bag.met++;
         const b = bait, x = b?.x ?? spot.x, z = b?.z ?? spot.z, all = ships(), yaw = Math.atan2(her.x - x, her.z - z);
         now = {
-          ...lying(x, z, yaw, HOLD.ahead), n: bag.met, shape: b?.shape ?? 'light', taken: 0, of: healthFor(gunsIn(all)), guns: gunsIn(all), hitAt: -Infinity, hitOn: 'hide', ring: null, lane: null, band: null, lamps: [], shows: 0, found: 0,
+          ...lying(x, z, yaw, HOLD.ahead), n: bag.met, shape: b?.shape ?? 'light', taken: 0, of: healthFor(all), guns: gunsIn(all), hitAt: -Infinity, hitOn: 'hide', ring: null, lane: null, band: null, lamps: [], shows: 0, found: 0,
           fry: [], fried: 0, attacks: 0, attack: null, last: null, struck: false, upFor: HOLD.up, home: { x: her.x, z: her.z }, dir: r('dir') < 0.5 ? 1 : -1, ending: null, endAt: 0,
         };
         now.lure.yaw = b?.yaw ?? yaw;
