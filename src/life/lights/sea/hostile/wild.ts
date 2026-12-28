@@ -5,14 +5,23 @@
 
 import { SEA_ROUGHS, setSeaWild, type SeaWild } from '@/render/sea-wild';
 
-const parts: { swirls: SeaWild['swirls']; rough: SeaWild['rough']; dread: SeaWild['rough']; squall: SeaWild['rough'] } = { swirls: [], rough: [], dread: [], squall: [] };
+const parts: { whirl: SeaWild['whirl']; rough: SeaWild['rough']; dread: SeaWild['rough']; squall: SeaWild['rough'] } = { whirl: null, rough: [], dread: [], squall: [] };
+
+/** (Look 12) The whirlpool near the view, or null. */
+export function tellWhirl(p: SeaWild['whirl']): void {
+  parts.whirl = p;
+  tellAll();
+}
 
 /** One show tells its part (an empty list: none of it now). */
-export function tellWild(part: 'swirls' | 'rough' | 'dread' | 'squall', list: SeaWild['swirls'] | SeaWild['rough']): void {
-  if (part === 'swirls') parts.swirls = list as SeaWild['swirls'];
-  else parts[part] = list as SeaWild['rough'];
+export function tellWild(part: 'rough' | 'dread' | 'squall', list: SeaWild['rough']): void {
+  parts[part] = list;
+  tellAll();
+}
+
+function tellAll(): void {
   // (The dark water under what is dreadful comes after the rough sea's own, in what room is left.)
   // (Sea 51: a squall is close to her when there is one: first.)
   const rough = parts.dread.length || parts.squall.length ? [...parts.squall, ...parts.rough, ...parts.dread].slice(0, SEA_ROUGHS) : parts.rough;
-  setSeaWild(parts.swirls.length || rough.length ? { swirls: parts.swirls, rough } : null);
+  setSeaWild(parts.whirl || rough.length ? { whirl: parts.whirl, rough } : null);
 }
