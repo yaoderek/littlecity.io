@@ -467,7 +467,11 @@ const mineNow = ((): ((w: World) => boolean) | null => {
 const PHONE_FIRST_NEAR = 48;
 if (lightsBoot && mineNow) {
   const fire = lightsBoot.plan.landing.fire;
-  const boat = lightsBoot.state.voyage as { x?: unknown; z?: unknown } | undefined;
+  // (Fighting 47) The craft she sails, which is not always the first boat: with her frigate at the Iron City and the boat at
+  // home, the city was worked out 10 s after the page opened, its hill bare till then.
+  type Lies = { x?: unknown; z?: unknown };
+  const voyage = lightsBoot.state.voyage as (Lies & { craft?: unknown; ships?: Record<string, Lies>; dinghy?: Lies }) | undefined;
+  const boat = (voyage?.craft === 'dinghy' ? voyage.dinghy : voyage?.ships?.[String(voyage.craft)]) ?? voyage;
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
   // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
