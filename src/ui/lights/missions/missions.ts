@@ -42,7 +42,7 @@ import { mapK } from '@/life/lights/view';
 import { seaLayer } from '@/life/page';
 import type { Empire } from '../api';
 import { LIGHT_ID, lightNumbered } from '../guide/next-light';
-import type { OpenStop } from '../guide/todo';
+import { NEXT_ID, type OpenStop } from '../guide/todo';
 import start from '../guide/start.lines';
 import logLines from '../logbook.lines';
 import { pictureOf } from './pictures';
@@ -220,7 +220,7 @@ export function createMissions(o: MissionsOptions): Missions {
     if (!reward.length) return null;
     const view: MissionView = { id: s.id, picture: pictureOf(s.picture), name: s.text, reward };
     const b = boat(), d = s.at && b ? Math.hypot(s.at.x + 0.5 - b.x, s.at.z + 0.5 - b.z) : 0;
-    if (d > FAR.near) view.far = chartLines.line('chart.far', { n: goldText(Math.round((d * FAR.metres) / 10) * 10) });
+    if (d > FAR.near) view.far = chartLines.line('chart.far', { n: goldText(Math.round((d * FAR.metres) / 10) * 10) }).replace(' ', '\u00a0');
     const cost = s.cost?.gold ? logLines.line('logbook.cost-gold', { gold: goldText(s.cost.gold) }) : s.cost?.blocks ? logLines.line('logbook.cost-blocks', { n: s.cost.blocks }) : null;
     if (cost) view.where = word('missions.costs', { what: cost });
     else if (s.at) {
@@ -236,6 +236,10 @@ export function createMissions(o: MissionsOptions): Missions {
       view.step = [c.aboard ? 2 : 1, 2];
       if (c.aboard) delete view.where;
       else view.where = word('missions.merchant');
+    } else if (s.id.startsWith(NEXT_ID)) {
+      // ("Galleon: 300 more gold": the ship is the reward, said over it.)
+      const what = s.text.replace(/^[^:：]*[:：]\s*/, '');
+      view.name = what.charAt(0).toLocaleUpperCase() + what.slice(1);
     } else if (s.id === 'show-treasure') view.name = word('missions.dig');
     else if (s.line?.hint) view.now = s.line.hint;
     else if (s.id.startsWith(LIGHT_ID)) {

@@ -102,4 +102,4 @@
 /* (Home 42) "New building unlocked!" stands under the column at the top, never over the bar she builds from. */
 .lc-touch .lc-unlocks .lc-unlock { left: 12px; right: 12px; top: calc(66px + env(safe-area-inset-top)); width: max-content; max-width: calc(100vw - 24px); margin: 0 auto; transform: none !important; }
 .lc-touch .lc-unlocks .lc-unlock:not(:last-child) { visibility: hidden; }
-@media (orientation: portrait) { .lc-touch .lc-unlocks .lc-unlock { top: calc(176px + env(safe-area-inset-top)); } }
+@media (orientation: portrait) { .lc-touch .lc-unlocks .lc-unlock { top: calc(208px + env(safe-area-inset-top)); } }

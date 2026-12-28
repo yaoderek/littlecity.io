@@ -72,7 +72,7 @@
 .lc-mission-do { font-size: 13.5px; font-weight: 800; line-height: 1.22; }
 .lc-mission-where[hidden] { display: none; }
 .lc-mission-where { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
-.lc-mission-where i { font-weight: 700; }
+.lc-mission-where i { flex: none; font-weight: 700; white-space: nowrap; }
 .lc-mission-card .lc-mission-more { justify-self: start; margin-top: 2px; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
 .lc-mission-more::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 2px 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; rotate: 45deg; }
 .lc-mission-more[aria-expanded='true']::after { rotate: 225deg; margin-bottom: -1px; }

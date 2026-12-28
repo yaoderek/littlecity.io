@@ -60,7 +60,7 @@ const STORY: Readonly<Record<string, (e: Empire) => readonly Reward[]>> = {
 
 /** `far`: columns from her landing's fire, for what pays by its water. */
 export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: number }) => number): readonly Reward[] {
-  const id = s.id.replace(/^show-/, ''), line = s.line, water = (): Stage => (s.at ? waterAt(far(s.at)) : 1);
+  const id = s.id.replace(/^show-/, '').replace(/^(jobs-cargo|towers):.*/, '$1'), line = s.line, water = (): Stage => (s.at ? waterAt(far(s.at)) : 1);
   if (line?.gives) return [{ item: line.gives.svg, name: line.gives.text }];
   const own = STORY[id];
   if (own) return own(e);

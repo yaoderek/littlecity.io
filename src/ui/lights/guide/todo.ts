@@ -227,7 +227,8 @@ export const STOPS: readonly TodoStop[] = [
   {
     id: 'ship',
     steps: ['yard-ship'],
-    want: (f) => f.chapter >= 3 && (homeAgain(f) || f.yards > 0),
+    // (Home 42) Only once a yard can build her: what she cannot do yet is not listed.
+    want: (f) => f.chapter >= 3 && f.yards > 0,
     done: (f) => f.ships > 0,
     text: () => half.line('half.log-ship'),
     picture: () => ({ boat: true }),

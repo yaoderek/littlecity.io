@@ -189,9 +189,10 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     const few = one ? 0 : now.few, folded = rest.length > few + (one ? 0 : 1);
     parts.push(...rest.slice(0, folded ? few : undefined).map(row));
     if (folded) {
-      const more = make('button', 'lc-mission-more', w.more(rest.length - few)) as HTMLButtonElement;
+      const more = make('button', 'lc-mission-more', unfolded ? '' : w.more(rest.length - few)) as HTMLButtonElement;
       more.type = 'button';
       more.setAttribute('aria-expanded', String(unfolded));
+      more.setAttribute('aria-label', w.more(rest.length - few));
       more.addEventListener('click', () => {
         unfolded = !unfolded;
         draw(...last!);

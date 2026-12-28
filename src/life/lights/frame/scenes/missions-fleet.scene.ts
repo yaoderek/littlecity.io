@@ -15,8 +15,10 @@ export default defineScene({
     let left = 1800;
     const look = (): void => {
       const row = document.querySelector<HTMLElement>('[data-ui="helm-missions"] [data-todo^="show-jobs-cargo"]');
-      if (row) row.click();
-      else if (left-- > 0) requestAnimationFrame(look);
+      if (row?.classList.contains('lc-mission-now')) return;
+      // (A phone's card opens at the first tap, and picks at the second.)
+      row?.click();
+      if (left-- > 0) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   },
