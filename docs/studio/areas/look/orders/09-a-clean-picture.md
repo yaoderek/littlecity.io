@@ -159,3 +159,16 @@ Worst first; what is mended moves to "Result, part 8".
 4. The dust of a hit is one pale roll, not two brown balls (parts/lights/battle.ts `dustPuffMesh`). Rounder powder smoke tried and taken back: no difference to be seen.
 5. The ring's gap is the size of the ship steered (sea/start.ts `herSize`).
 6. No glow along a lateen's yard, which swings (fleet/pier-helm.ts).
+
+## Result, part 9 (Derek's playtest, 2026-12-27)
+
+1. "What the fuck is the yellow outline?": the gold hatched wash with its rim round won places and regions is gone from the map, code and all (fighting/conquest/conquest.show.ts). A won place shows by its own mark. Gone too: the pale ring on the water round what E acts on, but on a phone, whose word is on its button (sea/start.ts). The gold ring round the fleet's target on the chart and the map is red, as its crosshair is.
+2. "What are these random, circular white things?": six, none of them old storm code.
+   - Rings astern of every ship but the first boat: now that boat's V of strokes (`shipWake`, sea/wake.show.ts).
+   - A round of white curls and an arc of pale leaves over a fishing spot: deleted. Its fish were laid face down and never seen; they face up now (parts/lights/finds.ts, sea/fishing).
+   - Rain's rings all over the sea: 0.35 of the squares, not 0.85, and fainter, the Empire's only (render/shaders/season.ts `RAIN_RINGS`).
+   - Ice floes, thin white sheets off green islands: thick blocks, and only where the water is colder than -0.85 (sea/life).
+   - A fisher's net, a closed ring of corks: an open net on a rope from its boat (sea/life/between.meshes.ts).
+   - "A gun off the screen has fired at you", a bare white curve at the edge: a cannonball and an arrow (fighting/under-fire).
+   Looked at and kept: the rings where something falls in or comes up, the whirlpool's arms, the race's eddies, the jellies' glow, the surf round rocks.
+3. "Dive and Moor overlap": the helm's tags keep clear of each other, and of the cards, the buttons, the chart, the keys line and the bars (tag/keep-clear.ts).
