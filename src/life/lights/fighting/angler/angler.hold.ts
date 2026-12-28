@@ -66,10 +66,10 @@ export interface Hold {
 
 export const HOLD = {
   /** Seconds. */
-  out: 2.9,
+  out: 2.5,
   /** In it: its lamp gutters, and is out. */
   gutters: 0.9,
-  dark: 1.5,
+  dark: 1.35,
   loom: 10.4,
   /** In it: the rock stirs; its landing snaps; its head begins to come; its eyes open, up there. */
   lifts: 0.3,

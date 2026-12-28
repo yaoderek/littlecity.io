@@ -22,7 +22,7 @@ import { Crew, herFrame, herShape } from '../her';
 import { pointOf, type Shot } from '../shots';
 
 /** When its head begins to come; when it stands; when it has roared. */
-const HEAD = HOLD.out + HOLD.head + 0.4, STANDS = HOLD.out + HOLD.loom, END = STANDS + HOLD.roar - 0.3;
+const HEAD = HOLD.out + HOLD.head + 0.4, STANDS = HOLD.out + HOLD.loom, END = STANDS + HOLD.roar - 0.4;
 /** Seen again, the rock lies so far before her. */
 const OFF = 13;
 const EASY: readonly PoseName[] = ['stand', 'look'];
