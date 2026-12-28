@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global requestAnimationFrame, performance, setTimeout, window, document */
+/* global requestAnimationFrame, performance, setTimeout */
 // (Fighting 50) The Angler as it is played: one of its scenes in the game's own page, headless, pictures at set moments and every
 // frame's length with what it was doing.
 //   tools/turn.sh gpu node tools/angler-play.mjs --ready angler --shots 0.5,2,4 [--next suck,flail] [--at night] [--do claim@3] [--label a] [--steer 0.3]
@@ -32,7 +32,11 @@ try {
         was = ph;
         if (list.length && (ph === 'prowl' || ph === 'swim')) a.next(list.shift());
       }
-      for (const t of a?.told ?? []) if (!did.has(t)) (did.add(t), log.told.push(`${t.what}${t.attack ? ':' + t.attack : ''}`));
+      for (const t of a?.told ?? []) {
+        if (did.has(t)) continue;
+        did.add(t);
+        log.told.push(`${t.what}${t.attack ? ':' + t.attack : ''}`);
+      }
       if (act && n - log.t0 > act * 1000 && a?.bait) a.claim();
       requestAnimationFrame(tick);
     };

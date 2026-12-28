@@ -515,7 +515,8 @@ export default defineSystem<State>({
     st.cast.release();
     st.signs.release();
     st.fx.release();
-    [setGloom(0, 'angler'), douseLamps(0)];
+    setGloom(0, 'angler');
+    douseLamps(0);
     if (st.boss >= 0) music(st.stage, null, false, st.boss);
     claimFlesh(st.stage, null, null, 'angler');
   },
