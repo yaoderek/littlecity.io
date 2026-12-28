@@ -14,7 +14,7 @@ import { MeshBuilder, PATTERN, type ColorInput, type MeshData } from '@/gen/mesh
 import { mixColor } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
 import { PALETTE, RAMPS } from '@/style/palette';
-import { flat, stick } from '../../boats/hull';
+import { face, flat, stick } from '../../boats/hull';
 import { ball, seaInk } from '../../kit';
 import { livery, type Livery } from '../empire/livery';
 import { EMPIRE_STYLE } from '../empire/style';
@@ -192,28 +192,51 @@ export function gunBarrelMesh(side: WarshipSide): MeshData {
 }
 
 /**
- * What a sharp bow throws up: a wing of water each side of it, from the stem at the origin aft along −Z one long, standing
- * highest a third of the way and curling out and over; loose drops over it. White, on the sea's own ink. Drawn as wide and
- * as high as its ship goes fast.
+ * What a sharp bow throws up: a wing of water each side of it, from the stem at the origin aft along −Z one long, a solid sheet
+ * that climbs fast, curls out and over and breaks into fingers along its top; loose drops over it. White, on the sea's own
+ * ink. Drawn as wide and as high as its ship goes fast.
  */
 export function sprayMesh(): MeshData {
   return cached('warship-spray', () => {
-    const b = new MeshBuilder({ ink: 'warship-spray' }), n = 9, m = 3;
-    b.setColor(PALETTE.foam).setInkId(seaInk());
+    const b = new MeshBuilder({ ink: 'warship-spray' }), n = 10, m = 3;
+    b.setColor(PALETTE.foam).setInk('spray');
     const at = (i: number, j: number, s: number): Vec3 => {
-      const u = i / n, v = j / m, h = Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.02)) ** 0.8 * (1 - 0.35 * u) * (i % 2 ? 1 : 0.8);
-      const out = 0.05 + 0.75 * u ** 0.85 + v ** 1.7 * 0.36 * h;
-      return [s * out, Math.sin(v * 1.9) * h * 0.62, 0.02 - u + 0.05 * v];
+      const u = i / n, v = j / m, h = Math.min(1, u * 5 + 0.15) * (1 - u) ** 0.7 * (j === m ? (i % 2 ? 1.12 : 0.78) : 1);
+      const out = 0.06 + 0.62 * u ** 0.8 + v ** 1.6 * 0.5 * h;
+      return [s * out, Math.sin(v * 1.75) * h, 0.06 - u - 0.1 * v];
     };
     for (const s of [1, -1]) {
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-        const q = [at(i, j, s), at(i + 1, j, s), at(i + 1, j + 1, s), at(i, j + 1, s)];
-        flat(b, q, [s, 0.6, 0.4]);
-        flat(b, q.map(([x, y, z]): Vec3 => [x - s * 0.012, y - 0.004, z]), [-s, -0.6, -0.4]);
+        const q = [at(i, j, s), at(i + 1, j, s), at(i + 1, j + 1, s), at(i, j + 1, s)], up: Vec3 = [s * 0.35, 0.9, 0.2];
+        for (const o of [0, 1]) {
+          const pts = q.map(([x, y, z]): Vec3 => [x - o * s * 0.015, y - o * 0.01, z]);
+          for (const [a, c, d] of [[0, 1, 2], [0, 2, 3]] as const) {
+            const t = o ? [pts[a]!, pts[d]!, pts[c]!] : [pts[a]!, pts[c]!, pts[d]!];
+            if (s > 0) b.tri(t[0]!, t[1]!, t[2]!, { normals: [up, up, up] });
+            else b.tri(t[0]!, t[2]!, t[1]!, { normals: [up, up, up] });
+          }
+        }
       }
       for (let k = 0; k < 6; k++) {
-        const u = 0.15 + k * 0.12, r = 0.028 + 0.014 * ((k * 7) % 3);
-        ball(b, s * (0.35 + 0.7 * u + 0.1 * (k % 2)), 0.62 + 0.16 * Math.sin(k * 2.4), -u, r, r, r, 5, 3);
+        const u = 0.08 + k * 0.13, r = 0.035 + 0.02 * ((k * 7) % 3);
+        ball(b, s * (0.55 + 0.75 * u + 0.12 * (k % 2)), 1.02 - 0.8 * u + 0.14 * Math.sin(k * 2.4), -u - 0.05, r, r, r, 5, 3);
+      }
+    }
+    return b.build();
+  });
+}
+
+/** A dab of foam left on the water: a flat stroke one long down Z and one wide, pointed at both ends, a low ridge along it. */
+export function dabMesh(): MeshData {
+  return cached('warship-dab', () => {
+    const b = new MeshBuilder({ ink: 'warship-dab' }), up: Vec3 = [0, 1, 0], n = 6;
+    b.setColor(PALETTE.foam).setInkId(seaInk());
+    const w = (i: number): number => 0.5 * Math.sin((Math.PI * i) / n) ** 0.7;
+    for (let i = 0; i < n; i++) {
+      const z0 = i / n - 0.5, z1 = (i + 1) / n - 0.5;
+      for (const s of [1, -1]) {
+        const q: Vec3[] = [[0, 1, z0], [0, 1, z1], [s * w(i + 1), 0, z1], [s * w(i), 0, z0]];
+        face(b, q, [up, up, up, up]);
       }
     }
     return b.build();

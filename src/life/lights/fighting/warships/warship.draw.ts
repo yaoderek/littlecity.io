@@ -8,14 +8,14 @@ import type { MeshData } from '@/gen/mesh';
 import { directionOf } from '@/empire/voyage/sailing';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
-import { wakeRing } from '@/life/lights/sea/wake.show';
+import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { gunPuff, smokePuff, smokeSeen } from '@/life/lights/ships/funnel-smoke';
-import { fly, mulInto } from '@/life/motion/pose';
+import { fly, mulInto, place } from '@/life/motion/pose';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import { barrelsMesh, ironHullMesh, turretMesh } from '@/parts/actors/ships/warships/iron';
+import { barrelsMesh, coalMesh, ironHullMesh, turretMesh } from '@/parts/actors/ships/warships/iron';
 import { muzzleOf, WARSHIPS, type WarshipKind, type WarshipPlan, type WarshipSide } from '@/parts/actors/ships/warships/plan';
 import { firstrateHullMesh, mastMesh } from '@/parts/actors/ships/warships/red';
-import { gunBarrelMesh, gunMesh, smallHullMesh, sprayMesh } from '@/parts/actors/ships/warships/small';
+import { dabMesh, gunBarrelMesh, gunMesh, smallHullMesh, sprayMesh } from '@/parts/actors/ships/warships/small';
 import { joltOf } from '../blast/hit';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -28,11 +28,11 @@ const clamp = (v: number, a: number, c: number): number => Math.min(c, Math.max(
  * length; how far its bow lifts at speed; how hard it leans in a turn; how much the swell moves it; how fast its barrels lift.
  */
 const RIDE: Record<WarshipKind, { way: number; wave: Vec3; bow: number; lift: number; lean: number; swell: number; raise: number }> = {
-  dart: { way: 5, wave: [0.62, 0.62, 1.5], bow: 0.62, lift: 0.13, lean: 0.3, swell: 1, raise: 0 },
-  gunboat: { way: 4.5, wave: [1.05, 1.05, 2.7], bow: 1.75, lift: 0.075, lean: 0.24, swell: 0.8, raise: 1.4 },
-  cruiser: { way: 2.8, wave: [1.7, 0.85, 4.2], bow: 6.1, lift: 0.012, lean: 0.1, swell: 0.35, raise: 0.5 },
-  battleship: { way: 2, wave: [2.6, 1.15, 6], bow: 9.7, lift: 0.005, lean: 0.05, swell: 0.22, raise: 0.35 },
-  firstrate: { way: 2.4, wave: [1.7, 0.75, 3.4], bow: 5, lift: 0.01, lean: 0.12, swell: 0.4, raise: 0 },
+  dart: { way: 5, wave: [0.62, 0.42, 1.5], bow: 0.62, lift: 0.13, lean: 0.3, swell: 1, raise: 0 },
+  gunboat: { way: 4.5, wave: [0.95, 0.72, 2.6], bow: 1.75, lift: 0.075, lean: 0.24, swell: 0.8, raise: 1.4 },
+  cruiser: { way: 2.8, wave: [1.5, 0.6, 3.8], bow: 6.1, lift: 0.012, lean: 0.1, swell: 0.35, raise: 0.5 },
+  battleship: { way: 2, wave: [2.3, 0.85, 5.5], bow: 9.7, lift: 0.005, lean: 0.05, swell: 0.22, raise: 0.35 },
+  firstrate: { way: 2.4, wave: [1.6, 0.55, 3.2], bow: 5, lift: 0.01, lean: 0.12, swell: 0.4, raise: 0 },
 };
 /** Her colours: where the ensign's staff stands, how long the flag. */
 const COLOURS: Partial<Record<WarshipKind, { at: Vec3; long: number; variant: 'ensign' | 'pennant' }[]>> = {
@@ -91,6 +91,8 @@ export class WarshipDrawing {
   private wake = 0;
   private smoke = 0;
   private puffs = 0;
+  private dabs = 0;
+  private readonly foam: Fx;
   /** How far under: 0 afloat, 1 gone. */
   sink = 0;
 
@@ -98,6 +100,7 @@ export class WarshipDrawing {
     const kind = p.kind, spawn = (m: MeshData): InstanceHandle => stage.spawnMesh(m, HIDDEN);
     this.plan = WARSHIPS[kind];
     this.yaw = yawOf(p.heading);
+    this.foam = new Fx(stage);
     this.hull = spawn(kind === 'firstrate' ? firstrateHullMesh() : kind === 'cruiser' || kind === 'battleship' ? ironHullMesh(kind) : smallHullMesh(kind, p.side));
     this.wave = spawn(sprayMesh());
     this.guns = this.plan.guns.map((g) => {
@@ -209,22 +212,42 @@ export class WarshipDrawing {
       }
       this.wave.setMatrix(m);
     }
+    // Its wake: two lines of foam laid from its quarters, opening behind it, and the churn between them.
+    this.foam.step(dt);
     this.wake -= dt;
     if (going > 0.1 && this.wake <= 0 && !p.sunk && p.far < 110) {
-      const r = plan.beam * 0.34, a = plan.long * 0.46;
-      wakeRing(this.stage, p.x - sin * a, p.z - cos * a, r, 2.2 + going, 1.4 + plan.long * 0.05);
-      if (plan.long > 8) for (const s of [1, -1]) wakeRing(this.stage, p.x + sin * a * 0.55 + s * cos * plan.beam * 0.5, p.z + cos * a * 0.55 - s * sin * plan.beam * 0.5, r * 0.6, 2, 1.6);
-      this.wake = clamp((r * 1.5) / Math.max(0.3, p.way), 0.12, 0.9);
+      const quick = plan.long < 6, a = plan.long * 0.44, wide = 0.1 + plan.beam * 0.07, life = 1.5 + plan.long * 0.09, n = this.dabs++;
+      this.wake = clamp((quick ? 0.42 : 0.9) / Math.max(0.3, p.way), 0.07, 0.6);
+      const long = p.way * this.wake * 1.5 + 0.1;
+      for (const s of quick || n % 2 ? [1, -1, 0] : [1, -1]) {
+        const side = s ? s * plan.beam * 0.4 : (((n * 7) % 5) / 5 - 0.4) * plan.beam * 0.6, x0 = p.x - sin * a + cos * side, z0 = p.z - cos * a - sin * side, yaw = this.yaw, open = s * (0.22 + 0.1 * p.way);
+        this.foam.play('dab', dabMesh, s ? life : life * 0.6, (u, m) => {
+          const out = open * u * life * (1 - 0.35 * u), thin = wide * (s ? 1 : 0.8) * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.75)) * (1 - 0.3 * u);
+          place(x0 + cos * out, SEA_Y + 0.005 - 0.02 * u, z0 - sin * out, yaw - s * 0.12, thin, 0.022, long * (1 + 0.3 * u) * (u > 0.7 ? (1 - u) / 0.3 : 1), m);
+        });
+      }
     }
     this.smoke -= dt;
     if (this.smoke <= 0 && this.sink < 0.4 && plan.smokes.length && smokeSeen(p.x, p.z)) {
       const n = this.puffs++, f = plan.smokes[n % plan.smokes.length]!, q = this.at(f.at);
-      if (!p.gone.includes(f.part)) smokePuff(this.stage, q.x, q.y, q.z, wind, n + p.i, f.r * 3.1, 0.7 + f.r * 3, 1.4 + f.r * 3.5);
+      const there = !p.gone.includes(f.part);
+      if (there && plan.long > 8) this.coal(q, wind, n + p.i, f.r);
+      else if (there) smokePuff(this.stage, q.x, q.y, q.z, wind, n + p.i, f.r * 3.1, 0.7 + f.r * 3, 1.4 + f.r * 3.5);
       this.smoke = (0.16 + f.r * 0.45) / (0.6 + 0.4 * going) / plan.smokes.length + 0.05;
     }
   }
 
+  /** A roll of coal smoke from a funnel's mouth, `r` its half width: it swells as it goes downwind, and thins away. */
+  private coal(q: { x: number; y: number; z: number }, wind: { dirX: number; dirZ: number; strength: number }, n: number, r: number): void {
+    const look = n % 4, carry = 1.6 + 2.4 * wind.strength, life = 3 + r * 1.6;
+    this.foam.play(`coal${look}`, () => coalMesh(look), life, (u, m) => {
+      const k = r * (1.7 + 3.1 * u ** 0.7) * (u > 0.65 ? (1 - u) / 0.35 : 1);
+      place(q.x + wind.dirX * carry * u * life * 0.5, q.y - r * 0.6 + (1.4 + r * 2) * (1 - (1 - u) ** 2), q.z + wind.dirZ * carry * u * life * 0.5, n * 2.3, k, k * 0.9, k, m);
+    });
+  }
+
   release(): void {
+    this.foam.release();
     this.hull.release();
     this.wave.release();
     for (const g of this.guns) {

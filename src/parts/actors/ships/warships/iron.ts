@@ -16,6 +16,7 @@ import { compose, rotationX, rotationZ, translation, type Vec3 } from '@/core/ma
 import { mixColor } from '@/parts/ground/kit';
 import { MeshBuilder, PATTERN, type ColorInput, type MeshData } from '@/gen/mesh';
 import { cached } from '@/parts/lights/art';
+import { powderSmokeMesh } from '@/parts/lights/battle';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { flat, stick } from '../../boats/hull';
 import { livery, type Livery } from '../empire/livery';
@@ -160,7 +161,7 @@ function tier(b: MeshBuilder, t: Tier, liv: Livery, ink: string): void {
     });
   }
   plateHouse(b, cut(t.z, t.l, t.w, c), cut(t.z, t.l - lean, t.w - lean, c), t.y0, t.y1, liv.upper, mixColor(liv.upper, PALETTE.ink, 0.22), ink);
-  if (t.windows) panes(b, t.z, t.l - lean * 0.6, t.w - lean * 0.6, c, t.y0 + (t.y1 - t.y0) * 0.62, 0.17 * Math.min(1, t.windows / 0.42), ink);
+  if (t.windows) panes(b, t.z, t.l - lean * 0.6, t.w - lean * 0.6, c, t.y0 + (t.y1 - t.y0) * 0.62, 0.22 * Math.min(1, t.windows / 0.42), ink);
 }
 
 function funnel(b: MeshBuilder, foot: number, f: Steel['funnels'][number], liv: Livery, i: number): void {
@@ -197,7 +198,7 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
     hullButts(b, hull, butts, s.wale[1] + 0.02, 9, seam);
     // Lit scuttles: a dark ring and its warm glass, six-sided.
     for (const [y, t0, t1] of s.scuttles) {
-      const r = 0.075 * (0.4 + 0.6 * k), n = 12;
+      const r = 0.095 * (0.4 + 0.6 * k), n = 12;
       for (let i = 0; i < n; i++) {
         const t = t0 + ((t1 - t0) * i) / (n - 1);
         for (const side of [1, -1]) {
@@ -211,7 +212,7 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
       }
     }
     // The fleet's brass sun high on each bow, its heart a red lamp: from ahead, two eyes.
-    const tc = 0.9, R = 0.42 * k;
+    const tc = 0.9, R = 0.5 * k;
     bowCrest(b, hull, tc, s.lampY, R, liv);
     for (const side of [1, -1]) {
       const c: Vec3 = [side * (hull.outer(tc, s.lampY) + 0.03), s.lampY, hull.z(tc, s.lampY)];
@@ -226,6 +227,25 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
       prism(b, [[z(0) - 0.12 * k, -0.1], [z(0) + 0.07 * k, -0.1], [z(y1) + 0.07 * k, y1 + 0.03], [z(y1) - 0.24 * k, y1 + 0.03]], () => 0.05 * k);
     });
   });
+
+  // ── on her bare decks, seen from above: a breakwater across the bow, the cables to it, capstans, hatches ──
+  const deckY = (z: number): number => s.spec.rail(Math.min(1, Math.max(0, z / s.spec.length + 0.5)));
+  const zw = plan.guns[0]!.at[2] + 1.75 * k + 0.1, bowZ = plan.long * 0.44;
+  b.with({ color: liv.hull, ink: 'breakwater' }, () => {
+    for (const sd of [1, -1]) flat(b, [[0, deckY(zw), zw + 0.5 * k], [sd * 0.95 * k, deckY(zw), zw], [sd * 0.95 * k, deckY(zw) + 0.26 * k, zw - 0.08], [0, deckY(zw) + 0.3 * k, zw + 0.42 * k]], [0, 0.3, 1]);
+    for (const sd of [1, -1]) flat(b, [[0, deckY(zw), zw + 0.47 * k], [sd * 0.95 * k, deckY(zw), zw - 0.03], [sd * 0.95 * k, deckY(zw) + 0.26 * k, zw - 0.11], [0, deckY(zw) + 0.3 * k, zw + 0.39 * k]], [0, 0.3, -1]);
+  });
+  b.with({ color: STEEL, ink: 'cables' }, () => {
+    for (const sd of [1, -1]) {
+      stick(b, [sd * 0.3 * k, deckY(zw + 0.7 * k) + 0.02, zw + 0.7 * k], [sd * 0.26 * k, deckY(bowZ) + 0.03, bowZ], 0.075 * k);
+      b.at(translation(sd * 0.3 * k, deckY(zw + 0.75 * k), zw + 0.75 * k), () => b.lathe([[0.19 * k, 0], [0.13 * k, 0.1 * k], [0.18 * k, 0.24 * k], [0, 0.26 * k]], { segments: 7 }));
+    }
+  });
+  const aft = plan.guns[2]!.at[2];
+  for (const [i, z] of [aft - 1.9 * k - 0.1, aft - 2.9 * k - 0.1].entries()) {
+    b.with({ color: liv.hull, ink: `hatch${i}` }, () => b.boxAt([0, deckY(z) - 0.03, z], [0.8 * k, 0.13, 0.55 * k], { skip: ['bottom'] }));
+    b.with({ color: RAMPS.wood[7]!, ink: `hatch-top${i}` }, () => b.boxAt([0, deckY(z) + 0.1, z], [0.62 * k, 0.03, 0.38 * k], { skip: ['bottom'] }));
+  }
 
   // ── the drums the turrets stand on, down to her deck ──
   const deckAt = (z: number): number => s.spec.rail(Math.min(1, Math.max(0, z / s.spec.length + 0.5)));
@@ -317,6 +337,15 @@ function house(b: MeshBuilder, g: WarGun, k: number, liv: Livery): void {
   b.with({ color: liv.hull, ink: 'turret-ears' }, () => b.at(compose(translation(w * 1.16, y1 - 0.12 * k, back + 0.62 * k), rotationZ(Math.PI / 2)), () => b.lathe([[0, 0], [0.13 * k, 0], [0.13 * k, w * 2.32], [0, w * 2.32]], { segments: 8 })));
   b.with({ color: plate, ink: 'turret-hood' }, () => b.at(translation(-w * 0.42, y1, back + 0.8 * k), () => b.lathe([[0.2 * k, 0], [0.2 * k, 0.12 * k], [0.12 * k, 0.2 * k], [0, 0.21 * k]], { segments: 8 })));
   b.with({ color: liv.trim, ink: 'turret-hatch' }, () => b.at(translation(w * 0.38, y1, back + 0.72 * k), () => b.lathe([[0.15 * k, 0], [0.15 * k, 0.04 * k], [0, 0.05 * k]], { segments: 8 })));
+  // The fleet's sun painted on its roof: it is mostly seen from above.
+  b.with({ color: liv.trim, ink: 'turret-roof-sun', pattern: PATTERN.none }, () => {
+    const pts: Vec3[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, r = (i % 2 ? 0.17 : 0.36) * k;
+      pts.push([Math.cos(a) * r, y1 + 0.012, Math.sin(a) * r - 0.12 * k]);
+    }
+    flat(b, pts, [0, 1, 0]);
+  });
   // The slits the barrels lift in, dark up the sloping face.
   b.with({ color: SOOT, ink: 'turret', pattern: PATTERN.none }, () => {
     const face = (y: number): number => front - 0.36 * k * ((y - (y0 + 0.1 * k)) / (y1 - y0 - 0.1 * k)) + 0.012;
@@ -362,5 +391,18 @@ export function barrelsMesh(kind: IronKind): MeshData {
     const b = new MeshBuilder({ ink: `warship-barrels-${kind}` }), liv = livery(EMPIRE_STYLE.iron), g = WARSHIPS[kind].guns[0]!;
     for (let i = 0; i < g.barrels; i++) barrel(b, (i - (g.barrels - 1) / 2) * g.gap, g.tube, g.tube * 0.05 + 0.005, CANVAS, liv);
     return b.build();
+  });
+}
+
+/** Coal smoke: the guns' own drawn cloud (src/parts/lights/battle.ts), dark. */
+export function coalMesh(look: number): MeshData {
+  return cached(`warship-coal-${look % 4}`, () => {
+    const m = powderSmokeMesh(look), color = m.color.slice();
+    for (let i = 0; i < color.length; i += 3) {
+      color[i] = 0x6a;
+      color[i + 1] = 0x64;
+      color[i + 2] = 0x6e;
+    }
+    return { ...m, color };
   });
 }

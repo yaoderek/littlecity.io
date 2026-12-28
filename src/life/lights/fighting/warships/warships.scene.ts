@@ -7,7 +7,7 @@ import { defineScene } from '@/app/ready/scene';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import type { LifeStage, Signals } from '@/life/api';
 import { WARSHIPS, type WarshipKind, type WarshipSide } from '@/parts/actors/ships/warships/plan';
-import { atSea } from '../harpooners/harpooner.scene';
+import { helmScene } from '../foes/grey-navy/grey-patrol.scene';
 import { WarshipDrawing, type WarshipLook } from './warship.draw';
 
 /** Each: how far ahead of her and to her right, its course from hers (degrees to the right), its way, its guns' turn from ahead of it. */
@@ -75,10 +75,10 @@ export default defineScene({
   sees: 'At the helm of her frigate on open water, the enemy’s new ships sail across her bow: three darts and two gunboats throwing up spray, the Red Sails’ ship of the line, the Iron Fleet’s cruiser and battleship. Drawings only: nothing fires.',
   from: 'voyage',
   make(kit) {
-    const look = atSea(kit, null, ['frigate'], { hull: 0, guns: 0, sails: 0 });
-    const v = Object.values((kit.state.voyage as { ships?: Record<string, typeof from> }).ships ?? {})[0];
-    if (v) from = { ...v };
-    return look;
+    const r = helmScene(kit, 'warships', ['frigate'], { x: 508, z: 566 }, { x: 486, z: 610 }, { hull: 0, guns: 0, sails: 0 });
+    if (!r) return kit.look;
+    from = r.her;
+    return r.look;
   },
   up(lc) {
     lc.sea?.takeHelm();
