@@ -31,6 +31,8 @@ export interface SmallBlast {
   big?: number;
   /** The way it flew, level (left out: straight down). */
   dir?: readonly [number, number];
+  /** Its smoke gone within about two seconds, so what it did is seen (a ship breaking up under it). */
+  brisk?: boolean;
 }
 interface Going {
   id: number;
@@ -59,7 +61,7 @@ const states = new WeakMap<LifeStage, State>();
 const EARTH = [[0.5, 0.37, 0.25], [0.62, 0.5, 0.35], [0.78, 0.72, 0.62]] as const, TIMBER = [[0.55, 0.39, 0.26], [0.68, 0.5, 0.33], [0.42, 0.3, 0.22]] as const;
 const lessMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** How far the missile's own blast is on, `t` seconds into this one: soon over, its end more so. */
-const paced = (t: number): number => 1.7 * t + 0.55 * Math.max(0, t - 1) ** 2;
+const paced = (t: number, brisk = false): number => 1.7 * t + 0.55 * Math.max(0, t - 1) ** 2 + (brisk ? 7 * Math.max(0, t - 0.45) ** 2 : 0);
 
 /** Its room, its shapes and its shaders, before the first. */
 export function readySmall(stage: LifeStage): void {
@@ -212,7 +214,7 @@ export default defineSystem<State>({
     p.clock += dt;
     // (The first frame of one is the hit itself, however long that frame was.)
     for (const q of st.going) if (!q.fresh) q.t += q.t < 0.2 ? Math.min(dt, 1 / 30) : dt;
-    st.going = st.going.filter((q) => (q.wet ? q.t < WET : paced(q.t) < BEAT.gone));
+    st.going = st.going.filter((q) => (q.wet ? q.t < WET : paced(q.t, q.b.brisk) < BEAT.gone));
     // On twos, as the missile's; what has only just gone off, on ones.
     const young = Math.min(9, ...st.going.map((q) => q.t));
     if ((st.since += dt) < (young < 0.25 ? 0 : young < 1.2 ? 1 / 24 : 1 / 12) - 0.004) return;
@@ -222,7 +224,7 @@ export default defineSystem<State>({
     p.fresh = true;
     for (const q of st.going) {
       q.fresh = false;
-      layBlast(q.plan, paced(q.t), q.g, signals.wind(q.b.x, q.b.z), st.sheet!);
+      layBlast(q.plan, paced(q.t, q.b.brisk), q.g, signals.wind(q.b.x, q.b.z), st.sheet!);
       put(q, st.sheet!, p);
     }
   },

@@ -32,7 +32,7 @@ const SOOT = '#2f2c30', CANVAS = '#ece5d6', STEEL = '#3b3942';
 /** Her lamps: warm in the windows, red at the bows and the masthead, embers behind gun ports. */
 export const LAMP = { warm: '#ffd98a', red: '#ff5a3c', ember: '#c8552e' } as const;
 
-interface Tier {
+export interface Tier {
   /** The middle of it along her, half its length, half its breadth, its foot and its top. */
   z: number;
   l: number;
@@ -44,7 +44,7 @@ interface Tier {
   windows: number;
 }
 
-interface Steel {
+export interface Steel {
   spec: ShipHullSpec;
   wale: readonly [number, number];
   /** The deckhouse the bridge and funnels stand on: from, to, half its breadth, its top. */
@@ -69,7 +69,7 @@ const sheer = (mid: number, aft: number, bow: number) => (t: number): number => 
 };
 const STATIONS = [0, 0.025, 0.07, 0.14, 0.23, 0.33, 0.43, 0.53, 0.62, 0.7, 0.77, 0.83, 0.88, 0.925, 0.965, 1];
 
-const STEELS: Record<IronKind, Steel> = {
+export const STEELS: Record<IronKind, Steel> = {
   battleship: {
     spec: {
       length: 23, beam: 4.3, draft: 0.9, widest: 0.45, widestY: 1.15, transom: 0.42, bowPoint: 1.05, stemRake: 0.95, transomRake: 0.08,
@@ -120,13 +120,13 @@ const STEELS: Record<IronKind, Steel> = {
 };
 
 /** Her hull in its own frame, and how far that lies from the middle of her length. */
-const hullOf = (s: Steel): { hull: ShipHull; mid: number } => {
+export const hullOf = (s: Steel): { hull: ShipHull; mid: number } => {
   const hull = shipShape(s.spec), a = hull.z(0, s.spec.rail(0)), c = hull.z(1, s.spec.rail(1));
   return { hull, mid: (a + c) / 2 };
 };
 
 /** A ring of plan: a rectangle about (0, z) with its corners cut. */
-const cut = (z: number, l: number, w: number, c: number): [number, number][] =>
+export const cut = (z: number, l: number, w: number, c: number): [number, number][] =>
   [[w - c, z - l], [w, z - l + c], [w, z + l - c], [w - c, z + l], [c - w, z + l], [-w, z + l - c], [-w, z - l + c], [c - w, z - l]];
 
 /** Lit windows along the front and the two sides of a house: a row of small warm panes in a dark band. */
@@ -257,9 +257,39 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
   // ── the deckhouse, the bridge on it, the funnels, the after tower ──
   const [z0, z1, w, roof] = s.house;
   plateHouse(b, cut((z0 + z1) / 2, (z1 - z0) / 2, w, w * 0.4), cut((z0 + z1) / 2, (z1 - z0) / 2 - 0.05, w - 0.05, w * 0.4), s.spec.rail(0.5) - 0.12, roof, liv.upper, RAMPS.wood[5]!, 'house');
-  s.bridge.forEach((t, i) => tier(b, t, liv, `bridge${i}`));
   s.after.forEach((t, i) => tier(b, t, liv, `after${i}`));
-  s.funnels.forEach((f, i) => funnel(b, roof, f, liv, i));
+  // (The bridge, the funnels and the stays between them are pieces of their own: `bridgeMesh`, `funnelMesh`, `staysMesh`.)
+  // ── boats, cowls, the mainmast on its three legs, the stays between the masts ──
+  for (const [x, z] of s.boats) for (const sd of [1, -1]) shipsBoat(b, sd * x, roof, z, { topsides: CANVAS, strake: liv.emblem, seat: RAMPS.wood[5]! });
+  for (const sd of [1, -1]) cowl(b, sd * w * 0.72, roof, s.funnels[0]!.z + s.funnels[0]!.r * 1.9, 0.42 * k + 0.1, `cowl${sd}`, sd * 0.4);
+  const m = s.mast;
+  b.with({ color: STEEL, ink: 'mainmast' }, () => {
+    const join = m.foot + (m.head - m.foot) * 0.55;
+    stick(b, [0, m.foot, m.z + m.spread * 0.4], [0, m.head, m.z], 0.07 * k + 0.02);
+    for (const sd of [1, -1]) stick(b, [sd * m.spread, m.foot, m.z - m.spread * 0.6], [0, join, m.z + m.spread * 0.2], 0.055 * k + 0.02);
+    stick(b, [-0.7 * k, join + 0.3 * k, m.z + 0.03], [0.7 * k, join + 0.3 * k, m.z + 0.03], 0.04 * k + 0.015);
+  });
+  b.with({ color: liv.rope, ink: 'stays' }, () => {
+    line(b, [0, m.head - 0.1, m.z], [0, s.spec.rail(0.01) + 0.05, -plan.long * 0.49], 0.018);
+  });
+  // A rail of thin iron round her bow and her stern.
+  const edge = (from: number, to: number, n: number): void => {
+    const { hull } = hullOf(s);
+    for (const sd of [1, -1]) {
+      handRail(b, Array.from({ length: n }, (_, i): Vec3 => {
+        const t = from + ((to - from) * i) / (n - 1), y = s.spec.rail(t);
+        return [sd * Math.max(0.03, hull.outer(t, y) - 0.05), y, hull.z(t, y) - mid];
+      }), 0.2 * k + 0.05, liv.hull, `rail${sd}${from}`);
+    }
+  };
+  edge(0.86, 0.985, 4);
+  edge(0.012, 0.14, 4);
+}
+
+/** Her bridge from the deckhouse's roof up, foremast and searchlights with it. In her own frame. */
+function drawBridge(b: MeshBuilder, kind: IronKind): void {
+  const s = STEELS[kind], liv = livery(EMPIRE_STYLE.iron), plan = WARSHIPS[kind], k = plan.beam / 4.3;
+  s.bridge.forEach((t, i) => tier(b, t, liv, `bridge${i}`));
   const last = s.bridge[s.bridge.length - 1]!, [fy, span, thick] = s.finder;
   // A brow over the bridge's great window.
   const brow = s.bridge[Math.min(2, s.bridge.length - 1)]!;
@@ -278,35 +308,38 @@ function drawIron(b: MeshBuilder, kind: IronKind): void {
   // Searchlights on the galleries' wings.
   const wing = s.bridge[1]!;
   for (const sd of [1, -1]) searchlight(b, sd * (wing.w + wing.gallery * 0.62), wing.y0 + 0.02, wing.z + 0.1, 0.15 * k + 0.03, `light${sd}`);
+}
 
-  // ── boats, cowls, the mainmast on its three legs, the stays between the masts ──
-  for (const [x, z] of s.boats) for (const sd of [1, -1]) shipsBoat(b, sd * x, roof, z, { topsides: CANVAS, strake: liv.emblem, seat: RAMPS.wood[5]! });
-  for (const sd of [1, -1]) cowl(b, sd * w * 0.72, roof, s.funnels[0]!.z + s.funnels[0]!.r * 1.9, 0.42 * k + 0.1, `cowl${sd}`, sd * 0.4);
-  const m = s.mast;
-  b.with({ color: STEEL, ink: 'mainmast' }, () => {
-    const join = m.foot + (m.head - m.foot) * 0.55;
-    stick(b, [0, m.foot, m.z + m.spread * 0.4], [0, m.head, m.z], 0.07 * k + 0.02);
-    for (const sd of [1, -1]) stick(b, [sd * m.spread, m.foot, m.z - m.spread * 0.6], [0, join, m.z + m.spread * 0.2], 0.055 * k + 0.02);
-    stick(b, [-0.7 * k, join + 0.3 * k, m.z + 0.03], [0.7 * k, join + 0.3 * k, m.z + 0.03], 0.04 * k + 0.015);
+/** Where a piece of her stands: its foot, on the deckhouse's roof. Its mesh is drawn round this. */
+export const footOf = (kind: IronKind, part: 'bridge' | 'funnel-1' | 'funnel-2'): Vec3 => {
+  const s = STEELS[kind];
+  return [0, s.house[3], part === 'bridge' ? s.bridge[0]!.z : s.funnels[part === 'funnel-1' ? 0 : 1]!.z];
+};
+export function bridgeMesh(kind: IronKind): MeshData {
+  return cached(`warship-bridge-${kind}`, () => {
+    const b = new MeshBuilder({ ink: `warship-${kind}` }), [x, y, z] = footOf(kind, 'bridge');
+    b.at(translation(-x, -y, -z), () => drawBridge(b, kind));
+    return b.build();
   });
-  b.with({ color: liv.rope, ink: 'stays' }, () => {
-    const f: Vec3 = [0, headY - 0.5 * k, last.z - last.l * 0.4];
-    for (const sd of [1, -1]) line(b, [sd * span * 0.6, f[1], f[2]], [sd * 0.55 * k, m.foot + (m.head - m.foot) * 0.55 + 0.3 * k, m.z], 0.018);
-    line(b, [0, fy + thick * 2, last.z + 0.1], [0, s.spec.rail(0.99) + 0.05, plan.long * 0.49], 0.018);
-    line(b, [0, m.head - 0.1, m.z], [0, s.spec.rail(0.01) + 0.05, -plan.long * 0.49], 0.018);
+}
+export function funnelMesh(kind: IronKind, i: number): MeshData {
+  return cached(`warship-funnel-${kind}-${i}`, () => {
+    const b = new MeshBuilder({ ink: `warship-${kind}` });
+    funnel(b, 0, { ...STEELS[kind].funnels[i]!, z: 0 }, livery(EMPIRE_STYLE.iron), i);
+    return b.build();
   });
-  // A rail of thin iron round her bow and her stern.
-  const edge = (from: number, to: number, n: number): void => {
-    const { hull } = hullOf(s);
-    for (const sd of [1, -1]) {
-      handRail(b, Array.from({ length: n }, (_, i): Vec3 => {
-        const t = from + ((to - from) * i) / (n - 1), y = s.spec.rail(t);
-        return [sd * Math.max(0.03, hull.outer(t, y) - 0.05), y, hull.z(t, y) - mid];
-      }), 0.2 * k + 0.05, liv.hull, `rail${sd}${from}`);
-    }
-  };
-  edge(0.86, 0.985, 4);
-  edge(0.012, 0.14, 4);
+}
+/** The lines from her foremast to her mainmast and her bow: they go when the bridge goes. */
+export function staysMesh(kind: IronKind): MeshData {
+  return cached(`warship-stays-${kind}`, () => {
+    const s = STEELS[kind], plan = WARSHIPS[kind], k = plan.beam / 4.3, b = new MeshBuilder({ ink: `warship-${kind}` }), m = s.mast;
+    const last = s.bridge[s.bridge.length - 1]!, [fy, span, thick] = s.finder, y = plan.top - 0.5 * k;
+    b.with({ color: livery(EMPIRE_STYLE.iron).rope, ink: 'stays' }, () => {
+      for (const sd of [1, -1]) line(b, [sd * span * 0.6, y, last.z - last.l * 0.4], [sd * 0.55 * k, m.foot + (m.head - m.foot) * 0.55 + 0.3 * k, m.z], 0.018);
+      line(b, [0, fy + thick * 2, last.z + 0.1], [0, s.spec.rail(0.99) + 0.05, plan.long * 0.49], 0.018);
+    });
+    return b.build();
+  });
 }
 
 /** Her whole but for what moves. */

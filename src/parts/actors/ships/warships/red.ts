@@ -14,7 +14,7 @@ import { sheet, squareCloth } from '../empire/cloth';
 import { anchors, ports, seams, sheerStrake } from '../empire/finish';
 import { livery } from '../empire/livery';
 import { EMPIRE_STYLE } from '../empire/style';
-import { drawShipHull, shipShape, sidePanel, wale, type ShipHullSpec } from '../hull';
+import { drawShipHull, shipShape, sidePanel, wale, type ShipHull, type ShipHullSpec } from '../hull';
 import { drawMast, figurehead, lantern, line, prism, shipsBoat, shrouds } from '../kit';
 import type { Mast, SailDef } from '../rig';
 import { LAMP } from './iron';
@@ -24,7 +24,7 @@ const ease = (v: number): number => {
   const x = Math.min(1, Math.max(0, v));
   return x * x * (3 - 2 * x);
 };
-const SPEC: ShipHullSpec = {
+export const FIRSTRATE: ShipHullSpec = {
   length: 12, beam: 3, draft: 0.75, widest: 0.46, widestY: 0.62, transom: 0.66, bowPoint: 0.74, stemRake: 0.42, transomRake: 0.16,
   round: 0.28, vee: 0.62, tumble: 0.15,
   rail: (t) => 1.98 + 0.62 * ease((0.36 - t) / 0.07) + 0.72 * ease((0.17 - t) / 0.06) + 0.42 * ease((t - 0.8) / 0.06) + 0.12 * Math.max(0, t - 0.8) * 5,
@@ -34,7 +34,7 @@ const SPEC: ShipHullSpec = {
 const WALE = [0.56, 0.66] as const;
 
 /** Each mast: its head, its top, its sails from the course up as [height, head, foot, drop, belly]. */
-const MASTS: readonly { head: number; top: number; r: number; sails: readonly (readonly [number, number, number, number, number])[]; wings: number }[] = [
+export const MASTS: readonly { head: number; top: number; r: number; sails: readonly (readonly [number, number, number, number, number])[]; wings: number }[] = [
   { head: 9.5, top: 5.2, r: 0.15, wings: 2, sails: [[4.75, 3, 3.5, 2.05, 0.5], [6.65, 2.35, 2.95, 1.7, 0.42], [8.1, 1.7, 2.25, 1.25, 0.32], [9.15, 1.1, 1.55, 0.85, 0.22]] },
   { head: 10.4, top: 5.6, r: 0.17, wings: 2, sails: [[5.1, 3.3, 3.8, 2.3, 0.54], [7.2, 2.6, 3.2, 1.9, 0.46], [8.85, 1.9, 2.5, 1.4, 0.35], [10, 1.2, 1.75, 0.95, 0.24]] },
   { head: 9.7, top: 5.3, r: 0.15, wings: 1, sails: [[4.95, 2.9, 3.35, 1.8, 0.46], [6.85, 2.3, 2.85, 1.7, 0.4], [8.3, 1.65, 2.2, 1.25, 0.3], [9.35, 1.05, 1.5, 0.85, 0.2]] },
@@ -47,12 +47,16 @@ const mastOf = (i: number, z = 0): Mast => {
   return { z, foot: i === 3 ? 2.95 : i === 2 ? 2.3 : 1.62, head: m.head, r0: m.r, r1: m.r * 0.5, top: m.top, rake: RAKE } as Mast;
 };
 
+/** Her bowsprit: a point `f` of the way along it. */
+const SPRIT = { elev: 0.42, long: 3.3 } as const;
+const spritOf = (hull: ShipHull) => (f: number): Vec3 => [0, 2.5 + Math.sin(SPRIT.elev) * SPRIT.long * f, hull.z(0.95, 2.1) + Math.cos(SPRIT.elev) * SPRIT.long * f];
+
 export function firstrateHullMesh(): MeshData {
   return cached('warship-firstrate', () => {
-    const b = new MeshBuilder({ ink: 'warship-firstrate' }), liv = livery(EMPIRE_STYLE.red), shape = shipShape(SPEC);
-    const mid = (shape.z(0, SPEC.rail(0)) + shape.z(1, SPEC.rail(1))) / 2, plan = WARSHIPS.firstrate;
+    const b = new MeshBuilder({ ink: 'warship-firstrate' }), liv = livery(EMPIRE_STYLE.red), shape = shipShape(FIRSTRATE);
+    const mid = (shape.z(0, FIRSTRATE.rail(0)) + shape.z(1, FIRSTRATE.rail(1))) / 2, plan = WARSHIPS.firstrate;
     b.at(translation(0, 0, -mid), () => {
-      const hull = drawShipHull(b, SPEC, liv, { boot: 0.12, wale: [...WALE], waleOut: 0.05 });
+      const hull = drawShipHull(b, FIRSTRATE, liv, { boot: 0.12, wale: [...WALE], waleOut: 0.05 });
       seams(b, hull, [0.24, 0.4], liv.hull, 'planks');
       // Two decks of guns, a cream band down each, a wale between; a third short row under her stern's castle.
       const rows: [number, number[]][] = [[0.93, []], [1.5, []], [2.25, [0.2, 0.26, 0.31]]];
@@ -86,7 +90,7 @@ export function firstrateHullMesh(): MeshData {
           }
         });
       }
-      const r0 = SPEC.rail(0);
+      const r0 = FIRSTRATE.rail(0);
       for (const [x, y, r] of [[1, 0.42, 0.15], [-1, 0.42, 0.15], [0, 0.62, 0.19]] as const) {
         lantern(b, x * hull.outer(0, r0) * 0.82, r0 + y, zs(r0) - 0.02, r, `lantern${x}`);
         b.with({ color: PALETTE.metal, ink: `lantern-post${x}` }, () => stick(b, [x * hull.outer(0, r0) * 0.82, r0 - 0.05, zs(r0) - 0.02], [x * hull.outer(0, r0) * 0.82, r0 + y - 0.12, zs(r0) - 0.02], 0.045));
@@ -96,37 +100,47 @@ export function firstrateHullMesh(): MeshData {
       const zb = hull.z(1, 1.4);
       b.with({ color: liv.hull, ink: 'beak' }, () => prism(b, [[zb - 0.35, 0.7], [zb + 0.75, 1.75], [zb + 0.8, 1.92], [zb - 0.25, 1.85]], (z) => 0.11 - 0.05 * Math.max(0, (z - zb) / 0.8)));
       b.at(compose(translation(0, 1.98, zb + 0.72), scaling(2.7)), () => figurehead(b, 2, [0, 0, 0], 'figurehead'));
-      // The bowsprit, a yard under it with its own sail, three jibs up to the foremast.
-      const foot: Vec3 = [0, 2.5, hull.z(0.95, 2.1)], elev = 0.42, long = 3.3;
-      const bs = (f: number): Vec3 => [0, foot[1] + Math.sin(elev) * long * f, foot[2] + Math.cos(elev) * long * f];
+      // The bowsprit, a yard under it with its own sail.
+      const bs = spritOf(hull), foot = bs(0), { elev, long } = SPRIT;
       b.with({ color: liv.spar, ink: 'bowsprit' }, () => b.at(compose(translation(...foot), rotationX(Math.PI / 2 - elev)), () => b.lathe([[0.13, -0.6], [0.06, long], [0, long + 0.03]], { segments: 7 })));
       const sprit: SailDef = { kind: 'square', mast: 0, at: bs(0.62), head: 1.7, foot: 1.9, drop: 1.05, belly: 0.24, order: 0 } as SailDef;
       b.at(translation(sprit.at[0], sprit.at[1] - 0.1, sprit.at[2]), () => {
         b.with({ color: liv.spar, ink: 'sprit-yard' }, () => stick(b, [-0.95, 0, 0], [0.95, 0, 0], 0.06));
         squareCloth(b, sprit, liv);
       });
-      const fore = plan.hits[0]!.at[2] + mid;
-      ([[1, 8.6, 0.0], [0.72, 6.9, 0.05], [0.42, 5.4, 0.1]] as const).forEach(([f, y, k], i) => {
-        const tack = bs(f), head: Vec3 = [0, y, fore + 0.12], clew: Vec3 = [0, 3.1 + 0.35 * (2 - i), fore + 0.75 + k * 4];
-        b.with({ color: liv.rope, ink: 'rigging' }, () => line(b, tack, head, 0.022));
-        const low: Vec3 = [0, tack[1] + (head[1] - tack[1]) * 0.12, tack[2] + (head[2] - tack[2]) * 0.12], hi: Vec3 = [0, tack[1] + (head[1] - tack[1]) * 0.88, tack[2] + (head[2] - tack[2]) * 0.88];
-        sheet(b, 4, 3, (u, v) => {
-          const a: Vec3 = [0, hi[1] + (low[1] - hi[1]) * u, hi[2] + (low[2] - hi[2]) * u];
-          return [0, a[1] + (clew[1] - a[1]) * v * 0.98, a[2] + (clew[2] - a[2]) * v * 0.98];
-        }, [1, 0, 0], (u, v) => 0.02 + 0.42 * Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.08)), (u) => (u % 2 ? liv.emblem : liv.cloth), liv.seam, 'cloth', () => 0.05);
-      });
-      // Shrouds, her boats on the waist, a rail across each castle's break.
-      b.with({ color: liv.rope, ink: 'rigging' }, () => {
-        MASTS.forEach((m, i) => {
-          const z = plan.hits[i]!.at[2] + mid, top: Vec3 = [0, m.top - 0.1, z];
-          shrouds(b, top, (dz) => {
-            const t = hull.t(z + dz - 0.35), y = hull.rail(t);
-            return [hull.outer(t, y) + 0.03, y, hull.z(t, y)];
-          }, i === 3 ? 2 : 4, 0.5, 0.026);
-          if (i) line(b, [0, m.top + 0.1, z], [0, i === 1 ? 1.75 : 2.6, plan.hits[i - 1]!.at[2] + mid - 0.1], 0.024);
-        });
-      });
       for (const s of [1, -1]) shipsBoat(b, s * 0.5, 1.62, mid + 2.4, { topsides: liv.trim, strake: liv.cloth, seat: RAMPS.wood[5]! });
+    });
+    return b.build();
+  });
+}
+
+/** What holds mast `i`, and falls with it: its shrouds, the stay to the mast before it; the foremost's jibs. In her own frame. */
+export function riggingMesh(i: number): MeshData {
+  return cached(`warship-firstrate-rigging${i}`, () => {
+    const b = new MeshBuilder({ ink: 'warship-firstrate' }), liv = livery(EMPIRE_STYLE.red), hull = shipShape(FIRSTRATE), plan = WARSHIPS.firstrate;
+    const mid = (hull.z(0, FIRSTRATE.rail(0)) + hull.z(1, FIRSTRATE.rail(1))) / 2, m = MASTS[i]!;
+    b.at(translation(0, 0, -mid), () => {
+      if (!i) {
+        const bs = spritOf(hull);
+        const fore = plan.hits[0]!.at[2] + mid;
+        ([[1, 8.6, 0.0], [0.72, 6.9, 0.05], [0.42, 5.4, 0.1]] as const).forEach(([f, y, k], i) => {
+          const tack = bs(f), head: Vec3 = [0, y, fore + 0.12], clew: Vec3 = [0, 3.1 + 0.35 * (2 - i), fore + 0.75 + k * 4];
+          b.with({ color: liv.rope, ink: 'rigging' }, () => line(b, tack, head, 0.022));
+          const low: Vec3 = [0, tack[1] + (head[1] - tack[1]) * 0.12, tack[2] + (head[2] - tack[2]) * 0.12], hi: Vec3 = [0, tack[1] + (head[1] - tack[1]) * 0.88, tack[2] + (head[2] - tack[2]) * 0.88];
+          sheet(b, 4, 3, (u, v) => {
+            const a: Vec3 = [0, hi[1] + (low[1] - hi[1]) * u, hi[2] + (low[2] - hi[2]) * u];
+            return [0, a[1] + (clew[1] - a[1]) * v * 0.98, a[2] + (clew[2] - a[2]) * v * 0.98];
+          }, [1, 0, 0], (u, v) => 0.02 + 0.42 * Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, v * 0.9 + 0.08)), (u) => (u % 2 ? liv.emblem : liv.cloth), liv.seam, 'cloth', () => 0.05);
+        });
+      }
+      b.with({ color: liv.rope, ink: 'rigging' }, () => {
+        const z = plan.hits[i]!.at[2] + mid;
+        shrouds(b, [0, m.top - 0.1, z], (dz) => {
+          const t = hull.t(z + dz - 0.35), y = hull.rail(t);
+          return [hull.outer(t, y) + 0.03, y, hull.z(t, y)];
+        }, i === 3 ? 2 : 4, 0.5, 0.026);
+        if (i) line(b, [0, m.top + 0.1, z], [0, i === 1 ? 1.75 : 2.6, plan.hits[i - 1]!.at[2] + mid - 0.1], 0.024);
+      });
     });
     return b.build();
   });
