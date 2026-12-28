@@ -27,6 +27,7 @@ import { fly, mulInto, place } from '@/life/motion/pose';
 const STEADY: number[] = new Array<number>(16).fill(0);
 
 import { raidsOf } from '@/life/raid/raids';
+import { carrierAt, lieOf } from '../fighting/carrier/end';
 import { fleetPose as battlePose } from '../fighting/fleet/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
@@ -1053,6 +1054,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   const heel = boat ? boat.heel : -0.05 * Math.min(1, w.strength) * d.body.canvas * (w.dirX * cos - w.dirZ * sin);
   // (Battle, marked: a ship going down settles by the stern and lists, under the water, never shrunk.)
   const sk = d.sink ?? 0;
+  // (Look 10) The carrier has a way of her own (../fighting/carrier/end.ts).
+  const lie = d.kind === 'carrier' && sk > 0 ? lieOf(sk) : null, down = lie ? lie.drop : sk * sk * 3.2, tips = lie ? lie.pitch : -sk * 0.3, lists = lie ? lie.roll : sk * (battle?.list ?? 1) * 0.45;
   // (Fighting 06c) Her drawing laid so its hull's middle is where she is: the rules' rectangle (`hullOf`) covers it.
   const mid = hullMiddleOf(d.kind), dx = d.x - sin * mid, dz = d.z - cos * mid;
   // (Slice 05) Her upgrades: iron bands, guns over her rails, her canvas larger. (05b) A level bought is a moment on
@@ -1065,7 +1068,8 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
   d.change ??= new ItemChange();
   const turned = d.change.step(st.stage, d.body, d.id, d.m, dt);
   d.body.recloth(canvasOn(st.stage, d.id)); // (Sea 42) a treasure's canvas on the ship she steers
-  fly(dx, SEA_Y + (boat?.rise ?? 0) - dive * DIVE_DEPTH + d.swell.heave * calm + seas.heave + crest.heave - sk * sk * 3.2 + kick.heave * d.scale + turned.heave, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) - sk * 0.3 + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + sk * (battle?.list ?? 1) * 0.45 + kick.roll + turned.roll, d.scale, d.m);
+  fly(dx, SEA_Y + (boat?.rise ?? 0) - dive * DIVE_DEPTH + d.swell.heave * calm + seas.heave + crest.heave - down + kick.heave * d.scale + turned.heave, dz, d.yaw, d.swell.pitch * calm + seas.pitch + crest.pitch - (boat ? boat.bow : way * 0.02) + tips + kick.pitch, d.swell.roll * calm + seas.roll + crest.roll + heel + lists + kick.roll + turned.roll, d.scale, d.m);
+  if (d.kind === 'carrier' && battle) carrierAt(st.stage, d.id, d.m, sk);
   d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), d.scale);
   d.dress.pose(d.m);
   // (Look 01) Her canvas grown by the dress, and filling, breathing and luffing with the wind and her way (./billow.ts).

@@ -1,6 +1,6 @@
 // The ships' pictures for the shipyard's shop (Home 37), drawn from the very meshes that sail the sea: no browser and no
 // graphics card. A three-quarter view on paper, inked where the game inks. Run: node tools/ships/pictures.mjs
-import { multiply, translation, type Mat4Like } from '@/core/mat4';
+import { multiply, scaling, translation, type Mat4Like } from '@/core/mat4';
 import { drawingOf } from '@/empire/voyage/sailing';
 import { SHIP_LIST } from '@/empire/lights/sea/tuning';
 import { boatOf } from '@/empire/lights/sea/boats';
@@ -9,9 +9,13 @@ import type { InstanceHandle, LifeStage, SpawnSpec } from '@/life/api';
 import { billowSails } from '@/life/lights/ships/billow';
 import { rocketMesh } from '@/life/lights/sea/firework/art';
 import { TUBED } from '@/life/lights/sea/firework/tune';
+import { lidMesh, tubeMesh } from '@/life/lights/sea/missile/art';
+import { missileMesh } from '@/life/lights/sea/missile/body';
+import { lidOf, STANDS } from '@/life/lights/sea/missile/deck.show';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import { drawFan, FAN, tubeAt } from '@/parts/actors/ships/boats/firecracker/firecracker';
+import { MISSILE_HATCH } from '@/parts/actors/ships/boats/submersible/submersible';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
 import { PLANE_KINDS, planeBombMesh, planeMesh, PLANES, propMesh, type PlaneKind } from '@/parts/lights/planes/planes';
 import { allParts } from '@/gen/discover';
@@ -57,6 +61,11 @@ function shipPieces(pieces: Piece[], kind: string): void {
   body.brace = 0.8;
   body.pose(hull, 0.25);
   billowSails(body, hull, 1, 0.9, 0.6, 1, 0.1, 3, 1);
+  // (Look 11) The submersible's missile stands in her open hatch, turned over left to right as the whole picture is: its number reads.
+  if (kind === 'submersible') {
+    const at = translation(0, MISSILE_HATCH.y + 0.06, MISSILE_HATCH.z), { size, up } = STANDS;
+    for (const [mesh, m] of [[tubeMesh(), at], [lidMesh(), lidOf(at, 1)], [missileMesh(), multiply(multiply(at, fly(0, up - 0.79 * size, 0, 0, Math.PI / 2, 2.75, size, [])), scaling(-1, 1, 1))]] as const) pieces.push({ mesh, m, on: true });
+  }
   // (Fighting 44) Her fan stands on its own turntable, which the game draws: here with every tube loaded.
   const n = boatOf(kind)?.tubes?.rack;
   if (n) {

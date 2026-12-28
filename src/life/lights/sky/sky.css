@@ -25,6 +25,10 @@
 .lc-sky-home i::before { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; background: #e9b95a; border: 2.5px solid #3a2a33; border-radius: 4px; transform: translateY(16px) rotate(45deg); }
 .lc-sky-home b { position: absolute; inset: 0; display: grid; place-items: center; border: 2.5px solid #3a2a33; border-radius: 50%; background: #fbf7ee; }
 .lc-sky-home svg { display: block; width: 27px; height: 27px; margin-left: 2px; }
+/* (Fighting 49) A gun laid on her from out of the picture. */
+.lc-sky-fear { position: absolute; top: 0; left: 0; width: 60px; height: 44px; pointer-events: none; }
+.lc-sky-fear[hidden] { display: none; }
+.lc-sky-fear svg { display: block; width: 100%; height: 100%; }
 /* What she is to fly to while she learns: larger, and it breathes. */
 .lc-sky-goal b { background: #ffe9b0; animation: lc-sky-goal 1.1s ease-in-out infinite alternate; }
 @keyframes lc-sky-goal { from { transform: scale(1); } to { transform: scale(1.14); } }

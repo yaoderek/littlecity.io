@@ -43,12 +43,13 @@ const ART: Record<string, string> = {
     `<ellipse cx="22.6" cy="11.4" rx="9.8" ry="3.6" transform="rotate(-18 22.6 11.4)" fill="#2f2c33"/>` +
     `<path d="M13.4 30 Q13 21 24.8 20.4 Q36.4 20.8 36.2 30 Z" fill="${IRON}"/>` +
     `<path d="M7 29.8 L41.4 29.4 L39 40.6 L9.4 40.8 Z" fill="${WOOD}"/><path ${thin} d="M17.6 30 L18 40.4 M29.8 30 L29.6 40.4"/>`,
-  // (Fighting 36) The submersible's missile going up: cream, a red nose and fins, its flame.
+  // (Look 11) The submersible's missile going up, as it is drawn: a red nose with an eye and a grin, a brass tip, a waist, its bell and its flame.
   missile:
-    `<path d="M12.8 35.2 L7 41.4 L15.6 39.4 Z" fill="${GOLD}"/>` +
-    `<path d="M17 24.4 L9.4 26.8 L13 32.4 Z M23.8 31.2 L21.4 38.8 L15.8 35.2 Z" fill="${RED}"/>` +
-    `<path d="M13 32.4 L28.6 12.6 L35.4 19.4 L15.8 35.2 Z" fill="${WHITE}"/>` +
-    `<path d="M28.6 12.6 Q34.6 6.8 42 6 Q41.2 13.4 35.4 19.4 Z" fill="${RED}"/><path ${thin} d="M18.4 25.6 L22.6 29.8"/>`,
+    `<path d="M11.8 32.8 L4.6 43.4 L15.2 36.2 Z" fill="${GOLD}"/>` +
+    `<path d="M17.4 23.4 L8.4 25.2 L7.6 29.4 L14 31 Z M24.6 30.6 L22.8 39.6 L18.6 40.4 L17 34 Z" fill="${RED}"/>` +
+    `<path d="M13 31 L17 35 L19 33.6 Q24 30.8 33.2 21.6 L26.4 14.8 Q17.2 24 14.4 29 Z" fill="${WHITE}"/>` +
+    `<path d="M26.4 14.8 Q31.8 9.4 38.4 7 L41 9.6 Q38.6 16.2 33.2 21.6 Z" fill="${RED}"/><path d="M38.4 7 L43 5 L41 9.6 Z" fill="${GOLD}"/>` +
+    `<circle cx="32.4" cy="13" r="1.5" fill="${WHITE}" stroke-width="1"/><path ${thin} d="M33.8 17.6 L37 13.6 M20.4 23 L25 27.6"/>`,
   // (Fighting 44) The Firecracker's rocket: a paper one on its stick, a blue cap, sparks behind.
   firework:
     `<path stroke="${DARKWOOD}" d="M7 41.4 L24.6 23.8"/>` +
