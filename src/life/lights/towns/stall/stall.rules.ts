@@ -4,7 +4,7 @@
 //              opened again finds the same stall. Nothing the player has already:
 //                1  one of the traders' own (./goods.ts OWN), while any is left for this port's level
 //                2  a Shop item she has none of, that fits a ship of hers, at a price her voyages pay
-//                3  a treasure map while there is a next one, by turns with another item
+//                3  a treasure map while there is a next one, by turns with another item (at a port, one call in three)
 //                4  a thing she sold before, or a second of the traders' own on a rare call, or three rockets or spears
 //   sells      `buy`: the gold is taken only once the thing is hers; a Shop item goes straight on a ship with room for it
 //   buys       `finds`: whatever is not on a ship. What pays under STALL.row is one row together (`rest`); what pays
@@ -141,7 +141,12 @@ export default defineRules<StallBag, Stall>({
       const goods: Good[] = [], b = gear(), level = levelOf(port), taste = tasteOf(port), stage = stageWith(s.ships);
       const r = (what: string): number => rand(seed, 'stall', port, call, what);
       const pick = <T>(list: readonly T[], what: string): T | undefined => list[Math.floor(r(what) * list.length)];
-      const own = (upTo: number): OwnId | undefined => pick(OWN_IDS.filter((id) => OWN[id].from <= upTo && !owned(id) && !isSold(s.content, id) && !goods.some((g) => g.kind === 'own' && g.id === id)), `own${goods.length}`);
+      const own = (upTo: number): OwnId | undefined => {
+        const left = OWN_IDS.filter((id) => OWN[id].from <= upTo && !owned(id) && !isSold(s.content, id) && !goods.some((g) => g.kind === 'own' && g.id === id));
+        // (Far out, not the small things of the first waters while there is better.)
+        const far = left.filter((id) => OWN[id].from >= upTo - 1);
+        return pick(far.length ? far : left, `own${goods.length}`);
+      };
       const fits = kinds().map((q) => q.kind);
       const item = (): void => {
         const all = GEAR_IDS.filter((id) => !NEVER.includes(id) && !STOCKED.includes(id) && !COUNTED.includes(id) && !OWNED.includes(id) && !has(id) && fits.some((k) => fitsKind(id, k)) && !goods.some((g) => g.kind === 'gear' && g.id === id));
@@ -162,7 +167,7 @@ export default defineRules<StallBag, Stall>({
       if (first) goods.push({ kind: 'own', id: first });
       else item();
       item();
-      if (treasureOf(ctx)?.next && call % 2 === 1) goods.push({ kind: 'map' });
+      if (treasureOf(ctx)?.next && (port === HOME ? call % 2 === 1 : r('map') < 0.35)) goods.push({ kind: 'map' });
       else item();
       const back = pick(bag.sold, 'back'), more = r('rare') < (port === HOME ? 0.3 : 0.2 + level * 0.12) ? own(level + 1) : undefined;
       if (more) goods.push({ kind: 'own', id: more });
