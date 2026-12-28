@@ -74,7 +74,7 @@ const QUIET = { key: 2000, most: 6000 } as const;
 /** Those that may run from her. */
 const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-angler', 'show-harpooners'];
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
-const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
+const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', 'show-angler-bait', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
 const rankOf = (s: OpenStop): number => {
   if (s.line?.lead) return -1;
   const i = ORDER.findIndex((k) => s.id.startsWith(k));
@@ -312,7 +312,7 @@ export function createMissions(o: MissionsOptions): Missions {
     const nearest = all.filter((s) => s.at && s !== top).sort((p, q) => far(p) - far(q))[0];
     const place = (s: OpenStop): number => (s === top ? -3 : s.id === picked ? -2 : s.line?.waits ? ORDER.indexOf(s === nearest ? 'story' : 'waters:') + 0.5 : rankOf(s));
     const list = all
-      .filter((s) => s === top || s.id === picked || s.line?.lead || s.id.startsWith('trader:') || !s.at || waterAt(farHome(s.at)) <= most)
+      .filter((s) => s === top || s.id === picked || s.line?.lead || s.id.startsWith('trader:') || s.id === 'show-angler-bait' || !s.at || waterAt(farHome(s.at)) <= most)
       .map((s, i) => ({ s, i, at: place(s) }))
       .sort((p, q) => p.at - q.at || p.i - q.i)
       .flatMap(({ s }): Row[] => {

@@ -41,7 +41,7 @@ function make(): { isle: MeshData; jetty: MeshData; shore: MeshData } {
   const wet = (i: number): boolean => all.pattern[i] === PATTERN.water;
   /** Its landing is built out over the water, two columns of it: torn off as the rock is lifted. */
   const jetty = (i: number): boolean => [0, 1, 2].every((k) => all.position[(i + k) * 3 + 2]! > MID + 3.98);
-  made = { isle: cut(all, (i) => !wet(i) && !jetty(i)), jetty: cut(all, (i) => !wet(i) && jetty(i)), shore: cut(all, (i) => wet(i) && Math.min(all.edge[i]!, all.edge[i + 1]!, all.edge[i + 2]!) < 2.6) };
+  made = { isle: cut(all, (i) => !wet(i) && !jetty(i)), jetty: cut(all, (i) => !wet(i) && jetty(i)), shore: cut(all, (i) => wet(i) && Math.max(all.edge[i]!, all.edge[i + 1]!, all.edge[i + 2]!) < 1.6) };
   return made;
 }
 /** Those of its triangles that are kept, moved to its own frame. */
