@@ -305,7 +305,7 @@ export class Water {
         continue;
       }
       const p = wallAt(w, [], x / w.long, 0.6, false, columnBy(x)), up = high * (0.5 + 1.1 * kept(i, 20)), out = high * (kept(i, 21) - 0.35) * 0.9;
-      drops.set([p[0] + high * 0.35 * (kept(i, 22) - 0.5) * s, p[1] + up * 2.4 * s * (1 - s * 0.95), p[2] + out * s, high * 0.02 * (0.4 + 2.2 * kept(i, 23) ** 3) * (1 - s * 0.7), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
+      drops.set([p[0] + high * 0.35 * (kept(i, 22) - 0.5) * s, p[1] + up * 2.4 * s * (1 - s * 0.95), p[2] + out * s, high * 0.02 * (0.4 + 1.1 * kept(i, 23) ** 3) * (1 - s * 0.7), 0, 0, 0, 1, 0, 8 + (i % 5), 0, 0], m++ * 12);
     }
     claws.forEach((d, k) => {
       if (!count[k]) return;
