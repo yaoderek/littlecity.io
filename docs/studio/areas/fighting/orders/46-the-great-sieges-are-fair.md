@@ -17,6 +17,8 @@ From the director, 2026-12-27, after Platform 37 played the far fights by script
 
 ## Result
 
+(The "Before" column below was played on 1e8264d1d, older than the baseline: it is being played again.)
+
 Played by `tools/hunt-fight.mjs`, the same hand and the same fleets before (3e7bc4c4c) and after: the Iron City with a frigate, a galleon, a frigate and a galleon (Hull 3, Guns 3), the Star Fortress with a frigate, a galleon and a frigate. "Won" is the place's own guns all silenced, so its light can be lit. "One turn back": at a third of the helm's ship's hull or half the fleet's, she sails out, what is left is made whole, and she comes again; ships sunk stay sunk.
 
 | | Before | After |
