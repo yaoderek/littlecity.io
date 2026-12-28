@@ -73,6 +73,7 @@ interface Mark {
   rank: number;
   /** (Look 12b) A whirlpool's reach (columns): the map paints it, its name stands beside it, no dot. */
   r?: number;
+  /** Where its name was last put ('': hidden; 'new': not yet, so one with no room from the first is hidden too). */
   shown: string;
 }
 
@@ -139,7 +140,7 @@ function read(st: State, layer: HTMLElement): void {
       el.prepend(ring);
     }
     layer.append(el);
-    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, area: true, rank: RANK.area, shown: '' });
+    st.marks.push({ id: a.id, x: a.x, z: a.z, el, label, w: 0, h: 0, area: true, rank: RANK.area, shown: 'new' });
   }
   layer.querySelector('.lc-area-count')?.remove();
   if (areas) {
@@ -159,7 +160,7 @@ function read(st: State, layer: HTMLElement): void {
     const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
     label.textContent = raceLines.line('race.dock');
     layer.append(el);
-    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, area: false, rank: RANK.town, shown: '' });
+    st.marks.push({ id: 'race-dock', x: DOCK.x, z: DOCK.z, el, label, w: 0, h: 0, area: false, rank: RANK.town, shown: 'new' });
   }
   for (const p of whirls) {
     const el = document.createElement('div');
@@ -169,7 +170,7 @@ function read(st: State, layer: HTMLElement): void {
     const label = el.querySelector<HTMLElement>('.lc-chain-label')!;
     label.textContent = whirlName(p.id);
     layer.append(el);
-    st.marks.push({ id: `whirl:${p.id}`, x: p.x - 0.5, z: p.z - 0.5, el, label, w: 0, h: 0, area: false, rank: RANK.town, r: p.r, shown: '' });
+    st.marks.push({ id: `whirl:${p.id}`, x: p.x - 0.5, z: p.z - 0.5, el, label, w: 0, h: 0, area: false, rank: RANK.town, r: p.r, shown: 'new' });
   }
   for (const p of list) {
     const el = document.createElement('div');
@@ -189,7 +190,7 @@ function read(st: State, layer: HTMLElement): void {
     const tg = el.querySelector('.lc-place-tag');
     if (tg && tag) tg.textContent = t(tag);
     layer.append(el);
-    st.marks.push({ id: p.id, x: p.x, z: p.z, el, label: el.querySelector<HTMLElement>('.lc-chain-label'), w: 0, h: 0, area: false, rank: p.signature ? RANK.town : RANK.place, shown: '' });
+    st.marks.push({ id: p.id, x: p.x, z: p.z, el, label: el.querySelector<HTMLElement>('.lc-chain-label'), w: 0, h: 0, area: false, rank: p.signature ? RANK.town : RANK.place, shown: 'new' });
   }
 }
 
