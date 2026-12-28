@@ -141,7 +141,7 @@ function drawSpot(st: State, d: Drawn, t: number, dt: number, thin: boolean, boa
   d.full += ((thin ? 0 : 1) - d.full) * Math.min(1, dt * 0.8);
   const k = d.full;
   d.wash.setMatrix(place(x, SEA_Y, z, ph, 1.5, 1, 1.5, M));
-  d.wash.setParams(0.2 + 0.4 * k);
+  d.wash.setParams(0.25 + 0.55 * k);
   // Fish shadows circling under it.
   d.shadows.forEach((h, i) => {
     const sp = (0.4 + 0.25 * ((i * 0.37 + d.r.r) % 1)) * (i % 2 ? 1 : -1);

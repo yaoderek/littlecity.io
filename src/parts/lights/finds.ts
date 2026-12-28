@@ -71,7 +71,7 @@ export const FINDS_LOOK = {
   /** A shoal's darker water, its deepest, the fish under it and one leaping. */
   shoal: '#8fc2e6',
   shoalDeep: '#7fb6dd',
-  fishShadow: '#5f8fb5',
+  fishShadow: '#4a7ba8',
   fish: '#cfd8df',
   bottle: '#5e9a6a',
   /** The good timber: a dark old fir. */
@@ -603,8 +603,12 @@ export function fishShadowMesh(): MeshData {
     const b = new MeshBuilder({ ink: 'finds-fish-shadow' });
     const up: Vec3 = [0, 1, 0];
     b.setColor(F.fishShadow).setPattern(MIST).setInk('shadow');
-    const pts: Vec3[] = [[0, 0, 0.16], [0.05, 0, 0.04], [0.04, 0, -0.08], [0.07, 0, -0.15], [-0.07, 0, -0.15], [-0.04, 0, -0.08], [-0.05, 0, 0.04]];
-    for (let i = 1; i + 1 < pts.length; i++) b.tri(pts[0]!, pts[i + 1]!, pts[i]!, { normals: [up, up, up] });
+    // (Look 09) Facing up: it was laid face down, so nothing of it showed but a hair at its edges.
+    const flat = (...pts: Vec3[]): void => {
+      for (let i = 1; i + 1 < pts.length; i++) b.tri(pts[0]!, pts[i]!, pts[i + 1]!, { normals: [up, up, up] });
+    };
+    flat([0, 0, 0.16], [0.035, 0, 0.11], [0.05, 0, 0.04], [0.04, 0, -0.03], [0.012, 0, -0.1], [-0.012, 0, -0.1], [-0.04, 0, -0.03], [-0.05, 0, 0.04], [-0.035, 0, 0.11]);
+    flat([0, 0, -0.08], [0.055, 0, -0.17], [0, 0, -0.145], [-0.055, 0, -0.17]);
     return b.build();
   });
 }
