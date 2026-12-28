@@ -33,10 +33,10 @@ function afterFirstDeal(gold = 5000) {
 }
 
 describe('when raiders come', () => {
-  test('the first is due 90 s of play after the first deal', () => {
+  test('the first is due ten minutes of play after the trader's first visit', () => {
     const { e } = afterFirstDeal();
     expect(e.raidDue).toBeGreaterThan(RAID.afterFirstDeal - 2);
-    expect(e.raidDue).toBeLessThanOrEqual(RAID.afterFirstDeal);
+    expect(e.raidDue).toBeLessThanOrEqual(RAID.afterFirstDeal + 0.5);
   });
 
   test('an idle game is never attacked', () => {

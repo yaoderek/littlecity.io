@@ -12,7 +12,7 @@ import type { WorldPlan } from '@/world/big/empire-world';
 import { landDistance } from '@/world/big/finds';
 import { traderWay } from '@/world/big/towns';
 import { anyBerth, backToLand, type AnyBerth, type Slip } from './any-berth';
-import { clearOfBuilt, landingFor, openSea } from './landing';
+import { clearOfBuilt, landingFor, openBy, openSea } from './landing';
 import { SeaRoute, type RoutePoint } from './trader';
 
 type At = { x: number; y: number; z: number };
@@ -64,7 +64,7 @@ function comesIn(way: SeaRoute, solid: Solid, others: readonly HullBox[], b: Any
 }
 
 export function wayIn(s: Shore): WayIn | null {
-  const { plan, height, atSea, others } = s, size = plan.size, [long] = hullOf('cog'), start = plan.seaway[0];
+  const { plan, height, atSea, others } = s, size = plan.size, [long] = hullOf('cog'), start = openBy(size, height, atSea, s.from);
   if (!start) return null;
   const from = s.from.x + s.from.z * size;
   const wayTo = (to: number): number[] | null => traderWay(height, size, atSea, from, to, landDistance(height, size));
@@ -86,7 +86,7 @@ export function wayIn(s: Shore): WayIn | null {
     const round = { x: x + 0.5, z: z + 0.5, heading: 0, long: long + 1, beam: long + 1 };
     return clearOfBuilt(round, atSea, size) && others.every((o) => hullGap(round, o) > 0);
   };
-  const beach = landingFor(plan, height, atSea, s.lit, undefined, room), way = beach && wayTo(beach.open);
+  const beach = landingFor(plan, height, atSea, s.lit, undefined, room, start), way = beach && wayTo(beach.open);
   if (!way) return null;
   const route = SeaRoute.fromColumns([...way, beach.water], size);
   return liesClear(route, atSea, size, others) ? { route, shore: beach.shore, berth: null } : null;

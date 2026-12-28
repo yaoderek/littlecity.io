@@ -36,6 +36,23 @@ export interface Landing {
  */
 let far: { height: Uint8Array; size: number; dl: Uint8Array; may: Uint8Array } | null = null;
 let sea: { height: Uint8Array; atSea: ReadonlySet<number>; blocks: number; from: number; reach: Uint8Array } | null = null;
+/**
+ * (Sea 53) The open water nearest a town's berth (TRADER_CLEAR off land, nothing built): the sea a cog sails is all that
+ * joins it. The seaway's own start lies off the landing's beach, where a first pier is built: shut in by it, there was no
+ * open sea at all, and no trader ever came.
+ */
+export function openBy(size: number, height: Uint8Array, atSea: ReadonlySet<number>, berth: { x: number; z: number }): { x: number; z: number } | null {
+  const dl = landDistance(height, size);
+  let best: { x: number; z: number } | null = null, near = Infinity;
+  for (let dz = -6; dz <= 6; dz++)
+    for (let dx = -6; dx <= 6; dx++) {
+      const x = Math.floor(berth.x) + dx, z = Math.floor(berth.z) + dz, c = x + z * size, d = dx * dx + dz * dz;
+      if (x < 6 || z < 6 || x >= size - 6 || z >= size - 6 || d >= near) continue;
+      if (height[c] === 0 && dl[c]! >= TRADER_CLEAR && !atSea.has(c)) [near, best] = [d, { x, z }];
+    }
+  return best;
+}
+
 /** (Exported for its test.) */
 export function openSea(height: Uint8Array, size: number, from: number, atSea: ReadonlySet<number>): { dl: Uint8Array; reach: Uint8Array } {
   if (far?.height !== height || far.size !== size) {
@@ -81,10 +98,11 @@ export function openSea(height: Uint8Array, size: number, from: number, atSea: R
  * with water beside its head she can reach from the open sea: she lies there, her plank on its deck. Else the landing
  * beach: water touching the player's lit land nearest the fire, with room round it, her bow to the sand. `room`: whether
  * a column of the beach's water has room for her whole hull (Sea 43: nothing built and no ship within her reach there).
+ * `from`: where on the open sea she comes from (Sea 53: the seaway's own start may lie shut in by what is built).
  */
-export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set(), room: (x: number, z: number) => boolean = () => true): Landing | null {
+export function landingFor(plan: Pick<WorldPlan, 'size' | 'seaway' | 'landing'>, height: Uint8Array, atSea: ReadonlySet<number>, landClear: (x: number, z: number) => boolean, docks: ReadonlySet<number> = new Set(), room: (x: number, z: number) => boolean = () => true, from?: { x: number; z: number }): Landing | null {
   const size = plan.size;
-  const start = plan.seaway[0];
+  const start = from ?? plan.seaway[0];
   if (!start) return null;
   const { dl, reach } = openSea(height, size, start.x + start.z * size, atSea);
   const fire = plan.landing.fire;

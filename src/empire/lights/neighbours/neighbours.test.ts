@@ -101,7 +101,7 @@ describe('standing', () => {
     expect(e.raidDue).toBeGreaterThan(0); // the first raid's clock: her visit, no deal
     t = play(e, 110, t);
     n.traderStays(60);
-    t = play(e, 40, t);
+    play(e, 40, t);
     expect(e.traderHere()).not.toBeNull();
     const old = start({ ...(e.snapshot() as object) });
     old.n.traderSails();
