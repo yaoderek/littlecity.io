@@ -374,11 +374,10 @@ export default defineRules<AnglerBag, Angler>({
       const n = gunsIn(all);
       return Math.round(Math.min(ANGLER.most, (ANGLER.one + ANGLER.more * Math.max(0, n - 1)) * (1 + ANGLER.each * Math.max(0, all.length - 1))));
     };
-    /** Its blow: a fifth of a hull; the bite a quarter. A ship of her fleet is never sunk by one. */
+    /** Its blow: a fifth of a hull; the bite a quarter. It may sink a ship of her fleet left in its way. */
     const blow = (o: Ship, share = 5): void => {
-      const h = hullLeft(ctx, o.craft), of = h?.of ?? 4;
+      const of = hullLeft(ctx, o.craft)?.of ?? 4;
       if (o.helm) now!.struck = true;
-      if (!o.helm && h && h.of - h.hits <= 1) return;
       hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.round(of / share)));
     };
     const mad = (k: AnglerNow): number => (k.late ? 0.82 : 1);
