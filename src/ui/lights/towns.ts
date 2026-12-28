@@ -20,7 +20,7 @@ import { sizeOf } from '@/life/lights/boxes';
 import type { Empire, Town, TownState } from './api';
 import { bannerPicture, goodPicture } from './goods';
 import { HOME } from '@/life/lights/towns/stall/stall.rules';
-import { createStallCard } from './stall';
+import { createStallCard, stallOf } from './stall';
 import { goodName, pipsOf, stanceWord, traderWhen } from './words';
 
 /** What the shell hands the interface of the survivor towns (src/app/main.ts, from the Towns owner's). */

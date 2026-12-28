@@ -3,6 +3,7 @@ import { defineScene } from '@/app/ready/scene';
 import { key } from '@/core/grid';
 import { SLOTS } from '@/world/big/chart';
 import { atWonder } from '../../fighting/wonder-fights/colossus/colossus-fight.scene';
+import { writeLit } from '../../lighthouses/scenes';
 import { mooringOf, type RoundsBag } from './rounds.rules';
 
 const PORT = 'colossus';
@@ -21,11 +22,12 @@ export default defineScene({
     const d = Math.hypot(at.x - q.x, at.z - q.z), ux = (at.x - q.x) / d, uz = (at.z - q.z) / d;
     const look = atWonder(kit, PORT, q, { x: at.x - q.x + ux * 24, z: at.z - q.z + uz * 24 }, { x: at.x - q.x, z: at.z - q.z }, ['cog'], () => {});
     // WRITTEN: the Colossus and Babel won, the first town joined, some gold, a find to sell, and a trader come in at the Colossus.
+    writeLit(kit, st.e.lighthouses().filter((l) => l.id === `wonder-${PORT}`).map((l) => l.n));
     const s = st.e.snapshot() as Record<string, unknown> & { content?: Record<string, unknown>; played?: number; towns?: Record<string, object> };
     const town = st.g.plan.towns?.[0]?.id;
     if (town) s.towns = { ...s.towns, [town]: { ...s.towns?.[town], met: true, standing: 60, joined: true } };
     const bag: RoundsBag = { rovers: [{ x: at.x, z: at.z, heading: 200, at: PORT, leaves: (s.played ?? 0) + 300, to: null }], calls: { [PORT]: { n: 1, last: 0 } } };
-    s.content = { ...s.content, conquest: { won: [PORT, 'babel'] }, rounds: bag, shop: { ...(s.content?.shop as object | undefined), rare: ['cat', 'wheel'] } };
+    s.content = { ...s.content, conquest: { won: [PORT, 'babel'] }, 'colossus-fight': { won: true, chains: { west: 1, east: 1, wrist: 1 } }, 'wonder-gifts': { given: [PORT] }, rounds: bag, shop: { ...(s.content?.shop as object | undefined), rare: ['cat', 'wheel'] } };
     st.e = st.fresh(s);
     st.grant({ setGold: 8000 });
     st.look();
