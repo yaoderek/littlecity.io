@@ -84,7 +84,7 @@ export default defineSystem<State>({
       if (!at || st.arcs.some((a) => Math.hypot(a.x - at.x, a.y - at.y) < ARC.apart)) continue;
       const el = put(layer, 'lc-fired', 'fired-on', ARC_ART);
       // (Look 09: a shot from the lower left had its mark under the small map.)
-      const [px, py] = offPage(at.x, at.y, ARC.half, view.canvas);
+      const [px, py] = offPage(at.x, at.y, ARC.half, layer);
       el.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px) rotate(${at.turn.toFixed(1)}deg)`;
       st.arcs.push({ el, x: at.x, y: at.y, age: 0 });
     }
