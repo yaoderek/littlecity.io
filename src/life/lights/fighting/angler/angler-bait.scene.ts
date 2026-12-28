@@ -17,6 +17,9 @@ export function atSea(kit: SceneKit, prep: Prep): SceneKit['look'] {
   const r = helmScene(kit, 'angler', ['frigate', 'galleon', 'frigate'], ANGLER_SCENE.at, ANGLER_SCENE.toward, { hull: 2, guns: 2, sails: 1 });
   if (!r) return kit.look;
   contentOf(kit.st.e, angler)?.prepare(prep);
+  // (Out here with three ships she has long set sail: her Missions hold nothing back.)
+  const guide = kit.state.guide as { taught?: string[] } | undefined;
+  kit.state.guide = { v: 1, off: false, ...guide, taught: [...new Set([...(guide?.taught ?? []), 'set-sail'])] };
   return r.look;
 }
 
