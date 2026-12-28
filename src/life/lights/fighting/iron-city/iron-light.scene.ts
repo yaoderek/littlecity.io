@@ -1,9 +1,8 @@
-// `?empire=new&ready=iron-light` (World 13): the Iron City's inner ring silenced, its light hers to light. By day at the
-// helm of her frigate with her upgraded fleet astern, inside the lagoon by the Iron Light's foot (the wonder's light,
-// `wonder-iron-city`), lying along the lagoon with the city on her beam; the gate towers' and the inner ring's guns are rubble and the boom
-// blown apart (WRITTEN: `breakIron`), the walls' squadron sunk (WRITTEN: laid with no ships), and she has the gold to
-// light it (WRITTEN). The tag "Light it · … gold" stands at its foot: E lights it, the treasury floats out round her
-// and her ships take the city's iron plate.
+// `?empire=new&ready=iron-light` (World 13; Fighting 46): the Iron City won. By day at the helm of her frigate with her
+// upgraded fleet astern, inside the lagoon by the Iron Light's foot, lying along the lagoon with the city on her beam;
+// the gate towers' and the inner ring's guns are rubble and the boom blown apart (WRITTEN: `breakIron`), the walls'
+// squadron sunk (WRITTEN: laid with no ships). The Iron Light comes on by itself a moment after she takes the helm, the
+// treasury floats out round her and her ships take the city's iron plate.
 
 import { defineScene, type SceneKit } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -50,7 +49,7 @@ export function layInside(kit: SceneKit, id: string, at: { x: number; z: number 
 export default defineScene({
   id: 'iron-light',
   name: 'The Iron Light',
-  sees: 'By day at the helm of her frigate inside the Iron City’s lagoon, her fleet astern, the inner ring’s bastions in rubble over her and the Iron Spire above: the tag “Light it · … gold” at the light’s foot. E lights it; the treasury floats out round her and her ships take the city’s iron plate.',
+  sees: 'By day at the helm of her frigate inside the Iron City’s lagoon, her fleet astern, the inner ring’s bastions in rubble over her and the Iron Spire above. The Iron Light comes on by itself; the treasury floats out round her and her ships take the city’s iron plate.',
   from: 'launch',
   make(kit) {
     const { st } = kit;

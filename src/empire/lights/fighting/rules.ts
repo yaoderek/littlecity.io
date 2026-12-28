@@ -130,7 +130,7 @@ export function installFighting(ctx: Ctx): void {
       if (off) r.nextAt = until;
       if ((holdRevenge(ctx, 0, until) || off) && !again) held.rested ??= 0;
       const left = r.nextAt === null ? Infinity : r.nextAt - s.played;
-      if (left <= RAID.told && !readFightingBag(s).rested) {
+      if (left <= RAID.told && r.count > 0 && !readFightingBag(s).rested) {
         fightingBag(s).rested = true;
         sea!.rests(left);
       }
@@ -139,6 +139,14 @@ export function installFighting(ctx: Ctx): void {
     if ((s.content.gun as { waits?: unknown } | undefined)?.waits === true && s.ships.length === 0 && !r.under) {
       if (r.nextAt !== null) r.nextAt += dt;
       return false;
+    }
+    // (Home 41) Her very first raid is a thing to get ready for: its sails are seen some minutes before, and never fewer than RAID.rest.
+    if (sea?.sighted && r.count === 0 && !r.under && r.nextAt !== null && r.nextAt - s.played <= RAID.told && !held.idle && fleet !== 'away' && !readFightingBag(s).sighted && readFightingBag(s).next === undefined && readFightingBag(s).soon === undefined) {
+      const b = fightingBag(s);
+      b.sighted = b.rested = true;
+      r.nextAt = Math.max(r.nextAt, s.played + RAID.rest);
+      sea.sighted(r.nextAt - s.played, raidFrom(r.nextId));
+      emit('changed', null);
     }
     const soft = held.why.size > 0, dark = held.part === 'dusk' || held.part === 'night';
     const seaComes = !!sea && r.count > 0 && sea.ready(r.count);

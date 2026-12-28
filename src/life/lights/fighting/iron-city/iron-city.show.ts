@@ -35,6 +35,7 @@ import { appView } from '../../view';
 import { lookingFrom } from '../sight';
 import lines from './iron-city.lines';
 import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
+import sieges from '../siege/siege.rules';
 import { onPage, seaLayer } from '@/life/page';
 
 /** Seconds between the boom's timbers going up; the blast's power (her cannonball's). */
@@ -86,6 +87,8 @@ function sayTold(st: State, api: Siege): void {
       st.later.push({ in: 1.2, text: lines.line('iron-city.boom'), ui: 'iron-city', life: SAY });
     } else if (tl.what === 'called') {
       passLine(st.stage, { key: 'iron-city:called', text: lines.line('iron-city.called'), life: 6 });
+    } else if (tl.what === 'second') {
+      passLine(st.stage, { key: 'iron-city:second', text: lines.line('iron-city.second'), life: 6 });
     } else if (tl.what === 'won') {
       st.later.push({ in: 2.5, text: lines.line('iron-city.treasury'), ui: 'iron-city', life: 7 });
       if ((tl.n ?? 0) > 0) st.later.push({ in: 5, text: lines.line('iron-city.plate'), ui: 'iron-city-plate', life: 8 });
@@ -192,21 +195,36 @@ function drawHand(st: State, api: Siege, dt: number): void {
   if (at && on) h.el.style.transform = `translate(${Math.round(at[0] - 28)}px, ${Math.round(up ? at[1] + 6 : at[1] - 56)}px)`;
 }
 
-/** The Missions' row: the siege's first step not done. */
-function row(api: Siege, near: boolean): { id: string; text: string; picture: 'cannon' | 'lighthouse'; at: { x: number; z: number }; hint: string; lead: boolean }[] {
+/** (Fighting 46) How far she has got, over all her visits. */
+export function soFar(api: Siege): string {
+  const { gate, fleet, inner } = api.counts();
+  return lines.line('iron-city.so-far', { g: gate[1] - gate[0], go: gate[1], s: fleet[1] - fleet[0], so: fleet[1], i: inner[1] - inner[0], io: inner[1] });
+}
+
+/** The Missions' row: the siege's first step not done. (`first`: Wonders 02's, above every other row while she is in its waters.) */
+function row(api: Siege, b: { x: number; z: number } | null, near: boolean, siege: boolean): { id: string; text: string; picture: 'cannon' | 'goldblock'; at: { x: number; z: number }; hint: string; lead: boolean; siege: boolean; first: boolean }[] {
   const c = api.city;
   if (!c || !api.seen) return [];
   const n = api.counts();
   const done = (p: [number, number]): number => p[1] - p[0];
+  // (Fighting 46) While she fights, how it is done; else how far she has got.
+  const begun = done(n.gate) + done(n.fleet) + done(n.inner) > 0;
+  const hint = (how: string): string => (siege || !begun ? how : soFar(api));
+  // (Its pin stands at the nearest of what is to be done, not on the city's middle.)
+  const nearest = (): { x: number; z: number } => {
+    const o = b ?? c;
+    const t = api.targets().sort((p, q) => Math.hypot(p.x - o.x, p.z - o.z) - Math.hypot(q.x - o.x, q.z - o.z))[0];
+    return t ? { x: t.x, z: t.z } : c;
+  };
   switch (api.step()) {
     case 'breach':
-      return [{ id: 'iron-city', text: lines.line('iron-city.breach', { n: done(n.gate), of: n.gate[1] || 2 }), picture: 'cannon', at: api.mouth() ?? c, hint: lines.line('iron-city.breach-hint'), lead: near }];
+      return [{ id: 'iron-city', text: lines.line('iron-city.breach', { n: done(n.gate), of: n.gate[1] || 2 }), picture: 'cannon', at: api.mouth() ?? c, hint: hint(lines.line('iron-city.breach-hint')), lead: near, siege, first: near }];
     case 'fleet':
-      return [{ id: 'iron-city', text: lines.line('iron-city.fleet', { n: done(n.fleet), of: n.fleet[1] }), picture: 'cannon', at: c, hint: lines.line('iron-city.fleet-hint'), lead: near }];
+      return [{ id: 'iron-city', text: lines.line('iron-city.fleet', { n: done(n.fleet), of: n.fleet[1] }), picture: 'cannon', at: nearest(), hint: hint(lines.line('iron-city.fleet-hint')), lead: near, siege, first: near }];
     case 'inner':
-      return [{ id: 'iron-city', text: lines.line('iron-city.inner', { n: done(n.inner), of: n.inner[1] || 8 }), picture: 'cannon', at: c, hint: lines.line('iron-city.inner-hint'), lead: near }];
-    case 'light':
-      return [{ id: 'iron-city', text: lines.line('iron-city.light'), picture: 'lighthouse', at: c, hint: lines.line('iron-city.light-hint'), lead: near }];
+      return [{ id: 'iron-city', text: lines.line('iron-city.inner', { n: done(n.inner), of: n.inner[1] || 8 }), picture: 'cannon', at: nearest(), hint: hint(lines.line('iron-city.inner-hint')), lead: near, siege, first: near }];
+    case 'take':
+      return [{ id: 'iron-city', text: lines.line('iron-city.take'), picture: 'goldblock', at: api.treasure(b ?? undefined) ?? api.foot() ?? c, hint: lines.line('iron-city.take-hint'), lead: near, siege, first: near }];
     default:
       return [];
   }
@@ -223,7 +241,7 @@ export default defineSystem<State>({
       if (!api?.city) return [];
       const b = lookingFrom(st.stage);
       const near = !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20;
-      return row(api, near);
+      return row(api, b, near, contentOf(e!, sieges)?.now?.place === 'iron-city');
     });
     return st;
   },
