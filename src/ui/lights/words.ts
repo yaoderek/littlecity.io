@@ -181,15 +181,6 @@ export function chapterPlayable(n: number, o: { finds: boolean; ready?: number }
 
 // ── Stage 3: towns, the trader, raids ────────────────────────────────────
 
-/** Chapter 4's goal in its two parts, as The town asks ticks them: a trade, then a raid seen off or mended after. */
-export function chapterFourParts(done: number): { line: string; done: boolean }[] {
-  // (The first raid comes only after the first deal, so the first part met is always the trade.)
-  return [
-    { line: t('Trade with a survivor town'), done: done >= 1 },
-    { line: t('See off a raid, or mend after it'), done: done >= 2 },
-  ];
-}
-
 /** Where the player stands with a town, in a word. */
 export function stanceWord(s: Stance): string {
   return s === 'friendly' ? t('friendly') : s === 'neutral' ? t('neutral') : t('wary');

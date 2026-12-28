@@ -667,6 +667,7 @@ function syncJobs(): void {
     },
     // (Interface, Stage 3, marked: the bubble over her opens her card.)
     openTrader: () => ui?.lights?.openTrader(),
+    trading: () => ui?.lights?.trading() ?? false,
   });
   // ── end Towns owner ──
   // ── Nations (Stage 5a, marked): the Red Sails' fort, harbour and outposts alive; noticing; their assaults ──
