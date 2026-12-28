@@ -72,7 +72,8 @@ function hull(b: MeshBuilder): void {
         b.at(compose(translation(s * 0.62, -0.42, zs + 0.34), rotationX(-Math.PI / 2)), () => b.lathe([[0.13, 0], [0.1, 0.16], [0, 0.22]], { segments: 6 }));
         for (let i = 0; i < 4; i++) {
           const a = i * (Math.PI / 2) + 0.4, u = Math.cos(a), v = Math.sin(a), at = (r: number, w: number, d: number): Vec3 => [s * 0.62 + u * r - v * w, -0.42 + v * r + u * w, zs + 0.24 + d];
-          for (const f of [1, -1]) flat(b, [at(0.08, -0.05, 0), at(0.34, -0.17, -0.05), at(0.48, 0, 0), at(0.34, 0.17, 0.05), at(0.08, 0.05, 0)], [0, 0, f]);
+          // (Its two faces a blade's thickness apart.)
+          for (const f of [1, -1]) flat(b, [at(0.08, -0.05, f * 0.01), at(0.34, -0.17, -0.05 + f * 0.01), at(0.48, 0, f * 0.01), at(0.34, 0.17, 0.05 + f * 0.01), at(0.08, 0.05, f * 0.01)], [0, 0, f]);
         }
       });
     }
