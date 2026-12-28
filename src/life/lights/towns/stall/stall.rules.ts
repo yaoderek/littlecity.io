@@ -17,7 +17,7 @@
 import { rand } from '@/core/rand';
 import { isPlanned } from '@/core/whole';
 import { atHelmOf, burnFoe, enemy, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
-import { COUNTED, DRAGON, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, OWNED, PATCHED, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
+import { COUNTED, DRAGON, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, PATCHED, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
 import { hasItem, hasPlans, isItem, isSold, ITEM_IDS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
 import { at as rowAt, stageWith, TRIP, type Stage } from '@/empire/lights/sea/pay';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
@@ -25,7 +25,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { treasureOf } from '../../sea/treasure/treasure.rules';
 import { roundsOf } from '../rounds/rounds.rules';
-import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, NEVER, OWN, OWN_IDS, ownPay, payFor, PLAN_KINDS, PLANS, STALL, tasteOf, type OwnId, type PlanKind } from './goods';
+import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, OWN, OWN_IDS, ownPay, payFor, PLAN_KINDS, PLANS, STALL, tasteOf, type OwnId, type PlanKind } from './goods';
 
 /** The player's own shore, as a port. */
 export const HOME = 'home';
@@ -154,7 +154,7 @@ export default defineRules<StallBag, Stall>({
       };
       const fits = kinds().map((q) => q.kind);
       const item = (): void => {
-        const all = GEAR_IDS.filter((id) => !NEVER.includes(id) && !STOCKED.includes(id) && !COUNTED.includes(id) && !OWNED.includes(id) && !has(id) && fits.some((k) => fitsKind(id, k)) && !goods.some((g) => g.kind === 'gear' && g.id === id));
+        const all = GEAR_IDS.filter((id) => !STOCKED.includes(id) && !COUNTED.includes(id) && !has(id) && fits.some((k) => fitsKind(id, k)) && !goods.some((g) => g.kind === 'gear' && g.id === id));
         // (What a voyage of hers pays, and not the small things of the ships she had before.)
         const trip = rowAt(TRIP.gold, stage), fair = all.filter((id) => askFor(id, openIn(b, id)) <= trip && askFor(id, openIn(b, id)) >= trip * 0.05);
         // (Two of what the port trades in, while there are.)

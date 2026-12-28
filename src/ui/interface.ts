@@ -585,14 +585,10 @@ export function createInterface(host: InterfaceHost): Interface {
     switchMode: () => (lightsUi ? leaveEmpire() : startEmpire('menu')),
     // The guide's two switches (./lights/guide, marked).
     // (Home 42) What had a button of its own on the screen, and is seldom asked for.
-<<<<<<< HEAD
     // (Fighting 48) To fly is to take a plane off her runway: no row without one.
     ...(lightsUi?.runway?.stands ? { fly: () => void lightsUi.runway?.fly() } : {}),
     ...(lightsUi ? { north: () => nav?.north() } : {}),
-=======
-    ...(lightsUi ? { fly: () => fly.button.click(), north: () => nav?.north() } : {}),
     ...(lightsUi?.films() ? { films: lightsUi.films()! } : {}),
->>>>>>> 2f418f5d7
     ...(lightsUi?.guide ? { tips: { again: () => lightsUi.guide?.again(), off: lightsUi.guide.off, setOff: (off: boolean) => lightsUi.guide?.setOff(off) } } : {}),
   });
 
