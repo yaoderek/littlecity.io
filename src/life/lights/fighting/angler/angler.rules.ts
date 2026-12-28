@@ -35,6 +35,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { lureFree, lureOut, lureOver } from '@/empire/lights/shared/lures';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { slotBox, SLOTS } from '@/world/big/chart';
+import { sirensAt } from '../../sea/sirens/sirens.rules';
 import { layAfloat, type AfloatKind, type Piece } from '../../sea/afloat/afloat.rules';
 import { bagOf, clamp01, coin, fightNear, nibble, num, TAU, wet, whole, wildWater, wrap } from '../../sea/met/kit/beast';
 import { dealNow, joinDeck, type Her } from '../../sea/met/deck/deck.rules';
@@ -67,6 +68,8 @@ export const BAIT = {
   light: 80,
   wonder: 50,
   keep: 60,
+  /** From the Sirens' rocks: their song is heard far out. */
+  sirens: 125,
   /** So dark (columns from lit water) is the mist; so light (0 to 1) or less is evening. */
   mist: 6,
   dusk: 0.62,
@@ -306,6 +309,8 @@ export default defineRules<AnglerBag, Angler>({
         const [x0, z0, x1, z1] = slotBox(w);
         if (Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < BAIT.wonder) return false;
       }
+      const rocks = sirensAt(ctx);
+      if (rocks && Math.hypot(x - rocks.x, z - rocks.z) < BAIT.sirens) return false;
       return !keep.some((k) => Math.hypot(x - k.x, z - k.z) < BAIT.keep);
     };
     const mayLie = (x: number, z: number, her: Readonly<Her>): boolean => (light <= BAIT.dusk || her.dark(x, z) >= BAIT.mist) && wildWater(ctx, x, z, her, BAIT.home) && clear(x, z) && wet(ctx, x, z, BAIT.open);
