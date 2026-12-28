@@ -97,6 +97,8 @@ const MOMENTS = {
   missile: { q: 'ready=missile-fleet', settle: 5, async run(p) { await fly(p, { up: 1 }); await wait(20000); } },
   rocket: { q: 'ready=rocket-first', settle: 5, async run(p) { await fly(p, { key: 'KeyV', up: 6, pop: 1.6 }); await wait(12000); } },
   bomb: { q: 'ready=plane-glider', settle: 5, async run(p) { await p.click('[data-ui="plane-glider"]'); await wait(5000); for (let i = 0; i < 3; i++) { await say(p, `bomb, glider ${await p.evaluate(() => window.__lc.sea.debug().plane ? 'up' : 'NOT UP')}`); await p.mouse.click(1280, 760); await wait(1500); } await wait(14000); } },
+  // (Fighting 48) A plane (`--plane blimp`): up, a bomb, shot down, and home.
+  plane: { q: `ready=plane-${flags.plane ?? 'blimp'}`, settle: 4, async run(p) { await p.click(`[data-ui="plane-${flags.plane ?? 'blimp'}"]`); await say(p, 'off'); await wait(9000); await p.keyboard.press('Space'); await say(p, 'bomb'); await wait(3000); await p.evaluate(() => { const o = window.__lc.sea.debug().plane; if (o) { o.whole = 1; o.shots.push({ x: o.p.x, y: o.p.y, z: o.p.z, vx: 0, vy: 0, vz: 0, age: 0 }); } }); await say(p, 'shot down'); await wait(12000); } },
   tree: { q: 'ready=missile-tree', settle: 5, async run(p) { await fly(p, { up: 26 }); await wait(24000); } },
   colossus: { q: 'ready=missile-colossus', settle: 5, async run(p) { await fly(p, { up: 30 }); await wait(24000); } },
   ship: { q: 'ready=shipyard-shop', settle: 4, async run(p) { await press(p, '[data-ui="unlock-frigate"]', 'frigate unlocked'); await wait(5000); await p.keyboard.press('Escape'); await wait(1200); await press(p, '[data-ui="build-skiff"]', 'skiff bought'); await wait(28000); } },

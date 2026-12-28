@@ -403,19 +403,23 @@
       "area": "Enemies & fights",
       "ref": "Fighting 41",
       "state": "review",
-      "what": "A glider off your ship's deck, with three bombs. New: the bombs, and all mortars, burst like a small missile.",
+      "what": "Three planes off your own runway: clouds lift you, guns show where they aim, the first flight teaches itself.",
       "links": [
         {
-          "label": "The glider",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=glider"
+          "label": "First flight",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=plane-glider"
         },
         {
-          "label": "Warm air",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=glider-lift"
+          "label": "Biplane",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=plane-biplane"
         },
         {
-          "label": "By night",
-          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=glider-night"
+          "label": "Under fire",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=plane-guns"
+        },
+        {
+          "label": "Blimp",
+          "url": "https://yaoderek.github.io/littlecity-dev/?v=184&empire=new&ready=plane-blimp"
         }
       ]
     },

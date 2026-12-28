@@ -4684,10 +4684,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         smallPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, smalls);
         scene.add(smallPass.solid);
       }
-      if (smallPass && !smallFor.has(lens !== null)) {
-        smallFor.add(lens !== null);
-        const { solid, over } = smallPass.ahead(lens !== null);
-        (firsts ??= createFirstDraws(renderer)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null }]);
+      // (Fighting 48) The view she is in first, the other as soon as that is drawn: she flies home to the town while the smoke still stands,
+      // and its shaders asked for only then held one frame 200 ms.
+      const eyed = lens !== null, smallView = smallPass ? [eyed, !eyed].find((v) => !smallFor.has(v)) : undefined;
+      if (smallPass && smallView !== undefined && (smallView === eyed || !firsts?.left)) {
+        smallFor.add(smallView);
+        const { solid, over } = smallPass.ahead(smallView), later = smallView !== eyed;
+        (firsts ??= createFirstDraws(renderer)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed: smallView ? revz : false, later }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null, later }]);
       }
       const smallOn = smallPass?.take(smalls, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);
