@@ -29,8 +29,8 @@ import { WARSHIPS, type WarGun } from './plan';
 export type IronKind = 'cruiser' | 'battleship';
 
 const SOOT = '#2f2c30', CANVAS = '#ece5d6', STEEL = '#3b3942';
-/** Her lamps: warm in the windows, red at the bows and the masthead. */
-export const LAMP = { warm: '#ffd98a', red: '#ff5a3c' } as const;
+/** Her lamps: warm in the windows, red at the bows and the masthead, embers behind gun ports. */
+export const LAMP = { warm: '#ffd98a', red: '#ff5a3c', ember: '#c8552e' } as const;
 
 interface Tier {
   /** The middle of it along her, half its length, half its breadth, its foot and its top. */

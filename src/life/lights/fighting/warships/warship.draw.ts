@@ -181,7 +181,7 @@ export class WarshipDrawing {
 
     // Its yards braced round to the wind, its sails breathing.
     if (this.masts.length) {
-      const lee = w.dirX * cos - w.dirZ * sin, along = w.dirX * sin + w.dirZ * cos, want = clamp(Math.atan2(lee, Math.max(0.25, along)) * 0.8, -0.65, 0.65);
+      const lee = w.dirX * cos - w.dirZ * sin, along = w.dirX * sin + w.dirZ * cos, way = Math.atan2(lee, Math.max(0.25, along)) * 0.8, want = (way < 0 ? -1 : 1) * clamp(Math.abs(way), 0.35, 0.65);
       this.brace += (want - this.brace) * Math.min(1, dt * 0.5);
       this.masts.forEach((h, i) => {
         const fill = 0.92 + 0.12 * w.strength + 0.05 * Math.sin(t * 1.1 + i * 1.7);
@@ -231,15 +231,15 @@ export class WarshipDrawing {
     if (this.smoke <= 0 && this.sink < 0.4 && plan.smokes.length && smokeSeen(p.x, p.z)) {
       const n = this.puffs++, f = plan.smokes[n % plan.smokes.length]!, q = this.at(f.at);
       if (!p.gone.includes(f.part)) this.coal(q, wind, n + p.i, f.r);
-      this.smoke = (0.16 + f.r * 0.45) / (0.6 + 0.4 * going) / plan.smokes.length + 0.05;
+      this.smoke = f.r < 0.2 ? 0.11 : (0.16 + f.r * 0.45) / (0.6 + 0.4 * going) / plan.smokes.length + 0.05;
     }
   }
 
   /** A roll of coal smoke from a funnel's mouth, `r` its half width: it swells as it goes downwind, and thins away. */
   private coal(q: { x: number; y: number; z: number }, wind: { dirX: number; dirZ: number; strength: number }, n: number, r: number): void {
-    const look = n % 4, carry = 1.6 + 2.4 * wind.strength, life = 3 + r * 1.6;
+    const look = n % 4, carry = 1.6 + 2.4 * wind.strength, slight = r < 0.2, life = slight ? 1.7 : 3 + r * 1.6;
     this.foam.play(`coal${look}`, () => coalMesh(look), life, (u, m) => {
-      const k = r * (1.7 + 3.1 * u ** 0.7) * (u > 0.65 ? (1 - u) / 0.35 : 1);
+      const k = r * (slight ? 2.6 + 5 * u ** 0.7 : 1.7 + 3.1 * u ** 0.7) * (u > 0.65 ? (1 - u) / 0.35 : 1);
       place(q.x + wind.dirX * carry * u * life * 0.5, q.y - r * 0.6 + (1.4 + r * 2) * (1 - (1 - u) ** 2), q.z + wind.dirZ * carry * u * life * 0.5, n * 2.3, k, k * 0.9, k, m);
     });
   }

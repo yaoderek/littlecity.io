@@ -10,7 +10,6 @@
 // Frame as ./plan.ts: the origin the middle of her hull, +Z the bow, +X port.
 
 import { compose, rotationX, translation, type Vec3 } from '@/core/mat4';
-import { airborne } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type ColorInput, type MeshData } from '@/gen/mesh';
 import { mixColor } from '@/parts/ground/kit';
 import { cached } from '@/parts/lights/art';
@@ -193,35 +192,22 @@ export function gunBarrelMesh(side: WarshipSide): MeshData {
 }
 
 /**
- * What a sharp bow throws up: a wing of water each side of it, from the stem at the origin aft along −Z one long, a solid sheet
- * that climbs fast, curls out and over and breaks into fingers along its top; loose drops over it. White, and without a pen line
- * (drops this small would be all line). Drawn as wide and as high as its ship goes fast.
+ * What a sharp bow throws up: an apron of white water each side of it, from the stem at the origin aft along −Z one long,
+ * heaped against the hull and falling outward to the sea in ragged tongues, so it is seen from above on both sides. On the
+ * sea's own ink: no line round it. Drawn as wide and as high as its ship goes fast.
  */
 export function sprayMesh(): MeshData {
   return cached('warship-spray', () => {
-    const b = new MeshBuilder({ ink: 'warship-spray' }), n = 10, m = 3;
-    b.setColor(PALETTE.foam).setInk('spray').setPattern(airborne(PATTERN.none));
+    const b = new MeshBuilder({ ink: 'warship-spray' }), n = 14, m = 3;
+    b.setColor(PALETTE.foam).setInkId(seaInk());
+    const reach = [0.15, 0.62, 0.4, 0.9, 0.55, 1, 0.6, 0.98, 0.5, 0.86, 0.42, 0.7, 0.3, 0.45, 0.12];
     const at = (i: number, j: number, s: number): Vec3 => {
-      const u = i / n, v = j / m, h = Math.min(1, u * 5 + 0.15) * (1 - u) ** 0.7 * (j === m ? (i % 2 ? 1.12 : 0.78) : 1);
-      const out = 0.06 + 0.62 * u ** 0.8 + v ** 1.6 * 0.5 * h;
-      return [s * out, Math.sin(v * 1.75) * h, 0.06 - u - 0.1 * v];
+      const u = i / n, v = j / m, h = Math.min(1, u * 6 + 0.25) * (1 - u) ** 0.8;
+      return [s * (0.62 * u ** 0.7 * (1 - 0.35 * u) + (0.1 + 0.5 * reach[i]!) * v), h * (1 - v) ** 0.8 * (0.8 + 0.2 * v), 0.05 - u - 0.14 * v];
     };
-    for (const s of [1, -1]) {
-      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-        const q = [at(i, j, s), at(i + 1, j, s), at(i + 1, j + 1, s), at(i, j + 1, s)], up: Vec3 = [s * 0.35, 0.9, 0.2];
-        for (const o of [0, 1]) {
-          const pts = q.map(([x, y, z]): Vec3 => [x - o * s * 0.015, y - o * 0.01, z]);
-          for (const [a, c, d] of [[0, 1, 2], [0, 2, 3]] as const) {
-            const t = o ? [pts[a]!, pts[d]!, pts[c]!] : [pts[a]!, pts[c]!, pts[d]!];
-            if (s > 0) b.tri(t[0]!, t[1]!, t[2]!, { normals: [up, up, up] });
-            else b.tri(t[0]!, t[2]!, t[1]!, { normals: [up, up, up] });
-          }
-        }
-      }
-      for (let k = 0; k < 6; k++) {
-        const u = 0.08 + k * 0.13, r = 0.05 + 0.025 * ((k * 7) % 3);
-        ball(b, s * (0.55 + 0.75 * u + 0.12 * (k % 2)), 1.02 - 0.8 * u + 0.14 * Math.sin(k * 2.4), -u - 0.05, r, r, r, 5, 3);
-      }
+    for (const s of [1, -1]) for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const up: Vec3 = [s * 0.25, 0.95, 0.1];
+      face(b, [at(i, j, s), at(i + 1, j, s), at(i + 1, j + 1, s), at(i, j + 1, s)], [up, up, up, up]);
     }
     return b.build();
   });

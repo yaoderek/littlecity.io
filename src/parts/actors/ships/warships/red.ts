@@ -14,7 +14,7 @@ import { sheet, squareCloth } from '../empire/cloth';
 import { anchors, ports, seams, sheerStrake } from '../empire/finish';
 import { livery } from '../empire/livery';
 import { EMPIRE_STYLE } from '../empire/style';
-import { drawShipHull, shipShape, wale, type ShipHullSpec } from '../hull';
+import { drawShipHull, shipShape, sidePanel, wale, type ShipHullSpec } from '../hull';
 import { drawMast, figurehead, lantern, line, prism, shipsBoat, shrouds } from '../kit';
 import type { Mast, SailDef } from '../rig';
 import { LAMP } from './iron';
@@ -61,6 +61,10 @@ export function firstrateHullMesh(): MeshData {
       rows.forEach(([y, ts], r) => {
         if (r < 2) wale(b, hull, y - 0.17, y + 0.17, 0.022, 0.03, 0.95, liv.band!, `band${r}`);
         ports(b, hull, ts, y, liv, `ports${r}`, 0.26, 0.23);
+        // Lanterns burn behind the open ports: by night, rows of embers.
+        b.with({ color: LAMP.ember, ink: `ports${r}`, pattern: PATTERN.glow }, () => {
+          for (const t of ts) for (const s of [1, -1]) sidePanel(b, hull, t, y, 0.17, 0.13, s, 0.04);
+        });
         b.with({ color: '#3b3942', ink: `guns${r}` }, () => {
           for (const t of ts) for (const s of [1, -1]) {
             const x = hull.outer(t, y), z = hull.z(t, y);
