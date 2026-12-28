@@ -110,17 +110,19 @@ describe('whirlpools', () => {
   });
 
   test('any ship under full sail toward the eye that turns away once told she is held gets out; the first boat is thrown out whatever it does', () => {
-    for (const p of WHIRLPOOLS) for (const [kind, c] of Object.entries(CRAFT)) {
+    for (const way of [1, -1]) for (const p of WHIRLPOOLS) for (const [kind, c] of Object.entries(CRAFT)) {
       if (kind === 'dinghy') continue;
-      let x = p.x + p.r + THROWN.tells, z = p.z, h = Math.PI, end = '';
+      let round = false, x = p.x + p.r + THROWN.tells, z = p.z, h = Math.PI, end = '';
       for (let t = 0; t < 90 && !end; t += 0.05) {
         const f = flowOf(p, x, z);
         if (f && kind === 'first') throwOut(f, x, z, p);
         if (f?.eye) end = 'lost';
-        if (!f && t > 6) end = 'out';
+        if (!f && t > 9) end = 'out';
         // (A second to take it in; then hard over, away from the eye. The first boat never turns.)
         if (t > 1 && kind !== 'first') {
-          const to = Math.atan2(z - p.z, x - p.x), off = Math.atan2(Math.sin(to - h), Math.cos(to - h)), most = (c.turn * Math.PI) / 180 * 0.05;
+          const to = Math.atan2(z - p.z, x - p.x), turn = Math.atan2(Math.sin(to - h), Math.cos(to - h));
+          round ||= Math.abs(turn) < 1.5;
+          const off = round ? turn : Math.abs(turn) * way, most = (c.turn * Math.PI) / 180 * 0.05;
           h += Math.max(-most, Math.min(most, off));
         } else if (kind === 'first') h = Math.atan2(p.z - z, p.x - x);
         x += (Math.cos(h) * c.top + (f?.vx ?? 0)) * 0.05;

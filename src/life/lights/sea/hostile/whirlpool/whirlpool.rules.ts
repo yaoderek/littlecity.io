@@ -133,8 +133,8 @@ export function flowOf(p: Whirlpool, x: number, z: number): Flow | null {
   return { id: p.id, vx: tx * round + ix * inward, vz: tz * round + iz * inward, turn: POOL.turn * u ** 1.3, u, eye: d < eyeOf(p) };
 }
 
-/** (Sea 51) The first boat: past `at` of the way in the water runs out again, at `out` columns a second; `again` seconds before it costs another hit. A ship at the helm within `tells` columns of a rim is told it has her (in time for a galleon to come about, even in the Throat). */
-export const THROWN = { at: 0.55, out: 3.4, again: 12, tells: 3 } as const;
+/** (Sea 51) The first boat: past `at` of the way in the water runs out again, at `out` columns a second; `again` seconds before it costs another hit. A ship at the helm within `tells` columns of a rim is told it has her (in time for every ship of hers to come about, whichever way she turns: the test). */
+export const THROWN = { at: 0.55, out: 3.4, again: 12, tells: 5 } as const;
 export function throwOut(f: Flow, x: number, z: number, p: Whirlpool | undefined): void {
   const d = p ? Math.hypot(x - p.x, z - p.z) : 0;
   if (!p || f.u < THROWN.at || d < 1e-6) return;
