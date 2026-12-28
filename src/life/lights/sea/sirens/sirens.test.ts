@@ -1,6 +1,8 @@
 // The Sirens (Sea 55): every place they may have is open water clear of all else; a save gets them only in water it has not
 // seen, once and for good; and they and the Angler never come together.
 import { expect, test } from 'vitest';
+import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
+import { shotHeard } from '@/empire/lights/fighting/shaken';
 import '@/life/lights/towns/grow';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { lureFree, lureOut, lureOver, LURES } from '@/empire/lights/shared/lures';
@@ -9,6 +11,7 @@ import { generateEmpireWorld, LANDING } from '@/world/big/empire-world';
 import { WHIRLPOOLS } from '../hostile/whirlpool/whirlpool.rules';
 import { ROOM } from './place';
 import sirens, { sirensAt, SPOTS } from './sirens.rules';
+import { sirensSea } from './sirens.sea';
 
 test('each place is open water, clear of land, places, lights, wonders and whirlpools, far from home', () => {
   const { plan, terrain } = generateEmpireWorld(7, { landing: LANDING }), n = plan.size;
@@ -25,7 +28,7 @@ test('each place is open water, clear of land, places, lights, wonders and whirl
 
 /** Their rules on a chart of which she has seen `seen`. */
 function on(seen: (x: number, z: number) => boolean, saved: unknown = undefined) {
-  const mask = { size: CHART_SIZE, version: 1, seen }, ctx = { lastMask: mask } as unknown as Ctx, bag = sirens.read(saved);
+  const mask = { size: CHART_SIZE, version: 1, seen }, ctx = { lastMask: mask, s: { played: 0, content: {} }, claimFoes: () => undefined } as unknown as Ctx, bag = sirens.read(saved);
   const r = sirens.install({ ctx, bag, seed: 7 } as unknown as Parameters<typeof sirens.install>[0]);
   return { ctx, bag, mask, tick: () => r.tick!(0.1) };
 }
@@ -42,7 +45,7 @@ test('a save gets them only where it has seen nothing, and there they stay', () 
   const none = on(() => true);
   none.tick();
   expect(sirensAt(none.ctx)).toBeNull();
-  for (const broken of [null, 5, 'x', [], { spot: 3 }, { spot: 'nowhere' }]) expect(sirens.read(broken)).toEqual({ spot: null });
+  for (const broken of [null, 5, 'x', [], { spot: 3 }, { spot: 'nowhere' }]) expect(sirens.read(broken)).toEqual({ spot: null, turn: null, won: 0, last: null, heard: false, clock: 0 });
 });
 
 test('the deceivers take turns, but the rocks she turned back from may sing to her again', () => {
@@ -56,4 +59,38 @@ test('the deceivers take turns, but the rocks she turned back from may sing to h
   expect(lureFree(ctx, 'sirens', { again: true })).toBe(true);
   ctx.s.played += LURES.apart;
   expect(lureFree(ctx, 'angler')).toBe(true);
+});
+
+test('the song takes her ships one by one, a shot beside one wakes it, and a ship too weak hears nothing', () => {
+  const s = sirensSea({ prep: 'call', off: [0, -50] });
+  s.helm.throttle = 0;
+  for (let i = 0; i < 400 && !s.a.now?.dreams.length; i++) s.step();
+  const d = s.a.now!.dreams[0]!, at = () => s.fleet.get(d.key)!, z = at().z;
+  for (let i = 0; i < 80; i++) s.step();
+  expect(at().z).toBeLessThan(z - 2);
+  shotHeard(s.ctx(), at().x + 3, at().z);
+  s.step();
+  expect(s.a.now!.dreams.some((q) => q.key === d.key)).toBe(false);
+  const weak = sirensSea({ kinds: ['cog'], bag: { spot: 'south' } });
+  Object.assign(weak.boat, { x: SPOTS[0]!.x + 60, z: SPOTS[0]!.z });
+  for (let i = 0; i < 100; i++) weak.step();
+  expect([weak.a.sings, weak.a.now]).toEqual([false, null]);
+});
+
+test('beaten, they pay once, let every ship go, and the rocks are quiet after', () => {
+  const s = sirensSea({ prep: 'fight' });
+  let won = 0, pieces = 0;
+  for (let i = 0; i < 4000 && s.a.won === 0; i++) {
+    s.step();
+    const f = foesOf(s.ctx()).find((q) => q.owner === 'sirens');
+    if (f) for (let n = 0; n < 4; n++) strikeFoe(s.ctx(), f.id);
+  }
+  for (let i = 0; i < 400; i++) {
+    s.step();
+    won = Math.max(won, s.a.told.filter((t) => t.what === 'won').length);
+    pieces = Math.max(pieces, (s.ctx().s.content.wreckage as { afloat?: unknown[] } | undefined)?.afloat?.length ?? 0);
+  }
+  expect([s.a.won, won, s.a.now, s.a.sings]).toEqual([1, 1, null, false]);
+  expect(pieces).toBeGreaterThan(0);
+  expect((s.ctx().s.content.sirens as { last: number }).last).toBeGreaterThan(0);
 });

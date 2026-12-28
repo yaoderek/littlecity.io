@@ -57,6 +57,7 @@ import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { itemGuns } from '@/empire/lights/sea/items';
 import { upHigh } from '../../fighting/blast/aim-gun';
 import type { Face } from '../../fighting/blast/solid';
+import { gunsStill, shotHeard } from '@/empire/lights/fighting/shaken';
 import { FALL_Y, LOB, MUZZLE_Y, raise, shotOf, SHOT } from '../../fighting/blast/arc';
 import { CLOSE, closeOf, striking } from '../../fighting/harpooners/close';
 import { bearsAt, CARRIES, collectGuns, offBowDeg, type GunCraft, type GunKind } from '../../fighting/guns/define';
@@ -354,7 +355,9 @@ export default defineRules<GunBag, Gun>({
     const isLoaded = (g: GunKind, h: GunHer, f: { x: number; z: number }): boolean => waitOf(g, h, f) <= 1e-6;
     /** Seconds till this gun is loaded aiming at a point (0: loaded). */
     const waitOf = (g: GunKind, h: GunHer, p: { x: number; z: number }): number => {
-      const key = gunKey(g, h, p), wait = Math.max(0, (loaded.get(key) ?? 0) - s.played);
+      const key = gunKey(g, h, p), wait = Math.max(0, (loaded.get(key) ?? 0) - s.played), still = gunsStill(ctx, craftKey(h.craft));
+      // (Sea 55) Her crew has its hands over its ears.
+      if (still > wait) return still;
       return wait > 0 && closeOf(ctx) ? Math.min(wait, Math.max(0, (firedAt.get(key) ?? -Infinity) + CLOSE.reload - s.played)) : wait;
     };
     /** Her hand at a point: held inside her longest reach from her middle, and the weapon that fires there. */
@@ -539,6 +542,7 @@ export default defineRules<GunBag, Gun>({
             flying.push(b);
             continue;
           }
+          shotHeard(ctx, b.x, b.z);
           if (b.circle) {
             // Her hand's ball: every hull touching the circle is hit, (Fighting 19) a town's ship or her own too.
             const c = b.circle;
@@ -594,6 +598,7 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: id, ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: cx + dx, z: cz + dz, fired: t, lands: t + GUN.flight, ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, toY, up?.lands === false));
           }
           bag.shots++;
+          shotHeard(ctx, h.x, h.z);
           loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
           return true;
         },
@@ -617,6 +622,7 @@ export default defineRules<GunBag, Gun>({
             balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
           }
           bag.shots++;
+          shotHeard(ctx, h.x, h.z);
           firedAt.set(gunKey(g, h, a), t);
           // (Fighting 23 §5) Swivel guns: her reload shorter.
           loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));

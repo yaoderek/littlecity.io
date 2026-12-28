@@ -55,6 +55,7 @@ import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, keepLead, leadCarried, slowFoe, strikeFoe, type Foe, type FoeHer, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { wrecksOf } from '@/empire/lights/fighting/hulls';
+import { gunsStill } from '@/empire/lights/fighting/shaken';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { fleetHitShare, GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
@@ -1281,7 +1282,7 @@ export default defineRules<FleetBag, Fleet>({
     function shoot(key: string, at: { x: number; z: number; heading: number }, foes: Foe[], order: FleetOrder | null, t: number): void {
       if (tubed(key)) return sendRocket(key, at, foes, order, t);
       const guns = gunsOf(key);
-      if (guns <= 0) return;
+      if (guns <= 0 || gunsStill(ctx, key) > 0) return;
       // (Sea 29) Her long guns reach further.
       const reach = FLEET_GUN.reach + reachMore(s.content.shop, gearKey(key)) + (powerOf(s, 'range') ?? 0) + furtherOf(craftOfKey(key).kind);
       const ok = (f: Foe): 'port' | 'starboard' | null => (reachOf(at, f) <= reach ? sideOn(at, f.x, f.z) : null);

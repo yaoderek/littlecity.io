@@ -51,6 +51,7 @@
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { atHelmOf, craftKey, dazedOf, foeById, foesOf, keepHull, moveFoe, paceOf, prizesOf, shipsSeen, takePrize, wholeFoe, type Foe, type FoeCraft, type FoeHer, type Prize, type SeenShip } from '@/empire/lights/fighting/foes';
+import { sailsLoose } from '@/empire/lights/fighting/shaken';
 import { bumpsOf, clearHeading, hullsRound, hullsOf, hullWhat, mayLie, ram, ROOM, shoved, tellHulls, type Bump } from '@/empire/lights/fighting/hulls';
 import { stolenFrom } from '@/empire/lights/fighting/raids';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -1066,7 +1067,7 @@ export default defineRules<DuelBag, Duel>({
     function craftPace(c: FoeCraft): number {
       // (Slice 05) Her sails' upgrades: a share more of her kind's pace, at the helm and following.
       // (Fighting 23 §5) And her fittings: copper sheathing, topsails, iron plating.
-      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * itemPace(itemOf(s.content, c)) * (ctx.rushOf?.(craftKey(c)) ?? 1) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
+      return gone(c) ? 0 : paceWith(upOf(c)) * paceShare(s.content.shop, craftUpKey(c)) * itemPace(itemOf(s.content, c)) * (ctx.rushOf?.(craftKey(c)) ?? 1) * sailsLoose(ctx, craftKey(c)) * (powerOf(s, 'wind') ?? 1); // (Lighthouses 10: the Sky Village's following wind)
     }
     keepHull(ctx, gone);
     Object.assign(ctx, { craftPace });

@@ -120,6 +120,9 @@ export const PAY = {
     /** (Fighting 50) The Angler: what its bait promises ("a light nobody has claimed") is what it pays, beaten. */
     angler: { pieces: 4, gold: [100, 300, 800, 2100, 4800] as ByStage, blocks: 6 },
     anglerFirst: { pieces: 6, gold: [110, 330, 950, 2500, 5600] as ByStage, blocks: 8 },
+    /** (Sea 55) The Sirens: out of the wrecks on their rocks. A match for the Angler, and richer the first time: three of them. */
+    sirens: { pieces: 5, gold: [90, 260, 720, 1900, 4300] as ByStage, blocks: 6 },
+    sirensFirst: { pieces: 8, gold: [100, 300, 850, 2200, 5000] as ByStage, blocks: 8 },
     serpentFirst: { pieces: 5, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
   },
 

@@ -1,5 +1,6 @@
 // Where the Sirens sit (Sea 55): a ring of jagged black rocks with open water in it, three of them high, a Siren on each, and other
-// fleets' ships hung up on the rest. Pure: columns from the ring's middle; the place itself is ./sirens.rules.ts's to choose.
+// fleets' ships hung up on the rest. Pure: columns from the ring's middle, +z the side she first comes from (the ring is turned so,
+// `turned`): the middle one sits back between the other two, and none hides another. The place itself is ./sirens.rules.ts's to choose.
 
 /** The three, by their voices: the low one (an owl's wings, plum and ink), the middle one (a swan's, coral), the high one (a tern's, white and sea green). */
 export const VOICES = ['low', 'mid', 'high'] as const;
@@ -47,3 +48,9 @@ export const HUNG: readonly Hung[] = [
 /** The ring's outer edge, wrecks and all (columns), and the open water it needs round it. */
 export const RING = 16;
 export const ROOM = 34;
+
+/** A point of the ring in the world, the ring at (x, z) turned by `turn` (radians, as every yaw). */
+export function turned(p: Readonly<{ x: number; z: number }>, turn: number, x = 0, z = 0): { x: number; z: number } {
+  const s = Math.sin(turn), c = Math.cos(turn);
+  return { x: x + p.x * c + p.z * s, z: z - p.x * s + p.z * c };
+}
