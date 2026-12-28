@@ -17,19 +17,17 @@ From the director, 2026-12-27, after Platform 37 played the far fights by script
 
 ## Result
 
-(The "Before" column below was played on 1e8264d1d, older than the baseline: it is being played again.)
-
 Played by `tools/hunt-fight.mjs`, the same hand and the same fleets before (3e7bc4c4c) and after: the Iron City with a frigate, a galleon, a frigate and a galleon (Hull 3, Guns 3), the Star Fortress with a frigate, a galleon and a frigate. "Won" is the place's own guns all silenced, so its light can be lit. "One turn back": at a third of the helm's ship's hull or half the fleet's, she sails out, what is left is made whole, and she comes again; ships sunk stay sunk.
 
 | | Before | After |
 |---|---|---|
-| Iron City, played plainly | won 3 of 3 in one visit, at 152 to 170 s, with 1, 1 and 2 ships left; no ironclad sunk | won 1 of 3, at 210 s, with 2 battered ships left and 2 ironclads sunk; lost at 132 and 152 s with 1 and 3 of the ring's 8 guns left |
-| Iron City, one turn back | won 0 of 3 (one never got out again); 4, 6 and 6 of the ring left | won 3 of 3 on the second visit, at 253 to 482 s, with 1, 3 and 1 ships left; 1 or 2 ironclads sunk |
+| Iron City, played plainly | won 2 of 3 in one visit, at 149 and 159 s, 3 ships left each time; lost at 193 s with 2 of the ring's 8 guns left; no ironclad sunk | won 1 of 3, at 210 s, with 2 battered ships left and 2 ironclads sunk; lost at 132 and 152 s with 1 and 3 of the ring left |
+| Iron City, one turn back | won 0 of 3 (one never got out again); 4, 5 and 5 of the ring left; no ironclad sunk | won 3 of 3 on the second visit, at 253 to 482 s, with 1, 3 and 1 ships left; 1 or 2 of the squadron sunk |
 | Iron City, up to two turns back | not played | won 2 of 2, on the second visit (in one the script never got out of the lagoon, and mended there slowly) |
-| Iron City, who else came | the storm at 20 s in 6 of 6, the Grey Court's patrol in 2 | nobody, no storm |
-| Star Fortress, played plainly | won 2 of 3, with 1 and 2 ships left | won 3 of 3, with 2 ships left each time |
-| Star Fortress, one turn back | won 0 of 3 (in one the script stood off till its time was up) | won 3 of 3 on the second visit, with 3, 3 and 1 ships left |
-| Star Fortress, who else came | the Red Sails' pair at 6 s in 6 of 6, Cinder Point's guns and its sloop in 6, others in 2 | nobody |
+| Iron City, who else came | the storm at 20 s in 6 of 6, the Grey Court's patrol in 1 | nobody, no storm |
+| Star Fortress, played plainly | won 2 of 3, with 2 ships left; in one, 3 guns left at the end of its time | won 3 of 3, with 2 ships left each time |
+| Star Fortress, one turn back | won 2 of 3 on the second visit, with 1 ship left each time | won 3 of 3 on the second visit, with 3, 3 and 1 ships left |
+| Star Fortress, who else came | the Red Sails' pair at 5 or 6 s in 6 of 6, Cinder Point's guns in 5, its sloop in 4 | nobody |
 
 The Star Fortress's runs are of 15312303b; what changed after it is the walls' ironclads only.
 
