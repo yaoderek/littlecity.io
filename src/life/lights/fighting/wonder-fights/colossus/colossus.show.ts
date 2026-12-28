@@ -516,7 +516,7 @@ export default defineSystem<State>({
     const k = api.now, sea = seaOf(st.stage), her = filmWater()?.her ?? sea?.voyage.boat ?? null; // (Slice 06: its film seen again, from the ship in it)
     st.untodo ??= addTodos(st.stage, () => {
       const q = st.api?.now;
-      return q && fighting(q) ? [{ id: 'colossus', text: lines.line('colossus.mission'), picture: 'cannon', at: { x: PLACE.middle.x, z: PLACE.middle.z }, hint: lines.line(q.chains.wrist < 1 ? 'colossus.hint-ball' : 'colossus.hint-under') }] : [];
+      return q && fighting(q) ? [{ id: 'colossus', text: lines.line('colossus.mission'), picture: 'cannon', at: { x: PLACE.middle.x, z: PLACE.middle.z }, hint: lines.line(q.chains.wrist < 1 ? 'colossus.hint-ball' : 'colossus.hint-under'), siege: true }] : [];
     });
     sayTold(st, api);
     if (fighting(k)) {

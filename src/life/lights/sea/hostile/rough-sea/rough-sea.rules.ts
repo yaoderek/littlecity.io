@@ -28,6 +28,7 @@ import { atHelmOf, goneOf, shipsSeen, type FoeCraft } from '@/empire/lights/figh
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { itemOf } from '@/empire/lights/sea/items';
+import { siegeOf } from '../../../fighting/siege/siege.rules';
 import { hurtShip } from '../../../fighting/duel/duel.rules';
 
 export const ROUGH = {
@@ -294,7 +295,7 @@ export default defineRules<Bag, RoughSea>({
           }
           if (far && roughAt(her.x, her.z) >= STORM.rough) inRough += dt;
           else inRough = Math.max(0, inRough - dt);
-          if (inRough >= STORM.after && now - bag.ended >= STORM.rest && far) {
+          if (inRough >= STORM.after && !siegeOf(ctx) && now - bag.ended >= STORM.rest && far) {
             let best: RoughPatchNow | null = null;
             for (const p of patches()) if (p.k > 0 && (!best || Math.hypot(her.x - p.x, her.z - p.z) < Math.hypot(her.x - best.x, her.z - best.z))) best = p;
             begin(her, best, null);
@@ -304,6 +305,14 @@ export default defineRules<Bag, RoughSea>({
         }
         const st = storm;
         st.t += dt;
+        // (Fighting 46) A siege of a great place has begun: the storm does not join it. One still gathering goes, one over her blows itself out.
+        if (siegeOf(ctx)) {
+          if (st.phase === 'gathering') {
+            end();
+            return true;
+          }
+          st.t = Math.max(st.t, STORM.rage - 6);
+        }
         // It drifts on its own way and with its patch.
         st.x += driftX * dt;
         st.z += driftZ * dt;

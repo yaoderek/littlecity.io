@@ -69,7 +69,7 @@ function row(stage: LifeStage): TodoLine[] {
   const light = e.lighthouses().find((l) => l.id === `wonder-${slot.id}`), up = g.standing(slot.id).length, name = lighthouseName(e, `wonder-${slot.id}`) ?? '';
   const take: TodoLine[] = gold && !up ? [{ id: 'wonder-gold', text: lines.line('wonder-guns.take'), picture: 'goldblock', at: { x: gold.x, z: gold.z }, hint: lines.line('wonder-guns.gold'), lead: true }] : [];
   if (!light || light.state === 'lit') return take;
-  if (up) return [{ id: 'wonder-guns', text: lines.line('wonder-guns.row', { name, n: of - up, of }), picture: 'cannon', at: { x: slot.x, z: slot.z }, hint: lines.line(gold ? 'wonder-guns.gold' : 'wonder-guns.hint'), lead: true }];
+  if (up) return [{ id: 'wonder-guns', text: lines.line('wonder-guns.row', { name, n: of - up, of }), picture: 'cannon', at: { x: slot.x, z: slot.z }, hint: lines.line(gold ? 'wonder-guns.gold' : 'wonder-guns.hint'), lead: true, siege: true }];
   if (e.nextLighthouse()?.id === light.id) return take;
   return [...take, { id: 'wonder-guns', text: chainLines.line('chain.goal', { name }), picture: 'lighthouse', at: { x: light.x, z: light.z }, hint: lines.line('wonder-guns.light'), lead: true }];
 }

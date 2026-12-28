@@ -355,7 +355,7 @@ export default defineSystem<State>({
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.isles !== api) lc.isles = api;
     const k = api.now, sea = seaOf(st.stage), her = sea?.voyage.boat ?? null;
-    st.untodo ??= addTodos(st.stage, () => (st.api && fighting(st.api.now) ? [{ id: 'floating-isles', text: lines.line('isles.mission'), picture: 'cannon', at: { x: MIDDLE.x, z: MIDDLE.z }, hint: lines.line('isles.hint') }] : []));
+    st.untodo ??= addTodos(st.stage, () => (st.api && fighting(st.api.now) ? [{ id: 'floating-isles', text: lines.line('isles.mission'), picture: 'cannon', at: { x: MIDDLE.x, z: MIDDLE.z }, hint: lines.line('isles.hint'), siege: true }] : []));
     sayTold(st, api);
     if (fighting(k)) {
       const done = Math.min(1, k.chains.reduce((a, c) => a + c, 0) / ISLE_FIGHT.need);
