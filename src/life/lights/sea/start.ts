@@ -1513,8 +1513,8 @@ export function startSea(host: SeaHost): Sea {
     const held = why === 'held' && id ? heldWords(empire, id) : null;
     if (held) sayLack(held);
   });
-  // At the helm, the one thing in reach: a ring drawn on the water round it (through the helm's eye) and one
-  // word above it, in the sea's paper; the ring swells once as it comes to a thing.
+  // At the helm, the one thing in reach: one word above it, in the sea's paper; on a phone, whose word is on its button, a
+  // ring drawn on the water round it (through the helm's eye), that swells once as it comes to a thing.
   const NS = 'http://www.w3.org/2000/svg';
   const ringSvg = document.createElementNS(NS, 'svg');
   ringSvg.setAttribute('class', 'lc-sea-ring');
@@ -2496,7 +2496,8 @@ export function startSea(host: SeaHost): Sea {
       const pts = cur && eye ? ringPoints(cur, eye, hidden) : null;
       if (cur && eye && pts) {
         const can = cur.act.can(actWorld, cur.target);
-        const d = ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y);
+        // (Look 09, Derek 2026-12-27: "What the fuck is the yellow outline?") On a phone only, whose word is on its button: else the word's tag points at the thing, and a pale ring on the water, often round her own ship, only puzzled.
+        const d = touch ? ringPath(pts, hidden, groundAt(cur.target.x, cur.target.z) > SEA_Y) : '';
         ringUnder.setAttribute('d', d);
         ringLine.setAttribute('d', d);
         ringSvg.classList.toggle('lc-sea-ring-lacking', !can);
