@@ -34,3 +34,20 @@ The Star Fortress's runs are of 15312303b; what changed after it is the walls' i
 Seen and left alone: in the Iron City's lagoon the camera often stands outside the wall and hides her own ship; the Sea Wall and the wonders with fights of their own have the siege's rules but were not played.
 
 Shared files changed: `src/empire/lights/fighting/foes.ts` (`holdFoes`, `FoeArms.turns`), `src/life/lights/todo.ts` (`siege`), `fighting/duel/duel.rules.ts` (guns and ships with the same `turns` fire one after another), `fighting/fleet/fleet.rules.ts` (`keptOut`), `fighting/helm-missions`, `fighting/foes/grey-navy`, `fighting/foes/red-pair`, `sea/hostile/rough-sea`, `sea/fishing/fishing.show.ts`, `sea/shop/shop.show.ts`.
+
+## Follow-up: winning lights it (with Wonders 02)
+
+Agreed with Wonders 02 (hamburg): one rule for all wonders is theirs (a won place lights by itself, one mark over what still
+stands, the row's form); the Iron City's steps, targets and row are kept here.
+
+- The inner ring silenced, the Iron Light comes on by itself 1.5 s later (an old save won and left dark: as she next comes
+  within 96 columns). `iron-city.rules.ts` lights it itself until theirs is merged; whichever comes first, it lights once.
+- Won before the gate fell (a mortar over the wall): the boom goes with the city, so the treasury is never behind it.
+- The step "Light the Iron Light, press E" is gone (its lines, and its `tap.` lines). In its place, only while any of it
+  floats: "Pick up the Iron City's treasury", pinned at the nearest piece. The treasury floats until it is taken (it sank
+  after a minute, and she may now win from outside the wall).
+- The pins: the nearest ironclad, the nearest gun of the inner ring; no longer the city's middle.
+- `targets()` tells what counts now: the gate towers' guns, then the walls' ironclads, then the inner ring's guns. Wonders 02
+  draws its mark over them. The row carries `first`, which their Missions rank above every other.
+- The rows in their form: "Destroy the guns of the gate towers: 0 of 2".
+- Shared file changed: `src/life/lights/tap-words.lines.ts` (one line less in each language).
