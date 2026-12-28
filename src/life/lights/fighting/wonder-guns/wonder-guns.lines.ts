@@ -1,15 +1,15 @@
-// The Missions' row while she is by a wonder held by guns alone (Platform 37), in all nine languages: its guns, counted, then its
-// light. `name` is the wonder's own (../../lighthouses/chain.lines.ts); the light's row is that file's `chain.goal`.
+// By a wonder held by guns alone (Platform 37), in all nine languages: the hint under its row (../wonder-task says the row), and
+// the gold its guns leave.
 import { defineLines } from '@/i18n/content';
 
 export default defineLines('wonder-guns', {
-  en: { 'wonder-guns.row': '{name}: silence its guns ({n} of {of})', 'wonder-guns.hint': 'What you break stays broken: sail off to mend, then come back', 'wonder-guns.light': 'Its guns are down: sail to its light and press E', 'wonder-guns.gold': 'Gold floats where a gun fell: sail through it', 'wonder-guns.take': 'Pick up the gold its guns left' },
-  zh: { 'wonder-guns.row': '{name}：让它的炮沉默（{n}/{of}）', 'wonder-guns.hint': '打坏的不会复原：可以先驶开修船，再回来', 'wonder-guns.light': '它的炮都哑了：驶向它的灯，按 E', 'wonder-guns.gold': '炮倒下的地方漂着金币：驶过去就能拾起', 'wonder-guns.take': '拾起它的炮留下的金币' },
-  es: { 'wonder-guns.row': '{name}: silencia sus cañones ({n} de {of})', 'wonder-guns.hint': 'Lo que rompes queda roto: aléjate a reparar y vuelve', 'wonder-guns.light': 'Sus cañones han caído: navega hasta su luz y pulsa E', 'wonder-guns.gold': 'Donde cae un cañón flota oro: navega por encima', 'wonder-guns.take': 'Recoge el oro que dejaron sus cañones' },
-  fr: { 'wonder-guns.row': '{name} : fais taire ses canons ({n} sur {of})', 'wonder-guns.hint': 'Ce que tu casses reste cassé : éloigne-toi pour réparer, puis reviens', 'wonder-guns.light': 'Ses canons sont tombés : va jusqu’à sa lumière et appuie sur E', 'wonder-guns.gold': 'De l’or flotte où un canon est tombé : passe dessus', 'wonder-guns.take': 'Ramasse l’or laissé par ses canons' },
-  pt: { 'wonder-guns.row': '{name}: silencie os canhões ({n} de {of})', 'wonder-guns.hint': 'O que você quebra fica quebrado: afaste-se para reparar e volte', 'wonder-guns.light': 'Os canhões caíram: navegue até a luz e aperte E', 'wonder-guns.gold': 'Onde um canhão caiu flutua ouro: passe por cima', 'wonder-guns.take': 'Pegue o ouro que os canhões deixaram' },
-  ja: { 'wonder-guns.row': '{name}：大砲を黙らせる（{n}/{of}）', 'wonder-guns.hint': '壊したものは直らない：離れて修理し、また来よう', 'wonder-guns.light': '大砲はすべて沈黙した：灯のもとへ行って E を押そう', 'wonder-guns.gold': '倒れた大砲のそばに金が浮く：船で通って拾おう', 'wonder-guns.take': '大砲が残した金を拾う' },
-  ko: { 'wonder-guns.row': '{name}: 대포 잠재우기 ({n}/{of})', 'wonder-guns.hint': '부순 것은 그대로 남습니다: 물러나 수리하고 다시 오세요', 'wonder-guns.light': '대포가 모두 잠잠해졌습니다: 등불로 가서 E를 누르세요', 'wonder-guns.gold': '대포가 쓰러진 곳에 금화가 떠 있습니다: 배로 지나가세요', 'wonder-guns.take': '대포가 남긴 금화 줍기' },
-  de: { 'wonder-guns.row': '{name}: bring die Kanonen zum Schweigen ({n} von {of})', 'wonder-guns.hint': 'Was du zerstörst, bleibt zerstört: fahr zum Flicken weg und komm wieder', 'wonder-guns.light': 'Die Kanonen sind gefallen: fahr zum Licht und drück E', 'wonder-guns.gold': 'Wo eine Kanone fiel, treibt Gold: fahr hindurch', 'wonder-guns.take': 'Sammle das Gold ihrer Kanonen ein' },
-  tr: { 'wonder-guns.row': '{name}: toplarını sustur ({n}/{of})', 'wonder-guns.hint': 'Kırdığın kırık kalır: onarmak için uzaklaş, sonra dön', 'wonder-guns.light': 'Topları sustu: ışığına git ve E’ye bas', 'wonder-guns.gold': 'Topun düştüğü yerde altın yüzer: içinden geç', 'wonder-guns.take': 'Toplarının bıraktığı altını topla' },
+  en: { 'wonder-guns.hint': 'What you break stays broken: sail off to mend, then come back', 'wonder-guns.gold': 'Gold floats where a gun fell: sail through it', 'wonder-guns.take': 'Pick up the gold its guns left' },
+  zh: { 'wonder-guns.hint': '打坏的不会复原：可以先驶开修船，再回来', 'wonder-guns.gold': '炮倒下的地方漂着金币：驶过去就能拾起', 'wonder-guns.take': '拾起它的炮留下的金币' },
+  es: { 'wonder-guns.hint': 'Lo que rompes queda roto: aléjate a reparar y vuelve', 'wonder-guns.gold': 'Donde cae un cañón flota oro: navega por encima', 'wonder-guns.take': 'Recoge el oro que dejaron sus cañones' },
+  fr: { 'wonder-guns.hint': 'Ce que tu casses reste cassé : éloigne-toi pour réparer, puis reviens', 'wonder-guns.gold': 'De l’or flotte où un canon est tombé : passe dessus', 'wonder-guns.take': 'Ramasse l’or laissé par ses canons' },
+  pt: { 'wonder-guns.hint': 'O que você quebra fica quebrado: afaste-se para reparar e volte', 'wonder-guns.gold': 'Onde um canhão caiu flutua ouro: passe por cima', 'wonder-guns.take': 'Pegue o ouro que os canhões deixaram' },
+  ja: { 'wonder-guns.hint': '壊したものは直らない：離れて修理し、また来よう', 'wonder-guns.gold': '倒れた大砲のそばに金が浮く：船で通って拾おう', 'wonder-guns.take': '大砲が残した金を拾う' },
+  ko: { 'wonder-guns.hint': '부순 것은 그대로 남습니다: 물러나 수리하고 다시 오세요', 'wonder-guns.gold': '대포가 쓰러진 곳에 금화가 떠 있습니다: 배로 지나가세요', 'wonder-guns.take': '대포가 남긴 금화 줍기' },
+  de: { 'wonder-guns.hint': 'Was du zerstörst, bleibt zerstört: fahr zum Flicken weg und komm wieder', 'wonder-guns.gold': 'Wo eine Kanone fiel, treibt Gold: fahr hindurch', 'wonder-guns.take': 'Sammle das Gold ihrer Kanonen ein' },
+  tr: { 'wonder-guns.hint': 'Kırdığın kırık kalır: onarmak için uzaklaş, sonra dön', 'wonder-guns.gold': 'Topun düştüğü yerde altın yüzer: içinden geç', 'wonder-guns.take': 'Toplarının bıraktığı altını topla' },
 });
