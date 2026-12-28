@@ -192,3 +192,11 @@ if __name__ == '__main__':
     STAGES[:], ONCE, FIND = old
     print('a first trip of five minutes:', round((sum(sailed(0)) - RAFT[0]) * 5 / 4 + 5 * PIECES * FLOATING[0]), 'gold (as it was:', round(sum(sailed(0)) * 5 / 4), '), and each area', AREA[0])
     print(f'\nHome 41. The mend of the first boat: {MEND} gold, {MEND / FIRST_STALL:.1f} min of the first stall (at 50 gold: {50 / FIRST_STALL:.1f} min)')
+    # (Home 42) A cargo by its way: gold a minute by the water it goes to (pay.ts `jobs.cargo`), a minute more to load and unload;
+    # carried on every trip, out and home. Was: at most 75, 225, 400, 950, 2000.
+    print('\nHome 42. A cargo pays by its way')
+    MINUTE, WAS, TO = (130, 180, 360, 600, 1200), (75, 225, 400, 950, 2000), (100, 215, 350, 520, 650)
+    cargo = [round(MINUTE[i] * (d / (SPEED[i] * 60) + 1) / 10) * 10 for i, d in enumerate(TO)]
+    print('one to the middle of each water:', cargo, 'was at most', WAS)
+    for name, more in (('one each way, as it was', [2 * c * .8 for c in WAS]), ('one each way, now', [2 * c for c in cargo]), ('on half her trips, now', cargo)):
+        with49(name, richer=[a + b for a, b in zip(want, more)])

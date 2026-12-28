@@ -36,7 +36,7 @@ export interface NextLight {
 type Reads = Pick<Empire, 'chapter' | 'nextLighthouse' | 'lighthouses' | 'relightBlock' | 'lightsLit'>;
 
 /** The line of light number `n`, or null: there is none, or it is lit. */
-export function lightNumbered(e: Pick<Empire, 'lighthouses' | 'relightBlock'>, n: number): NextLight | null {
+export function lightNumbered(e: Pick<Empire, 'lighthouses' | 'relightBlock' | 'lightsLit'>, n: number): NextLight | null {
   const l = e.lighthouses().find((q) => q.n === n);
   if (!l || l.state === 'lit') return null;
   const name = nameOf(l.n), held = heldWords(e, l.id);

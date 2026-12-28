@@ -342,7 +342,7 @@ export function lightStops(f: Facts): TodoStop[] {
  * Each a row while its show gives it, never done (it goes when its show stops giving it).
  */
 export function showStops(): TodoStop[] {
-  return todosOf().map((line) => ({ id: `show-${line.id}`, steps: [], done: () => false, text: () => line.text, picture: () => ({ icon: line.picture }), ...(line.at ? { at: { x: line.at.x, z: line.at.z } } : {}), ...(line.lead ? { lead: true } : {}), line }));
+  return todosOf().map((line) => ({ id: `show-${line.id}`, steps: [], done: () => false, text: () => line.text, picture: () => ({ icon: line.picture }), ...(line.at ? { at: { x: line.at.x, z: line.at.z } } : {}), line }));
 }
 
 /**
@@ -371,7 +371,7 @@ const firstSail = (f: Facts): boolean => f.boat.repaired && f.yards === 0 && f.c
 export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
   // (Home 32) Her boat mended and never sailed: a show's errand (a net to buy) waits, so nothing leads away from the helm.
   const shows = showStops();
-  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
+  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.line?.lead) : shows)];
 }
 
 /** (Sea 47) The story's stops that send her to the nearest wreck or dark lighthouse (`Facts.sailAt`). */
@@ -382,7 +382,7 @@ const SAILS: readonly string[] = ['bring-home', 'sail-out'];
  */
 export function openStops(f: Facts, steps: readonly Step[] = STEPS): { guided: string | null; stops: OpenStop[] } {
   const open = storyOf(f).filter((s) => (s.want?.(f) ?? true) && !s.done(f)), step = firstStep(steps, f);
-  const guided = step?.says === 'start' && !open.some((s) => s.lead) ? (open.find((s) => s.steps.includes(step.id))?.id ?? null) : null;
+  const guided = step?.says === 'start' && !open.some((s) => s.line?.lead) ? (open.find((s) => s.steps.includes(step.id))?.id ?? null) : null;
   return {
     guided,
     stops: open.map((s) => {
