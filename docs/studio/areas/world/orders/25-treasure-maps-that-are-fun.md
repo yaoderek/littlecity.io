@@ -9,7 +9,7 @@ it's in it... it should just be a normal mission, it shouldn't take precedence a
   three minutes for her best ship, clear of every enemy place she has not won, and always reachable. If no such place is left it
   gives way in this order: a shorter or bent sail, then explored water, then (shut in by enemies) anywhere.
 - **No route.** No waypoints, no ink on the sea, the chart or the maps, no torn piece in the corner. One X, one pin. Near it, the X
-  stands in a shaft of gold light.
+  stands in a shaft of gold light. Nothing built within 7 columns of it.
 - **One plain row**: "Dig up the treasure: 900 gold + ?". It `waits` (`todo.ts`): after every other row and pin, however near, until
   she picks it, and it takes no other row's place at home. It waits for good.
 - **The next map** drifts in her way as she sails ("Something glints in the water"), 90 seconds after the last chest at the soonest;

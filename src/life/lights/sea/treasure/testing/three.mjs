@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console, window, localStorage, performance, requestAnimationFrame */
+/* global process, console, window, document, localStorage, performance */
 // Three treasure maps in a row, sailed from the helm by the player's own keys (World 25), headless:
 //
 //   tools/turn.sh gpu node src/life/lights/sea/treasure/testing/three.mjs <scene> <maps> [times faster, 1]
@@ -33,7 +33,7 @@ try {
   await page.waitForTimeout(1500);
   await page.evaluate(async () => {
     const [{ contentOf }, rules, { todosOf }] = await Promise.all([import('/src/empire/lights/shared/content.ts'), import('/src/life/lights/sea/treasure/treasure.rules.ts'), import('/src/life/lights/todo.ts')]);
-    const lc = window.__lc, empire = lc.lights.empire, v = lc.sea.voyage;
+    const lc = window.__lc, empire = lc.lights, v = lc.sea.voyage;
     let way = null, at = 0, to = null, tour = 0;
     window.__at = () => {
       const t = contentOf(empire, rules.default), s = t.up && t.spot(t.up.id), b = v.boat, lead = t.lead;
@@ -62,7 +62,7 @@ try {
         turn = (((((Math.atan2(-(p.x - b.x), -(p.z - b.z)) * 180) / Math.PI - b.heading) % 360) + 540) % 360) - 180;
         left = Math.hypot(to.x - b.x, to.z - b.z);
       }
-      return { up: t.up?.id ?? null, dug: t.dug.length, can: !!s && t.canDig(b.x, b.z), turn, left, x: Math.round(b.x), z: Math.round(b.z), lead: near && { x: Math.round(near.x), z: Math.round(near.z) }, spot: s && { x: s.x, z: s.z, land: s.land }, now, hits: lc.sea.debug().falls.theirs.filter((f) => f.hit).length, busy: !v.helm || document.documentElement.classList.contains('lc-filming'), gold: empire.gold?.() ?? empire.gold };
+      return { up: t.up?.id ?? null, dug: t.dug.length, can: !!s && t.canDig(b.x, b.z), turn, left, x: Math.round(b.x), z: Math.round(b.z), lead: near && { x: Math.round(near.x), z: Math.round(near.z) }, spot: s && { x: s.x, z: s.z, land: s.land }, now, hits: lc.sea.debug().falls.theirs.filter((f) => f.hit).length, busy: !v.helm || document.documentElement.classList.contains('lc-filming'), gold: typeof empire.gold === 'function' ? empire.gold() : empire.gold };
     };
     window.__told = async () => {
       const t = contentOf(empire, rules.default), s = t.spot(t.up.id), b = v.boat, w = v.way(b, s.lie);

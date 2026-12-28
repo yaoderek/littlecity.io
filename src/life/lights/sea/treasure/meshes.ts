@@ -173,16 +173,23 @@ export function crossMesh(): MeshData {
   });
 }
 
-/** The shaft of light that stands over the X: tall still blades of it round a middle, 1 tall and 1 across, thinning upward (drawn as a beam). */
+/** The light that stands over the X and over a map adrift: tall blades of gold haze crossed on a middle, each drawn to a point, a paler one within. 1 tall, 1 across; seen by day too. */
 export function shaftMesh(): MeshData {
   return cached('treasure-shaft', () => {
     const b = new MeshBuilder({ ink: 'treasure-shine' });
-    b.setPattern(PATTERN.beam).setColor('#ffdc7a').setInk('shine');
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), w = 0.2 + 0.08 * (i % 2), y1 = 0.72 + 0.28 * ((i * 5) % 6) / 5;
-      const p = (r: number, y: number, o: number): Vec3 => [c * r - s * o, y, s * r + c * o];
-      b.quad(p(0.3, 0, -w), p(0.3, 0, w), p(0.36, y1, w * 1.15), p(0.36, y1, -w * 1.15), { edge: [0, 0, 1, 1] });
-      b.quad(p(0.36, y1, -w * 1.15), p(0.36, y1, w * 1.15), p(0.3, 0, w), p(0.3, 0, -w), { edge: [1, 1, 0, 0] });
+    b.setPattern(MIST).setInk('shine');
+    for (const [color, wide, tall] of [['#ffc83d', 0.5, 1], ['#fff1b0', 0.22, 0.86]] as const) {
+      b.setColor(color);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+        // (Widest a little over its foot; rows of it, so its sides are a curve.)
+        const row = (k: number): { y: number; w: number } => ({ y: (k / 6) * tall, w: wide * [0.62, 1, 0.9, 0.7, 0.46, 0.22, 0.01][k]! });
+        for (let k = 0; k < 6; k++) {
+          const p = row(k), q = row(k + 1), at = (r: { y: number; w: number }, n: number): Vec3 => [c * r.w * n, r.y, s * r.w * n];
+          b.quad(at(p, -1), at(p, 1), at(q, 1), at(q, -1));
+          b.quad(at(q, -1), at(q, 1), at(p, 1), at(p, -1));
+        }
+      }
     }
     return b.build();
   });

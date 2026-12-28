@@ -44,7 +44,9 @@ export const LAY = {
   /** Nothing of a map so near her home. */
   clear: 70,
   /** Columns round a cell in which a shore is looked for, and from an X on it to the water she lies in. */
-  round: 9, shore: 4,
+  round: 12, shore: 5,
+  /** Columns round it with nothing built. */
+  free: 7,
   /** Columns she lies off an X on the water. */
   aside: 4,
   /** Cells tried, so far apart; ways asked before one is taken as it is. */
@@ -139,7 +141,9 @@ function layShore(w: LayWorld, p: P): Spot | null {
   return nearest(p.x, p.z, LAY.round, (x, z) => {
     const h = w.ground(x, z);
     if (h < 1 || h > 2 || w.seen(x, z)) return null;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (w.ground(x + a, z + b) !== h || !w.bare(x + a, z + b)) return null;
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (w.ground(x + a, z + b) !== h) return null;
+    // (Nothing built close by, on the shore or on the water: at a pier E is for mooring.)
+    for (let b = -LAY.free; b <= LAY.free; b++) for (let a = -LAY.free; a <= LAY.free; a++) if (!w.bare(x + a, z + b)) return null;
     const lie = nearest(x, z, LAY.shore, (a, b) => (Math.hypot(a - x, b - z) <= LAY.shore && open(w, a, b, 1) ? mid(a, b) : null));
     return lie && { ...mid(x, z), land: true, lie };
   });
