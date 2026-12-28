@@ -264,8 +264,8 @@ function drawSigns(st: State, k: Readonly<AnglerNow>, t: number, dt: number): vo
     for (let i = every(0.11); i > 0; i--) {
       const n = st.beat++, a = k.yaw + (hash(n, 1) - 0.5) * 2 * ANGLER.cone * 0.85, r0 = 20 + 22 * hash(n, 2);
       fx.play('angler-streak', dropMesh, 1.3, (u, m) => {
-        const r = r0 - (r0 - 19) * u * u, w = 0.9 + 2.6 * u;
-        place(k.x + Math.sin(a) * r, SEA_Y + 0.06, k.z + Math.cos(a) * r, a, 0.16 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.01, 0.05, w, m);
+        const r = r0 - (r0 - 19) * u * u, w = 0.7 + 1.1 * u;
+        place(k.x + Math.sin(a) * r, SEA_Y + 0.06, k.z + Math.cos(a) * r, a, 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.01, 0.04, w, m);
       });
     }
   }

@@ -124,10 +124,11 @@ export class AnglerBody {
 
   /** `eye`: the camera's place. */
   pose(p: Held, night: number, seconds: number, eye: Vec3 | null = null): void {
-    const { m, l, o } = this;
+    const { m, l, o } = this, gape = this.gape(p);
     fly(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, SIZE, m);
     this.head.setMatrix(m);
-    this.jaw.setMatrix(mulInto(o, m, fly(0, 0, 0, 0, -p.jaw * GAPE, 0, 1, l)));
+    // (Its throat open, its under jaw hangs clear of the water going down.)
+    this.jaw.setMatrix(mulInto(o, m, fly(0, 0, 0, 0, -p.jaw * GAPE - 0.55 * gape, 0, 1, l)));
     this.hinges.forEach((h, i) => h.setMatrix(mulInto(o, m, place(i ? -HEAD.wide * 0.93 : HEAD.wide * 0.93, 0.2, 0, i ? Math.PI : 0, 1, 1, 1, l))));
     this.eyes.forEach((e, i) => {
       const d = EYES[i]!, c = onHead(d.up, d.side, 1.05), r = d.r;
@@ -153,7 +154,7 @@ export class AnglerBody {
     });
     this.tail.setMatrix(mulInto(o, m, fly(TAIL[0], TAIL[1], TAIL[2], p.tail, 0.06, 0, 1, l)));
     this.pull(p);
-    this.water(p, seconds);
+    this.water(p, gape, seconds);
     this.lights(p, night, seconds);
     this.bait.pose(p.lure, night, seconds, eye);
   }
@@ -206,18 +207,22 @@ export class AnglerBody {
       h.setParams(0.55 * night, 0, -1);
     });
   }
+  /** How far its throat is open to the sea (0 to 1): as wide as its jaws are, while it lies with its mouth at the water. */
+  private gape(p: Held): number {
+    const high = (p.y - SEA_Y) / (HEAD.r * SIZE * 1.06), wide = clamp01((p.jaw - 0.12) / 0.6) * clamp01((high + 1.25) / 0.3) * clamp01((0.75 - high) / 0.2);
+    return wide * wide * (3 - 2 * wide);
+  }
   /** Its foam, its dark, the water off it. */
-  private water(p: Held, seconds: number): void {
+  private water(p: Held, gape: number, seconds: number): void {
     const { m, l, o } = this;
     fly(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, SIZE, m);
-    // Its throat: the sea open before it, as wide as its jaws are, and running down. (No foam nor shade lies over that.)
-    const ball = HEAD.r * SIZE * 1.06, high = (p.y - SEA_Y) / ball, wide = clamp01((p.jaw - 0.12) / 0.6) * clamp01((high + 1.25) / 0.3) * clamp01((0.75 - high) / 0.2), gape = wide * wide * (3 - 2 * wide);
+    // Its throat: the sea open before it, and running down. (No foam nor shade lies over that.)
     const deep = gape > 0.02 ? { x: p.x + Math.sin(p.yaw) * THROAT.ahead, z: p.z + Math.cos(p.yaw) * THROAT.ahead, r: THROAT.r * gape, full: THROAT.r } : null;
     this.throat.draw(deep, seconds);
     tellThroat(deep);
     // (Where the sea cuts it: a ball about its hinge, and its long back behind while it lies level.)
     const r = HEAD.r * SIZE * 1.06, up = (p.y - SEA_Y) / r, cut = Math.sqrt(Math.max(0, 1 - up * up)), level = Math.max(0, Math.cos(p.pitch)), back = HEAD.back * SIZE * 0.72 * level * cut;
-    const front = r * cut * (1 + 0.55 * p.jaw) * (1 - gape) - 9 * gape, half = (front + Math.max(back, r * cut)) / 2, off = front - half, w = HEAD.wide * SIZE * 1.04 * cut;
+    const front = r * cut * (1 + 0.55 * p.jaw) * (1 - gape) - 15 * gape, half = Math.max(1.5, (front + Math.max(back, r * cut)) / 2), off = front - half, w = HEAD.wide * SIZE * 1.04 * cut;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), x = p.x + s * off, z = p.z + c * off;
     this.foam.forEach((h, i) => {
       if (p.foam < 0.02 || cut < 0.05) return h.setMatrix(HIDDEN);

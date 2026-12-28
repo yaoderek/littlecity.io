@@ -2,7 +2,8 @@
 /* global requestAnimationFrame, performance, setTimeout */
 // (Fighting 50) The Angler as it is played: one of its scenes in the game's own page, headless, pictures at set moments and every
 // frame's length with what it was doing.
-//   tools/turn.sh gpu node tools/angler-play.mjs --ready angler --shots 0.5,2,4 [--next suck,flail] [--at night] [--do claim@3] [--label a] [--captain 0.9]
+//   tools/turn.sh gpu node tools/angler-play.mjs --ready angler --shots 0.5,2,4 [--next suck,flail] [--at night] [--do claim@3] [--label a] [--captain 0.9] [--mine 2]
+// `--mine 2`: a mine goes off in its open mouth, so many seconds into its drinking.
 // `--phase bite:2,suck:3`: a picture so many seconds into the first of each phase. Pictures: .context/tmp/angler-play/<label>/.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,9 +19,11 @@ const [width, height] = String(flags.size ?? '1440x900').split('x').map(Number),
 const server = await startServer();
 const browser = await launchBrowser([]);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'angler'}${flags.at ? `&at=${flags.at}` : ''}`, { width, height, before: flags.captain ? openCtx : null });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'angler'}${flags.at ? `&at=${flags.at}` : ''}`, { width, height, before: flags.captain || flags.mine ? openCtx : null });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
-  await page.evaluate(({ next, act }) => {
+  await page.evaluate(async ({ next, act, mine }) => {
+    const { blowFoe } = mine ? await import(/* @vite-ignore */ '/src/empire/lights/fighting/foes.ts') : {};
+    let fed = false;
     const log = (window.__log = { frames: [], phases: [], told: [], t0: performance.now(), hull: [] });
     let last = performance.now(), was = '';
     const list = next, did = new Set();
@@ -38,11 +41,12 @@ try {
         did.add(t);
         log.told.push(`${t.what}${t.attack ? ':' + t.attack : ''}`);
       }
+      if (mine && !fed && k?.phase === 'suck' && k.pt > mine) fed = !!blowFoe(window.__ctx, `angler-${k.n}-maw`, 6) || true;
       if (act && n - log.t0 > act * 1000 && a?.bait) a.claim();
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }, { next: String(flags.next ?? '').split(',').filter(Boolean), act: Number(flags.claim ?? 0) });
+  }, { next: String(flags.next ?? '').split(',').filter(Boolean), act: Number(flags.claim ?? 0), mine: Number(flags.mine ?? 0) });
   // --profile: what the slow frames were spent on.
   const cdp = flags.profile ? await page.context().newCDPSession(page) : null;
   let began = 0;

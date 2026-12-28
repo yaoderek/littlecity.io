@@ -94,7 +94,7 @@ export const ANGLER = {
   more: 24,
   most: 900,
   /** And so much more of it for each ship with her: they aim by themselves, and never stop. */
-  each: 0.4,
+  each: 0.3,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
   hide: 1,
   eye: 2,
