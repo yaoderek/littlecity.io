@@ -3,6 +3,7 @@
 // Owner: Look, until Fighting's own scene flies from her.
 
 import { defineScene } from '@/app/ready/scene';
+import type { Mat4 } from '@/core/mat4';
 import { SEA_Y } from '@/core/grid';
 import { directionOf } from '@/empire/voyage/sailing';
 import type { InstanceHandle, LifeStage } from '@/life/api';
@@ -16,13 +17,13 @@ type Page = { __lc?: { view: { stage: LifeStage } }; __carrier?: (course: number
 let from = { x: 0, z: 0, heading: 0 };
 
 function show(her: { x: number; z: number; heading: number }): void {
-  const page = globalThis as Page, stage = page.__lc!.view.stage, [fx, fz] = directionOf(her.heading), mat = (): Float32Array => new Float32Array(16);
+  const page = globalThis as Page, stage = page.__lc!.view.stage, [fx, fz] = directionOf(her.heading), mat = (): Mat4 => new Array<number>(16).fill(0);
   let was: InstanceHandle[] = [];
   page.__carrier = (course, ahead = 15) => {
     for (const h of was) h.release();
     was = [];
-    const yaw = Math.atan2(fx, fz) - (course * Math.PI) / 180, m = mat(), put = (mesh: ReturnType<typeof carrierMesh>, at: ArrayLike<number>): void => {
-      const h = stage.spawnMesh(mesh, new Float32Array(at));
+    const yaw = Math.atan2(fx, fz) - (course * Math.PI) / 180, m = mat(), put = (mesh: ReturnType<typeof carrierMesh>, at: Mat4): void => {
+      const h = stage.spawnMesh(mesh, at);
       was.push(h);
     };
     fly(her.x + fx * ahead, SEA_Y, her.z + fz * ahead, yaw, 0, 0, 1, m);

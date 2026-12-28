@@ -151,14 +151,14 @@ function deck(b: MeshBuilder): void {
   // Lamps let into the boards down both sides of the strip, a red one at each corner of its ends.
   for (const x of [S.x0, S.x1]) for (let i = 0; i < 15; i++) {
     const z = -10.2 + i * 1.24, end = i === 0 || i === 14;
-    b.with({ color: end ? '#ff5a3c' : WARM, ink: 'strip-lamps', pattern: PATTERN.glow }, () => b.at(translation(x, D.y + 0.015, z), () => b.lathe([[0.1, 0], [0.07, 0.05], [0, 0.06]], { segments: 6 })));
+    b.with({ color: end ? '#ff5a3c' : WARM, ink: 'flight-deck', pattern: PATTERN.glow }, () => flat(b, Array.from({ length: 8 }, (_, j): Vec3 => [x + Math.cos((j / 4) * Math.PI) * 0.15, D.y + 0.022, z + Math.sin((j / 4) * Math.PI) * 0.15]), [0, 1, 0]));
   }
   // Lamps all along both edges.
   for (const s of [1, -1]) for (let i = 0; i < 9; i++) {
     const z = -10.2 + i * 2.4, x = s * (halfAt(z) - 0.09);
     if (s < 0 && z > -2.5 && z < 2.8) continue;
     b.with({ color: DARK, ink: 'lamps' }, () => b.boxAt([x, D.y, z], [0.07, 0.1, 0.07], { skip: ['bottom'] }));
-    b.with({ color: WARM, ink: 'lamps-lit', pattern: PATTERN.glow }, () => ball(b, x, D.y + 0.18, z, 0.12, 0.12, 0.12, 6, 4));
+    b.with({ color: WARM, ink: 'lamps-lit', pattern: PATTERN.glow }, () => ball(b, x, D.y + 0.18, z, 0.12, 0.12, 6));
   }
 }
 
@@ -207,7 +207,7 @@ function island(b: MeshBuilder): void {
       for (let i = 0; i < 5; i++) stick(b, [Math.cos(i * 1.257) * 0.27, 1.22, Math.sin(i * 1.257) * 0.27], [Math.cos(i * 1.257) * 0.27, 1.68, Math.sin(i * 1.257) * 0.27], 0.03);
     });
     b.with({ color: RED, ink: 'tower-cap' }, () => b.lathe([[0.4, 1.66], [0.36, 1.74], [0.1, 2.02], [0, 2.04]], { segments: 12 }));
-    b.with({ color: BRASS, ink: 'tower-knob' }, () => ball(b, 0, 2.08, 0, 0.07, 0.07, 0.07, 6, 4));
+    b.with({ color: BRASS, ink: 'tower-knob' }, () => ball(b, 0, 2.08, 0, 0.07, 0.07, 6));
   });
   // The funnel, raked, her red round it.
   b.at(compose(translation(x, y + 1.15, -1.35), rotationX(-0.1)), () => {
@@ -226,7 +226,7 @@ function island(b: MeshBuilder): void {
     for (const s of [1, -1]) stick(b, [x + s * 0.4, foot, mz - 0.35], [x, foot + 2.7, mz], 0.055);
     stick(b, [x - 0.85, C.top - 1.2, mz], [x + 0.85, C.top - 1.2, mz], 0.05);
   });
-  b.with({ color: '#ff5a3c', ink: 'mast-lamp', pattern: PATTERN.glow }, () => ball(b, x, C.top + 0.06, mz, 0.08, 0.08, 0.08, 6, 4));
+  b.with({ color: '#ff5a3c', ink: 'mast-lamp', pattern: PATTERN.glow }, () => ball(b, x, C.top + 0.06, mz, 0.08, 0.08, 6));
   b.with({ color: L.rope, ink: 'stays' }, () => {
     line(b, [x, C.top - 0.1, mz], [x, D.y + 0.05, -5.4], 0.02);
     line(b, [x, C.top - 0.1, mz], [x, D.y + 0.05, 5], 0.02);

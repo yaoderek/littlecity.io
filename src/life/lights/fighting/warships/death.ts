@@ -120,7 +120,7 @@ export function poseOf(kind: WarshipKind, t: number, side: number): End {
         ],
       };
     case 'cruiser':
-      return { drop: 0.5 * ease(t, 1, 4) + 7.5 * falls(t, 3.6, 7.8), pitch: 0.62 * ease(t, 1.6, 6.4), roll: side * 1.3 * ease(t, 1.1, 5.2) };
+      return { drop: 0.5 * ease(t, 1, 4) + 7.5 * falls(t, 3.6, 7.8), pitch: 0.95 * ease(t, 1.8, 6.6), roll: side * 1.1 * ease(t, 1.1, 5.2) };
     case 'firstrate':
       return { drop: 0.5 * ease(t, 1.5, 4) + (top * 0.62) * falls(t, 4, 8.8), pitch: 0.5 * ease(t, 2.4, 7.4), roll: side * 0.95 * ease(t, 1.2, 6) };
     case 'battleship': {
@@ -128,7 +128,7 @@ export function poseOf(kind: WarshipKind, t: number, side: number): End {
       return {
         ...AFLOAT,
         halves: [
-          { about: 2.6, pitch: up + hang, roll: side * 0.4 * ease(t, 3, 8), drop: 0.7 * ease(t, 1.9, 5) + 10.5 * falls(t, 7.6, 10.7) },
+          { about: 2.6, pitch: up + hang, roll: side * 0.4 * ease(t, 3, 8), drop: 1.2 * ease(t, 1.9, 5) + 10.5 * falls(t, 7.6, 10.7) },
           { about: -6, pitch: -0.52 * ease(t, 1.9, 4.6), roll: -side * 1.35 * ease(t, 2.6, 6.2), drop: 0.6 * ease(t, 1.9, 4) + 6 * falls(t, 4.2, 7.6) },
         ],
       };
