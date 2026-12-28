@@ -14,6 +14,7 @@ import { gunSea, HER } from '../../fighting/guns/sea';
 import fishing from '../fishing/fishing.rules';
 import burn, { BURN } from './fireship/burn.rules';
 import raise, { RAISE } from './salvager/raise.rules';
+import { SHIPS } from '@/empire/lights/sea/tuning';
 import { specialOf } from './special';
 import dive, { DIVE } from './submersible/dive.rules';
 import tow, { TOW } from './towboat/tow.rules';
@@ -68,8 +69,18 @@ describe('the salvage barge', () => {
     const s = sea('salvager'), r = contentOf(s.e, raise)!;
     r.lay({ id: 9, kind: 'frigate', x: HER.x, z: HER.z - 3, heading: 0, yard: 'y', levels: null, gear: [] });
     s.run(0.5);
-    expect(specialOf(s.e, 'salvager', s.her)).toMatchObject({ name: 'lift', can: true });
+    const price = r.price(9), gold = (n: number) => s.ctx.s.gold = n;
+    expect(price).toBe(Math.round(SHIPS.frigate.build / 2));
+    gold(price - 1);
+    expect(r.begin(9)).toBe(false);
+    expect(s.ctx.s.gold).toBe(price - 1);
+    gold(price + 10);
+    expect(specialOf(s.e, 'salvager', s.her)).toMatchObject({ name: 'lift', can: true, price });
     expect(r.begin(9)).toBe(true);
+    expect(s.ctx.s.gold).toBeLessThan(11);
+    // The game closed in the middle: the gold is given back.
+    const mid = (s.e.snapshot() as { content: { raise: { paid: number } } }).content.raise;
+    expect(raise.read(JSON.parse(JSON.stringify(mid))).paid).toBe(price);
     s.run(RAISE.takes + 0.3);
     expect(s.kinds()).toContain('frigate');
     expect(r.lost).toEqual([]);

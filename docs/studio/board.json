@@ -3024,7 +3024,7 @@
     {
       "id": "fighting-49",
       "title": "Planes: slower, and zoom out",
-      "area": "Performance",
+      "area": "World & sea",
       "ref": "Fighting 49",
       "state": "review",
       "what": "Glider, biplane, blimp and rocket slowed. Scroll to zoom out. New enemy aim comes next.",
@@ -3042,7 +3042,7 @@
     {
       "id": "sea-56",
       "title": "Harpooners take your ship",
-      "area": "World & sea",
+      "area": "Enemies & fights",
       "ref": "Sea 56",
       "state": "building",
       "what": "A bigger skull ship. Sink them in five seconds or your ship joins them. Salvage costs half the ship; the serpent in any deep water.",
@@ -3051,7 +3051,7 @@
     {
       "id": "look-12",
       "title": "The whirlpool, drawn again",
-      "area": "Performance",
+      "area": "Look & art",
       "ref": "Look 12",
       "state": "building",
       "what": "A real hole in the sea. Drawing first.",
@@ -3060,7 +3060,7 @@
     {
       "id": "fighting-50",
       "title": "The Angler",
-      "area": "World & sea",
+      "area": "Enemies & fights",
       "ref": "Fighting 50",
       "state": "building",
       "what": "A lighthouse with loot that is not a lighthouse. Drawing first.",
@@ -3069,7 +3069,7 @@
     {
       "id": "sea-55",
       "title": "The Sirens",
-      "area": "World & sea",
+      "area": "Enemies & fights",
       "ref": "Sea 55",
       "state": "building",
       "what": "Singers on the rocks who pull your fleet in. Drawing and song first.",

@@ -15,7 +15,7 @@ import { livery } from '../empire/livery';
 import { EMPIRE_STYLE } from '../empire/style';
 import { drawShipHull, shipShape, type ShipHullSpec } from '../hull';
 import { BUFF, cowl, handRail, plateHouse } from '../ironclad';
-import { figurehead, line, shipsBoat } from '../kit';
+import { figurehead, line, prism, shipsBoat } from '../kit';
 import { cut } from '../warships/iron';
 import { CARRIER as C } from './plan';
 
@@ -64,6 +64,20 @@ function hull(b: MeshBuilder): void {
         b.with({ color: WARM, ink: 'hull', pattern: PATTERN.glow }, () => flat(b, disc(0.058, 0.024), [s, 0, 0]));
       }
     }
+    // Under her stern, for the day it comes up out of the sea: two brass screws on their shafts, the rudder between them.
+    const zs = HULL.z(0, -0.3);
+    for (const s of [1, -1]) {
+      b.with({ color: DARK, ink: 'shafts' }, () => stick(b, [s * 0.62, -0.42, zs + 2.4], [s * 0.62, -0.42, zs + 0.3], 0.13));
+      b.with({ color: BRASS, ink: 'screws' }, () => {
+        b.at(compose(translation(s * 0.62, -0.42, zs + 0.34), rotationX(-Math.PI / 2)), () => b.lathe([[0.13, 0], [0.1, 0.16], [0, 0.22]], { segments: 6 }));
+        for (let i = 0; i < 4; i++) {
+          const a = i * (Math.PI / 2) + 0.4, u = Math.cos(a), v = Math.sin(a), at = (r: number, w: number, d: number): Vec3 => [s * 0.62 + u * r - v * w, -0.42 + v * r + u * w, zs + 0.24 + d];
+          // (Its two faces a blade's thickness apart.)
+          for (const f of [1, -1]) flat(b, [at(0.08, -0.05, f * 0.01), at(0.34, -0.17, -0.05 + f * 0.01), at(0.48, 0, f * 0.01), at(0.34, 0.17, 0.05 + f * 0.01), at(0.08, 0.05, f * 0.01)], [0, 0, f]);
+        }
+      });
+    }
+    b.with({ color: L.bottom, ink: 'rudder' }, () => prism(b, [[zs - 0.3, -0.85], [zs + 0.32, -0.85], [zs + 0.32, 0.1], [zs - 0.22, 0.1]], () => 0.06));
     const y1 = rail(1), z1 = HULL.z(1, y1);
     b.at(compose(translation(0, y1 - 0.16, z1 + 0.1), scaling(2.4, 2.4, 2.4)), () => figurehead(b, 0, [0, 0, 0], 'lion'));
   });

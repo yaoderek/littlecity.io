@@ -32,3 +32,7 @@ like 1940 battleships"; smaller craft, bigger craft, faster craft. Look draws, F
   the coarse ship and its wake are drawn.
 - `smallBlast(..., { brisk: true })`: a blast whose smoke is gone in two seconds, so what it did is seen.
 - Look: `__warships('battleship', 0.9)` hurt; `__warships('battleship', 0.9, 3)` beaten after three seconds; also 'gunboat', 'dart', 'far'.
+
+## The aircraft carrier's end
+
+6.5 seconds (`down` in `src/empire/lights/sea/boats/carrier.ts`; it must stay under the duel's 8). Two blasts forward; she heels to port, away from her house; her planes slide down the deck, over its edge and into the sea (a picture only: she loses none), the blimp slips its mast and floats off; her bow fills, her stern comes up with its two brass screws and goes last, in a great splash. When and where: `src/life/lights/fighting/carrier/end.ts`; what bursts: `carrier-end.show.ts`; the planes: `src/life/lights/sky/slides.ts`. See it: `?empire=new&ready=carrier-sinks`.
