@@ -5,6 +5,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { LifeStage } from '@/life/api';
 import type { Swell } from '@/life/boats/afloat';
 import { empireOf } from '@/life/lights/empire';
+import { leanInWhirl } from '../../sea/hostile/whirlpool/lean';
 import wonderFights from './wonder-fights.rules';
 
 /** Half a wave's breadth as a hull feels it (columns), and how much of its slope she takes. */
@@ -29,6 +30,7 @@ export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number)
   tosses.get(stage)?.(x, z, yaw, out);
   walls.get(stage)?.(x, z, yaw, out);
   heaves.get(stage)?.(x, z, yaw, out);
+  leanInWhirl(x, z, yaw, out);
   const e = empireOf(stage), waves = e ? contentOf(e, wonderFights)?.crests : undefined;
   if (!waves?.length) return out;
   for (const w of waves) {

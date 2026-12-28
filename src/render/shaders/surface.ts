@@ -22,6 +22,7 @@
 
 import { SEASON_FRAGMENT, SEASON_VERTEX } from './season';
 import { SEA_FRAGMENT, SEA_VERTEX, SEA_VERTEX_MAIN } from './sea';
+import { WHIRL_HOLE, WHIRL_SHARED, WHIRL_VERTEX, WHIRL_WATER } from './whirl';
 import { STORM_FRAGMENT, STORM_SHARED, STORM_UNDER, STORM_VERTEX_MAIN } from './storm';
 import { CHART_COLS, CHART_MARGIN } from '../sea/chart-space';
 import { MIST_GLSL } from '../mist';
@@ -95,6 +96,7 @@ uniform float uSeaY;   // (Home 14) the waterline, for the storm's sea (./storm.
 flat out vec2 vFloat;  // (Home 14) how far the storm's sea has lifted this floating thing, and 1 if it floats by its own reckoning
 #endif
 ${STORM_SHARED}
+${WHIRL_SHARED}
 
 void main(){
   vec3 p = position;
@@ -136,6 +138,7 @@ ${SEA_VERTEX_MAIN}
   if (beam || ghost) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
 ${STORM_VERTEX_MAIN}
+${WHIRL_VERTEX}
   float len = length(n);
   n = len > 0.0 ? n / len : vec3(0.0, 1.0, 0.0);
 
@@ -404,6 +407,7 @@ float band(float d, float w){ float fw = fwidth(d) * 1.2; return 1.0 - smoothste
 float fade(float period){ return clamp((period * PX - 2.5) / 4.0, 0.0, 1.0); }
 float fadeAt(float period){ return fade(period); }
 ${STORM_SHARED}
+${WHIRL_SHARED}
 ${STORM_FRAGMENT}
 #ifdef SEA_DEPTH
 ${SEA_WILD}
@@ -411,6 +415,7 @@ ${SEA_WILD}
 
 ${TONE}
 ${SEASON_FRAGMENT}
+${WHIRL_WATER}
 float meadowAt(vec2 xz, out float fw){
   float meadow = n2(xz * 0.21 + 13.0) + (n2(xz * 1.7 + 5.0) - 0.5) * 0.16;
   fw = max(fwidth(meadow), 1e-4);
@@ -446,6 +451,7 @@ bool between(vec3 p, float least){
 #endif
 
 void main(){
+${WHIRL_HOLE}
 #if defined(PERSP) && (defined(SEA_DEPTH) || defined(SEA_FLOAT))
   if (uIntoBy.z > 0.0) {
 #ifdef SEA
@@ -502,7 +508,7 @@ void main(){
   // wreck sinking near the slab's edge would otherwise show through it and hang under the map).
 #ifdef SEA_FLOAT
   // (Home 14: ... the floor being the sea at rest, wherever the opening's storm has lifted what floats on it.)
-  if (vCut > 0.5 && vFloat.y < 0.5 && vW.y - vFloat.x < uSeaY - 0.015) discard;
+  if (vCut > 0.5 && vFloat.y < 0.5 && vW.y - vFloat.x < uSeaY - 0.015 && whirlDrop(vW.xz) == 0.0) discard;
 #else
   if (vCut > 0.5 && vW.y < uSeaY - 0.015) discard;
 #endif
@@ -796,6 +802,15 @@ ${STORM_UNDER}
   }
 #endif
 
+#ifdef SEA_FLOAT
+  if (pat == 44) {
+    // (Look 12) A whirlpool's funnel: ./whirl.ts.
+    vec3 w = whirlWater(n, vEdge, glow);
+    oColor = vec4(toSrgb(w * uSeaKeep), glow < 3.5 / 255.0 ? 0.0 : glow);
+    oId = vec4(normalize(vVN).xy * 0.5 + 0.5, vId);
+    return;
+  }
+#endif
   if ((pat == 11 || pat == 40) && top) {
 #ifdef SEA
     hatchable = 0.0;
