@@ -64,7 +64,7 @@ import { seaWay } from '@/empire/voyage/sea-way';
 import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
 import { deepestIn, directionOf, drawnHullOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, mastheadOf, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { CRAFT } from '@/empire/lights/sea/tuning';
-import { FOE_HULL } from '@/empire/lights/fighting/foes';
+import { craftKey, FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
 import { num, t } from '@/i18n';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -790,7 +790,9 @@ export function startSea(host: SeaHost): Sea {
   const deckStrip = newDeck();
   let deckShip: number | null = null;
   const stepDeck = (): void => {
-    const flown = plane.on?.strip === deckStrip, aboard = voyage.craft.ship, on = hasDeck(voyage.craft.kind) && (flown ? aboard === deckShip : host.jobs.frame.active === 'helm' && voyage.helm);
+    const flown = plane.on?.strip === deckStrip, aboard = voyage.craft.ship, d = contentOf(empire, duel);
+    const down = d?.sinking?.ship === aboard || (d?.goingShare(craftKey({ kind: voyage.craft.kind, ship: aboard })) ?? null) !== null;
+    const on = hasDeck(voyage.craft.kind) && !down && (flown ? aboard === deckShip : host.jobs.frame.active === 'helm' && voyage.helm);
     if (on) {
       deckShip = aboard;
       deckOn(deckStrip, voyage.boat);

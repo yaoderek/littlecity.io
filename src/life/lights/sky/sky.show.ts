@@ -322,7 +322,11 @@ export default defineSystem<State>({
       setOwnMarks(st.strips.map((s, i) => ({ id: `runway:${i}`, ...onStrip(s, STRIP.long / 2), art: 'runway' as const, name: lines.line('sky.runway') })));
     }
     const o = flyingOn(st.stage), strip = o?.strip ?? deckNow(st.stage) ?? st.strips[0];
-    if (!strip && !o && !st.readied.size) return;
+    if (!strip && !o && !st.readied.size) {
+      // (Nowhere to stand any more: her carrier went down, and she has no runway.)
+      for (const d of Object.values(st.drawn)) hides(d);
+      return;
+    }
     st.clock += dt;
     st.fx.step(dt);
     if (o) readies(st, o.kind);

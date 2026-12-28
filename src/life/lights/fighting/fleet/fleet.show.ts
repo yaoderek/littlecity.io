@@ -303,7 +303,9 @@ export default defineSystem<State>({
       if (yardShip(s) && show.voyage.helm && show.voyage.craft.ship === s.ship) {
         const helm = show.voyage.boat;
         seen.add(s.ship);
-        st.poses.set(s.ship, { x: helm.x, z: helm.z, heading: helm.heading, speed: helm.speed, throttle: helm.throttle, sink: 0, list: 0, furl: show.voyage.sailingIn });
+        // (Fighting 48) Sunk under her hand she goes down as any ship of hers does: she lay afloat while the view went dark.
+        const down = (going?.sinking?.ship === s.ship ? going.sunkShare()?.down : going?.goingShare(s.key)) ?? 0;
+        st.poses.set(s.ship, { x: helm.x, z: helm.z, heading: helm.heading, speed: helm.speed, throttle: helm.throttle, sink: down * down * (3 - 2 * down), list: s.ship % 2 ? 1 : -1, furl: show.voyage.sailingIn });
         continue;
       }
       // (Sea 37: the rules may think her at the helm half a second more: drawn where they have her, never let go of.)

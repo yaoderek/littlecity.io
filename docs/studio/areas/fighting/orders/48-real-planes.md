@@ -92,4 +92,5 @@ First send me: a sheet with the runway and the three planes, day and night, besi
 - **The phone's slow frame at take-off** (117 ms): the view's change to the plane and the first far thing made for it (a longship, 16 ms)
   fell in one frame. Things made in turn on a phone (`life/lights/late.ts`, Platform's) now wait 0.9 s after the view comes to an eye.
 - **Agreed with Look 10:** her size (0.8 of the drawing), a level deck, the parking places; the lift is drawn only.
-- **Scenes:** `carrier-deck`, `carrier-building`.
+- **Fixed on the way:** the last ship, sunk at the helm, lay afloat while the view went dark; now it goes down in its three seconds, any kind.
+- **Scenes:** `carrier-deck`, `carrier-building`, `carrier-sinks`.
