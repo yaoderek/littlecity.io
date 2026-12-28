@@ -59,6 +59,9 @@ interface State {
   n: number;
   since: number;
   trail: Puff[];
+  /** Whose eye flies among the bursts: none fills its picture. */
+  eye: readonly [number, number, number] | null;
+  air: { x: number; y: number; z: number; size: number; t: number }[];
 }
 interface Puff {
   x: number;
@@ -69,9 +72,13 @@ interface Puff {
   life: number;
   t: number;
   n: number;
+  /** (Fighting 49) Dark smoke, of a burst in the air: this way it is thrown (columns a second). */
+  thrown?: readonly [number, number, number];
 }
 /** Billows of a tail at once. */
-const TRAIL = 72;
+const TRAIL = 120;
+/** Seconds a burst in the air lights what is round it. */
+const AIR = 0.16;
 const states = new WeakMap<LifeStage, State>();
 
 const EARTH = [[0.5, 0.37, 0.25], [0.62, 0.5, 0.35], [0.78, 0.72, 0.62]] as const, TIMBER = [[0.55, 0.39, 0.26], [0.68, 0.5, 0.33], [0.42, 0.3, 0.22]] as const;
@@ -121,12 +128,38 @@ export function trailPuff(stage: LifeStage, x: number, y: number, z: number, siz
   if (st.trail.length >= TRAIL) st.trail.shift();
   st.trail.push({ x, y, z, size, hot, life, t: 0, n: ++st.n });
 }
+/** (Fighting 49) A shell that bursts in the air: a clap of fire in dark billows thrown apart, which hang and thin. `size` 1: about three columns across. */
+export function airBurst(stage: LifeStage, x: number, y: number, z: number, size = 1): void {
+  const st = states.get(stage);
+  if (!st?.picture) return;
+  const n = ++st.n, r = (k: string, i: number): number => rand(n, k, i) * 2 - 1, many = phoneSized() ? 5 : 8;
+  for (let i = 0; i < many; i++) {
+    if (st.trail.length >= TRAIL) st.trail.shift();
+    const thrown = i ? [r('fx', i) * 3.4 * size, (r('fy', i) + 0.15) * 3.2 * size, r('fz', i) * 3.4 * size] as const : [0, 0, 0] as const;
+    st.trail.push({ x, y, z, size: (i ? 0.46 + 0.2 * r('fs', i) : 0.74) * size, hot: i ? 0.86 : 1, life: 1.5 + 0.45 * r('fl', i), t: 0, n: ++st.n, thrown });
+  }
+  st.air.push({ x, y, z, size, t: 0 });
+  st.since = 1;
+}
+/** The eye that flies among them (null: none does): what is close before it is drawn small. */
+export const airEye = (stage: LifeStage, eye: readonly [number, number, number] | null): void => {
+  const st = states.get(stage);
+  if (st) st.eye = eye;
+};
 function tail(st: State, to: BlastPicture): void {
   for (const q of st.trail) {
     const at = to.bigs * LOBE, u = q.t / q.life;
     if (at + LOBE > to.big.length) return;
     const r = (k: string): number => rand(q.n, k), a = r('a') * Math.PI * 2, size = q.size * (0.45 + 0.75 * Math.sqrt(u));
-    to.big.set([q.x, q.y + 0.9 * q.t, q.z, size, 1, q.hot * smooth(1 - q.t / 0.45), 0.12 + 0.3 * u, SMOKE, Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4, 0.5 * clamp(1 - u * 1.6), a, r('r') * 0.8, clamp((u - 0.35) / 0.65), q.n % 3], at);
+    if (q.thrown) {
+      // (Thrown out in a tenth of a second and stopped by the air; black, and grey only as it goes.)
+      const w = 0.32 * (1 - Math.exp(-q.t * 9)), x = q.x + q.thrown[0] * w, y = q.y + q.thrown[1] * w + 0.25 * q.t, z = q.z + q.thrown[2] * w, d = st.eye ? Math.hypot(x - st.eye[0], y - st.eye[1], z - st.eye[2]) : 99, s = q.size * (0.55 + 0.45 * Math.min(1, q.t * 11) + 0.45 * u) * clamp((d - 1.4) / 5);
+      if (s < 0.05) continue;
+      to.big.set([x, y, z, s, 1, q.hot * smooth(1 - q.t / 0.42), 0.1 * u, SMOKE, Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4, 0.75 * clamp(1 - u * 1.9), a, r('r') * 0.8, clamp((u - 0.06) / 0.86), q.n % 3], at);
+      to.bigs++;
+      continue;
+    }
+    to.big.set([q.x, q.y + 0.9 * q.t, q.z, size, 1, q.hot * smooth(1 - q.t / 0.45), 0.12 + 0.3 * u, SMOKE, Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4, 0.5 * clamp(1 - u * 1.6), a, r('r') * 0.8, clamp((u - 0.12) / 0.8), q.n % 3], at);
     to.bigs++;
   }
 }
@@ -227,7 +260,7 @@ export default defineSystem<State>({
   id: 'lights.fighting.small-blast',
   order: 48,
   create(ctx) {
-    const st: State = { shape: null, picture: null, sheet: null, going: [], marks: [], n: 0, since: 0, trail: [] };
+    const st: State = { shape: null, picture: null, sheet: null, going: [], marks: [], n: 0, since: 0, trail: [], eye: null, air: [] };
     states.set(ctx.stage, st);
     return st;
   },
@@ -250,6 +283,8 @@ export default defineSystem<State>({
     st.going = st.going.filter((q) => (q.wet ? q.t < WET : paced(q.t, q.b.brisk) < BEAT.gone));
     for (const q of st.trail) q.t += dt;
     if (st.trail.length) st.trail = st.trail.filter((q) => q.t < q.life);
+    for (const q of st.air) q.t += dt;
+    if (st.air.length) st.air = st.air.filter((q) => q.t < AIR + dt);
     // On twos, as the missile's; what has only just gone off, on ones.
     const young = Math.min(9, ...st.going.map((q) => q.t));
     if ((st.since += dt) < (young < 0.25 ? 0 : young < 1.2 || st.trail.length ? 1 / 24 : 1 / 12) - 0.004) return;
@@ -263,6 +298,11 @@ export default defineSystem<State>({
       put(q, st.sheet!, p);
     }
     tail(st, p);
+    for (const q of st.air) {
+      const k = clamp(1 - q.t / AIR);
+      if (k > p.fire.k) Object.assign(p.fire, { x: q.x, y: q.y, z: q.z, k: 0.9 * k, reach: 14 * q.size });
+      if (k * 0.9 > p.flash.star) Object.assign(p.flash, { x: q.x, y: q.y, z: q.z, star: 0.9 * k * q.size, turn: q.x });
+    }
   },
   dispose(st, ctx) {
     states.delete(ctx.stage);

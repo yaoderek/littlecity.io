@@ -4,9 +4,9 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { helmScene } from '@/life/lights/fighting/foes/grey-navy/grey-patrol.scene';
 import planesRules, { PLANE_LIST, type Planes } from '../planes.rules';
 
-/** Her carrier at sea with her planes, `kinds` the ships with her. */
-export function carrierAtSea(kit: SceneKit, id: string, kinds: readonly string[]): SceneKit['look'] {
-  const r = helmScene(kit, id, ['carrier', ...kinds], { x: 508, z: 566 }, { x: 486, z: 610 }, { hull: 0, guns: 0, sails: 0 });
+/** Her carrier at sea with her planes, `kinds` the ships with her; `at` where she lies, `toward` what her bow is on, `cleared` how far the mist is off. */
+export function carrierAtSea(kit: SceneKit, id: string, kinds: readonly string[], at = { x: 508, z: 566 }, toward = { x: 486, z: 610 }, cleared?: number): SceneKit['look'] {
+  const r = helmScene(kit, id, ['carrier', ...kinds], at, toward, { hull: 0, guns: 0, sails: 0 }, cleared);
   // (Asked anew each time: a grant makes the empire again.)
   const p = (): Planes => contentOf(kit.st.e, planesRules)!;
   for (const k of PLANE_LIST) {

@@ -68,6 +68,8 @@ const GONE = { opening: 25, later: 2.5 } as const;
 const TRADER = 60;
 /** Dangers: a way out, never a mission. */
 const DANGERS: readonly string[] = ['show-storm', 'show-whirlpool'];
+/** The rows' numbers stay this long after a number is pressed, and at most so long in all (ms). */
+const QUIET = { key: 2000, most: 6000 } as const;
 /** Those that may run from her. */
 const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-harpooners'];
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
@@ -337,16 +339,30 @@ export function createMissions(o: MissionsOptions): Missions {
   onPick((id) => pick(id));
   // (Home 43; Derek, 2026-12-28: "maybe bind them to numbers?") The mouse aims at the helm: a number picks. Only while the card is
   // to be seen: over a map, in a race, in flight and in a film the keys are not its.
+  let pressed = -Infinity;
   onMissionKey((e) => {
     if (!helm() || !card.el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return false;
     const was = picks()?.id ?? null;
+    if (/^(Digit|Numpad)\d$|^Tab$/.test(e.code)) pressed = performance.now();
     if (!card.key(e.code)) return false;
     if (o.stage && (picks()?.id ?? null) !== was) soundAt(o.stage, 'tap');
     return true;
   });
   /** The first number that is free: those before it use what is fitted to the ship she steers (../../../life/lights/sea/shop/belt). */
-  const firstKey = (): number | null => (helm() && !o.touch() ? 1 + (contentOf(o.empire(), belt)?.items().length ?? 0) : null);
+  let firstWas: number | null = null, owed: number | null = null;
+  const firstKey = (): number | null => {
+    const n = helm() && !o.touch() ? 1 + (contentOf(o.empire(), belt)?.items().length ?? 0) : null;
+    const move = (): number | null => {
+      owed = null;
+      return (firstWas = n);
+    };
+    if (n === firstWas || n === null || firstWas === null) return move();
+    // (Fitted, or another ship taken, as she is choosing: the numbers move once her hand is off them.)
+    const now = performance.now(), busy = now - pressed < QUIET.key || !!card.el.querySelector('[aria-expanded="true"]');
+    if (busy && now - (owed ??= now) < QUIET.most) return firstWas;
+    return move();
+  };
   const api: Missions = {
     el: card.el,
     refresh() {

@@ -118,7 +118,7 @@ describe('the hulk', () => {
     expect(s.h.timber).toBeNull();
     expect(s.h.took).toMatchObject({ blocks: HULK.blocks });
     expect(s.blocks()).toBe(before + HULK.blocks);
-    expect(lines.line('hulk.aboard', { n: s.h.took!.blocks })).toBe('Wood aboard: 4 Blocks');
+    expect(lines.line('hulk.aboard', { n: s.h.took!.blocks })).toBe('Wood aboard');
     // (Lying there on, or another strike, gives nothing more.)
     s.run(5);
     expect(s.blocks()).toBe(before + HULK.blocks);

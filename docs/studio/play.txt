@@ -4,19 +4,21 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+gold-on-the-water | NEW: gold flies to your total | Sail over the coins and watch the top right.
+frigate-duel | NEW: a sunk ship pays you, seen | Gold and Blocks fly up to the count.
+plane-biplane | NEW: the biplane, slower, with zoom | Scroll to zoom out. Click for guns, Space for bombs, Shift for speed.
+plane-blimp | NEW: the blimp, much slower | Scroll to zoom out. Twelve bombs.
+plane-glider | NEW: the glider, slower, with zoom | It teaches you once. Golden clouds lift you and give back time.
+missions-fleet | NEW: pick missions at sea by number | The number on the row picks it. Tab shows the rest.
 carrier-deck | NEW: the aircraft carrier | At her helm: J the glider, K the biplane, L the blimp. Fly low over the deck to land.
 carrier-building | NEW: the carrier leaves the shipyard | The last ship in the list.
 missions-town | NEW: missions, made again | Pick one. The reward comes first, then what to do and one pin.
-missions-fleet | NEW: missions at sea | Carry a cargo: fetch it, then bring it. It pays properly now.
 trader-stall | NEW: the trader's stall | Things you can only get here. Sell your finds too.
 trader-port | NEW: a trader at a port you won | Sail up beside her, then E.
 makers | NEW: buildings that make things for your ships | Rockets, and charts of new areas.
 dragon-breath | NEW: the dragon's head | Breathes fire on a ship close ahead.
-plane-glider | NEW: your first flight | It teaches you once. Golden clouds lift you and give back time.
 plane-guns | NEW: planes under fire | Red lines show each shot. Turn away in time.
 runway | NEW: the runway | Click it to open its card, build a plane and fly. Land low over the strip.
-plane-biplane | NEW: fly the biplane | Click for guns, Space for bombs, Shift for speed.
-plane-blimp | NEW: fly the blimp | Slow, stays up long, twelve bombs.
 harpooner-broadside | NEW: the Harpooners, scary now | They harpoon you and drag you, ram, and fire all together.
 harpooner-ram | NEW: a Harpooner rams | Turn away when it starts its run.
 war-battleship | NEW: an Iron Fleet battleship | Watch its turrets turn. Bring everything.
@@ -69,9 +71,6 @@ golden-town | NEW: missions that lead you there | Build the Mint, or click the W
 rescue-talk | NEW: E on every pop-up | A talk at sea: E continues, X is the other answer.
 treasure-x | NEW: E on a chest | Dig it up, then E fits what you found.
 runway | NEW: the runway | Build the glider on the card, then Fly.
-plane-biplane | NEW: the biplane | Hold the click for its guns, Space drops a bomb, Shift is faster.
-plane-blimp | NEW: the blimp | Slow, twelve bombs.
-gold-on-the-water | NEW: gold on the water | Sail through barrels, crates and rows of coins.
 new-area-far | NEW: discover a far area | Hold W. Further out pays more, up to 6,000.
 earning-town | NEW: it tells you more | Point at buildings and at the bar. What you can't afford says how long it will take.
 ruins | NEW: the land round your town | Sleepy green instead of dead grey. Click a ruin and it flies up stone by stone.
@@ -141,7 +140,6 @@ incoming | NEW: enemy shots show where they land | Small red circles on the wate
 hard-fight | Your fleet against a Grey Court patrol | NEW: every gun reaches a quarter further.
 fleet-target | Target with T, switch ships with R | You lead three ships against two brigs. NEW: a red crosshair, no flag.
 command-passes | Your ship sinks, you get the next one | What happens when the ship you steer is lost.
-frigate-duel | One frigate against a big warship | A one-on-one duel.
 harpooner | A Harpooner hunts you | A ship that spears you and drags you in.
 harpooner-pack | Three Harpooners against your fleet | The same enemy, as a pack.
 iron-fleet | An Iron Fleet squadron | The toughest ordinary ships.

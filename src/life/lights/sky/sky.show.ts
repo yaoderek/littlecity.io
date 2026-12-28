@@ -4,7 +4,7 @@
 //   flying     the same drawing, her propellers turning, the bombs she has left hung under her, the ring where one would fall
 //   a cloud    one that lifts closes round her with a sigh of air and two bells
 //   a bomb     the small blast, as the mortar's shell (./bombs.ts)
-//   a gun's line   from its muzzle through where its shot will pass: thin, then broad and bright
+//   the enemy's guns: ./guns.show.ts
 //   hit            a hit that does not bring her down costs a piece (LOSES): it tears off and falls, and she flies on without
 //   coming apart   shot down, a wing goes and the rest spins down in smoke and fire; where she meets something, a fireball and all
 //                  she still has, part by part (@/parts/lights/planes), thrown and tumbling till it lies
@@ -36,11 +36,12 @@ import { MORTAR } from '../sea/mortar/mortar.rules';
 import { smallNuke } from '../sea/mortar/mortar.show';
 import { takeBombed, type Bombed } from './bombs';
 import { CARRY, FLYING } from './fly';
-import { flameMesh, lineMesh, markMesh, raftMesh } from './marks';
-import { AIM, fallingOn, flyingOn, type Aloft } from './pilot';
+import { flameMesh, markMesh, raftMesh } from './marks';
+import { fallingOn, flyingOn, type Aloft } from './pilot';
 import planesRules, { PLANE_LIST } from './planes.rules';
 import lines from './sky.lines';
 import { deckNow } from './hook';
+import { DeckSlides } from './slides';
 import { MOORED, onStrip, parkedOn, STRIP, stripsOf, type Strip } from './strip';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -75,7 +76,6 @@ interface State {
   drawn: Partial<Record<PlaneKind, Drawn>>;
   hung: InstanceHandle[];
   falling: InstanceHandle[];
-  balls: InstanceHandle[];
   tracers: InstanceHandle[];
   ring: InstanceHandle | null;
   todo: (() => void)[];
@@ -86,7 +86,6 @@ interface State {
   phase: Aloft['phase'] | null;
   /** Her parts that are off her (null: still on), and how many she has lost. */
   bits: (Bit | null)[];
-  lines: InstanceHandle[];
   raft: InstanceHandle | null;
   raftDown: number;
   bombs: number;
@@ -95,9 +94,10 @@ interface State {
   struck: number;
   lifts: number;
   blasts: { x: number; y: number; z: number; power: number; drawn: boolean; till: number }[];
-  shotAt: number;
   spin: number;
   clock: number;
+  /** Her planes sliding off a carrier that goes down. */
+  slides: DeckSlides;
   m: number[];
   q: number[];
 }
@@ -124,9 +124,7 @@ function readies(st: State, k: PlaneKind): void {
   if (!st.hung.length) {
     for (let i = 0; i < 8; i++) st.todo.push(() => st.hung.push(spawn(st, planeBombMesh)));
     for (let i = 0; i < 8; i++) st.todo.push(() => st.falling.push(spawn(st, planeBombMesh)));
-    for (let i = 0; i < 8; i++) st.todo.push(() => st.balls.push(spawn(st, cannonBallMesh)));
     for (let i = 0; i < 10; i++) st.todo.push(() => st.tracers.push(spawn(st, cannonBallMesh)));
-    for (let i = 0; i < AIM.most; i++) st.todo.push(() => st.lines.push(spawn(st, lineMesh)));
     st.todo.push(() => void (st.raft = spawn(st, raftMesh)));
     st.todo.push(() => void (st.ring = spawn(st, markMesh)));
     st.todo.push(() => st.fx.warm('sky-flame', flameMesh));
@@ -137,8 +135,11 @@ function readies(st: State, k: PlaneKind): void {
   }
 }
 /** The whole plane at a pose, her propellers turned. */
-function draws(st: State, k: PlaneKind, x: number, y: number, z: number, yaw: number, pitch: number, bank: number, turns: number): number[] {
-  const d = drawnOf(st, k), body = fly(x, y, z, yaw, pitch, bank, 1, st.m);
+function draws(st: State, k: PlaneKind, x: number, y: number, z: number, yaw: number, pitch: number, bank: number, turns: number, big = 1): number[] {
+  return drawsAt(st, k, fly(x, y, z, yaw, pitch, bank, big, st.m), turns);
+}
+function drawsAt(st: State, k: PlaneKind, body: number[], turns: number): number[] {
+  const d = drawnOf(st, k);
   d.whole?.setMatrix(body);
   d.props.forEach((h, i) => {
     const at = PLANES[k].props[i]!.at;
@@ -213,33 +214,6 @@ function partsGo(st: State, o: Aloft, dt: number, body: readonly number[] | null
     h?.setMatrix(fly(b.x, b.y, b.z, b.a[0], b.a[1], b.a[2], 1, st.q));
   });
 }
-/** The guns' lines, each a ribbon turned to her: thin while it is only aimed, then swelling and bright. */
-function aimLines(st: State, o: Aloft): void {
-  st.lines.forEach((h, i) => {
-    const a = o.aims[i];
-    if (!a) return h.setMatrix(HIDDEN);
-    const dx = a.tx - a.x, dy = a.ty - a.y, dz = a.tz - a.z, l = Math.hypot(dx, dy, dz) || 1, long = l + AIM.past, z = [dx / l, dy / l, dz / l] as const;
-    // Its face to the eye (she is where the eye is, near enough): up is what is square to the line and to her side.
-    const ex = o.p.x - a.x, ey = o.p.y + 1.6 - a.y, ez = o.p.z - a.z;
-    let x = [ey * z[2] - ez * z[1], ez * z[0] - ex * z[2], ex * z[1] - ey * z[0]];
-    let n = Math.hypot(x[0]!, x[1]!, x[2]!);
-    // (Straight at the eye there is no such side: any will do.)
-    if (n < 0.05) [x, n] = [[z[2], 0, -z[0]], Math.hypot(z[0], z[2]) || 1];
-    const late = Math.max(0, 1 - (AIM.shown - a.t) / AIM.bright), wide = (0.07 + 0.05 * Math.min(1, a.t / 0.25) + (late > 0 ? 0.2 + 0.14 * late + 0.06 * Math.sin(st.clock * 40) : 0)) / n, y = [z[1] * x[2]! - z[2] * x[1]!, z[2] * x[0]! - z[0] * x[2]!, z[0] * x[1]! - z[1] * x[0]!];
-    const m = st.m;
-    for (let k = 0; k < 3; k++) {
-      m[k] = x[k]! * wide;
-      m[4 + k] = y[k]! / n;
-      m[8 + k] = z[k]! * long;
-    }
-    m[3] = m[7] = m[11] = 0;
-    m[12] = a.x;
-    m[13] = a.y;
-    m[14] = a.z;
-    m[15] = 1;
-    h.setMatrix(m);
-  });
-}
 /** Her first flight's raft: it bobs till one comes down on it, then goes under. */
 function raft(st: State, o: Aloft, dt: number): void {
   const l = o.lesson, at = l?.raft;
@@ -303,7 +277,7 @@ function heard(st: State, o: Aloft): void {
 export default defineSystem<State>({
   id: 'lights.sky',
   order: 48,
-  create: (ctx) => ({ stage: ctx.stage, shape: null, fx: new Fx(ctx.stage), drawn: {}, hung: [], falling: [], balls: [], tracers: [], lines: [], raft: null, raftDown: 0, ring: null, todo: [], readied: new Set(), world: null, strips: [], of: null, phase: null, bits: [], bombs: 0, hurt: 0, fired: 0, struck: 0, lifts: 0, blasts: [], shotAt: -9, spin: 0, clock: 0, m: [...HIDDEN], q: [...HIDDEN] }),
+  create: (ctx) => ({ stage: ctx.stage, shape: null, fx: new Fx(ctx.stage), drawn: {}, hung: [], falling: [], tracers: [], raft: null, raftDown: 0, ring: null, todo: [], readied: new Set(), world: null, strips: [], of: null, phase: null, bits: [], bombs: 0, hurt: 0, fired: 0, struck: 0, lifts: 0, blasts: [], spin: 0, clock: 0, slides: new DeckSlides(), m: [...HIDDEN], q: [...HIDDEN] }),
   sync(st, next) {
     st.shape = next.shape;
   },
@@ -321,8 +295,10 @@ export default defineSystem<State>({
       st.strips = stripsOf(world);
       setOwnMarks(st.strips.map((s, i) => ({ id: `runway:${i}`, ...onStrip(s, STRIP.long / 2), art: 'runway' as const, name: lines.line('sky.runway') })));
     }
+    const slid = st.clock + dt;
+    st.slides.step(st.stage, dt, slid, !!deckNow(st.stage), (k, m) => (m ? drawsAt(st, k, m, 0.4) : hides(st.drawn[k])), (x, z) => splashAt(st.fx, st.stage, x, z, 0.8));
     const o = flyingOn(st.stage), strip = o?.strip ?? deckNow(st.stage) ?? st.strips[0];
-    if (!strip && !o && !st.readied.size) {
+    if (!strip && !o && !st.readied.size && !st.slides.any(slid)) {
       // (Nowhere to stand any more: her carrier went down, and she has no runway.)
       for (const d of Object.values(st.drawn)) hides(d);
       return;
@@ -335,6 +311,7 @@ export default defineSystem<State>({
     let shed = 0;
     for (const k of PLANE_LIST) {
       if (o?.kind === k) continue;
+      if ((!strip?.deck || strip.y < -30) && st.slides.has(k, st.clock)) continue;
       const d = st.drawn[k], out = rules.out === k && !(strip?.deck && k === 'blimp'), room = strip?.deck ? k === 'blimp' || shed < 2 : !shed && k !== 'blimp', here = !!strip && rules.has(k) && rules.waits(k) <= 0 && (out || (room && rules.out !== null));
       // (On a deck there is room beside the one that flies; in the hangar's mouth there is not.)
       const aside = strip?.deck && o && out;
@@ -351,12 +328,13 @@ export default defineSystem<State>({
       if (s.deck && k === 'blimp') {
         // (Her nose in the mast's cup, her tail aft.)
         const at = onStrip(s, MOORED.along - PLANES.blimp.nose - 0.05, MOORED.side);
-        draws(st, k, at.x, s.y + RUNWAY_FLOOR + MOORED.up - 0.72, at.z, yaw + sways, 0, sways, 0.4);
+        st.slides.stands(k, draws(st, k, at.x, s.y + RUNWAY_FLOOR + MOORED.up - 0.72, at.z, yaw + sways, 0, sways, 0.4), st.clock);
         continue;
       }
       const lot = s.deck && (!out || aside) ? parkedOn(shed ? 0 : 2) : null, at = onStrip(s, lot?.along ?? (out ? STRIP.stand : 0.9), lot?.side ?? 0);
       if (!out || aside) shed++;
-      draws(st, k, at.x, floor + (k === 'blimp' ? 0.06 + sways : 0), at.z, yaw + (lot?.turn ?? 0), 0, sways, 0.4);
+      const body = draws(st, k, at.x, floor + (k === 'blimp' ? 0.06 + sways : 0), at.z, yaw + (lot?.turn ?? 0), 0, sways, 0.4);
+      if (s.deck) st.slides.stands(k, body, st.clock);
     }
     st.falling.forEach((h, i) => {
       const f = fallingOn(st.stage)[i];
@@ -365,7 +343,7 @@ export default defineSystem<State>({
     });
     if (!o) {
       if (!st.of) return;
-      for (const l of [st.hung, st.balls, st.tracers, st.lines, st.drawn[st.of.kind]?.parts ?? []]) for (const h of l) h.setMatrix(HIDDEN);
+      for (const l of [st.hung, st.tracers, st.drawn[st.of.kind]?.parts ?? []]) for (const h of l) h.setMatrix(HIDDEN);
       st.ring?.setMatrix(HIDDEN);
       st.raft?.setMatrix(HIDDEN);
       loopAt(st.stage, 'rush', 0, 0.2);
@@ -385,13 +363,12 @@ export default defineSystem<State>({
     }
     heard(st, o);
     const p = o.p, plane = PLANES[o.kind];
-    aimLines(st, o);
     raft(st, o, dt);
     if (o.phase === 'lost') partsGo(st, o, dt, null);
     else {
       const turns = o.phase === 'stand' ? (o.t < 0.5 ? 3 : 16) : o.phase === 'down' ? 6 * Math.exp(-o.t * 2) : p.left > 0 ? 34 : 5;
       st.spin += turns * dt;
-      const body = draws(st, o.kind, p.x, p.y, p.z, p.heading * DEG + Math.PI, p.pitch * DEG + (o.phase === 'flight' ? 0.012 * Math.sin(st.clock * 7) : 0), p.bank, st.spin);
+      const body = draws(st, o.kind, p.x, p.y, p.z, p.heading * DEG + Math.PI, p.pitch * DEG + (o.phase === 'flight' ? 0.012 * Math.sin(st.clock * 7) : 0), p.bank, st.spin, o.big);
       // (Something of her is gone: she is drawn part by part, her propellers with what they stand on.)
       if (st.bits.some(Boolean)) {
         const now = [...body];
@@ -403,7 +380,7 @@ export default defineSystem<State>({
       const spots = plane.bombs.map((b): [number, number, number] => [body[0]! * b[0] + body[4]! * b[1] + body[8]! * b[2] + body[12]!, body[1]! * b[0] + body[5]! * b[1] + body[9]! * b[2] + body[13]!, body[2]! * b[0] + body[6]! * b[1] + body[10]! * b[2] + body[14]!]);
       st.hung.forEach((h, i) => {
         const q = i < left ? spots[i] : null;
-        h.setMatrix(q ? fly(q[0], q[1], q[2], p.heading * DEG + Math.PI, p.pitch * DEG, p.bank, plane.bombSize, st.m) : HIDDEN);
+        h.setMatrix(q ? fly(q[0], q[1], q[2], p.heading * DEG + Math.PI, p.pitch * DEG, p.bank, plane.bombSize * o.big, st.m) : HIDDEN);
       });
       // Holed, she trails smoke, the darker the worse; out of time, her engine's last breath.
       const hurt = 1 - o.whole / FLYING[o.kind].hits, tick = (n: number): boolean => Math.floor(st.clock * n) !== Math.floor((st.clock - dt) * n);
@@ -416,17 +393,13 @@ export default defineSystem<State>({
           place(p.x + at, p.y + 0.15 + t * 0.7, p.z + at * 0.5, at * 9, s, s * 1.5, s, m);
         });
       }
-      if (o.phase === 'flight' && hurt > 0 && tick(10 + 10 * hurt)) trailPuff(st.stage, p.x, p.y, p.z, 0.3 + 0.35 * hurt, 0.5 * hurt, 1.2);
+      if (o.phase === 'flight' && hurt > 0 && tick(38)) trailPuff(st.stage, p.x + 0.3 * (rand(Math.floor(st.clock * 60), 'sky-hurt') - 0.5), p.y, p.z, 0.15 + 0.15 * hurt, 0.3 + 0.25 * hurt, 0.45 + 0.45 * hurt);
       if (o.phase === 'flight' && o.kind !== 'glider' && p.left < 3 && p.left > 0 && tick(5)) puff(st, p.x, p.y + 0.2, p.z, 0.5, 0.9);
       if ((o.phase === 'run' || (o.phase === 'land' && o.t > 1.6 && o.t < 2.4)) && tick(12)) puff(st, p.x, strip!.y + 0.15, p.z, 0.4, 0.8);
     }
     if (o.phase === 'lost') for (const h of st.hung) h.setMatrix(HIDDEN);
     const k = o.mark, s = RING * (1 + 0.03 * Math.sin(st.clock * 6));
     st.ring?.setMatrix(k ? place(k.x, k.y + 0.14, k.z, st.clock * 0.25, s, 1, s, st.m) : HIDDEN);
-    st.balls.forEach((h, i) => {
-      const q = o.shots[i];
-      h.setMatrix(q ? place(q.x, q.y, q.z, 0, 1.1, 1.1, 1.1, st.m) : HIDDEN);
-    });
     st.tracers.forEach((h, i) => {
       const q = o.bullets[i];
       if (!q) return h.setMatrix(HIDDEN);
@@ -438,12 +411,6 @@ export default defineSystem<State>({
       }
       h.setMatrix(st.m);
     });
-    const fresh = o.shots.at(-1);
-    if (fresh && fresh.age < dt * 1.5 && st.clock - st.shotAt > 0.1) {
-      st.shotAt = st.clock;
-      puff(st, fresh.x, fresh.y, fresh.z, 0.75, 1.1);
-      soundAt(st.stage, 'cannon', { x: fresh.x, y: fresh.y, z: fresh.z }, { gain: 0.8 });
-    }
   },
   dispose(st) {
     setOwnMarks([]);
@@ -452,6 +419,6 @@ export default defineSystem<State>({
     loopAt(st.stage, 'rumble', 0, 0.05);
     st.fx.release();
     for (const d of Object.values(st.drawn)) for (const h of [d.whole, ...d.props, ...d.parts]) h?.release();
-    for (const h of [...st.hung, ...st.falling, ...st.balls, ...st.tracers, ...st.lines, st.raft, st.ring]) h?.release();
+    for (const h of [...st.hung, ...st.falling, ...st.tracers, st.raft, st.ring]) h?.release();
   },
 });

@@ -29,6 +29,7 @@ import wonderGuns, { isWonderGun, WGUN } from './wonder-guns.rules';
 import lines from './wonder-guns.lines';
 import { addTodos, type TodoLine } from '../../todo';
 import { lookingFrom } from '../sight';
+import { aloftNow } from '../../sky/hook';
 import { SLOTS } from '@/world/big/chart';
 
 /** The little blast that brings a lost gun's cannon down off its rubble. */
@@ -155,7 +156,8 @@ export default defineSystem<State>({
 function turn(st: State, standing: readonly { cell: CellKey; x: number; z: number; sight?: number }[], dt: number): void {
   if (!st.shape) return;
   const voyage = seaOf(st.stage)?.voyage;
-  const her = voyage?.helm ? voyage.boat : null;
+  // (Fighting 49) Her plane, while she flies one.
+  const her = aloftNow(st.stage) ?? (voyage?.helm ? voyage.boat : null);
   if (!her && !st.turned.size) return;
   st.cannons ??= new Map(cannonsOf(st.shape).map((c) => [c.cell, c]));
   const seen = new Set<CellKey>();

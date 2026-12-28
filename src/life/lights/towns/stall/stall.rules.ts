@@ -14,6 +14,7 @@
 // A port's level is the water whose goods are sold there: at home, one under the stage of the player's ships; at a port she
 // won (../rounds), the water it lies in, so the further out, the rarer. And each port has its taste (./goods.ts `tasteOf`).
 
+import { key } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { isPlanned } from '@/core/whole';
 import { atHelmOf, burnFoe, enemy, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
@@ -252,7 +253,8 @@ export default defineRules<StallBag, Stall>({
       return ids.length ? { ids, gold: ids.reduce((n, id) => n + payFor(id) * b.store[id]!, 0) } : null;
     };
     const paid = (port: string, gold: number): number => {
-      const quay = port === HOME ? ctx.landingAt() : null;
+      // (Home 43) At another port it is paid from the trader lying there.
+      const q = port === HOME ? null : roundsOf(ctx)?.lying().find((r) => r.port === port), quay = port === HOME ? ctx.landingAt() : q ? key(Math.floor(q.x), 0, Math.floor(q.z)) : null;
       if (quay !== null) ctx.payGold(gold, quay, 'deal');
       else s.gold += gold;
       thanked(port);

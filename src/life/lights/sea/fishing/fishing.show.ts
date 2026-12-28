@@ -361,7 +361,7 @@ export default defineSystem<State>({
             wakeRing(st.stage, sx, sz, 0.5, 1.8, 1.2);
             soundAt(st.stage, 'splash-big', { x: sx, z: sz }, { gain: 0.6, rate: 1.2 });
             soundAt(st.stage, 'rope', { x: sx, z: sz }, { gain: 1.4 });
-            showPill(st, lines.line(`fishing.${inside.fish}`, { gold }), boat.x, boat.z);
+            showPill(st, lines.line(`fishing.${inside.fish}`), boat.x, boat.z);
             if (st.first?.id === inside.r.id) st.first = null;
           }
         }
