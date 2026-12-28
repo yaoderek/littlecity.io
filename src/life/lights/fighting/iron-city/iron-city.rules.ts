@@ -14,13 +14,13 @@
 //            gate fallen, as soon as one of the first is.
 //   inner    the inner ring's eight guns, out of her reach from the sea outside the wall: from the lagoon, past the
 //            boom. When they are silenced the city is conquered (../conquest: the inner ring is the wonder's own guns)
-//            and its light, the Iron Light, is hers to light (the guns' rules' guard on `wonder-iron-city`).
-//   light    E at its foot in the lagoon, for its gold as every wonder's light. Lit, the treasury floats out (TREASURY,
-//            the biggest pickup in the world) and her ships take the city's iron plate: every ship of hers a level of
-//            Hull and of Guns (to the top), once.
+//            and the Iron Light comes on by itself: nothing is left to do (Derek: winning lights it). Won before the
+//            gate fell (a mortar over the wall), the boom goes with it, so the way in to the treasury is never shut.
+//   take     the treasury floats out by the light's foot (TREASURY, the biggest pickup in the world) until she takes it,
+//            and her ships take the city's iron plate: every ship of hers a level of Hull and of Guns (to the top), once.
 //
-// Its Missions (the drawing's) lead her through the four, the first not done (the fleet's skipped once the inner ring
-// is silenced). Nothing is shown before she has first sighted the city (`seen`, within SIGHT of its middle).
+// Its Missions (the drawing's) lead her through them, the first not done (what is left is skipped once the inner ring
+// is silenced); what counts now is `targets`, for the marks over them. Nothing is shown before she has first sighted the city (`seen`, within SIGHT of its middle).
 //
 // Its bag (`state.content['iron-city']`): seen, the boom down, the stores and the treasury given, the plate taken. A
 // broken bag reads as none of these.
@@ -33,8 +33,8 @@ import { CELL_H } from '@/core/grid';
 import { slotBox, slotOf } from '@/world/big/chart';
 import { boomCells, GATE_X, MX, MZ } from '../../wonders/iron-city.plan';
 import { ironFleetOf } from '../foes/iron-fleet/iron-fleet.rules';
-import { gunsFound, gunsStanding, shieldWith } from '../wonder-guns/wonder-guns.rules';
-import { leaveWreck } from '../wreckage/wreckage.rules';
+import { gunsFound, gunsStanding, shieldWith, standingGuns } from '../wonder-guns/wonder-guns.rules';
+import { leaveWreck, wrecksAfloat } from '../wreckage/wreckage.rules';
 import { IRON_IDS } from './iron-guns';
 
 export const SIEGE = {
@@ -48,11 +48,17 @@ export const SIEGE = {
   stores: PAY.wonders.ironStores,
   /** The treasury when the Iron Light is lit: pieces, each worth (the biggest pickup in the world). */
   treasury: PAY.wonders.ironTreasury,
+  /** Over an ironclad's top, for the mark over her (world units). */
+  over: 3.2,
+  /** Seconds from the inner ring's last gun down to the Iron Light coming on. */
+  lights: 1.5,
+  /** The treasury floats within this of the light's foot (columns). */
+  about: 16,
   /** Levels of Hull and Guns the city's iron plate gives every ship of hers. */
   plate: 1,
 } as const;
 
-export type SiegeStep = 'breach' | 'fleet' | 'inner' | 'light' | 'done';
+export type SiegeStep = 'breach' | 'fleet' | 'inner' | 'take' | 'done';
 
 export interface SiegeBag {
   seen: boolean;
@@ -80,6 +86,12 @@ export interface Siege {
   mouth(): { x: number; z: number } | null;
   /** Where she is in the siege: the first step not done. */
   step(): SiegeStep;
+  /** What she must bring down now, one by one (the shape of ../wonder-fights' `targets`; `y`: over its top, world units); none once it is won. */
+  targets(): { id: string; x: number; y: number; z: number }[];
+  /** Where the Iron Light's foot is, in the lagoon (chart columns). */
+  foot(): { x: number; z: number } | null;
+  /** The nearest of the treasury still afloat; null: none. */
+  treasure(from?: { x: number; z: number }): { x: number; z: number } | null;
   /** Each step's guns or ships: standing (afloat) and in all. */
   counts(): { gate: [number, number]; wall: [number, number]; inner: [number, number]; fleet: [number, number] };
   readonly told: readonly SiegeTold[];
@@ -103,6 +115,8 @@ export default defineRules<SiegeBag, Siege>({
     let told: SiegeTold[] = [];
     /** She is near the city this sortie, and its guns standing when she came (0: the walls' squadron called): not saved. */
     let near = false, standing = 0, putOut = -Infinity;
+    /** When the inner ring fell in her sight, its light still dark: not saved. */
+    let fell = Infinity;
     const tell = (what: SiegeTold['what'], n?: number): void => void told.push({ what, at: s.played, ...(n === undefined ? {} : { n }) });
 
     const holds = (): boolean => !bag.boom;
@@ -114,6 +128,25 @@ export default defineRules<SiegeBag, Siege>({
       return c ? [c.afloat, c.of] : [0, 0];
     };
 
+    const foot = (): { x: number; z: number } | null => {
+      if (!city) return null;
+      const l = ctx.lighthouseList().find((q) => q.id === 'wonder-iron-city');
+      return l ? { x: l.x, z: l.z } : { x: city.x0 + MX - 36, z: city.z0 + MZ };
+    };
+    const treasure = (from?: { x: number; z: number }): { x: number; z: number } | null => {
+      const f = foot();
+      if (!f || !lit()) return null;
+      const o = from ?? f;
+      const left = wrecksAfloat(ctx).filter((w) => w.stays && w.from === 'foe' && Math.hypot(w.x - f.x, w.z - f.z) <= SIEGE.about);
+      left.sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z));
+      return left[0] ? { x: left[0].x, z: left[0].z } : null;
+    };
+    const step = (): SiegeStep => {
+      if (lit() || innerSilenced()) return treasure() ? 'take' : 'done';
+      if (!bag.boom) return 'breach';
+      return fleetLeft()[0] > 0 ? 'fleet' : 'inner';
+    };
+
     // Her balls on the standing boom ring off it: a puff high over the timber, nothing broken.
     shieldWith(ctx, (x, z) => {
       if (!holds()) return null;
@@ -121,10 +154,11 @@ export default defineRules<SiegeBag, Siege>({
       return null;
     });
 
-    const float = (at: { x: number; z: number }, w: { pieces: number; gold: number; blocks: number }, spread: number): void => {
+    const float = (at: { x: number; z: number }, w: { pieces: number; gold: number; blocks: number }, spread: number, stays = false): void => {
       for (let i = 0; i < w.pieces; i++) {
         const a = (i / w.pieces) * Math.PI * 2 + seed * 0.001;
-        leaveWreck(ctx, at.x + Math.cos(a) * spread, at.z + Math.sin(a) * spread, { gold: w.gold, blocks: w.blocks });
+        const left = leaveWreck(ctx, at.x + Math.cos(a) * spread, at.z + Math.sin(a) * spread, { gold: w.gold, blocks: w.blocks });
+        if (left && stays) left.stays = true;
       }
     };
 
@@ -159,13 +193,15 @@ export default defineRules<SiegeBag, Siege>({
       boomHolds: holds,
       boomAt: () => boom,
       mouth: () => mouth,
-      step() {
-        if (lit()) return 'done';
-        if (innerSilenced()) return 'light';
-        if (!bag.boom) return 'breach';
-        const [afloat] = fleetLeft();
-        return afloat > 0 ? 'fleet' : 'inner';
+      step,
+      targets() {
+        const now = step();
+        if (now === 'fleet') return (ironFleetOf(ctx)?.ships() ?? []).filter((sh) => sh.squadron === 'walls' && !sh.sunk).map((sh) => ({ id: sh.id, x: sh.x, y: SIEGE.over, z: sh.z }));
+        const ring = now === 'breach' ? IRON_IDS.gate : now === 'inner' ? IRON_IDS.inner : null;
+        return ring ? standingGuns(ctx).filter((g) => g.wonder === ring).map((g) => ({ id: g.id, x: g.x, y: g.muzzle + CELL_H, z: g.z })) : [];
       },
+      foot,
+      treasure,
       counts,
       get told() {
         return told;
@@ -201,8 +237,15 @@ export default defineRules<SiegeBag, Siege>({
           putOut = out.at;
           if (near) tell('second');
         }
-        // The gate's last gun down: the boom goes, the gate's stores float out.
-        if (!bag.boom && gateFallen()) {
+        // Won: the Iron Light comes on by itself. (An old save won and left dark: as she next comes near.)
+        if (lit() || !innerSilenced() || d > SIEGE.sight) fell = Infinity;
+        else if (fell === Infinity) fell = s.played;
+        else if (s.played - fell >= SIEGE.lights) {
+          ctx.lightUp('wonder-iron-city');
+          changed = true;
+        }
+        // The gate's last gun down, or the city won over its wall: the boom goes, the gate's stores float out.
+        if (!bag.boom && (gateFallen() || lit())) {
           bag.boom = true;
           tell('boom');
           if (!bag.stores && mouth) {
@@ -215,8 +258,7 @@ export default defineRules<SiegeBag, Siege>({
         // The Iron Light lit: the treasury floats out round its foot, her ships take the city's plate.
         if (!bag.treasury && lit()) {
           bag.treasury = true;
-          const foot = ctx.lighthouseList().find((l) => l.id === 'wonder-iron-city');
-          float(foot ? { x: foot.x, z: foot.z } : { x: city.x0 + MX - 36, z: city.z0 + MZ }, SIEGE.treasury, 3);
+          float(foot()!, SIEGE.treasury, 3, true);
           tell('won', plate());
           changed = true;
         }
