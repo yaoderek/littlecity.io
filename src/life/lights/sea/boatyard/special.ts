@@ -17,6 +17,9 @@ export interface Special {
   can: boolean;
   /** Where its word stands; null: over her. */
   at: { x: number; z: number } | null;
+  /** What it costs, gold, and how much more she needs for it (0: she has it). */
+  price?: number;
+  short?: number;
   /** Seconds left, where there are any. */
   n?: number;
   press(): boolean;
@@ -38,7 +41,8 @@ export function specialOf(e: Empire, kind: string, her: { x: number; z: number }
       const near = [...r.lost].map((l) => ({ l, d: Math.hypot(l.x - her.x, l.z - her.z) })).filter((q) => q.d <= RAISE.reach * 5).sort((a, b) => a.d - b.d)[0]?.l;
       if (!near) return null;
       if (r.raising) return { name: 'lifting', can: false, at: near, press: () => false };
-      return { name: 'lift', can: r.may(near.id) === 'ok', at: near, press: () => r.begin(near.id) };
+      const price = r.price(near.id);
+      return { name: 'lift', can: r.may(near.id) === 'ok', at: near, ...(price > 0 ? { price, short: Math.max(0, Math.ceil(price - e.gold)) } : {}), press: () => r.begin(near.id) };
     }
     case 'fireship': {
       const r = contentOf(e, burn);
