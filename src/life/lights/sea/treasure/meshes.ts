@@ -1,5 +1,5 @@
-// The treasure hunt's own drawings (Sea 42): the map in its bottle and its chest, the ink of the route on the water, the
-// red X, the chest that comes up open, the hidden pool, the old whale's garden. Meshes only, each made once. Owner: Sea.
+// The treasure hunt's own drawings (Sea 42): the map in its bottle and its chest, the
+// red X and the light over it, the chest that comes up open, the hidden pool, the old whale's garden. Meshes only, each made once. Owner: Sea.
 // Columns; an origin at the foot, on the water or the sand; +Z forward. The bottle, the chest, the firs and the tower are
 // the game's own (src/parts/lights), drawn larger where they are the thing looked at.
 
@@ -15,7 +15,7 @@ import { bottleMesh, firMesh } from '@/parts/lights/finds';
 import { towerMesh } from '@/parts/lights/lighthouse';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { fin, lying } from '../life/sealife.meshes';
-import { CROSS, GOLD, INK, PARCHMENT } from './inks';
+import { CROSS, GOLD, PARCHMENT } from './inks';
 
 const IRON = '#4a423b';
 
@@ -135,10 +135,8 @@ export function giftMesh(): MeshData {
   });
 }
 
-// ── the route's ink ──
+// ── the X ──
 
-/** Shapes of a dash, so no two beside each other are the same stroke. */
-export const DASHES = 4;
 /**
  * A stroke of the pen or the brush lying flat, along +Z about the origin: round at its ends, a little unsteady; `rim`: a
  * pale edge round it, or none. The edge lies beside the ink and never under it, so nothing flickers from far off.
@@ -164,16 +162,6 @@ function stroke(b: MeshBuilder, long: number, half: number, rim: number, ink: st
   for (const [r, d] of [[rows[0]!, -1], [rows[n]!, 1]] as const) lying(b, [[r.x - r.w - r.r, r.z], [r.x - r.w * 0.6, r.z + d * r.r], [r.x + r.w * 0.6, r.z + d * r.r], [r.x + r.w + r.r, r.z]]);
 }
 
-/** One dash of the pen on the water, `long` columns along +Z. It wears the sea's own ink, so no pen line runs round it. */
-export function dashMesh(k: number, long: number): MeshData {
-  return cached(`treasure-dash-${k}-${long}`, () => {
-    const b = new MeshBuilder({ ink: 'treasure-dash' });
-    b.setPattern(airborne(PATTERN.none)).setInkId(seaInk());
-    stroke(b, long, 0.105, 0, INK, k, 9, 0.06);
-    return b.build();
-  });
-}
-
 /** The X: two strokes of a full red brush crossed, about 3 columns across. Flat, facing up, square to +Z. */
 export function crossMesh(): MeshData {
   return cached('treasure-cross', () => {
@@ -181,6 +169,21 @@ export function crossMesh(): MeshData {
     b.setPattern(airborne(PATTERN.none)).setInkId(seaInk());
     b.at(rotationY(-0.74), () => stroke(b, 3.5, 0.29, 0.1, CROSS, 1, 14, 0.12));
     b.at(compose(translation(0, 0.012, 0), rotationY(0.82)), () => stroke(b, 3.4, 0.3, 0.1, CROSS, 2, 14, -0.1));
+    return b.build();
+  });
+}
+
+/** The shaft of light that stands over the X: tall still blades of it round a middle, 1 tall and 1 across, thinning upward (drawn as a beam). */
+export function shaftMesh(): MeshData {
+  return cached('treasure-shaft', () => {
+    const b = new MeshBuilder({ ink: 'treasure-shine' });
+    b.setPattern(PATTERN.beam).setColor('#ffdc7a').setInk('shine');
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), w = 0.2 + 0.08 * (i % 2), y1 = 0.72 + 0.28 * ((i * 5) % 6) / 5;
+      const p = (r: number, y: number, o: number): Vec3 => [c * r - s * o, y, s * r + c * o];
+      b.quad(p(0.3, 0, -w), p(0.3, 0, w), p(0.36, y1, w * 1.15), p(0.36, y1, -w * 1.15), { edge: [0, 0, 1, 1] });
+      b.quad(p(0.36, y1, -w * 1.15), p(0.36, y1, w * 1.15), p(0.3, 0, w), p(0.3, 0, -w), { edge: [1, 1, 0, 0] });
+    }
     return b.build();
   });
 }

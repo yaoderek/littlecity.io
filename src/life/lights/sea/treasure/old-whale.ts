@@ -24,7 +24,7 @@ import { blow, splash } from '../life/splash';
 import type { Waters } from '../life/waters';
 import { gardenMesh, OLD } from './meshes';
 import type { P } from './maps';
-import { HIDDEN } from './trail';
+import { HIDDEN } from './cross';
 
 const S = OLD.size;
 /** Columns off her beam it keeps, and ahead of it (in sight of the helm's high eye); open water it needs round it; how deep it goes; how long it takes up or down. */

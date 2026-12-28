@@ -13,7 +13,7 @@ import { rand } from '@/core/rand';
 import { POOL_MOON } from './haul';
 import { lilyMesh, moonMesh, poolMesh } from './meshes';
 import type { P } from './maps';
-import { HIDDEN } from './trail';
+import { HIDDEN } from './cross';
 
 const POOL = { far: 130, lilies: 22, near: 2.6, wide: 7.2, light: 8.6 } as const;
 const M = new Array<number>(16).fill(0);

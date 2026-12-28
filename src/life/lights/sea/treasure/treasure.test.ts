@@ -1,20 +1,19 @@
-// The treasure maps' rules, and that every X, every map adrift and every route can be reached by her first boat on any seed.
+// The treasure maps' rules, and (World 25) that every X is laid where she can reach it, past the edge of what she has explored,
+// and clear of every enemy, on any seed.
 import '@/life/lights/towns/grow';
-import { appendFileSync } from 'node:fs';
 import { afterAll, describe, expect, test } from 'vitest';
 import { key, setMapSize } from '@/core/grid';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
-import { hullFits, headingOf } from '@/empire/voyage/sailing';
 import { createVoyage } from '@/empire/voyage/voyage';
+import { SLOTS } from '@/world/big/chart';
 import { generateEmpireWorld, LANDING, type Shape } from '@/world/big/empire-world';
 import { TOWERS } from '@/world/big/towers';
 import { layBeach } from '@/life/lights/beach';
-import { laySpot, layLead, type LayWorld } from './lay';
+import { LAY, laySpot, type LayWorld } from './lay';
 import { FIRST } from '@/empire/lights/sea/items';
 import gifts from '@/life/lights/fighting/wonder-gifts/wonder-gifts.rules';
-import { GREAT, KEEPSAKES, mapOf, MAPS, QUARTERS, type P } from './maps';
-import { clearOf, drawnLine, follow, plot } from './route';
+import { GREAT, KEEPSAKES, MAPS, QUARTERS, type P } from './maps';
 import treasure, { readTreasure, TREASURE } from './treasure.rules';
 import { sized } from '../../../../../tests/helpers/tier';
 
@@ -25,7 +24,7 @@ const fresh = (saved: Record<string, unknown> = {}) => {
   const e = createEmpire(1, { ...base, content: { treasure: saved } }, 0, [treasure]);
   return { e, t: contentOf(e, treasure)! };
 };
-const at = (x: number, z: number) => ({ x, z, land: false, lie: { x, z }, by: [{ x: x - 10, z }] });
+const at = (x: number, z: number) => ({ x, z, land: false, lie: { x, z } });
 
 describe('the maps', () => {
   test('ten good ones, four quarters and the great one, each thing once', () => {
@@ -48,9 +47,6 @@ describe('the maps', () => {
       expect(t.next).toBeNull();
       expect(t.up?.id).toBe(m.id);
       t.laySpot(m.id, at(50, 50));
-      t.pass(1);
-      t.pass(0);
-      expect(t.leg).toBe(1);
       expect(t.dig(80, 50)).toBeNull();
       expect(t.dig(52, 50)?.id).toBe(m.id);
       expect(t.has(m.thing)).toBe(true);
@@ -66,7 +62,7 @@ describe('the maps', () => {
   test('a beaten captain gives the next map only when it is a captain’s', () => {
     const { t } = fresh();
     expect(t.captain()).toBeNull();
-    const upTo = MAPS.findIndex((m) => m.lies?.how === 'captain');
+    const upTo = MAPS.findIndex((m) => m.how === 'captain');
     const ids = MAPS.slice(0, upTo).map((m) => m.id);
     const { t: u } = fresh({ found: ids, dug: ids });
     expect(u.captain()).toBe(MAPS[upTo]!.id);
@@ -84,6 +80,15 @@ describe('the maps', () => {
     expect(g.on('parrot')).toBeNull();
     const again = createEmpire(1, old.snapshot(), 0, [treasure, gifts]);
     expect(contentOf(again, gifts)!.worn('first')).toBe('stripes');
+  });
+
+  test('(World 25) an X of an older save is laid anew once, a pool dug up stays where it is', () => {
+    const old = { ...at(50, 50), by: [{ x: 1, z: 1 }] };
+    const b = readTreasure({ found: ['moonpool', 'kite'], dug: ['moonpool'], up: 'kite', leg: 2, spots: { moonpool: old, kite: old } });
+    expect(b.up).toBe('kite');
+    expect(b.spots).toEqual({ moonpool: at(50, 50) });
+    expect(readTreasure({ ...b }).spots).toEqual(b.spots);
+    expect(readTreasure({ ...b, spots: { kite: at(50, 50) } }).spots.kite).toEqual(at(50, 50));
   });
 
   test('its bag saves and loads, and nothing broken stops a save', () => {
@@ -104,89 +109,38 @@ describe('the maps', () => {
   });
 });
 
-/** X's within a lookout's sight: the towers are drawn on the map. */
-const WATCHED = ['ghost', 'goldhead', 'kite'];
-
-function seaAt(seed: number, landing: Shape) {
-  const g = generateEmpireWorld(seed, { landing });
-  const size = g.plan.size, h = g.terrain.height;
-  const v = createVoyage({
-    plan: g.plan, height: h, material: g.terrain.material, atSea: [],
-    field: { look: () => false, seen: () => true, clear: () => true, shore: () => [], glimpsed: () => [], addLight: () => {}, lights: () => [], reaches: () => [] } as never,
-    rules: { boat: { repaired: true, seaworthy: true }, finds: () => ({ relit: [], done: [], found: [] }), found: () => {}, relight: () => null, litWater: () => [] } as never,
-    wreck: layBeach(g.terrain, g.plan.landing, seed).wreck,
-  } as never);
-  const w: LayWorld = {
-    seed,
-    water: (x, z) => x >= 0 && z >= 0 && x < size && z < size && h[x + z * size] === 0,
-    ground: (x, z) => (x >= 0 && z >= 0 && x < size && z < size ? h[x + z * size]! : 0),
-    bare: (x, z) => !g.world.blocks.has(key(x, w.ground(x, z), z)),
-    way: v.way,
-    home: { x: v.berth.x, z: v.berth.z },
-    town: g.plan.towns[0]?.berth ?? null,
-  };
-  return { w, v };
-}
-
 describe('on any seed', () => {
-  test.each(sized([[7, LANDING]], [[1, LANDING], [7, LANDING], [12, LANDING], [23, LANDING], [7, 1], [12, 3]]) as [number, Shape][])('seed %i, landing %i: every map, X and route is hers to reach', (seed, landing) => {
-    const { w, v } = seaAt(seed, landing);
-    const said: string[] = [];
-    let from: P = w.home;
+  test.each(sized([[7, LANDING]], [[1, LANDING], [7, LANDING], [12, LANDING], [23, LANDING], [7, 1], [12, 3]]) as [number, Shape][])('seed %i, landing %i: each X is past the edge, clear of enemies, and hers to reach', (seed, landing) => {
+    const g = generateEmpireWorld(seed, { landing }), size = g.plan.size, h = g.terrain.height;
+    const v = createVoyage({
+      plan: g.plan, height: h, material: g.terrain.material, atSea: [],
+      field: { look: () => false, seen: () => true, clear: () => true, shore: () => [], glimpsed: () => [], addLight: () => {}, lights: () => [], reaches: () => [] } as never,
+      rules: { boat: { repaired: true, seaworthy: true }, finds: () => ({ relit: [], done: [], found: [] }), found: () => {}, relight: () => null, litWater: () => [] } as never,
+      wreck: layBeach(g.terrain, g.plan.landing, seed).wreck,
+    } as never);
+    const inside = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size;
+    const home = { x: v.berth.x, z: v.berth.z }, been: P[] = [home];
+    const shuns = landing === LANDING ? [...SLOTS.filter((w) => w.guarded).map((w) => ({ x: w.x, z: w.z, keep: w.across / 2 + 45 })), ...TOWERS.map((w) => ({ x: w.x, z: w.z, keep: 44 }))] : [];
+    const seen = (x: number, z: number): boolean => been.some((p) => Math.hypot(p.x - x, p.z - z) < 20);
+    const w: LayWorld = {
+      seed, water: (x, z) => inside(x, z) && h[x + z * size] === 0, ground: (x, z) => (inside(x, z) ? h[x + z * size]! : 0),
+      bare: (x, z) => !g.world.blocks.has(key(x, w.ground(x, z), z)), way: v.way, seen, home, her: home, to: null, pace: 3.9, shuns,
+    };
     for (const m of MAPS) {
-      const t0 = performance.now();
-      const lead = m.lies ? layLead(w, m) : from;
-      const t1 = performance.now();
-      expect(lead, `${m.id}'s map`).not.toBeNull();
-      expect(w.way(w.home, lead!), `to ${m.id}'s map`).not.toBeNull();
-      const s = laySpot(w, m, lead!)!;
-      const t2 = performance.now();
+      const t0 = performance.now(), s = laySpot(w, m)!, ms = performance.now() - t0;
       expect(s, m.id).not.toBeNull();
-      const r = plot(v.way, lead!, s.by, s.lie, null, clearOf(w.water))!;
-      const t3 = performance.now();
-      expect(r, `${m.id}'s route`).not.toBeNull();
-      // Her first boat's hull fits all along it, and she can lie at the X with it in reach.
-      for (let i = 4; i + 5 < r.pts.length; i++) {
-        const p = r.pts[i]!, q = r.pts[i + 1]!;
-        expect(hullFits(v.solid, p.x, p.z, headingOf(q.x - p.x, q.z - p.z)), `${m.id} ${i} at ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(true);
-      }
+      const way = w.way(w.her, s.lie)!;
+      expect(way, `to ${m.id}`).not.toBeNull();
+      if (process.env.SAY) console.log(`seed ${seed}/${landing} ${m.id}: from ${w.her.x.toFixed(0)},${w.her.z.toFixed(0)} X ${s.x},${s.z} ${s.land ? 'shore' : 'water'}, ${way.length} columns, straight ${Math.hypot(s.x - w.her.x, s.z - w.her.z).toFixed(0)}, dark ${way.filter((p) => !seen(p.x, p.z)).length}, enemy ${Math.min(...shuns.map((o) => Math.hypot(o.x - s.x, o.z - s.z) - o.keep)).toFixed(0)}, ${ms.toFixed(0)} ms`);
       expect(Math.hypot(s.x - s.lie.x, s.z - s.lie.z)).toBeLessThanOrEqual(TREASURE.dig);
-      // Quiet water where a place is kept, and wherever the drawing shows no guard.
-      if (!WATCHED.includes(m.id)) expect(Math.min(...TOWERS.map((o) => Math.hypot(o.x - s.x, o.z - s.z))), `${m.id} watched`).toBeGreaterThan(44);
-      // (Sea 46: nothing of it in her home harbour.)
-      if (landing === LANDING) expect(Math.min(...[lead!, s].map((p) => Math.hypot(p.x - w.home.x, p.z - w.home.z))), `${m.id} by home`).toBeGreaterThan(60);
-      said.push(`${m.id}: map ${Math.round(lead!.x)},${Math.round(lead!.z)}  X ${Math.round(s.x)},${Math.round(s.z)} ${s.land ? 'shore' : 'water'} by ${s.by.map((p) => `${Math.round(p.x)},${Math.round(p.z)}`).join(' ')}  ${Math.round(r.pts.length * 1.3)} columns  ms ${(t1 - t0).toFixed(0)}/${(t2 - t1).toFixed(0)}/${(t3 - t2).toFixed(0)}`);
-      from = s.lie;
+      expect(seen(s.x, s.z), `${m.id} explored`).toBe(false);
+      for (const o of shuns) expect(Math.hypot(o.x - s.x, o.z - s.z), m.id).toBeGreaterThan(o.keep - 14);
+      if (landing === LANDING) expect(way.length, m.id).toBeLessThan(LAY.secs[2] * w.pace * 1.1);
+      // She sails there, and on from there the way she came.
+      const from = w.her, d = Math.hypot(s.lie.x - from.x, s.lie.z - from.z) || 1;
+      been.push(...way.filter((_, i) => i % 6 === 0), s.lie);
+      w.her = s.lie;
+      w.to = { x: (s.lie.x - from.x) / d, z: (s.lie.z - from.z) / d };
     }
-    if (process.env.SAY) appendFileSync(process.env.SAY, `seed ${seed} landing ${landing}, home ${w.home.x.toFixed(0)},${w.home.z.toFixed(0)}\n` + said.join('\n') + '\n\n');
   }, 60000);
-});
-
-describe('the drawn line', () => {
-  const straight = Array.from({ length: 60 }, (_, i) => ({ x: i + 0.5, z: 0.5 }));
-  test('smooth, evenly set out, and close to the way', () => {
-    const l = drawnLine(straight);
-    for (let i = 1; i < l.length; i++) expect(Math.hypot(l[i]!.x - l[i - 1]!.x, l[i]!.z - l[i - 1]!.z)).toBeLessThan(1.6);
-    for (const p of l) expect(Math.abs(p.z - 0.5)).toBeLessThan(0.4);
-  });
-  test('it goes on with her, never back, and says how far off it she is', () => {
-    const way = (a: P, b: P): P[] => Array.from({ length: 41 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / 40, z: a.z + ((b.z - a.z) * i) / 40 }));
-    const r = plot(way, { x: 0, z: 0 }, [{ x: 40, z: 0 }], { x: 40, z: 40 })!;
-    expect(follow(r, 13, 5)).toBeCloseTo(5, 0);
-    const was = r.at;
-    expect(was).toBeGreaterThan(7);
-    follow(r, 2, 0);
-    expect(r.at).toBe(was);
-    // Drawn again from where she strayed, only her own first stretch is asked for.
-    let asked = 0;
-    const again = plot((a, b) => (asked++, way(a, b)), { x: 13, z: 20 }, [{ x: 40, z: 0 }], { x: 40, z: 40 }, r)!;
-    expect(asked).toBe(1);
-    expect(Math.hypot(again.pts.at(-1)!.x - 40, again.pts.at(-1)!.z - 40)).toBeLessThan(1.6);
-    expect(again.by.length).toBe(1);
-  });
-});
-
-test('every map of the table is itself by its id', () => {
-  for (const m of MAPS) expect(mapOf(m.id)).toBe(m);
-  expect(mapOf('none')).toBeNull();
 });

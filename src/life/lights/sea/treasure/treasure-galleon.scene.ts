@@ -11,7 +11,6 @@ export default defineScene({
   make(kit) {
     const u = huntUpTo(kit, 'kite', true);
     if (!u) return kit.look;
-    u.t.pass(u.spot.by.length);
     const l = u.spot.lie, r = helmScene(kit, 'treasure', ['galleon'], l, u.spot, { hull: 2, guns: 2, sails: 1 });
     return r?.look ?? kit.look;
   },

@@ -16,7 +16,7 @@ import { fly } from '@/life/motion/pose';
 import { glintMesh } from './haul';
 import items, { type Flown } from './items.rules';
 import { keepsakeMesh } from './keepsakes';
-import { HIDDEN } from './trail';
+import { HIDDEN } from './cross';
 
 interface State {
   stage: LifeStage;

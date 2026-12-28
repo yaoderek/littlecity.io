@@ -2,7 +2,7 @@
 /* global process, console, window */
 // Prepared scenes played by steps, a picture where asked (Sea 42), all in one browser, headless:
 //
-//   tools/turn.sh gpu node src/life/lights/sea/treasure/testing/seq.mjs treasure-x wait:1500 shot:x-1 key:KeyE wait:900 shot:x-2 + treasure-route …
+//   tools/turn.sh gpu node src/life/lights/sea/treasure/testing/seq.mjs treasure-x wait:1500 shot:x-1 key:KeyE wait:900 shot:x-2 + treasure-route goal:180,far …
 //
 //   wait:ms   shot:name[,x,y,w,h]   key:Code   down:Code   up:Code   mouse:x,y   click:x,y   wheel:n   eval:js   every:ms,n,name (n pictures ms apart)
 //   hunt:s,name  sails the ink line with W, A and D to its X, at most s seconds, a picture (<name>-n) each 15 s

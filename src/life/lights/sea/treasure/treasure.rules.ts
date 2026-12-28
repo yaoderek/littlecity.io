@@ -1,26 +1,32 @@
 // The treasure maps' rules (Sea 42). Owner: Sea. Pure. ./maps.ts is the table.
 //
-//   the next one   one map lies somewhere to be found while she has none in hand (`next`): it lies off the place its table
-//                  says (`lead`, laid on water she can reach by the town: ./lay.ts), and sailing to it takes it. A
-//                  captain's map is in the sea chest of any captain she beats, too, while it is the next one
-//   in hand        a map found is taken up at once; its X and the points its route goes by are laid once and kept, so it
-//                  never moves. `leg` counts the points she has passed
+//   the next one   while she has none in hand and is under way, the next drifts in her way (`drift`): on open water ahead of her,
+//                  never near home or an enemy. Left behind, it drifts in her way again a while later. A captain's map is in
+//                  the sea chest of any captain she beats, too, while it is the next one; wrecks and hermits give the next
+//   in hand        a map found is taken up at once. (World 25) Its X is laid then (`lay`, ./lay.ts): a little past the edge of what
+//                  she has explored, on the side she sails to, a voyage of one to three minutes, clear of every enemy she
+//                  has not beaten; and never moves again. It waits as long as she likes
 //   the X          at it, the thing is hers for good (`dug`). The four quarters found, the great map is in her hand by itself
 //   (Sea 45) its thing is an item of a ship's one slot from then on (src/empire/lights/sea/items/treasures.ts, ./items.rules.ts), and
 //                  gold lies with it, half a trip of the ships she sails with: `spill` pays it as the chest bursts open
 //
-// Its bag (`state.content.treasure`): `found` and `dug` (maps, in order), `up` the one in hand, `leg`, `spots` where each
-// found map's X and points lie, `lead` where the next lies, `purse` gold not paid out yet. A save from before it has an empty
-// one, and begins with the first map, off the first town she met.
+// Its bag (`state.content.treasure`): `found` and `dug` (maps, in order), `up` the one in hand, `spots` where each found map's X
+// lies, `lead` where the next drifts, `wait` the time of play from which another may, `purse` gold not paid out yet. A save from
+// before World 25 has points of a route in its spots (`by`): an X in hand with them is laid anew, once, by the new rule.
 
 import { placeSloop } from '../../fighting/foes/sloop/sloop.rules';
+import { slotBox, SLOTS } from '@/world/big/chart';
+import { LOOKOUT } from '@/world/big/towers';
+import { placesOf } from '@/empire/lights/places/places.rules';
+import type { Ctx } from '@/empire/lights/shared/context';
+import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { atHelmOf, craftKey, enemy, foesOf, hideShips } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
 import { townMet, wreckedAt } from '../rescue/early';
 import { at as rowAt, PAY, stageWith } from '@/empire/lights/sea/pay';
 import { givePowerOf } from '../../fighting/powers/powers';
-import { LAY, layLead, laySpot, type LayWorld } from './lay';
+import { layLead, laySpot, type LayWorld, type Shun } from './lay';
 import { GREAT, mapOf, MAPS, QUARTERS, type MapDef, type P } from './maps';
 
 export const TREASURE = {
@@ -30,42 +36,49 @@ export const TREASURE = {
   dig: 5,
   /** So many more with a ship from the yard: she cannot come in as close, and her ropes are longer. */
   long: 4,
-  /** Columns from a point the route goes by at which it is behind her. */
-  pass: 12,
+  /** The next map drifts this long after a chest came up, and again this long after one she left behind (seconds of play), once it is so far off. */
+  next: 90, again: 240, lost: 130,
 } as const;
 
-/** Their rock: the first map keeps off it, their sloop laid yet or not. */
-const WRECKERS = 'beacon-4';
-/** Columns past a foe's reach that the first trail keeps off it. */
-const ROOM = 13;
+/** Columns kept off an enemy's reach, off a guarded place, off an unlit lighthouse, and off a wonder's walls. */
+const KEEP = { foe: 13, place: 44, light: 26, wonder: 45, fort: 70 } as const;
+/** How much faster than her top a ship goes on a long straight run (src/empire/voyage/sailing.ts MOMENTUM), as sailed. */
+const RUN = 1.5;
 /** (Sea 45) The sloops at an X: columns off where she would lie, how far they hunt, and how near she comes before they wake. */
 const GUARD = { off: 9, water: 46, wakes: 24 } as const;
 
-/** A map laid on the world: its X (`land`: on a shore), the water she lies in there, and the points its route goes by. */
+/** A map laid on the world: its X (`land`: on a shore), and the water she lies in there. */
 export interface Spot {
   x: number;
   z: number;
   land: boolean;
   lie: P;
-  by: P[];
 }
 
 export interface TreasureBag {
   found: string[];
   dug: string[];
   up: string | null;
-  leg: number;
   spots: Record<string, Spot>;
   lead: { id: string; x: number; z: number } | null;
+  wait: number;
   purse: { gold: number; x: number; z: number } | null;
+}
+
+/** What laying one asks of the voyage and the map: her ways, what she has explored, where she is and which way she has been going (a unit vector; null: nowhere yet). */
+export interface Ask {
+  way: LayWorld['way'];
+  seen: LayWorld['seen'];
+  home: P;
+  her: P;
+  to: P | null;
 }
 
 export interface Treasure {
   readonly found: readonly string[];
   readonly dug: readonly string[];
-  /** The map in hand, and how many of its points are behind her. */
+  /** The map in hand. */
   readonly up: MapDef | null;
-  readonly leg: number;
   /** The next map to be found while none is in hand, or null: one is in hand, or every one was found. */
   readonly next: MapDef | null;
   readonly lead: { readonly id: string; readonly x: number; readonly z: number } | null;
@@ -74,8 +87,10 @@ export interface Treasure {
   spot(id: string): Spot | null;
   /** The land's height at a column, 0 at sea: what a map's piece of the world is drawn from. */
   ground(x: number, z: number): number;
-  /** Lays one thing that is not laid yet, by the ways her smallest ship can sail from `home` (./lay.ts): the next map, or the X of the one in hand, its trail from where she is (`her`). True: it did. */
-  lay(way: LayWorld['way'], home: P, her?: P): boolean;
+  /** Lays the X of the map in hand, once. True: it did. */
+  lay(a: Ask): boolean;
+  /** She is under way with no map in hand: the next drifts in her way, when it is time. True: it was laid. */
+  drift(a: Ask): boolean;
   /** Laid there by hand (a prepared scene, a test). */
   layLead(at: P): void;
   laySpot(id: string, s: Spot): void;
@@ -87,13 +102,13 @@ export interface Treasure {
   give(): string | null;
   /** A captain is beaten: his chest holds the next map if it is a captain's (which), or null. */
   captain(): string | null;
-  /** The points of the route behind her, never fewer than before. */
-  pass(leg: number): void;
   /** May she haul it up from (x, z)? */
   canDig(x: number, z: number): boolean;
   /** Hauled up: the thing is hers. Which map, or null: none in reach. */
   dig(x: number, z: number): MapDef | null;
   has(k: MapDef['thing']): boolean;
+  /** The gold a chest holds, by the ships she has now. */
+  readonly holds: number;
   /** The gold in the last chest not paid out yet, and its paying out: how much, or 0. */
   readonly purse: number;
   spill(): number;
@@ -112,8 +127,7 @@ const ids = (v: unknown): string[] => [...new Set(Array.isArray(v) ? v.filter((x
 function readSpot(v: unknown): Spot | null {
   const at = point(v), lie = point(rec(v).lie);
   if (!at || !lie) return null;
-  const by = rec(v).by;
-  return { ...at, land: rec(v).land === true, lie, by: (Array.isArray(by) ? by : []).map(point).filter((p): p is P => p !== null) };
+  return { ...at, land: rec(v).land === true, lie };
 }
 
 export function readTreasure(saved: unknown): TreasureBag {
@@ -123,7 +137,8 @@ export function readTreasure(saved: unknown): TreasureBag {
   const found = [...new Set([...ids(o.found), ...dug])];
   const spots: Record<string, Spot> = {};
   for (const [id, v] of Object.entries(rec(o.spots))) {
-    const s = mapOf(id) ? readSpot(v) : null;
+    // (World 25) A spot of before, with a route's points: kept once dug up (the pool lies there), else laid anew.
+    const s = mapOf(id) && (dug.includes(id) || rec(v).by === undefined) ? readSpot(v) : null;
     if (s) spots[id] = s;
   }
   const up = typeof o.up === 'string' && found.includes(o.up) && !dug.includes(o.up) ? o.up : (found.find((id) => !dug.includes(id)) ?? null);
@@ -131,12 +146,40 @@ export function readTreasure(saved: unknown): TreasureBag {
   const lead = l && typeof lid === 'string' && mapOf(lid) && !found.includes(lid) ? { id: lid, ...l } : null;
   const pu = rec(o.purse), pa = point(o.purse);
   const purse = pa && num(pu.gold) && pu.gold > 0 ? { gold: Math.floor(pu.gold), ...pa } : null;
-  return { found, dug, up, leg: num(o.leg) ? Math.max(0, Math.floor(o.leg)) : 0, spots, lead, purse };
+  return { found, dug, up, spots, lead, wait: num(o.wait) ? o.wait : 0, purse };
 }
 
 /** (Sea 50) Each empire's maps, by its context: a wreck may hold the next. */
 const byCtx = new WeakMap<object, Treasure>();
 export const treasureOf = (ctx: object): Treasure | null => byCtx.get(ctx) ?? null;
+
+const listIn = (ctx: Ctx, bag: string, of: string): readonly unknown[] => {
+  const l = rec(ctx.s.content[bag])[of];
+  return Array.isArray(l) ? l : [];
+};
+
+/** (World 25) Every enemy place she has not won, and every foe afloat, each with the columns an X and the way there keep off it. */
+export function shunned(ctx: Ctx): Shun[] {
+  const out: Shun[] = [];
+  for (const f of foesOf(ctx)) if (enemy(f) && f.armed) out.push({ x: f.x, z: f.z, keep: f.armed.reach + KEEP.foe });
+  const won = listIn(ctx, 'conquest', 'won'), towers = listIn(ctx, 'towers', 'taken'), places = placesOf(ctx);
+  for (const p of places?.all() ?? [])
+    if ((p.kind === 'outpost' || p.kind === 'raider-camp' || p.kind === LOOKOUT || (p.kind === 'watchtower' && p.variant === 1)) && !places!.done(p.id) && !places!.taken(p.id) && !towers.includes(p.id)) out.push({ x: p.x, z: p.z, keep: KEEP.place });
+  for (const w of SLOTS) if (w.guarded && !won.includes(w.id)) out.push({ x: w.x, z: w.z, keep: (slotBox(w)[2] - slotBox(w)[0]) / 2 + KEEP.wonder });
+  for (const l of ctx.lighthouseList()) if (!ctx.lighthouseLit(l.id)) out.push({ x: l.x, z: l.z, keep: KEEP.light });
+  for (const f of ctx.s.forts) if (!ctx.s.nations[f.id]?.beaten) out.push({ x: f.x, z: f.z, keep: KEEP.fort });
+  return out;
+}
+
+/** Columns a second her best ship makes on a voyage. */
+export function paceOf(ctx: Ctx): number {
+  let kind: CraftKind = 'first', best = 0;
+  for (const q of ctx.s.ships) {
+    const n = q.state === 'building' || !(q.kind in CRAFT) ? 0 : stageWith([q]);
+    if (n > best) [kind, best] = [q.kind as CraftKind, n];
+  }
+  return CRAFT[kind].top * RUN;
+}
 
 export default defineRules<TreasureBag, Treasure>({
   name: 'treasure',
@@ -148,7 +191,9 @@ export default defineRules<TreasureBag, Treasure>({
         for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (!ctx.isWater?.(Math.floor(x) + a, Math.floor(z) + b)) return false;
         return true;
       };
-      let left = m.guards ?? 0;
+      // (World 25) Only what she can beat: none for one with no more than boats, two for one with a frigate. They wait till she
+      // is well in sight of them.
+      let left = Math.min(m.guards ?? 0, stageWith(ctx.s.ships) - 1);
       // (On open water round where she would lie, the second well round from the first.)
       for (let k = 0; k < 48 && left > 0; k++) {
         const a = k * 2.399963, r = GUARD.off + (k >> 3), x = s.lie.x + Math.cos(a) * r, z = s.lie.z + Math.sin(a) * r;
@@ -158,25 +203,26 @@ export default defineRules<TreasureBag, Treasure>({
     const take = (id: string): string => {
       bag.found.push(id);
       bag.up = id;
-      bag.leg = 0;
       bag.lead = null;
       ctx.emit('changed', null);
       return id;
     };
     // (Sea 46: in a new world the first map drifts only once she has met a town.)
-    const next = (): MapDef | null => (bag.up || (wreckedAt(ctx) && !townMet(ctx)) ? null : (MAPS.find((m) => m.lies && !bag.found.includes(m.id)) ?? null));
+    const next = (): MapDef | null => (bag.up || (wreckedAt(ctx) && !townMet(ctx)) ? null : (MAPS.find((m) => m.how && !bag.found.includes(m.id)) ?? null));
     const has = (k: MapDef['thing']): boolean => bag.dug.some((id) => mapOf(id)?.thing === k);
     // (Every quarter in hand and the great map not: a save whose table grew. It is hers.)
-    if (!bag.up && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) [bag.up, bag.leg] = [bag.found[bag.found.push(GREAT.id) - 1]!, 0];
-    let relaid = false, hauling = false;
+    if (!bag.up && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) bag.up = bag.found[bag.found.push(GREAT.id) - 1]!;
+    let hauling = false;
     // (The film of it holds her still: nothing fires on her meanwhile.)
     hideShips(ctx, 'treasure', (k) => hauling && k === craftKeyAt());
     const craftKeyAt = (): string | null => {
       const c = atHelmOf(ctx)?.craft;
       return c ? craftKey(c) : null;
     };
-    /** (Sea 46) An older save's first map, adrift in her home waters: laid afresh off a town, once. */
-    const nearHome = (home: P): boolean => !relaid && bag.lead?.id === MAPS[0]!.id && Math.hypot(bag.lead.x - home.x, bag.lead.z - home.z) < LAY.clear;
+    const worldOf = (a: Ask): LayWorld => {
+      const water = ctx.isWater!, ground = ctx.ground!;
+      return { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way: a.way, seen: a.seen, home: a.home, her: a.her, to: a.to, pace: paceOf(ctx), shuns: shunned(ctx) };
+    };
     const api: Treasure = {
       get found() {
         return bag.found;
@@ -186,9 +232,6 @@ export default defineRules<TreasureBag, Treasure>({
       },
       get up() {
         return mapOf(bag.up);
-      },
-      get leg() {
-        return bag.leg;
       },
       get next() {
         return next();
@@ -201,23 +244,24 @@ export default defineRules<TreasureBag, Treasure>({
       },
       spot: (id) => bag.spots[id] ?? null,
       ground: (x, z) => (!ctx.isWater || ctx.isWater(x, z) ? 0 : (ctx.ground?.(x, z) ?? 0)),
-      lay(way, home, her = home) {
-        const n = next(), up = mapOf(bag.up);
-        if (!ctx.isWater || !ctx.ground || (n ? bag.lead?.id === n.id && !nearHome(home) : !up || !!bag.spots[up.id])) return false;
-        const { isWater: water, ground } = ctx;
-        const w: LayWorld = { seed, water, ground, bare: (x, z) => !ctx.world?.blocks.has(key(x, ground(x, z), z)), way, home, town: ctx.townList.find((q) => ctx.s.towns[q.id]?.met) ?? null, foes: (n ?? up)?.lies?.at === 'town' ? [...foesOf(ctx).filter((f) => enemy(f) && f.armed).map((f) => ({ x: f.x, z: f.z, keep: f.armed!.reach + ROOM })), ...ctx.lighthouseList().filter((l) => l.id === WRECKERS && !ctx.lighthouseLit(l.id)).map((l) => ({ x: l.x, z: l.z, keep: ROOM * 2 }))] : [] };
-        if (n) {
-          relaid = true;
-          const at = layLead(w, n);
-          if (at) bag.lead = { id: n.id, x: at.x, z: at.z };
-          return !!at;
-        }
-        const s = laySpot(w, up!, her);
-        if (s) {
-          bag.spots[up!.id] = s;
-          guard(up!, s);
-        }
-        return !!s;
+      lay(a) {
+        const up = mapOf(bag.up);
+        if (!up || bag.spots[up.id] || !ctx.isWater || !ctx.ground) return false;
+        const s = laySpot(worldOf(a), up);
+        if (!s) return false;
+        bag.spots[up.id] = s;
+        guard(up, s);
+        ctx.emit('changed', null);
+        return true;
+      },
+      drift(a) {
+        const n = next(), l = api.lead;
+        if (!n || !ctx.isWater || !ctx.ground || (l ? ctx.s.played < bag.wait || Math.hypot(l.x - a.her.x, l.z - a.her.z) < TREASURE.lost : ctx.s.played < bag.wait)) return false;
+        const at = layLead(worldOf(a));
+        if (!at) return false;
+        bag.lead = { id: n.id, ...at };
+        bag.wait = ctx.s.played + TREASURE.again;
+        return true;
       },
       guard(id) {
         const m = mapOf(id), s = bag.spots[id];
@@ -228,7 +272,7 @@ export default defineRules<TreasureBag, Treasure>({
         if (n) bag.lead = { id: n.id, x: at.x, z: at.z };
       },
       laySpot(id, s) {
-        if (mapOf(id)) bag.spots[id] = { x: s.x, z: s.z, land: s.land, lie: { ...s.lie }, by: s.by.map((p) => ({ x: p.x, z: p.z })) };
+        if (mapOf(id)) bag.spots[id] = { x: s.x, z: s.z, land: s.land, lie: { ...s.lie } };
       },
       sail(x, z) {
         const l = api.lead;
@@ -240,11 +284,7 @@ export default defineRules<TreasureBag, Treasure>({
       },
       captain() {
         const n = next();
-        return n?.lies?.how === 'captain' ? take(n.id) : null;
-      },
-      pass(leg) {
-        const most = bag.up ? (bag.spots[bag.up]?.by.length ?? 0) : 0;
-        if (leg > bag.leg) bag.leg = Math.min(most, Math.floor(leg));
+        return n?.how === 'captain' ? take(n.id) : null;
       },
       canDig(x, z) {
         const s = bag.up ? bag.spots[bag.up] : undefined;
@@ -256,8 +296,8 @@ export default defineRules<TreasureBag, Treasure>({
         bag.dug.push(m.id);
         givePowerOf(ctx, 'bomb'); // (Fighting 37) and a bomb lay with it
         bag.up = null;
-        bag.leg = 0;
-        if (m !== GREAT) bag.purse = { gold: rowAt(PAY.places.treasure.gold, stageWith(ctx.s.ships)) + (bag.purse?.gold ?? 0), x, z };
+        bag.wait = ctx.s.played + TREASURE.next;
+        if (m !== GREAT) bag.purse = { gold: api.holds + (bag.purse?.gold ?? 0), x, z };
         if (m.id !== GREAT.id && quarters() >= QUARTERS && !bag.found.includes(GREAT.id)) {
           bag.found.push(GREAT.id);
           bag.up = GREAT.id;
@@ -268,6 +308,9 @@ export default defineRules<TreasureBag, Treasure>({
       has,
       haul(on) {
         hauling = on;
+      },
+      get holds() {
+        return rowAt(PAY.places.treasure.gold, stageWith(ctx.s.ships));
       },
       get purse() {
         return bag.purse?.gold ?? 0;

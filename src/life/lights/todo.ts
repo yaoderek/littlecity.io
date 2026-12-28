@@ -24,6 +24,8 @@ export interface TodoLine {
   isDone?: () => boolean;
   /** (Neighbours 09b) Always among the helm's Missions (the next lighthouse's line): it keeps the last of its three lines. */
   keep?: boolean;
+  /** (World 25) It can wait: after every other row, here, at the helm and among the pins, however near it is, and it takes no other's place. Until she picks it. */
+  waits?: boolean;
 }
 
 const sources = new WeakMap<LifeStage, Set<() => readonly TodoLine[]>>();
@@ -60,5 +62,5 @@ export function todosOf(stage: LifeStage | null = inUse): TodoLine[] {
       out.push(r);
     }
   }
-  return out;
+  return out.sort((a, b) => Number(!!a.waits) - Number(!!b.waits));
 }

@@ -67,6 +67,8 @@ export interface TodoStop {
   ready?(f: Facts): boolean;
   /** (Fighting 16) A fight in sight now (a show's `lead`: a patrol, a pair, a lookout tower): it is the first line. */
   lead?: boolean;
+  /** (World 25) A show's row that can wait (`waits`): it takes no other row's place in the fold. */
+  waits?: boolean;
 }
 
 export interface TodoRow {
@@ -364,7 +366,7 @@ export function lightStops(f: Facts): TodoStop[] {
  */
 export function showStops(): TodoStop[] {
   // (Neighbours 09b) The next lighthouse's line is given to the hook for the helm; ashore it is its own stop (`lightStops`).
-  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}) }));
+  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}), ...(l.waits ? { waits: true } : {}) }));
 }
 
 /**
@@ -474,7 +476,7 @@ function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: re
   // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
   // (Fighting 40) "Guard your harbour" is as sure, just behind it.
   const taught = ['show-guard-harbour', 'show-fleet-lesson'], others = rest.filter((s) => !taught.includes(s.id)), lesson = taught.flatMap((id) => rest.filter((s) => s.id === id));
-  const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p))).filter((s): s is TodoStop => !!s), ...lesson];
+  const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p) && (!s.waits || s.id === on))).filter((s): s is TodoStop => !!s), ...lesson];
   let shown = rest.slice(0, room);
   if (room > 0 && kept.some((s) => !shown.includes(s))) {
     const keep = kept.slice(-room);
