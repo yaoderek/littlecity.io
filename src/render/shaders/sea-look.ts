@@ -17,7 +17,7 @@
 
 const SHARED = /* glsl */ `
 uniform vec2 uSeaLook;    // x 1: all of it, 0: the colour, the patches and the swells (../levels.ts: sea); y: how far it is night (0 to 1)
-float seaDusk(){ return smoothstep(0.1, 0.8, (uTint.r - uTint.b) * 3.2) * (1.0 - uSeaLook.y); }
+float seaEven(){ return smoothstep(0.1, 0.8, (uTint.r - uTint.b) * 3.2) * (1.0 - uSeaLook.y); }
 float seaShoal(vec2 p){ return smoothstep(uSeaBands.y, uSeaBand6, uSeaDepth.y > 0.5 ? texture(tSeaDepth, p * uSeaDepth.x).r : 0.3); }
 vec3 seaShine(float dusk){ return mix(mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.76, 0.42), dusk), vec3(0.80, 0.90, 1.0), uSeaLook.y); }
 `;
@@ -43,13 +43,30 @@ float swellAt(vec2 p, vec2 d, float k, float pace, float bend, float wander, flo
 // What lays its light on the water: a lamp, a lit window, a lighthouse. Not a coin or a token on its way to the count (./surface.ts
 // gives those an odd glow), nor the white sparks on the sea itself.
 bool lampLit(vec4 c){ return c.a > 0.1 && c.b < 0.86 * c.r && mod(floor(c.a * 255.0 + 0.5), 2.0) < 0.5; }
+float farOff(ivec2 px){
+  float d = texelFetch(tDepth, px, 0).x;
+#ifdef PERSP
+  return linZ(d);
+#else
+  return uNear + d * uDepthRange;
+#endif
+}
+// Whether there is water here to lay anything on (a block and a half each way, for the page reads between blocks).
+bool waterBy(){
+  vec2 size = vec2(textureSize(tDepth, 0)), o = vec2(1.5 * uBlockPx, 0.0);
+  float sea = dot(vW - uEye, uForward);
+  ivec2 at = ivec2(vUv * size);
+  return max(farOff(at), max(farOff(at + ivec2(o.x)), farOff(at - ivec2(o.x)))) > sea - 0.35;
+}
 // What stands over the water, seen in it from P along R: its colour (rgb) and how much (a); \`lamps\`: the light it gives.
 vec4 mirrored(vec3 P, vec3 R, out float lamps){
   lamps = 0.0;
   vec4 hit = vec4(0.0);
   float s = 0.4;
-  int most = uGlow > 0.02 ? 12 : 8;          // (by night as far up as a lighthouse's lamp)
+  bool dark = uGlow > 0.02;
+  int most = dark ? 9 : 6;          // (by night as far up as a lighthouse's lamp)
   vec2 size = vec2(textureSize(tColor, 0));
+  float side = 0.8 * uBlockPx;
   for (int i = 0; i < most; i++) {
     vec3 q = P + R * s - uEye;
     float z = dot(q, uForward);
@@ -57,22 +74,26 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
 #ifdef PERSP
     at /= z;
 #endif
-    vec2 uv = at * 0.5 + 0.5;
-    if (uv.y > 0.995 || abs(at.x) > 0.995) break;
-    ivec2 px = ivec2(uv * size);
+    if (at.y > 0.99 || abs(at.x) > 0.995) break;
+    ivec2 px = ivec2((at * 0.5 + 0.5) * size);
     vec4 c = texelFetch(tColor, px, 0);
-    float d = texelFetch(tDepth, px, 0).x;
-#ifdef PERSP
-    float there = linZ(d);
-#else
-    float there = uNear + d * uDepthRange;
-#endif
-    float behind = z - there, reach = 0.6 + s * 0.6;
-    // (Marked ground has next to no alpha and no colour of its own: it is not a thing standing there.)
-    if (hit.a <= 0.0 && behind > 0.0 && behind < reach && (c.a > 3.5 / 255.0 || c.r + c.g + c.b > 0.0)) hit = vec4(c.rgb, 1.0 - smoothstep(3.0, 11.0, s));
-    // (A light is drawn out down the water toward her, in broken bars: near its place in the mirror is near enough.)
-    if (behind > -1.0 - s && behind < 2.0 * reach && lampLit(c)) lamps = max(lamps, smoothstep(0.1, 0.8, c.a) * (1.0 - 0.75 * smoothstep(1.0, 28.0, s)));
-    s *= 1.48;
+    float reach = 0.6 + s * 0.6;
+    // (Marked ground, open water with it, has next to no alpha and no colour of its own: it is not a thing standing there, and
+    // most of what is looked at is that. Only for the rest is it asked how far off it is.)
+    if (hit.a <= 0.0 && (c.a > 3.5 / 255.0 || c.r + c.g + c.b > 0.0)) {
+      float behind = z - farOff(px);
+      if (behind > 0.0 && behind < reach) hit = vec4(c.rgb, 1.0 - smoothstep(3.0, 11.0, s));
+    }
+    // A light is drawn out down the water toward her, in broken bars: near its place in the mirror is near enough. Looked for to one
+    // side as well, the left and the right by turns: a lamp is a few pixels wide, and its light a dash, not a dot.
+    if (dark) for (int k = 0; k < 2; k++) {
+      ivec2 to = k == 0 ? px : ivec2(px.x + int((i & 1) == 0 ? side : -side), px.y);
+      vec4 l = k == 0 ? c : texelFetch(tColor, to, 0);
+      if (!lampLit(l)) continue;
+      float behind = z - farOff(to);
+      if (behind > -1.0 - s && behind < 2.0 * reach) lamps = max(lamps, smoothstep(0.1, 0.8, l.a) * (k == 0 ? 1.0 : 0.65) * (1.0 - 0.75 * smoothstep(1.0, 28.0, s)));
+    }
+    s *= dark ? 1.7 : 1.66;
   }
   return hit;
 }
@@ -94,7 +115,7 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
 #endif
   gJx *= uBlockPx;
   gJy *= uBlockPx;
-  float night = uSeaLook.y, dusk = seaDusk();
+  float night = uSeaLook.y, dusk = seaEven();
   bool all_ = uSeaLook.x > 0.5;
   vec2 p = vW.xz;
 
@@ -130,8 +151,9 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
     wave = s1 * 0.62 * near1 + s2 * 0.30 * near2;
     // The light caught along the top of a swell, in dabs that ride with it.
     vec2 r = p - SWELL * uTime * 2.2;
-    float dab = n2(vec2(dot(r, SWELL) * 2.2, dot(r, vec2(-SWELL.y, SWELL.x)) * 0.8) + 37.0);
-    form.z = high * near1 - 0.66 - 0.75 * (0.64 - dab);
+    vec2 rs = vec2(dot(r, SWELL) * 2.6, dot(r, vec2(-SWELL.y, SWELL.x)) * 0.9);
+    float dab = 0.65 * n2(rs + 37.0) + 0.35 * n2(rs * 2.3 + 11.0);
+    form.z = (high * near1 - 0.86) * 0.6 - 1.1 * (0.60 - dab);
   }
 #endif
   if (all_) {
@@ -177,6 +199,7 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   form.w = 0.45 * toSun + 0.62 * dot(chop, way) + 0.24 - mix(1.0, 0.24, road);
 
   // ── what stands in it, broken by the swell
+  if (!waterBy()) return;
   vec3 n = normalize(vec3(-wave.x * 0.06 - chop.x * 0.03, 1.0, -wave.y * 0.06 - chop.y * 0.03));
   vec3 r = reflect(normalize(ray), n);
   r.y = max(r.y, 0.05);
@@ -193,13 +216,13 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
 export const SEA_LOOK = /* glsl */ `
 ${SHARED}
 #ifdef PERSP
-#define SPARK 0.8
+#define SPARK 0.92
 #else
 #define SPARK 0.4
 #endif
 // col: the drawing there before the grade (its depth, its shoals, its marks); g: graded; fire: what a flame near by adds to it.
 vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
-  float night = uSeaLook.y, dusk = seaDusk(), shoal = seaShoal(at), patch_ = form.y * (1.0 - shoal), net = form.y * shoal * 2.0;
+  float night = uSeaLook.y, dusk = seaEven(), shoal = seaShoal(at), patch_ = form.y * (1.0 - shoal), net = form.y * shoal * 2.0;
   float lit = 0.65 * smoothstep(0.0, 0.46, form.x) + 0.35 * smoothstep(0.17, 0.23, form.x);
   float shade_ = 0.65 * smoothstep(0.0, 0.46, -form.x) + 0.35 * smoothstep(0.19, 0.25, -form.x);
   // By day the drawing's own, teal in the pale and blue in the deep; by dusk teal to ink; by night a deep clear blue.
@@ -211,9 +234,9 @@ vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
     sea = sea * (1.0 - shade_ * vec3(0.44, 0.26, 0.11)) + (1.0 - sea) * lit * vec3(0.17, 0.30, 0.42);
   }
   if (dusk > 0.0) {
-    vec3 even = mix(mix(vec3(0.050, 0.180, 0.310), vec3(0.150, 0.430, 0.500), k), vec3(1.0, 0.80, 0.56), mark);
+    vec3 even = mix(mix(vec3(0.065, 0.225, 0.360), vec3(0.180, 0.480, 0.540), k), vec3(1.0, 0.80, 0.56), mark);
     even *= 1.0 - patch_ * vec3(0.50, 0.38, 0.24);
-    sea = mix(sea, even * (1.0 - shade_ * vec3(0.48, 0.42, 0.28)) + lit * vec3(0.060, 0.135, 0.110), dusk);
+    sea = mix(sea, even * (1.0 - shade_ * vec3(0.48, 0.42, 0.28)) + lit * vec3(0.085, 0.150, 0.110), dusk);
   }
   if (night > 0.0) {
     vec3 dark = mix(mix(vec3(0.090, 0.195, 0.405), vec3(0.20, 0.39, 0.58), k), vec3(0.50, 0.65, 0.84), mark);
@@ -227,7 +250,7 @@ vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
 #ifdef PERSP
   // The crests: dabs of light, gold by dusk; and a pencil line here and there where one ends in the shade.
   float cap = smoothstep(0.0, 0.05, form.z);
-  sea = mix(sea, mix(mix(vec3(0.92, 0.98, 1.0), shine, dusk), vec3(0.62, 0.78, 0.97), night), cap * 0.6);
+  sea = mix(sea, mix(mix(vec3(0.92, 0.98, 1.0), shine, dusk), vec3(0.62, 0.78, 0.97), night), cap * 0.72);
 #endif
   // A fire's light lies on the water by it, on the faces turned up to it.
   return sea + max(fire, vec3(0.0)) * max(night, dusk) * (0.55 + 0.45 * lit - 0.25 * shade_);
