@@ -10,7 +10,7 @@ Derek, 2026-12-27: things at sea "spawn literally right in front of you … it s
 | --- | --- | --- |
 | Attacks on the town | began a set way off her harbour, in the picture at a wide zoom, and shrank away as they left | begin past the picture's edge and are seen sailing in (no sooner on her than before, except where the way is longer); leaving, they sail on out of sight, and may be hit and paid for till then |
 | Landing raids | out of the mist in the picture | begin out of sight as far as their time allows, and leave the whole way out |
-| Raiders on her trade routes | laid by the boat they rob, 22 columns off | 22 to 64 columns off, out of sight, a longer chase; they leave only out of sight |
+| Raiders on her trade routes | laid by the boat they rob, 22 columns off | further rings, out of sight, a longer chase, land looked for all the way in; they leave only out of sight (Sea 52's version of the file) |
 | The robbed boat of the fleet's lesson | laid in the open | out of sight, and gone only out of sight |
 | Grey navy, Iron Fleet: patrols, muster | on the water as the page's world woke round her | put out only where she does not see |
 | Red pair | at their route's first point | at the first point of the route out of sight |
@@ -28,4 +28,4 @@ A prepared scene may still lay things where it likes: in a page's first 3 s anyt
 
 **The Iron City's row** in the Missions says its gift, and stands in the next light's place; its light waits till the city stands.
 
-Others' files changed: `src/empire/lights/places/tuning.ts`, `home/routes/route-raid.rules.ts`, `raid/voyage.ts`, `raid/raid.system.ts`, `films/raid/raid.film.ts`, `fighting/town-attack/*`, `wonder-task.rules.ts`.
+Others' files changed: `src/empire/lights/places/tuning.ts`, `raid/voyage.ts`, `raid/raid.system.ts`, `films/raid/raid.film.ts`, `fighting/town-attack/*`, `wonder-task.rules.ts`.
