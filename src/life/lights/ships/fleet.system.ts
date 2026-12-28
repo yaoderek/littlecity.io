@@ -44,7 +44,7 @@ import type { Landing } from '../towns/landing';
 import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
-import { BOAT_KINDS, hasTubes, isBoat } from '@/empire/lights/sea/boats';
+import { BOAT_KINDS, hasDeck, hasTubes, isBoat } from '@/empire/lights/sea/boats';
 import { BoatMotion, DIVE_DEPTH, diveOf, MOVES } from './boats/motion';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
@@ -309,7 +309,7 @@ export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken:
 }
 
 /** (Sea 43) Half the launching lane off a Boatyard's slip, and a place's width beside it: her widest boat, and water round her. */
-const BOAT_LANE = Math.max(...BOAT_KINDS.map((k) => hullOf(k)[1])) / 2 + 0.6;
+const BOAT_LANE = Math.max(...BOAT_KINDS.filter((k) => !hasDeck(k)).map((k) => hullOf(k)[1])) / 2 + 0.6;
 const BOAT_PLACE = 2 * BOAT_LANE;
 
 /**
@@ -571,7 +571,8 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
   if (!shape) return;
   if (prefer === 'yard') {
     const g = yardGeo(st, yardKey);
-    if (g && isBoat(d.kind)) {
+    // (Fighting 48: the carrier lies as the big ships do.)
+    if (g && isBoat(d.kind) && !hasDeck(d.kind)) {
       const others = othersOf(st, d, sea, null);
       const [long, beam] = hullOf(d.kind);
       const m = boatMooring(shape, g, d.kind, (p) => {

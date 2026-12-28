@@ -78,7 +78,7 @@ First send me: a sheet with the runway and the three planes, day and night, besi
 
 | Ship | Unlock | Build | Blocks | Hull | Guns | Speed |
 |---|---|---|---|---|---|---|
-| Ironclad (as it was) | 60,000 | 20,000 | 1,200 | | | |
+| Ironclad (as it was) | 60,000 | 20,000 | 1,200 | 30 | 16 | 2.2 |
 | Aircraft carrier | 90,000 | 30,000 | 1,600 | 36 | 2 | 2.1 |
 
 - **Flying from her.** At her helm a button for each plane she has: J glider, K biplane, L blimp, with the seconds of its return as a ring.
