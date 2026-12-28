@@ -1,9 +1,11 @@
 # The whole game
 ! start | A brand-new game from the start | NEW opening film. For sound, click while it is still loading (a click later skips the film).
-open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+open-sea | NEW: the ocean, drawn again | Swells, sunlight on the water. Stay for dusk and night.
+map-whirlpools | NEW: whirlpools on the map | The world map opens by itself. M closes it.
+missile-fleet | NEW: the missile, its splash and boom | Eight warships ahead. Scroll to zoom out.
 angler-bait | NEW: a free lighthouse | Loot all round it. Sail up and claim it.
 angler-late | NEW: the same place, a little later | It is angry now.
 anglers-lamp-fight | NEW: what you win there | G makes an enemy stare.
@@ -14,7 +16,6 @@ harpooner-pack | NEW: the skull ship, huge | With two hunters.
 whirlpool | NEW: the whirlpool, drawn again | Do not go near it. Or do.
 plane-guns | NEW: enemy fire that means it | Get out of the closing red rings. Weave to live longer.
 plane-fortress | NEW: fly at the Star Fortress | J the glider, K the biplane, L the blimp. The hardest guns.
-missile-fleet | NEW: the missile, drawn again | Eight warships ahead. Scroll to zoom out.
 carrier-sinks | NEW: a carrier goes down | She breaks up over six seconds.
 boat-salvager | NEW: raising a ship costs gold | Half of what the ship costs. F raises it.
 gold-on-the-water | NEW: gold flies to your total | Sail over the coins and watch the top right.
