@@ -58,7 +58,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { isUnlocked } from '@/empire/lights/sea/unlocks';
 import { spared } from '@/empire/lights/shared/spared';
 import { SHIP_KINDS, SHIPS } from '@/empire/lights/tuning';
-import { ofBoats } from '@/empire/lights/sea/boats';
+import { boatOf, ofBoats } from '@/empire/lights/sea/boats';
 import { itemHull, itemOf, itemPace } from '@/empire/lights/sea/items';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, dropUpgrades, hullWith, levelsOf, paceWith } from '@/empire/lights/sea/upgrades';
@@ -162,6 +162,9 @@ export const DUEL = {
   /** (Fighting 15) Each ball of a broadside strays this far besides (columns, at most): no two guns are laid alike. */
   scatter: 0.7,
 } as const;
+
+/** (Fighting 48) Seconds a ship of this kind takes to go down: its own (the carrier's), or every ship's. Under DUEL.kept. */
+export const downOf = (kind: string): number => boatOf(kind)?.down ?? DUEL.down;
 
 /** Half her hull (columns): she is laid alongside a prize from her bow, middle or stern. */
 const HALF = 1.5;
@@ -1082,7 +1085,7 @@ export default defineRules<DuelBag, Duel>({
         const beaten = !!herMark && gone(herCraft);
         const whole = seen.filter((o) => !gone(o.craft));
         // (Fighting 12) Her ship is down: she is carried home. With no ship left and none to be had, the first boat again.
-        if (bag.sinking && t - bag.sinking.at >= DUEL.down + DUEL.dark) ashore();
+        if (bag.sinking && t - bag.sinking.at >= downOf(bag.sinking.kind) + DUEL.dark) ashore();
         // (Fighting 19) Command passed and never taken (the ship she was to take is gone too): carried home as before.
         if (bag.pass && t - bag.pass.at > DUEL.passWait) {
           const still = herMark && herMark.key === bag.pass.from;
@@ -1099,7 +1102,7 @@ export default defineRules<DuelBag, Duel>({
         if (sinkings.length && sinkings[0]!.at < t - DUEL.kept) sinkings = sinkings.filter((x) => x.at >= t - DUEL.kept);
         // (Fighting 17) A ship of her fleet gone under leaves her ships.
         if (bag.going.length) {
-          const under = bag.going.filter((g) => t - g.at >= DUEL.down - 1e-9);
+          const under = bag.going.filter((g) => t - g.at >= downOf(g.kind) - 1e-9);
           if (under.length) {
             const ids = under.flatMap((g) => (g.ship === null ? [] : [g.ship]));
             if (ids.length) ctx.loseShips(ids);
@@ -1267,7 +1270,7 @@ export default defineRules<DuelBag, Duel>({
           const k = bag.sinking;
           if (!k) return null;
           const t = s.played - k.at;
-          return { down: Math.max(0, Math.min(1, t / DUEL.down)), dark: Math.max(0, Math.min(1, (t - DUEL.down) / DUEL.dark)) };
+          return { down: Math.max(0, Math.min(1, t / downOf(k.kind))), dark: Math.max(0, Math.min(1, (t - downOf(k.kind)) / DUEL.dark)) };
         },
         get firstLost() {
           return bag.firstLost;
@@ -1322,7 +1325,7 @@ export default defineRules<DuelBag, Duel>({
         },
         goingShare(key) {
           const g = bag.going.find((x) => x.key === key);
-          return g ? Math.max(0, Math.min(1, (s.played - g.at) / DUEL.down)) : null;
+          return g ? Math.max(0, Math.min(1, (s.played - g.at) / downOf(g.kind))) : null;
         },
       },
     };
