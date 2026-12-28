@@ -803,11 +803,11 @@ export function createVoyage(host: VoyageHost): Voyage {
    * (Home 41) The dark lighthouse in reach comes before whatever else is: a fishing shoal off Firstlight's foot lay nearer
    * from the side the way leads in, and the light could not be lit from there.
    */
-  const dark = (f: Find): boolean => f.kind === 'beacon' && !rules.finds().relit.includes(f.id);
+  const unlit = (f: Find): boolean => f.kind === 'beacon' && !rules.finds().relit.includes(f.id);
   const reachedFirst = (): Find | null =>
-    reachedNow(dark) ?? reachedNow();
+    reachedNow(unlit) ?? reachedNow();
   /** (Wonders 02) The dark light she may light from here: the one in reach, else the wonder she lies close round, whatever side of it. */
-  const lightNow = (): Find | null => reachedNow(dark) ?? finds.find((f) => dark(f) && wonderAround(f.id, boat.x, boat.z)) ?? null;
+  const lightNow = (): Find | null => reachedNow(unlit) ?? finds.find((f) => unlit(f) && wonderAround(f.id, boat.x, boat.z)) ?? null;
 
   /** (Sea 37) Sailing in to moor: her way in, and which of the helm's keys have been let go since it began. */
   let sailIn: { way: SailIn; how: Mooring['how']; steer: number; throttle: number; /** Seconds more alongside, her ropes going over; null: on her way. */ ropes: number | null } | null = null;
