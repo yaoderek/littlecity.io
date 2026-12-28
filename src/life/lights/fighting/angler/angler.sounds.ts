@@ -11,9 +11,10 @@ export function toldSounds(stage: LifeStage, tl: Readonly<AnglerTold>): void {
       soundAt(stage, 'shut', at, { rate: 0.6, gain: 1.4 });
       break;
     case 'loom':
-      soundAt(stage, 'kraken-call', at, { rate: 0.5, gain: 1.5 });
-      soundAt(stage, 'creak', at, { rate: 0.5, gain: 1.4, wait: 1.2 });
-      soundAt(stage, 'whale', at, { rate: 0.4, gain: 1.4, wait: 1.6 });
+      // (Not a sound till it has seen her.)
+      soundAt(stage, 'kraken-call', at, { rate: 0.5, gain: 1.5, wait: 2.6 });
+      soundAt(stage, 'creak', at, { rate: 0.5, gain: 1.4, wait: 3.2 });
+      soundAt(stage, 'whale', at, { rate: 0.4, gain: 1.6, wait: 5.2 });
       break;
     case 'sign':
       soundAt(stage, 'kraken-warn', at, { rate: tl.attack === 'charge' ? 0.8 : 0.62, gain: 1.2 });

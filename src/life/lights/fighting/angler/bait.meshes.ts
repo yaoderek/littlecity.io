@@ -24,8 +24,8 @@ export function heightOf(dx: number, dz: number): number {
 }
 export const rockOf = (dx: number, dz: number, h: number): boolean => h > 1 && Math.hypot(dx, dz) > 1.3;
 
-let made: { isle: MeshData; shore: MeshData } | null = null;
-function make(): { isle: MeshData; shore: MeshData } {
+let made: { isle: MeshData; jetty: MeshData; shore: MeshData } | null = null;
+function make(): { isle: MeshData; jetty: MeshData; shore: MeshData } {
   if (made) return made;
   const all = onOwnMap(ACROSS, () => {
     const t = land(ACROSS, 0x5a11, (x, z) => heightOf(x - MID, z - MID), (x, z, h) => rockOf(x - MID, z - MID, h));
@@ -39,7 +39,9 @@ function make(): { isle: MeshData; shore: MeshData } {
     return mergeMeshes(out);
   });
   const wet = (i: number): boolean => all.pattern[i] === PATTERN.water;
-  made = { isle: cut(all, (i) => !wet(i)), shore: cut(all, (i) => wet(i) && Math.min(all.edge[i]!, all.edge[i + 1]!, all.edge[i + 2]!) < 2.6) };
+  /** Its landing is built out over the water, two columns of it: torn off as the rock is lifted. */
+  const jetty = (i: number): boolean => [0, 1, 2].every((k) => all.position[(i + k) * 3 + 2]! > MID + 3.98);
+  made = { isle: cut(all, (i) => !wet(i) && !jetty(i)), jetty: cut(all, (i) => !wet(i) && jetty(i)), shore: cut(all, (i) => wet(i) && Math.min(all.edge[i]!, all.edge[i + 1]!, all.edge[i + 2]!) < 2.6) };
   return made;
 }
 /** Those of its triangles that are kept, moved to its own frame. */
@@ -66,4 +68,5 @@ function cut(m: MeshData, keep: (first: number) => boolean): MeshData {
 }
 
 export const isleMesh = (): MeshData => cached('angler-isle', () => make().isle);
+export const jettyMesh = (): MeshData => cached('angler-jetty', () => make().jetty);
 export const shoreMesh = (): MeshData => cached('angler-shore', () => make().shore);

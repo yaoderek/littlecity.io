@@ -21,6 +21,7 @@ import { slotBox, slotOf } from '@/world/big/chart';
 import { fleetOf } from '../fleet/fleet.rules';
 import { hullLeft, mendShip } from '../duel/duel.rules';
 import { fightOf } from '../wonder-fights/fights';
+import { beckoning, type Beckoned } from './angler/beckon';
 import { bells, type Toll } from './cathedral/toll';
 import { FIST, FIST_KINDS, fist, type Punch } from './colossus/fist';
 import { isles, type Bomb, type IsleNow } from './floating-isles/isle';
@@ -87,6 +88,8 @@ export interface WonderGifts {
   /** The enemy the kraken's arms hold, and the dash under way (or just over). */
   readonly seized: Readonly<Seized> | null;
   readonly dash: Readonly<Dash> | null;
+  /** The Angler's Lamp burning, and whom it has taken in. */
+  readonly beckoned: Readonly<Beckoned> | null;
   /** The item of the ship she steers that waits for her word (G), how far it is ready (0 to 1) and whether it is at work; null: none. */
   power(): { item: ItemId; ready: number; on: boolean } | null;
   /** Her word: toward a point of the water, or (null) at what it finds itself. */
@@ -125,9 +128,9 @@ export default defineRules<GiftsBag, WonderGifts>({
     const s = ctx.s;
     const fleet = () => fleetOf(ctx);
     const bell = bells(ctx), leaf = mending(ctx), isle = isles(ctx, () => fleet()?.focused ?? null);
-    const arms = seizing(ctx, () => fleet()?.focused ?? null), crest = dashing(ctx);
+    const arms = seizing(ctx, () => fleet()?.focused ?? null), crest = dashing(ctx), lamp = beckoning(ctx);
     /** The items that wait for her word. */
-    const powers: Partial<Record<ItemId, Power>> = { 'sky-anchor': isle, 'krakens-arm': arms, 'serpents-crest': crest };
+    const powers: Partial<Record<ItemId, Power>> = { 'sky-anchor': isle, 'krakens-arm': arms, 'serpents-crest': crest, 'anglers-lamp': lamp };
     // (Her dash is a share of her pace: the duel's `craftPace` asks, for the helm and the fleet.)
     Object.assign(ctx, { rushOf: (key: string) => (crest.rush(key) ? DASH.pace : 1) });
     const mine = (): { item: ItemId; how: Power; her: ReturnType<typeof shipsWith>[number] } | null => {
@@ -246,6 +249,9 @@ export default defineRules<GiftsBag, WonderGifts>({
       get seized() {
         return arms.seized;
       },
+      get beckoned() {
+        return lamp.lit;
+      },
       get dash() {
         return crest.dash;
       },
@@ -344,7 +350,7 @@ export default defineRules<GiftsBag, WonderGifts>({
               break;
             }
         }
-        for (const did of [bell.step(), leaf.step(dt), isle.step(dt), hand.step(dt), arms.step(), crest.step(dt)]) if (did) changed = true;
+        for (const did of [bell.step(), leaf.step(dt), isle.step(dt), hand.step(dt), arms.step(), crest.step(dt), lamp.step(dt)]) if (did) changed = true;
         return changed;
       },
     };

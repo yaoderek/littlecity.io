@@ -445,7 +445,7 @@ export function eyeMesh(angry: boolean): MeshData {
     b.setInk('iris').setColor(angry ? HUE.hot : '#7fc3a6');
     cap(0.56, 1.015);
     b.setPattern(NONE).setInk('pupil').setColor('#17131c');
-    cap(0.3, 1.03);
+    cap(angry ? 0.17 : 0.3, 1.03);
     b.setPattern(GLOW).setInk('glint').setColor('#ffffff');
     cap(0.1, 1.045, -0.16, 0.2);
     return b.build();
@@ -573,11 +573,40 @@ export function foamMesh(n: number): MeshData {
     return b.build();
   });
 }
+/** The water in its open mouth, 1 in radius: black, running round and down into its gullet, white where it goes over the teeth. */
+export function gulletMesh(): MeshData {
+  return cached('angler-gullet', () => {
+    const b = new MeshBuilder({ ink: 'angler-gullet' }), up: Vec3 = [0, 1, 0], seg = 64, rows = 9;
+    b.setPattern(NONE).setInk('gullet');
+    // A bowl of dark: its rim the sea's own dark green, its middle no colour at all.
+    skin(b, (u, v) => {
+      const a = v * TAU, r = 1.02 - u;
+      return [Math.sin(a) * r, 0.02 - 0.02 * u, Math.cos(a) * r];
+    }, rows, seg, 1, (_, u) => mixColor(mixColor('#1d3f48', '#0b1118', smooth(0.02, 0.45, u)), '#040307', smooth(0.4, 0.8, u)));
+    // White over the teeth, and in five long arms of foam winding down.
+    b.setPattern(airborne(PATTERN.foam)).setInk('foam').setColor(PALETTE.foam);
+    const at = (a: number, r: number): Vec3 => [Math.sin(a) * r, 0.045, Math.cos(a) * r];
+    for (let i = 0; i < seg; i++) {
+      const w = (k: number): number => 0.9 - 0.09 * Math.abs(Math.sin((k / seg) * TAU * 6.5)) - 0.05 * Math.abs(Math.sin((k / seg) * TAU * 15 + 1));
+      b.quad(at((i / seg) * TAU, 1.05), at(((i + 1) / seg) * TAU, 1.05), at(((i + 1) / seg) * TAU, w(i + 1)), at((i / seg) * TAU, w(i)), { normals: [up, up, up, up] });
+    }
+    for (let k = 0; k < 7; k++) for (let i = 0; i < 16; i++) {
+      const go = (j: number): [number, number, number] => {
+        const u = j / 16;
+        return [(k / 7) * TAU + 2.3 * u ** 0.8, 0.92 - 0.72 * u, (0.055 + 0.03 * hash(k, 2)) * (1 - u) ** 0.7];
+      };
+      const [a0, r0, w0] = go(i), [a1, r1, w1] = go(i + 1);
+      b.setColor(mixColor(PALETTE.foam, '#23333c', smooth(0.25, 1, i / 16)));
+      b.quad(at(a0, r0 + w0), at(a1, r1 + w1), at(a1, r1 - w1), at(a0, r0 - w0), { normals: [up, up, up, up] });
+    }
+    return b.build();
+  });
+}
 /** The dark of it under the water, 1 in radius (MIST: param a its strength). */
 export function shadeMesh(): MeshData {
   return cached('angler-shade', () => {
     const b = new MeshBuilder({ ink: 'angler-shade' });
-    b.setColor('#16323f').setPattern(MIST).setInk('shade');
+    b.setColor('#0d202b').setPattern(MIST).setInk('shade');
     lyingSoft(b, [0, 0], Array.from({ length: 56 }, (_, i) => {
       const a = (i / 56) * TAU, w = 1 + 0.03 * Math.sin(a * 5) + 0.02 * Math.sin(a * 9);
       return [Math.sin(a) * w, Math.cos(a) * w] as const;

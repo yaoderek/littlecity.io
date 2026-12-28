@@ -22,14 +22,14 @@ import { Fx, splashAt, splintersAt } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { wakeRing } from '@/life/lights/sea/wake.show';
 import { addTodos, todosOf } from '@/life/lights/todo';
-import { appView } from '@/life/lights/view';
+import { appView, facingCamera } from '@/life/lights/view';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { clamp01, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { lampGlowMesh } from '@/parts/lights/lighthouse';
 import { setGloom } from '@/render/gloom';
 import { Cast, Fresh } from '../../sea/met/kit/cast';
 import { Signs } from '../../sea/met/kit/signs';
-import { facingCamera } from '../../view';
 import { addFoeBar } from '../bar/bar';
 import { claimFlesh, type FleshHit } from '../kraken/flesh';
 import { dropMesh } from '../serpent/serpent.meshes';
@@ -37,9 +37,10 @@ import towers from '../towers/towers.rules';
 import { plunge, spray } from '../wonder-fights/water';
 import { anglerMade, stagedAngler } from './acting';
 import { AnglerBody, Bait, SIZE, type Held } from './angler.body';
-import type { Hold } from './angler.hold';
+import { HOLD, type Hold } from './angler.hold';
 import lines from './angler.lines';
-import { EYES, eyeMesh, headMesh, HEAD, jawMesh, onHead, shadeMesh, tailMesh } from './angler.meshes';
+import { EYES, eyeMesh, headMesh, HEAD, jawMesh, onHead, pourMesh, shadeMesh, tailMesh } from './angler.meshes';
+import { ISLE, jettyMesh } from './bait.meshes';
 import angler, { ANGLER, type Angler, type AnglerNow, type AnglerTold, type Attack, type Lying, type Part } from './angler.rules';
 import { music, toldSounds } from './angler.sounds';
 
@@ -185,7 +186,7 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
     const l = k.lure;
     st.loose = { bait: new Bait(st.stage), x: l.x, z: l.z, y: l.y, v: 3, t: 0, yaw: l.yaw };
   }
-  const lure: Held['lure'] = torn || k.phase === 'dark' ? null : { ...k.lure, y: SEA_Y + k.lure.y, shape };
+  const lure: Held['lure'] = torn || k.phase === 'dark' ? null : { ...k.lure, y: SEA_Y + k.lure.y, shape, jetty: k.phase === 'out' || (k.phase === 'loom' && k.pt < HOLD.snaps) };
   if (!seen) {
     // (Its lamp alone, over the water it swims under.)
     body.bait.pose(lure, night, t, eye);
@@ -200,27 +201,52 @@ function drawBody(st: State, k: Readonly<Hold>, shape: Lying['shape'], her: { x:
   if (k.phase === 'dark') body.bait.hide();
 }
 
+/** The rock lifted: the sea falls from under it, stones with it, and its landing breaks off. */
+function drawLift(st: State, k: Readonly<Hold>, t: number, dt: number): void {
+  if (k.phase !== 'loom' || k.pt < HOLD.lifts) return;
+  const { lure: l, pt: p } = k, y = SEA_Y + l.y - 0.4, thin = clamp01((HOLD.loom + 0.8 - p) / 2.5), on = clamp01((p - HOLD.lifts) / 0.5);
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4, r = ISLE.r * (0.45 + 0.55 * hash(i, 7)), w = (4 + 4 * hash(i, 8)) * thin * on * (0.85 + 0.15 * Math.sin(t * 9 + i)), long = Math.max(0.1, l.y - 0.3);
+    if (w > 0.1) st.cast.put(`angler-pour-${i % 3}`, () => pourMesh(i % 3), place(l.x + Math.sin(a) * r, y, l.z + Math.cos(a) * r, i, w, long, w, st.m));
+  }
+  if (Math.floor(p * 5) !== Math.floor((p - dt) * 5)) {
+    const a = p * 7;
+    spray(st.fx, l.x + Math.sin(a) * 3.4, l.z + Math.cos(a) * 3.4, 4, 2.6 * thin + 0.4, 1.4, 1.8);
+    if (Math.floor(p * 5) % 3 === 0) wakeRing(st.stage, l.x, l.z, 4, 5, 2.6);
+  }
+  if (p >= HOLD.snaps && p - dt < HOLD.snaps) {
+    // (It hangs a moment by one pile, and turns over as it falls.)
+    const y0 = SEA_Y + l.y, { x, z, yaw } = l;
+    soundAt(st.stage, 'ship-break', l, { rate: 0.8, gain: 1.2 });
+    splintersAt(st.fx, x + Math.sin(yaw) * 4.5, z + Math.cos(yaw) * 4.5, 10, y0 + 0.6);
+    st.fx.play('angler-jetty', jettyMesh, 1.9, (u, m) => {
+      const s = u * 1.9, dy = -0.4 * s - 2.4 * s * s;
+      mulInto(m, fly(x, Math.max(SEA_Y - 0.5 - 0.5 * s, y0 + dy), z, yaw, 0, 0, 1, st.m2), mulInto(st.m, fly(0, 0, 4, 0, 1.1 * Math.min(1, s), 0.4 * s, 1, mat()), fly(0, 0, -4, 0, 0, 0, 1, mat())));
+    });
+  }
+}
+
 /** What is seen of it while it is under: the dark, and in it two eyes. */
 function drawUnder(st: State, k: Readonly<Hold>, t: number): void {
   const p = k.pt;
   let r = 0, dark = 0, eyes = 0;
-  if (k.phase === 'loom') [r, dark, eyes] = [6 + 26 * easeOut(clamp01(p / 2)), 0.95 * clamp01(p / 0.7), clamp01((p - 0.9) / 0.35)];
+  if (k.phase === 'loom') [r, dark, eyes] = [8 + 34 * easeOut(clamp01(p / 2.4)), 0.95 * clamp01(p / 1.1), clamp01((p - HOLD.looks) / 0.35) * clamp01((HOLD.head - p) / 0.5)];
   else if (k.phase === 'prowl') [r, dark] = [15, 0.5 * clamp01(p / 0.8)];
   else if (k.phase === 'hunt') [r, dark, eyes] = [15 + 5 * clamp01(p / 1.5), 0.5 + 0.4 * clamp01(p), clamp01((p - 0.5) / 0.4)];
   else if (k.phase === 'bite') [r, dark] = [20 - 3 * clamp01(p / k.signs), 0.95];
-  else if (k.phase === 'sink' || k.phase === 'dying' || k.phase === 'leaving') [r, dark] = [17, 0.7 * clamp01((k.phase === 'dying' ? HOLD_DOWN - p : 1.6 - p) / 1.2)];
-  if (dark > 0.02) st.cast.put('angler-under', shadeMesh, place(k.x, SEA_Y + 0.1, k.z, k.yaw + 0.05 * Math.sin(t), r, 1, r * 0.9, st.m), dark);
+  else if (k.phase === 'sink' || k.phase === 'dying' || k.phase === 'leaving') [r, dark] = [17, 0.7 * clamp01((k.phase === 'dying' ? HOLD.dying - p : 1.6 - p) / 1.2)];
+  if (dark > 0.02) st.cast.put('angler-under', shadeMesh, place(k.x + (k.phase === 'loom' ? Math.sin(k.yaw) * 12 : 0), SEA_Y + 0.1, k.z + (k.phase === 'loom' ? Math.cos(k.yaw) * 12 : 0), k.yaw + 0.05 * Math.sin(t), r, 1, r * 0.9, st.m), dark);
   if (eyes > 0.02) {
-    const open = st.blink < 0.14 || (k.phase === 'loom' && Math.abs(p - 1.75) < 0.1) ? 0.06 : 1, s = Math.sin(k.yaw), c = Math.cos(k.yaw);
+    const ahead = k.phase === 'loom' ? 27 : 2, open = st.blink < 0.14 || (k.phase === 'loom' && Math.abs(p - HOLD.sees) < 0.14) ? 0.06 : 1, s = Math.sin(k.yaw), c = Math.cos(k.yaw);
     for (const q of [1, -1]) {
-      const x = k.x + c * 6.6 * q + s * 2, z = k.z - s * 6.6 * q + c * 2;
+      const x = k.x + c * 6.6 * q + s * ahead, z = k.z - s * 6.6 * q + c * ahead;
       // (An eye laid flat, looking up.)
       mulInto(st.m2, place(x, SEA_Y + 0.13, z, k.yaw, 3.1 * eyes, 0.03, 3.1 * eyes * open, st.m), fly(0, 0, 0, 0, Math.PI / 2, 0, 1, mat()));
-      st.cast.put('angler-eye', () => eyeMesh(false), st.m2, 1);
+      const red = k.phase !== 'loom' || p >= HOLD.sees;
+      st.cast.put(red ? 'angler-eye-red' : 'angler-eye', () => eyeMesh(red), st.m2, 1);
     }
   }
 }
-const HOLD_DOWN = 6.2;
 
 function drawSigns(st: State, k: Readonly<AnglerNow>, t: number, dt: number): void {
   const { signs, fx } = st, p = k.pt;
@@ -264,7 +290,7 @@ function drawLamps(st: State, k: Readonly<AnglerNow>, night: number, t: number, 
     n++;
     // (All alike; its own hangs from something, and sways.)
     const e = k.lure.lit;
-    b.pose(l.own ? { ...k.lure, y: SEA_Y + k.lure.y, yaw: l.n } : { x: l.x, y: SEA_Y - 0.3 + 0.12 * Math.sin(t * 1.1 + l.n), z: l.z, yaw: l.n * 1.7, tilt: 0.015 * Math.sin(t + l.n), roll: 0, lit: e }, night, t, eye);
+    b.pose(l.own ? { ...k.lure, y: SEA_Y + k.lure.y, yaw: l.n, jetty: true } : { x: l.x, y: SEA_Y - 0.3 + 0.12 * Math.sin(t * 1.1 + l.n), z: l.z, yaw: l.n * 1.7, tilt: 0.015 * Math.sin(t + l.n), roll: 0, lit: e, jetty: true }, night, t, eye);
     if (e > 0.05) b.rest(l.x, SEA_Y, l.z, l.n);
   }
   for (; n < st.lamps.length; n++) st.lamps[n]!.hide();
@@ -314,7 +340,7 @@ function drawBait(st: State, q: Readonly<Lying>, turning: boolean, night: number
   const b = (st.bait ??= new Bait(st.stage));
   // The rock breathes, and the lamp sways a hair: to be seen by those who look.
   const breath = 0.035 * Math.sin(t * 0.9), lean = 0.011;
-  b.pose({ x: q.x, y: SEA_Y + breath, z: q.z, yaw: q.yaw, tilt: lean * Math.sin(t * 0.7), roll: lean * Math.sin(t * 0.53 + 1), lit: turning ? 0 : 1, shape: q.shape }, night, t, eye, true);
+  b.pose({ x: q.x, y: SEA_Y + breath, z: q.z, yaw: q.yaw, tilt: lean * Math.sin(t * 0.7), roll: lean * Math.sin(t * 0.53 + 1), lit: turning ? 0 : 1, shape: q.shape, jetty: true }, night, t, eye, true);
   b.rest(q.x, SEA_Y, q.z, q.yaw);
 }
 
@@ -430,7 +456,7 @@ export default defineSystem<State>({
       if (st.sides % 3 === 0 || k || film) st.body.make(!!film && !k);
       if (st.body.whole) {
         anglerMade(stage, true);
-        for (const [key, mesh] of [['angler-drop', dropMesh], ['angler-streak', dropMesh]] as const) st.fx.warm(key, mesh);
+        for (const [key, mesh] of [['angler-drop', dropMesh], ['angler-streak', dropMesh], ['angler-jetty', jettyMesh]] as const) st.fx.warm(key, mesh);
       }
     }
     if (q) drawBait(st, q, api.was === 'turned', night, t, eye);
@@ -443,6 +469,7 @@ export default defineSystem<State>({
       st.shown = true;
       drawBody(st, h, film?.shape ?? k?.shape ?? 'light', her, night, t, film?.dt ?? dt, eye);
       drawUnder(st, h, t);
+      drawLift(st, h, t, film?.dt ?? dt);
       // (Out, but not yet lifted: the rock lies as it lay.)
       if (h.phase === 'out') st.body.bait.rest(h.lure.x, SEA_Y, h.lure.z, h.lure.yaw);
       if (h.phase !== st.phase) {

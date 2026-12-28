@@ -6,12 +6,12 @@ import type { InstanceHandle, LifeStage } from '@/life/api';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { lampGlowMesh, towerBeamMesh, towerMesh, towerSize } from '@/parts/lights/lighthouse';
 import { facingCamera } from '@/life/lights/view';
-import { cupMesh, EYES, eyeMesh, FIN, finMesh, foamMesh, hash, headMesh, hingeMesh, HEAD, jawMesh, lidMesh, onHead, pourMesh, ROOT, shadeMesh, stalkMesh, TAIL, tailMesh } from './angler.meshes';
+import { cupMesh, EYES, eyeMesh, FIN, finMesh, foamMesh, gulletMesh, hash, headMesh, hingeMesh, HEAD, jawMesh, lidMesh, onHead, pourMesh, ROOT, shadeMesh, stalkMesh, TAIL, tailMesh } from './angler.meshes';
 import { chestShutMesh } from '@/life/lights/sea/treasure/meshes';
 import { dinghyMesh } from '@/life/lights/sea/meshes';
 import { bellMesh } from '@/life/lights/sea/shop/belt/belt.meshes';
 import { firelightMesh } from '@/life/mischief/meshes';
-import { ISLE, isleMesh, shoreMesh } from './bait.meshes';
+import { ISLE, isleMesh, jettyMesh, shoreMesh } from './bait.meshes';
 import type { Shape } from './angler.rules';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -90, 0, 1];
@@ -42,9 +42,11 @@ export interface Held {
   foam: number;
   wet: number;
   /** Its lure: the rock's foot (the sea's line on it) in the world, how it leans, whether its lamp burns (0 to 1). Null: torn off. */
-  lure: { x: number; y: number; z: number; yaw: number; tilt: number; roll: number; lit: number; shape?: Shape } | null;
+  lure: { x: number; y: number; z: number; yaw: number; tilt: number; roll: number; lit: number; shape?: Shape; jetty?: boolean } | null;
 }
 const POURS = 18;
+/** Those of its side lamps that throw light by night (./angler.meshes.ts `headMesh`'s row, every other one). */
+const DROPS = [0, 2, 4, 6, 8].map((i) => { const u = (9 - i) / 9; return [158 - i * 1.5 - 118 * u * u * (3 - 2 * u) * 0.06, 80 - i * 6.5] as const; });
 /** How far its jaw opens (radians). */
 export const GAPE = 1.42;
 
@@ -60,6 +62,9 @@ export class AnglerBody {
   private cup!: InstanceHandle;
   private readonly foam: InstanceHandle[] = [];
   private shade!: InstanceHandle;
+  private gullet!: InstanceHandle;
+  private readonly halos: InstanceHandle[] = [];
+  private warm!: InstanceHandle;
   private readonly pours: InstanceHandle[] = [];
   readonly bait: Bait;
   private readonly m = mat();
@@ -91,6 +96,11 @@ export class AnglerBody {
       () => void (this.cup = add(cupMesh(ISLE.r))),
       () => void this.foam.push(add(foamMesh(0)), add(foamMesh(1))),
       () => void (this.shade = add(shadeMesh())),
+      () => void (this.gullet = add(gulletMesh())),
+      () => {
+        this.warm = add(firelightMesh());
+        for (let i = 0; i < DROPS.length * 2; i++) this.halos.push(add(lampGlowMesh()));
+      },
       () => {
         for (let i = 0; i < POURS; i++) this.pours.push(add(pourMesh(i % 3)));
       },
@@ -136,6 +146,7 @@ export class AnglerBody {
     this.tail.setMatrix(mulInto(o, m, fly(TAIL[0], TAIL[1], TAIL[2], p.tail, 0.06, 0, 1, l)));
     this.pull(p);
     this.water(p, seconds);
+    this.lights(p, night, seconds);
     this.bait.pose(p.lure, night, seconds, eye);
   }
 
@@ -171,6 +182,22 @@ export class AnglerBody {
       this.stalk[i]!.setMatrix(o);
     }
   }
+  /** By night its lamp is the one bright thing: a warm light from it over its brow, its eyes and its teeth, and a glow at each of its side lamps. */
+  private lights(p: Held, night: number, seconds: number): void {
+    const { m, l } = this, g = p.lure;
+    if (g && g.lit > 0.05 && night > 0.05) {
+      const r = 15.5 + 0.4 * Math.sin(seconds * 2.1);
+      this.warm.setMatrix(place(g.x, g.y + 1, g.z, 0, r, r, r, l));
+      this.warm.setParams(0.075 * night * Math.min(1.2, g.lit));
+    } else this.warm.setMatrix(HIDDEN);
+    this.halos.forEach((h, i) => {
+      const [up, side] = DROPS[i >> 1]!, [x, y, z] = onHead(up, i % 2 ? -side : side, 1.04);
+      const wy = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+      if (night < 0.05 || wy < SEA_Y) return h.setMatrix(HIDDEN);
+      h.setMatrix(facingCamera(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, wy, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!, 1.5 + 0.12 * Math.sin(seconds * 2 + i), l as number[]));
+      h.setParams(0.55 * night, 0, -1);
+    });
+  }
   /** Its foam, its dark, the water off it. */
   private water(p: Held, seconds: number): void {
     const { m, l, o } = this;
@@ -184,6 +211,12 @@ export class AnglerBody {
       const k = 1 + 0.03 * Math.sin(seconds * (1.3 + i * 0.6) + i * 2) + i * 0.16 * p.foam;
       h.setMatrix(place(x, SEA_Y + 0.05 - i * 0.015, z, p.yaw + (i ? 0.05 : 0), w * k, 1, half * k, l));
     });
+    // (In its open mouth no sea is seen: black water, going down.)
+    const wide = p.jaw > 0.12 && up > -1.25 && up < 0.6, facing = Math.cos(p.pitch - p.jaw * GAPE * 0.5), mid = r * 0.52 * facing;
+    if (wide) {
+      const w0 = HEAD.wide * SIZE * 0.86, z0 = r * (0.42 + 0.34 * Math.max(0, facing)), k = Math.min(1, p.jaw * 1.5);
+      this.gullet.setMatrix(mulInto(o, place(p.x + s * mid, SEA_Y + 0.11, p.z + c * mid, p.yaw, w0, 1, z0 * (0.55 + 0.45 * k), l), fly(0, 0, 0, seconds * 1.6, 0, 0, 1, mat())));
+    } else this.gullet.setMatrix(HIDDEN);
     this.shade.setMatrix(place(x, SEA_Y + 0.09, z, p.yaw, w * 1.75, 1, half * 1.6, l));
     this.shade.setParams(0.9 * Math.min(1, cut * 1.6));
     this.pours.forEach((h, i) => {
@@ -217,6 +250,7 @@ const PROPS: Readonly<Record<Exclude<Shape, 'light'>, { mesh: () => ReturnType<t
 export class Bait {
   private readonly isle: InstanceHandle;
   private readonly shore: InstanceHandle;
+  private readonly jetty: InstanceHandle;
   private readonly lit: InstanceHandle;
   private readonly dead: InstanceHandle;
   private readonly glow: InstanceHandle;
@@ -228,6 +262,7 @@ export class Bait {
   constructor(private readonly stage: LifeStage) {
     this.isle = stage.spawnMesh(isleMesh(), HIDDEN);
     this.shore = stage.spawnMesh(shoreMesh(), HIDDEN);
+    this.jetty = stage.spawnMesh(jettyMesh(), HIDDEN);
     this.lit = stage.spawnMesh(towerMesh('harbour', 'lit'), HIDDEN);
     this.dead = stage.spawnMesh(towerMesh('harbour', 'dead'), HIDDEN);
     this.glow = stage.spawnMesh(lampGlowMesh(), HIDDEN);
@@ -240,6 +275,7 @@ export class Bait {
     const { m } = this, shape = g.shape ?? 'light';
     fly(g.x, g.y, g.z, g.yaw, g.tilt, g.roll, 1, m);
     this.isle.setMatrix(m);
+    this.jetty.setMatrix(g.jetty ? m : HIDDEN);
     this.shore.setMatrix(HIDDEN);
     const up = ISLE.top;
     for (const k of [0, 1, 2]) m[12 + k]! += m[4 + k]! * up;
@@ -280,7 +316,7 @@ export class Bait {
     this.shore.setMatrix(place(x, y + 0.012, z, yaw, 1, 1, 1, this.m));
   }
   private all(): InstanceHandle[] {
-    return [this.isle, this.shore, this.lit, this.dead, this.glow, this.beam, this.pool, ...this.props.values()];
+    return [this.isle, this.jetty, this.shore, this.lit, this.dead, this.glow, this.beam, this.pool, ...this.props.values()];
   }
   hide(): void {
     for (const h of this.all()) h.setMatrix(HIDDEN);

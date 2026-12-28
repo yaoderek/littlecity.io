@@ -12,6 +12,7 @@ import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { FIRST, isItem, type ItemId } from '@/empire/lights/sea/items';
 import { changingOf } from '@/life/lights/ships/fleet.system';
 import { AdriftDraw } from './adrift.draw';
+import { BowLamp } from './angler/lamp.draw';
 import { Bells } from './cathedral/bell.draw';
 import { ChangingDraw } from './changing.draw';
 import { Fist } from './colossus/fist.draw';
@@ -33,6 +34,7 @@ interface State {
   fist: Fist;
   arms: Arms;
   crest: Crest;
+  lamp: BowLamp;
   giving: GivingDraw;
   said: object | null;
   /** The last given that was shown. */
@@ -62,15 +64,15 @@ export default defineSystem<State>({
   order: 48,
   create: (ctx) => ({
     k: { stage: ctx.stage, fx: new Fx(ctx.stage), cast: new Cast(ctx.stage), t: 0, dt: 0, m: grid(), m2: grid(), m3: grid() },
-    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), arms: new Arms(), crest: new Crest(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, shown: null, all: [], on: false,
+    bells: new Bells(), isles: new Isles(), leaves: new Leaves(), fist: new Fist(), arms: new Arms(), crest: new Crest(), lamp: new BowLamp(), giving: new GivingDraw(), adrift: new AdriftDraw(), changing: new ChangingDraw(), card: new DropCard(), said: null, shown: null, all: [], on: false,
   }),
   update(st, dt, signals) {
     const stage = st.k.stage, empire = empireOf(stage) as Pick<Empire, 'ships' | 'foes'> | null, api = empire ? contentOf(empire as Empire, gifts) : null;
     st.k.fx.step(dt);
     if (!empire || !api) return;
-    const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor'), arm = api.on('krakens-arm'), crest = api.on('serpents-crest');
+    const { all } = st, bell = api.on('drowned-bell'), heart = api.on('living-heart'), sky = api.on('sky-anchor'), arm = api.on('krakens-arm'), crest = api.on('serpents-crest'), lamp = api.on('anglers-lamp');
     all.length = 0;
-    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || crest !== null || api.seized !== null || st.card.open || (api.last !== null && st.shown !== api.last);
+    let any = api.giving !== null || api.adrift !== null || api.fist().on !== null || st.adrift.busy || arm !== null || crest !== null || lamp !== null || api.seized !== null || st.card.open || (api.last !== null && st.shown !== api.last);
     for (const s of empire.ships()) if (s.state !== 'building') {
       all.push(s.id);
       if (changingOf(stage, s.id)?.item) any = true;
@@ -87,7 +89,7 @@ export default defineSystem<State>({
     st.on = true;
     const k = Object.assign(st.k, { api, t: signals.time.seconds, dt }) as Kit;
     k.cast.begin();
-    const foes = api.tolls.length || api.bombs.length || api.punches.length ? empire.foes() : [];
+    const foes = api.tolls.length || api.bombs.length || api.punches.length || api.beckoned ? empire.foes() : [];
     // (The bell hangs in its arch once the change has climbed to it.)
     const turning = bell === null ? null : changingOf(stage, bell)?.now;
     st.bells.draw(k, bell !== null && changingOf(stage, bell)?.item && (!turning || turning.u > 0.62) ? bell : null, foes);
@@ -98,6 +100,7 @@ export default defineSystem<State>({
     const grown = (ship: number | null): number => { const c = ship === null ? null : changingOf(stage, ship); return !c?.item ? 0 : c.now ? Math.max(0, (c.now.u - 0.55) / 0.45) : 1; };
     if (arm !== null || api.seized) st.arms.draw(k, arm, grown(arm));
     if (crest !== null) st.crest.draw(k, crest, grown(crest));
+    if (lamp !== null) st.lamp.draw(k, lamp, grown(lamp), foes);
     if (heart !== null) st.leaves.draw(k, heart);
     st.changing.draw(k, all);
     st.fist.draw(k, foes);

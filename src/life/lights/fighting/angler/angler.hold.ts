@@ -67,7 +67,13 @@ export interface Hold {
 export const HOLD = {
   /** Seconds. */
   out: 1.5,
-  loom: 3,
+  loom: 7.4,
+  /** In it: its eyes open; they have seen her; the rock is lifted, its landing snaps; the head. */
+  looks: 1.3,
+  sees: 2.4,
+  lifts: 2.7,
+  snaps: 4.1,
+  head: 5.1,
   hunt: 1.9,
   snap: 0.5,
   spit: 1.1,
@@ -119,8 +125,7 @@ export function holdStep(k: Hold, dt: number): void {
   k.t += dt;
   k.pt += dt;
   const p = k.pt, l = k.lure;
-  let up: number = HOLD.deep, pitch = 0, jaw = 0, lids = 0.8, rate = 2, turn = 3, gape = 3;
-  let angry = k.late, gloom = k.late ? 0.35 : 0.22;
+  let up: number = HOLD.deep, pitch = 0, jaw = 0, lids = 0.8, rate = 2, turn = 3, gape = 3, angry = true, gloom = k.late ? 0.35 : 0.22;
   switch (k.phase) {
     case 'out':
       l.lit = Math.max(0, l.lit - dt * (p < 0.25 ? 1.5 : 14));
@@ -128,17 +133,20 @@ export function holdStep(k: Hold, dt: number): void {
       lids = 0;
       break;
     case 'loom': {
-      // Its dark first, then its eyes; and last the rock is lifted off the sea like a toy.
-      const e = clamp01(p / HOLD.loom);
-      up = HOLD.shade + 4 * e;
-      rate = 1.6;
-      pitch = HOLD.nose * 0.75;
-      lids = p > 0.9 ? 1 : 0;
-      gloom = 0.5 * e;
-      l.y = 11 * smooth((p - 1.2) / 1.8);
-      l.tilt = 0.3 * Math.sin(p * 2.4) * smooth((p - 1.2) / 0.8);
-      l.roll = 0.22 * Math.sin(p * 3.1 + 1) * smooth((p - 1.2) / 0.8);
-      l.lit = p > 2.35 ? Math.min(1, l.lit + dt * 5) : 0;
+      // Its dark first, in silence; its eyes, mild for a second, then not; the rock lifted off the sea, slowly, for it is a great
+      // weight; and only then the head it hangs from.
+      const e = smooth((p - HOLD.lifts) / (HOLD.loom - HOLD.lifts - 0.6)), shake = Math.exp(-Math.max(0, p - HOLD.snaps) * 2.2) * (p > HOLD.snaps ? 1 : 0);
+      up = p > HOLD.head ? -3.5 : HOLD.shade;
+      rate = 1.25;
+      pitch = p > HOLD.head ? 0.34 : 0.7;
+      jaw = p > HOLD.head + 0.8 ? 0.5 : 0;
+      gape = 1.6;
+      lids = p > HOLD.looks ? (p > HOLD.sees ? 0.55 : 1) : 0;
+      gloom = 0.75 * clamp01(p / HOLD.sees);
+      l.y = 17.5 * e * e + 0.25 * shake * Math.sin(p * 31);
+      l.tilt = 0.3 * Math.sin(Math.min(1, e * 2.2) * 1.6) * (1 - 0.6 * e) + 0.05 * shake * Math.sin(p * 27);
+      l.roll = -0.2 * smooth(e * 2) + 0.12 * Math.sin(p * 1.1) * e;
+      l.lit = p > HOLD.sees ? Math.min(1, l.lit + dt * 1.2) : 0;
       break;
     }
     case 'prowl':
@@ -225,7 +233,6 @@ export function holdStep(k: Hold, dt: number): void {
       jaw = out;
       gape = 6;
       lids = 1;
-      angry = true;
       hang(k, dt, 4, 1, 16, 9);
       break;
     }
@@ -244,7 +251,6 @@ export function holdStep(k: Hold, dt: number): void {
       pitch = -0.05;
       jaw = 0.3;
       lids = 1;
-      angry = true;
       if (k.sweep !== null) swung(k, dt, 40, 1.6);
       break;
     case 'rage':
@@ -254,7 +260,6 @@ export function holdStep(k: Hold, dt: number): void {
       pitch = p < 1.5 ? 0.62 : 0.05;
       jaw = p > 0.7 && p < 3.4 ? 1 : 0.1;
       lids = 1;
-      angry = true;
       gloom = 0.6;
       hang(k, dt, 4, 1.15);
       break;
@@ -270,7 +275,6 @@ export function holdStep(k: Hold, dt: number): void {
       pitch = 0.16;
       jaw = 0.25 + 0.5 * clamp01(p / k.signs);
       lids = 1;
-      angry = true;
       hang(k, dt, 4, 1.1, 17, 4);
       break;
     case 'charge':
@@ -279,7 +283,6 @@ export function holdStep(k: Hold, dt: number): void {
       jaw = 1;
       gape = 6;
       lids = 1;
-      angry = true;
       hang(k, dt, 8, 1.1, 17, 2);
       break;
     case 'sink':
@@ -310,7 +313,7 @@ export function holdStep(k: Hold, dt: number): void {
   k.pitch = toward(k.pitch, pitch, turn, dt);
   k.jaw = toward(k.jaw, jaw, gape, dt);
   k.lids = toward(k.lids, lids, 9, dt);
-  k.angry = angry;
+  k.angry = k.phase === 'loom' && p < HOLD.sees ? false : angry;
   k.gloom += Math.max(-dt / 2.2, Math.min(dt / 1.1, gloom - k.gloom));
 }
 /** Its lamp trails up behind its head while its mouth is turned to the sky. */
@@ -335,7 +338,7 @@ function swung(k: Hold, dt: number, rate: number, y: number): void {
   l.roll = toward(l.roll, 0, 4, dt);
 }
 
-/** One as it lies in wait at (x, z): its lamp is the light on the rock. */
-export function lying(x: number, z: number, yaw: number): Hold {
-  return { phase: 'out', pt: 0, t: 0, x, z, yaw, up: HOLD.deep, pitch: 0.6, jaw: 0, lids: 0, angry: false, lure: { x, y: 0, z, yaw: 0, tilt: 0, roll: 0, lit: 1 }, signs: 0, late: false, sweep: null, gloom: 0 };
+/** One as it lies in wait under a light at (x, z), `back` behind it: its lamp is the light on the rock. */
+export function lying(x: number, z: number, yaw: number, back = 0): Hold {
+  return { phase: 'out', pt: 0, t: 0, x: x - Math.sin(yaw) * back, z: z - Math.cos(yaw) * back, yaw, up: HOLD.deep, pitch: 0.6, jaw: 0, lids: 0, angry: false, lure: { x, y: 0, z, yaw: 0, tilt: 0, roll: 0, lit: 1 }, signs: 0, late: false, sweep: null, gloom: 0 };
 }

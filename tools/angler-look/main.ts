@@ -51,6 +51,7 @@ const api = {
     view.setMist?.({ size: SIZE, bytes: new Uint8Array(SIZE * SIZE).fill(2), version: 1, lights: [[47, 60], [70, 60], [82, 90], [110, 70], [95, 45], [60, 95]].map(([x, z]) => ({ x: x!, z: z!, great: true })) });
     const t0 = performance.now();
     beast = new AnglerBody(view.stage);
+    beast.make(true);
     bait = new Bait(view.stage);
     const took = performance.now() - t0;
     ship = new ShipBody(view.stage, 'frigate' as never, 2, fly(0, -50, 0, 0), 1, { style: EMPIRE_STYLE.hers });
@@ -63,7 +64,7 @@ const api = {
     signals.hold(time);
     applyCalendar(signals, 'summer', 'clear', true);
     const night = time === 'day' ? 0 : time === 'dusk' ? 0.5 : 1;
-    const real = { x: REAL.x + 0.5, y: SEA_Y, z: REAL.z + 0.5, yaw: 0, tilt: 0, roll: 0, lit: 1 };
+    const real = { x: REAL.x + 0.5, y: SEA_Y, z: REAL.z + 0.5, yaw: 0, tilt: 0, roll: 0, lit: 1, jetty: true };
     bait.pose({ ...real, x: FALSE.x, z: FALSE.z }, night, 0);
     bait.rest(FALSE.x, SEA_Y, FALSE.z, 0);
     const s = 1.5, ya = a, pi = Math.atan2(o.high, flat), lx = real.x, ly = SEA_Y + ISLE.top + towerSize('harbour').lamp;

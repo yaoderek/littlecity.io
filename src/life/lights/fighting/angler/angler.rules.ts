@@ -85,7 +85,7 @@ export const BAIT = {
 
 export const ANGLER = {
   // ── health ──
-  one: 70,
+  one: 62,
   more: 24,
   most: 900,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
@@ -94,8 +94,8 @@ export const ANGLER = {
   lamp: 2,
   maw: 2,
   deep: 3,
-  /** So many hits in its open mouth within so many seconds make it gag; what they are worth then. */
-  gag: 9,
+  /** This share of all her guns' balls in its open mouth within so many seconds makes it gag (no fewer than, no more than); what they are worth then. */
+  gag: [0.7, 3, 12] as readonly [number, number, number],
   gagIn: 0.6,
   gagTimes: 2,
   // ── the bite: half the ring across and along, its sign at least, and longer at most ──
@@ -112,7 +112,8 @@ export const ANGLER = {
   show: 7,
   blink: 1.1,
   lampAt: [14, 20] as readonly [number, number],
-  found: 7,
+  /** Balls in its own lamp that drag it up: a share of her guns, no fewer than, no more than. */
+  found: [0.8, 3, 9] as readonly [number, number, number],
   // ── the suck ──
   from: 31,
   pull: 0.6,
@@ -180,6 +181,8 @@ export interface AnglerNow extends Hold {
   shape: Shape;
   taken: number;
   of: number;
+  /** Her guns as it began. */
+  guns: number;
   hitAt: number;
   hitOn: Part;
   ring: Ring | null;
@@ -355,9 +358,9 @@ export default defineRules<AnglerBag, Angler>({
 
     // ── her ships ──
     const ships = (): Ship[] => shipsNow(ctx);
-    const healthFor = (all: readonly Ship[]): number => {
-      let n = 0;
-      for (const o of all) n += gunsOn(ctx, o.craft);
+    const gunsIn = (all: readonly Ship[]): number => all.reduce((n, o) => n + gunsOn(ctx, o.craft), 0);
+    const share = (n: number, of: readonly [number, number, number]): number => Math.max(of[1], Math.min(of[2], Math.round(n * of[0])));
+    const healthFor = (n: number): number => {
       return Math.min(ANGLER.most, ANGLER.one + ANGLER.more * Math.max(0, n - 1));
     };
     /** Its blow: a fifth of a hull; the bite a quarter. A ship of her fleet is never sunk by one. */
@@ -603,7 +606,7 @@ export default defineRules<AnglerBag, Angler>({
         // What goes off in there together it cannot keep down.
         if (s.played - gulpAt > ANGLER.gagIn) [gulped, gulpAt] = [0, s.played];
         gulped += hits ?? 1;
-        if (gulped >= ANGLER.gag) {
+        if (gulped >= share(k.guns, ANGLER.gag)) {
           n *= ANGLER.gagTimes;
           k.struck = true;
           k.upFor = HOLD.gag;
@@ -618,7 +621,7 @@ export default defineRules<AnglerBag, Angler>({
       k.hitOn = part;
       tell('hit', c.x, c.z, { part });
       if (k.taken >= k.of) return won(k);
-      if (k.phase === 'dark' && k.found >= ANGLER.found) {
+      if (k.phase === 'dark' && k.found >= share(k.guns, ANGLER.found)) {
         // Dragged up by its own lamp.
         tell('found', k.x, k.z);
         const o = ships()[0];
@@ -695,7 +698,7 @@ export default defineRules<AnglerBag, Angler>({
         f.bites -= dt;
         if (f.bites <= 0 && d < 1.9) {
           f.bites = ANGLER.fryBites;
-          nibble(ctx, to.craft, 0.5);
+          nibble(ctx, to.craft, 0.25);
           tell('nibble', f.x, f.z);
         }
       }
@@ -746,13 +749,15 @@ export default defineRules<AnglerBag, Angler>({
           }
           break;
         case 'loom': {
-          // (Its dark comes from under the rock to under all her ships.)
-          const e = clamp01(dt * 1.4);
-          put(k, k.x + (h.x - k.x) * e, k.z + (h.z - k.z) * e);
+          // (It lies behind its rock, facing her: its brow comes up there, last of all.)
+          face(k, h.x, h.z, 0.5, dt);
+          drawOff(k, all, dt, ANGLER.room + 3);
           if (p < HOLD.loom) break;
-          k.of = healthFor(all);
+          k.guns = gunsIn(all);
+          k.of = healthFor(k.guns);
           k.attack = 'bite';
           k.struck = false;
+          tell('sink', k.x, k.z);
           setRing(k, layRing(k, h, ANGLER.first * slowness(h.craft.kind)) ?? { ring: { x: h.x, z: h.z, yaw: k.yaw, a: ANGLER.across, b: ANGLER.along }, signs: ANGLER.first + ANGLER.longer });
           tell('sign', k.x, k.z, { attack: 'bite' });
           break;
@@ -984,7 +989,7 @@ export default defineRules<AnglerBag, Angler>({
         bag.met++;
         const b = bait, x = b?.x ?? spot.x, z = b?.z ?? spot.z, all = ships(), yaw = Math.atan2(her.x - x, her.z - z);
         now = {
-          ...lying(x, z, yaw), n: bag.met, shape: b?.shape ?? 'light', taken: 0, of: healthFor(all), hitAt: -Infinity, hitOn: 'hide', ring: null, lane: null, band: null, lamps: [], shows: 0, found: 0,
+          ...lying(x, z, yaw, HOLD.ahead), n: bag.met, shape: b?.shape ?? 'light', taken: 0, of: healthFor(gunsIn(all)), guns: gunsIn(all), hitAt: -Infinity, hitOn: 'hide', ring: null, lane: null, band: null, lamps: [], shows: 0, found: 0,
           fry: [], fried: 0, attacks: 0, attack: null, last: null, struck: false, upFor: HOLD.up, home: { x: her.x, z: her.z }, dir: r('dir') < 0.5 ? 1 : -1, ending: null, endAt: 0,
         };
         now.lure.yaw = b?.yaw ?? yaw;
