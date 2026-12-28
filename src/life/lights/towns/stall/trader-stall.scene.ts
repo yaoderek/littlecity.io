@@ -14,6 +14,7 @@ export default defineScene({
     s.content = {
       ...s.content,
       shop: { open: ['net', 'copper', 'mortar'], store: { net: 1, copper: 2, mortar: 1 }, rare: ['cat', 'pirateflag'] },
+      'wonder-gifts': { given: [], on: { parrot: null } },
       treasure: { found: ['parrot'], dug: ['parrot'], up: null, spots: {}, lead: null },
       stall: { at: { home: { call: s.trader.calls + 1, goods: [{ kind: 'own', id: 'dragonhead' }, { kind: 'own', id: 'powder' }, { kind: 'gear', id: 'spyglass' }, { kind: 'map' }] } }, sold: [] },
     };

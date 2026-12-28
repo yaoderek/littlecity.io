@@ -8,8 +8,6 @@ import { orchardTown, play, town, TOWNS } from '@/empire/lights/testing';
 import { addLines } from '@/i18n';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
 import voices from '@/life/lights/towns/voices/voices.lines';
-import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
-import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
 import { ringOf, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
 import { useSea, type SeaLine } from '../show';
 import type { WorldTown } from '@/world/big/towns';
@@ -21,7 +19,7 @@ addLines(lines.byLang);
 addLines(actsLines.byLang);
 addLines(voices.byLang);
 
-const CONTENT = [harbour, blocks, aLoad];
+const CONTENT = [harbour];
 const HALE = { ...TOWNS[0]!, character: 'harbour' as const };
 const HOME = { x: 30.5, z: 30.5 };
 const BERTH = { x: 110, z: 90 };

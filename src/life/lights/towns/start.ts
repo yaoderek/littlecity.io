@@ -15,12 +15,11 @@
 //   - gives the map every unmet town's smoke (`smoke()`).
 
 import { canvasBox } from '@/life/lights/boxes';
-import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
+import { keyX, keyY, keyZ } from '@/core/grid';
 import { hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import type { World } from '@/core/world';
 import type { Empire, TownState } from '@/empire/lights-api';
-import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
 import { soundAt } from '@/life/lights/sound/hooks';

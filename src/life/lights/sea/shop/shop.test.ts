@@ -155,7 +155,7 @@ describe('a trader\'s stall (Sea 54): the gold', () => {
     expect(api.sell(HOME, { kind: 'rare', id: 'cat' })).toBe(0);
     expect(api.sell(HOME, { kind: 'gear', id: 'heavy' })).toBe(0);
     expect(api.sellRest(HOME)).toBe(payFor('net') * 2);
-    expect(e.gold).toBe((gold += FINDS.cat + payFor('net') * 2));
+    expect(e.gold).toBe(gold + FINDS.cat + payFor('net') * 2);
     expect([s.stock('spear'), s.stock('net')]).toEqual([2, 0]);
     expect(isSold((e.snapshot() as { content: Record<string, unknown> }).content, 'cat')).toBe(true);
     play(e, TRADE.waits + 1, { play: TRADE.firstCall + 2, now: (TRADE.firstCall + 2) * 1000 });
