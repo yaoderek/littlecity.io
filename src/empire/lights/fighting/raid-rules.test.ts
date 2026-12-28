@@ -31,7 +31,7 @@ function untilRaid(e: Empire, from: At): At {
 function afterFirstDeal(gold = 5000, build: (b: TownBuilder) => void = orchardTown) {
   const { e, at } = inChapter4(gold, build);
   let t = play(e, TRADE.firstCall + 1, at);
-  expect(e.deal('hale', 0).ok).toBe(true);
+  expect(e.traderHere()).not.toBeNull();
   t = play(e, 1, t);
   return { e, t };
 }
@@ -181,7 +181,7 @@ describe('the end, and losing', () => {
   test("only buildings burn: a burnt house's people sleep by the fire and come back when it is mended (people before = people after)", () => {
     const { e, at } = inChapter4(5000, homes(false));
     let t = play(e, BOAT_EVERY * 3, at);
-    expect(e.deal('hale', 0).ok).toBe(true);
+    expect(e.raidDue).not.toBeNull();
     t = untilRaid(e, t);
     const before = e.people;
     expect(before).toBe(8);

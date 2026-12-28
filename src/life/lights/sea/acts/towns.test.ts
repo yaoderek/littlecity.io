@@ -8,8 +8,6 @@ import { orchardTown, play, town, TOWNS } from '@/empire/lights/testing';
 import { addLines } from '@/i18n';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
 import voices from '@/life/lights/towns/voices/voices.lines';
-import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
-import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
 import { ringOf, tickHail, useTownsAtSea } from '@/life/lights/towns/hail';
 import { useSea, type SeaLine } from '../show';
 import type { WorldTown } from '@/world/big/towns';
@@ -21,7 +19,7 @@ addLines(lines.byLang);
 addLines(actsLines.byLang);
 addLines(voices.byLang);
 
-const CONTENT = [harbour, blocks, aLoad];
+const CONTENT = [harbour];
 const HALE = { ...TOWNS[0]!, character: 'harbour' as const };
 const HOME = { x: 30.5, z: 30.5 };
 const BERTH = { x: 110, z: 90 };
@@ -99,10 +97,10 @@ describe("the towns' acts at sea", () => {
     expect(e.towns().find((q) => q.id === 'hale')!.met).toBe(true);
     expect(bells).toBe(1);
     expect(said).toEqual([expect.objectContaining({ ui: 'town-name', text: 'Hale', name: true })]);
-    // Its lines, in its own voice: a greeting, what its trader pays for; each held a few seconds before the next.
+    // Its lines, in its own voice: a greeting; each held a few seconds before the next.
     for (let i = 0; i < 40; i++) tickHail(0.5);
     // (Neighbours 09) And her terms: hailed and not wary of her, she may be asked to join.
-    expect(said.slice(1)).toHaveLength(3);
+    expect(said.slice(1)).toHaveLength(2);
     expect(said.slice(1).every((l) => l.ui === 'town-says' && !l.name)).toBe(true);
     // Hailed: no second hail at her pier; the join is offered there now.
     expect(inReach(allActs(), w).some((q) => q.act.name === 'hail')).toBe(false);

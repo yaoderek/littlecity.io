@@ -21,6 +21,7 @@
 
 import { rand } from '@/core/rand';
 import { atHelmOf, goneOf, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { claimWrecks } from '@/empire/lights/fighting/hulls';
 import { reloadOf } from '@/empire/lights/fighting/tuning';
 import { PAY } from '@/empire/lights/sea/pay';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
@@ -482,6 +483,9 @@ export default defineRules<Bag, Warships>({
         if (p && p.phase !== 'sunk') Object.assign(p, { x, z, heading });
       },
     });
+
+    // (The great ones take 8 to 11 seconds to go under: nobody sails through one meanwhile.)
+    claimWrecks(ctx, 'warships', () => (now?.ships ?? []).filter((p) => p.phase === 'sunk' && BIG.has(p.kind) && p.pt < WARSHIPS[p.kind].down * 0.9).map((p) => ({ what: `wreck:${p.id}`, x: p.x, z: p.z, heading: p.heading, long: dims[p.kind].long, beam: dims[p.kind].beam })));
 
     const end = (): void => {
       now = null;

@@ -588,6 +588,7 @@ export function createInterface(host: InterfaceHost): Interface {
     // (Fighting 48) To fly is to take a plane off her runway: no row without one.
     ...(lightsUi?.runway?.stands ? { fly: () => void lightsUi.runway?.fly() } : {}),
     ...(lightsUi ? { north: () => nav?.north() } : {}),
+    ...(lightsUi?.films() ? { films: lightsUi.films()! } : {}),
     ...(lightsUi?.guide ? { tips: { again: () => lightsUi.guide?.again(), off: lightsUi.guide.off, setOff: (off: boolean) => lightsUi.guide?.setOff(off) } } : {}),
   });
 

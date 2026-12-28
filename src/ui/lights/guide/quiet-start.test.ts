@@ -4,7 +4,7 @@ import { addLines } from '@/i18n';
 import orchard from './orchard.lines';
 import start from './start.lines';
 import { advance, factsAt, missionStep, speaksOf, STEPS, type Facts, type Progress } from './steps';
-import { missionOver, todoRows } from './todo';
+import { missionOver, openStops } from './todo';
 
 for (const l of [start, orchard]) addLines(l.byLang);
 
@@ -49,15 +49,11 @@ describe('the guide', () => {
     expect(advance(STEPS, factsAt({ chapter: 5, raid: true, raidSaid: 'Raiders!' }), p, 1, { speaks: speaksOf }).step?.id).toBe('raid');
   });
 
-  test('in the guided part the Missions hold the one thing asked; after it, the mend first, quiet till its gold is there', () => {
+  test('in the guided part the Missions hold the one thing asked; after it, the mend, and she is told nothing', () => {
     const two = factsAt({ chapter: 2, houses: 2, stall, claimed: false });
-    expect(todoRows(two).map((r) => r.id)).toEqual(['fell']);
+    expect(openStops(two).guided).toBe('fell');
     const quiet = factsAt({ chapter: 2, houses: 3, claimed: true, orchards: 1, stall: { ...stall, built: 1, earning: 1 }, seen: new Set(['felled']) });
-    const rows = todoRows(quiet);
-    expect(rows.map((r) => r.id)).toEqual(['mend', 'almanac']);
-    expect(rows[0]!.ready).toBeUndefined();
-    expect(todoRows({ ...quiet, gold: 20 })[0]!.ready).toBe(true);
-    expect(todoRows(quiet, { mission: 'mend' })[0]!.on).toBe(true);
+    expect(openStops(quiet)).toMatchObject({ guided: null, stops: [{ id: 'mend' }] });
   });
 
   test('a mission clicked says its step; done, it is over and the next only a line', () => {
@@ -66,6 +62,6 @@ describe('the guide', () => {
     expect(missionOver(f, 'mend')).toBe(false);
     const mended = { ...f, boat: { repaired: true, cost: 20 } };
     expect(missionOver(mended, 'mend')).toBe(true);
-    expect(todoRows(mended).map((r) => r.id)[0]).toBe('set-sail');
+    expect(openStops(mended).stops[0]!.id).toBe('set-sail');
   });
 });

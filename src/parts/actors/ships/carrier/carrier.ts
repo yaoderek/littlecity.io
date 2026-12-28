@@ -25,7 +25,8 @@ export const SPEC: ShipHullSpec = {
   length: C.long, beam: C.beam, draft: 0.85, widest: 0.46, widestY: 1, transom: 0.62, bowPoint: 0.95, stemRake: 0.85, transomRake: 0.1,
   round: 0.2, vee: 0.95, tumble: 0, rail, decks: [], skin: 0.09, stations: [0, 0.03, 0.08, 0.15, 0.24, 0.34, 0.44, 0.54, 0.63, 0.71, 0.78, 0.84, 0.89, 0.93, 0.97, 1],
 };
-export const HULL = shipShape(SPEC), MID = (HULL.z(0, rail(0)) + HULL.z(1, rail(1))) / 2;
+const HULL = shipShape(SPEC);
+export const MID = (HULL.z(0, rail(0)) + HULL.z(1, rail(1))) / 2;
 /** Her side: half her breadth at `z` along her, at height y. */
 const sideAt = (z: number, y: number): number => HULL.outer(Math.min(1, Math.max(0, HULL.t(z + MID))), y);
 

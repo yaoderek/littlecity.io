@@ -6,7 +6,7 @@ import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { say, t } from '@/i18n';
 import { goldText } from '@/life/lights/frame/numbers';
 import type { ItemId } from '../pieces';
-import type { Deal, Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance } from './api';
+import type { Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance } from './api';
 import { halfGoal } from './guide/half-hour';
 
 // ── numbers ──────────────────────────────────────────────────────────────
@@ -63,6 +63,8 @@ export function kindName(kind: string): string {
     glassworks: t('Glassworks'),
     exchange: t('Great exchange'),
     mint: t('Mint'),
+    rocketworks: t('Fireworks workshop'),
+    charthouse: t('Chart house'),
     runway: t('Runway'),
     cannon: t('Cannon'),
     longgun: t('Long gun'),
@@ -127,7 +129,7 @@ export function entryOf(id: string): { id: string; name: string; how: string } |
 /** The pieces that cost Blocks (design 7.1): the Build drawer's, and Fence and Wall at one per three squares. */
 export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower', 'arch', 'dock', 'stairs', 'marble', 'pillar', 'fence', 'wall']);
 /** The pieces bought with gold one at a time (design 7.1). */
-export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['runway', 'stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
+export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['runway', 'stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
 
 /** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
 export const TOOLS_FROM = 4;
@@ -185,20 +187,6 @@ export function goodName(g: Good): string {
     case 'honey':
       return t('honey');
   }
-}
-
-/** A deal's button: "Buy 15 blocks: 400 gold", "Sell a load of fish: 120 gold". */
-export function dealButton(d: Deal): string {
-  return d.kind === 'sell-blocks'
-    ? t('Buy {n} blocks: {gold} gold', { n: d.blocks, gold: goldText(d.price) })
-    : t('Sell a load of {good}: {gold} gold', { good: goodName(d.good), gold: goldText(d.gold) });
-}
-
-/** A deal's line: what a block costs from her, or where a load comes from ("Catch it yourself" for a hand-caught load). */
-export function dealLine(d: Deal): string {
-  if (d.kind === 'sell-blocks') return t('{gold} gold a block', { gold: goldText(d.price / Math.max(1, d.blocks)) });
-  if (d.producer === null) return t('Catch it yourself');
-  return t('From your {place}', { place: kindName(d.producer.split('@')[0] ?? '') });
 }
 
 /** When a town's trader next comes, in plain words (never a ticking number), or null when none is coming. */

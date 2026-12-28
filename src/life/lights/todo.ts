@@ -4,7 +4,8 @@
 // `addTodos(stage, source)` registers a source, asked afresh each time the logbook is read; `todosOf(stage)` gives
 // every source's rows now. The logbook (src/ui/lights/guide/todo.ts `storyOf`) lists them after the town stops,
 // never done: a row is listed while its source gives it, and goes when it does not. `picture` is the logbook's
-// icon name (src/ui/lights/logbook.ts `picture`, `{ icon }`); `at`: where it is done, on the world (columns).
+// icon name (src/ui/lights/missions/pictures.ts); `at`: where it is done, on the world (columns). (Home 42) What each pays is
+// said by its id in src/ui/lights/missions/rewards.ts: a row that pays nothing is no mission and is not listed.
 
 import type { LifeStage } from '@/life/api';
 
@@ -13,7 +14,7 @@ export interface TodoLine {
   text: string;
   picture: string;
   at?: { x: number; z: number };
-  /** (Fighting 15) How it is done, a line: the helm's Missions keep it under the row (../fighting/helm-missions). */
+  /** (Fighting 15) How it is done, a line: the helm's Missions keep it under the row (src/ui/lights/missions). */
   hint?: string;
   /** (Fighting 16) A fight in sight now (a patrol, a pair, a tower): the row leads the Missions ashore too. */
   lead?: boolean;
@@ -24,8 +25,6 @@ export interface TodoLine {
    * moment as it goes (the next lighthouse's line, lit). Absent: a row that leaves simply goes.
    */
   isDone?: () => boolean;
-  /** (Neighbours 09b) Always among the helm's Missions (the next lighthouse's line): it keeps the last of its three lines. */
-  keep?: boolean;
   /** (Wonders 02) The wonder whose waters she is in: before every other row, even the one she chose. */
   first?: boolean;
   /** (Wonders 02) What it gives, beside its small picture (inline SVG). */

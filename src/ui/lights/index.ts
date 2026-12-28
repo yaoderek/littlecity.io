@@ -17,6 +17,7 @@ import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { plotPaysOf } from './recipes';
 import { createAwayTag, createGoldCard, type Card } from './cards';
+import filmLines from '@/life/lights/films/films.lines';
 import { filmsSeen, playAgain } from '@/life/lights/films/films.show';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
@@ -56,7 +57,7 @@ import phoneLines from './phone/phone.lines';
 import { raidPlaceOf } from '@/life/lights/raid/kept';
 import { edgeOf } from '@/life/lights/sea/fight-view';
 import { leaveJob } from '@/life/lights/view';
-import { goalsOf, isPicked, pick } from '@/life/lights/sea/chart/goals';
+import { lookAt } from '@/life/lights/sea/chart/goals';
 import { seaOf } from '@/life/lights/sea/show';
 import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
@@ -65,8 +66,10 @@ import { MAP_MARK_EVENT } from '../nav';
 import { isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
-// Home 09: the logbook (./logbook.ts), and a Discovery as Free build's unlock moment (../unlock.ts).
-import { createLogbook, type Logbook } from './logbook';
+// Home 42: the Missions (./missions), and a Discovery as Free build's unlock moment (../unlock.ts).
+import { createMissions, type Missions } from './missions/missions';
+import type { OpenStop } from './guide/todo';
+import './logbook.css';
 import { momentOf } from '@/life/lights/sound/hooks';
 // Look 04: the town on a phone (./phone/phone.ts).
 import { THUMB } from './phone/look';
@@ -91,8 +94,6 @@ import { createGreatUi, type GreatUi } from './works/great-ui';
 import { createRunwayUi, type RunwayUi } from './runway/runway-ui';
 import { createAttackAlert, type AttackAlert } from './works/attack-alert';
 import { landingOf } from '@/life/lights/empire';
-import { passLine } from '@/life/lights/tag/passing';
-import { todosOf } from '@/life/lights/todo';
 import { automendRow, createMendingUi, type MendingUi } from './works/mending-ui';
 import { safeRow, safetyNow, safeText } from './works/safe-row';
 import { createRouteAlert, type RouteAlert } from './works/route-alert';
@@ -197,10 +198,12 @@ export interface LightsUi {
   readonly count: Count;
   readonly tray: LightsTray;
   readonly gold: Card;
-  /** (Slice 04b) The Missions on the right (Home 09's logbook): the guide's To do. */
-  readonly logbook: Logbook;
+  /** (Home 42) The Missions. */
+  readonly missions: Missions;
   /** (Slice 04b) The Almanac, back on the right. */
   readonly almanac: Almanac;
+  /** (Home 42) What she has seen at sea, for the menu; null: nothing yet. */
+  films(): { title: string; list: readonly { id: string; name: string }[]; play(id: string): void } | null;
   /** (Look 04) The town laid out for a finger: the folded corner, the Missions' round button, the sheets. */
   readonly phone: Phone;
   /** (Home 42) The interface's own acts behind the frame's Map and Home. */
@@ -222,9 +225,9 @@ export interface LightsUi {
   /** The guide (./guide): the note and its pointer; Empire's menu shows it again or hides it. Null without a view. */
   readonly guide: Guide | null;
   /** Stage 3: the bubble over the moored trader was tapped (the Towns owner's `openTrader`). */
-  openTrader(): void;
+  openTrader(port?: string): void;
   /** (Sea 53) The trader's card is open. */
-  trading(): boolean;
+  trading(): string | null;
   /**
    * Stage 3: what the map draws of chapter 4 (the shell hands it to `view.setMist`): the survivor towns (met:
    * banner and name; not: smoke) and where a raid under way came from.
@@ -566,7 +569,7 @@ export function createLightsUi(o: {
           asksOpen: () => almanac.isOpen,
           traderTop: () => (empire().traderHere() ? (o.host.towns?.traderTop?.() ?? null) : null),
           openLog: () => openLog(),
-          tuckTo: () => (phone.on ? phone.missions : logbook.rowOf('')),
+          tuckTo: () => missions.rowOf(''),
           camera: guideCamera,
         })
       : null;
@@ -602,29 +605,23 @@ export function createLightsUi(o: {
   };
   /** (Home 41) Columns from her fire within which a mission's place is in her town. */
   const AT_HOME = 34;
-  /** (Sea 47) A mission that is somewhere, clicked: it is the one chosen, and the map opens there. */
-  const toGoal = (id: string): boolean => {
+  /** (Sea 47) A mission that is somewhere, clicked: the view goes there. */
+  const toGoal = (s: OpenStop): void => {
     const boat = view && seaOf(view.stage)?.voyage?.boat;
-    if (!view || !boat) return false;
-    pick(id);
-    const g = goalsOf(view.stage, boat).find((q) => isPicked(q.id));
-    if (!g) return false;
+    if (!view || !boat || !s.at) return;
+    const g = { x: s.at.x + 0.5, z: s.at.z + 0.5 };
     if (phone.on) phone.close();
-    // (Home 41) What to do there is said too, as at the helm (the chart, the Missions put away, said nothing).
-    const how = todosOf(view.stage).find((r) => r.id === g.id)?.hint;
-    if (how) passLine(view.stage, { key: 'mission-how', text: how, life: 6 });
     // (Home 41) In her own town the view goes to the place itself, never to the map (under attack she looked at a chart of it).
     const fire = landingOf(view.stage)?.fire;
     if (fire && Math.hypot(g.x - fire.x, g.z - fire.z) < AT_HOME) {
-      if (!(g.id === 'town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
-      return true;
+      if (!(s.id === 'show-town-attack' && attack?.see())) glide(g.x, g.z, 2.4);
+      return;
     }
     // (Home 41) Far enough back that her boat is on it too: a mark alone in the mist does not say where it is. (The map is
     // seen straight down: 48 columns from top to bottom at zoom 1.)
     const wide = innerWidth / Math.max(1, innerHeight), room = 1.5;
     const zoom = Math.min(mapEnter(wide) * 0.8, 48 / (Math.abs(g.z - boat.z) * room + 40), (48 * wide) / (Math.abs(g.x - boat.x) * room + 40));
     glide((g.x + boat.x) / 2, (g.z + boat.z) / 2, zoom);
-    return true;
   };
   /** (Home 41) "Buy a fishing net", "Buy a mortar": her click opens the Shop. */
   const shopGo = (id: string): boolean => {
@@ -633,36 +630,34 @@ export function createLightsUi(o: {
     if (phone.on) phone.close();
     return true;
   };
-  // (Slice 04b) The Missions, on the right from the first roof: the guide's To do.
-  const logbook: Logbook = createLogbook(empire, {
-    todo: () => guide?.todo() ?? [],
-    show: (steps, id) => {
+  // (Home 42) The Missions, in the column on the right from the first roof, and at the helm in the helm's.
+  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } });
+  const missions: Missions = createMissions({
+    empire,
+    stage: view?.stage ?? null,
+    home: () => (view && landingOf(view.stage)?.fire) ?? null,
+    town: side,
+    touch: () => phone.on,
+    stops: () => guide?.open() ?? null,
+    isDone: (id) => guide?.isDone(id) ?? false,
+    act: (s, picked) => {
       // (Home 41) One mission at a time: another's note and hand go as this one begins.
-      if (id === 'almanac' ? openAlmanac() : realmGo(id) || nextGo(id) || shopGo(id)) {
-        guide?.letGo();
-        return true;
-      }
-      const said = guide?.show(steps, id) ?? false;
-      if (!said) guide?.letGo();
-      return toGoal(id) || said;
+      guide?.letGo();
+      if (!s) return;
+      // (At the helm the pin is on the water already; asked again, the map opens there.)
+      if (view && seaOf(view.stage)?.voyage?.helm) return void (s.at && !picked && lookAt(s.at.x + 0.5, s.at.z + 0.5));
+      if (realmGo(s.id) || nextGo(s.id) || shopGo(s.id)) return;
+      guide?.show(s.steps, s.id);
+      toGoal(s);
     },
-    done: (id) => guide?.isDone(id) ?? false,
-    finished: () => view && momentOf(view.stage, 'mission'),
+    finished: () => void (view && momentOf(view.stage, 'mission')),
     shown: () => empire().chapter > 1 || empire().homes > 0,
     season: () => seasonNow(empire().played),
   });
-  const phone: Phone = createPhone({ logbook });
-  /** The Missions looked at: the card comes in afresh; on a phone its sheet comes up. */
-  /** (Home 36) The Almanac's line in the Missions: her click opens it, at the side. */
-  const openAlmanac = (): boolean => {
-    if (phone.on) phone.close();
-    almanac.open();
-    return true;
-  };
+  const phone: Phone = createPhone({ missions });
   const openLog = (): void => {
     if (phone.on) only(almanac);
-    if (phone.on) phone.openMissions();
-    logbook.open();
+    missions.open(true);
   };
   // (Slice 04b) The Almanac: its button from the step that asks for it (or once anything is found).
   const place = (id: PlaceId, name: Parameters<typeof frameLines.line>[0], tip: string, key: string | undefined, ui: string, act: () => void) => ({ id, name: frameLines.line(name), tip, ...(key ? { key } : {}), ui, act });
@@ -685,8 +680,6 @@ export function createLightsUi(o: {
       return view ? pencilEntry(view.stage, entry) : false;
     },
     due: () => empire().chapter >= 3 || (guide?.almanacDue() ?? true),
-    seen: () => (view ? filmsSeen(view.stage) : []),
-    again: (id) => void (view && playAgain(view.stage, id)),
     opened: () => {
       only(almanac);
       guide?.saw('almanac');
@@ -758,7 +751,7 @@ export function createLightsUi(o: {
       })
     : null;
   // (Home 42) The column on the right: the count, the places and the Missions; the same at the helm (src/life/lights/frame).
-  const side = el('div', { class: 'lc-lights-side', attrs: { 'data-ui': 'lights-side' } }, [places.el, phone.missions, logbook.el]);
+  side.prepend(places.el);
   // (Home 09) A Discovery is an unlock: Free build's own moment (its words and their motion, a burst of
   // stars), with what it paid under the name. The coins for its gold go to the count by itself
   // (src/life/lights/discovery.system.ts, `pourGold`); a tap on the words opens the Almanac.
@@ -1103,8 +1096,12 @@ export function createLightsUi(o: {
     count,
     tray: lightsTray,
     gold,
-    logbook,
+    missions,
     almanac,
+    films: () => {
+      const list = view ? filmsSeen(view.stage) : [];
+      return view && list.length ? { title: filmLines.line('films.almanac'), list, play: (id) => playAgain(view.stage, id) } : null;
+    },
     phone,
     goes: (acts) => void (goes = acts),
     tools(undo, redo, turn) {
@@ -1118,14 +1115,14 @@ export function createLightsUi(o: {
     towns,
     raid,
     guide,
-    openTrader() {
+    openTrader(port) {
       if (!towns) return;
       if (towns.open === 'trader') return void towns.close();
       only(almanac);
       almanac.close();
-      towns.openTrader();
+      towns.openTrader(port);
     },
-    trading: () => towns?.open === 'trader',
+    trading: () => (towns?.open === 'trader' ? towns.port : null),
     mapTowns() {
       const states = empire().towns();
       // (World 16) Every town goes to the map with whether it is met: the map marks one only once met or its island
@@ -1527,7 +1524,7 @@ export function createLightsUi(o: {
       if (++refreshIn >= 15) {
         refreshIn = 0;
         gold.refresh();
-        logbook.refresh();
+        missions.refresh();
         almanac.refresh();
         // (Slice 04b) A card open over the column on the right (the gold's, a dock's, a town's…): the column steps aside.
         // (Home 42: the places stay, but for a card that lies on them.)
@@ -1537,7 +1534,7 @@ export function createLightsUi(o: {
           const q = n.getBoundingClientRect();
           return q.height > 0 && cards.some((r) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top);
         };
-        for (const n of [logbook.el, places.el]) n.classList.toggle('lc-lights-side-away', under(n));
+        for (const n of [missions.el, places.el]) n.classList.toggle('lc-lights-side-away', under(n));
       }
     },
     get quietHand() {
@@ -1573,7 +1570,7 @@ export function createLightsUi(o: {
       lightsTray.close();
       root?.classList.remove('lc-lights', 'lc-lights-map');
       for (const n of [count.el, gold.el, lightsTray.side, lightsTray.tag]) n.remove();
-      logbook.dispose();
+      missions.dispose();
       almanac.dispose();
       phone.dispose();
       newBlocks.dispose();

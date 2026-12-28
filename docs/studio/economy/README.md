@@ -117,3 +117,19 @@ A wreck pays no gold or Blocks: it gives a piece from the Shop, two rockets, a m
 
 ## The first mend (Home 41, 2026-12-27)
 The beached boat costs 25 gold, not 50 (`BOAT_REPAIR`): at 17 gold a minute from the first stall that is a minute and a half, not three, with nothing else to do before she has once been at sea. It is spent once, before the first stage of the model, so no time in the tables moves by more than that minute and a half. A game half way there finds it cheaper.
+
+## A cargo worth the trip (Home 42, 2026-12-27)
+Derek, of 220 gold to the Iron City: "really terrible". A cargo now pays for its way and its danger (`pay.ts` `PAY.jobs.cargo`, `loadPay`): the minutes it takes the ships of that water, one more to load and unload, times 130, 180, 360, 600 or 1,200 gold by the water it goes to; a quarter more within 150 columns of a fort that still fights. The way home pays the same again. Every third load also pays a thing for her ship she has not got.
+
+| To | Columns | Minutes | Paid at most | Pays | Minutes of what such a town earns |
+|---|---|---|---|---|---|
+| Haverstock | 90 | 1.6 | 75 | 210 | 8 |
+| the edge of home water | 140 | 1.9 | 75 | 250 | 9 |
+| the second water | 220 | 2.7 | 225 | 480 | 4 |
+| the same, by a fort | 220 | 2.7 | 225 | 600 | 5 |
+| the third | 350 | 3.4 | 400 | 1,240 | 6 |
+| the fourth | 520 | 5.6 | 950 | 3,340 | 12 |
+| the fifth | 650 | 5.9 | 2,000 | 7,110 | 12 |
+| the fifth, by a fort | 650 | 5.9 | 2,000 | 8,890 | 15 |
+
+What a town earns a minute: 27, 120, 190, 267 as seen in played towns, 600 a guess. The campaign with a cargo on every trip out and home (`model.py`, last lines): the last voyage at 3.9 h, where the old pay gave 4.1; half her trips, 4.1.

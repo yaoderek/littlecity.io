@@ -46,7 +46,7 @@ import { raidSayingOf } from '@/life/lights/raid/kept';
 import { seaOf } from '@/life/lights/sea/show';
 import { hullOf } from '@/life/lights/sea/boat.system';
 import { townsOf } from '@/life/lights/towns/show';
-import { missionOver, sailTodos, todoDone, todoRows, type TodoRow } from './todo';
+import { missionOver, openStops, todoDone, type OpenStop } from './todo';
 import { CLAIMS, claimSpot, LOOK as CLAIM_LOOK, newGround } from './claim-spot';
 import { SMALL_REACH } from '@/empire/light';
 import { litColumn } from '../gate';
@@ -67,9 +67,8 @@ import { distToDock } from '@/rules/joinery/houses.fact';
 import { earnerUp, waitsForGold } from './half-hour';
 import breadRules from '@/life/lights/home/bread/bread.rules';
 import { townStep } from '@/life/lights/towns/town-step';
-import { addTodos } from '@/life/lights/todo';
 import { realmDone, realmStep } from './realm-todo';
-import { litLights, lightTodo, nextLight } from './next-light';
+import { litLights, nextLight } from './next-light';
 import { advance, cardLine, firstThing, keptOf, missionStep, outOfSight, progressFrom, speaksOf, STEPS, type Facts, type Seen, type Step, type Target } from './steps';
 import { phoneHint } from '../phone/hint';
 import { THUMB, touchLook } from '../phone/look';
@@ -121,8 +120,8 @@ export interface Guide {
   partRun(origin: readonly [number, number, number], dir: readonly [number, number, number], item: string): CellKey[] | null;
   /** (Home 06b) The goal card's line in chapter 2 from the Stall's first load (./steps.ts cardLine), or null: the rules' words. */
   card(): string | null;
-  /** (Home 09) The logbook's To do now (./todo.ts): the card's line first, then the story's next stops. */
-  todo(): TodoRow[];
+  /** (Home 42) Everything of the story that may be done now (./todo.ts `openStops`), for the Missions; null: not to be read. */
+  open(): { guided: string | null; stops: OpenStop[] } | null;
   /** (Home 09) Whether a to-do (a row's id) is done now. */
   isDone(id: string): boolean;
   /**
@@ -305,13 +304,7 @@ export function createGuide(o: {
   offs.push(() => window.removeEventListener('click', onClick, true));
   // Taken or left a helm: the steps are looked at again on the next frame (a card owed shows within a second).
   offs.push(onAtHelm(() => (frames = 0)));
-  // (Neighbours 09b) The next lighthouse's line, given to the logbook's hook: the helm's Missions read it there (ashore
-  // it is the story's own stop, ./todo.ts `lightStops`).
-  offs.push(addTodos(o.stage, () => {
-    const l = lightTodo(empire());
-    // (Sea 47) Before the first light: the wreck or the dark lighthouse she is sent to, which nothing at the helm or on the map pointed at.
-    return [...(l ? [l] : []), ...(now ? sailTodos(now) : [])];
-  }));
+
 
   const parent = (): HTMLElement | null => root.parentElement;
   const visible = (sel: string): HTMLElement | null => {
@@ -1738,12 +1731,12 @@ export function createGuide(o: {
         return null;
       }
     },
-    todo() {
+    open() {
       try {
-        return faulted ? [] : todoRows(now ?? facts(), { mission: mission?.id ?? null });
+        return faulted ? null : openStops(now ?? facts());
       } catch (error) {
-        console.error('lights: the logbook could not be read', error);
-        return [];
+        console.error('lights: the missions could not be read', error);
+        return null;
       }
     },
     isDone(id) {

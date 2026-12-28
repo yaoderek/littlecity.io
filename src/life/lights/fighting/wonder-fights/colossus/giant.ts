@@ -6,10 +6,11 @@
 // Until it is there, and if it never comes, the blocks inside it stand (../../../wonders/colossus.ts); once it is, they
 // are lifted out of the world and not drawn (`Hollow`): they are only what stands there for the rest of the game.
 
-import type { CellKey } from '@/core/grid';
+import { columnKey, keyX, keyZ, type CellKey } from '@/core/grid';
 import { airborne } from '@/gen/airborne';
 import { EDGE_FAR, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { InstanceHandle, LifeStage } from '@/life/api';
+import { noPostIn } from '@/life/water/water-ring.behaviour';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { PARTS, type Frames, type PartName } from './bones';
 import url from './giant.bin?url';
@@ -183,6 +184,7 @@ export class Hollow {
       this.held = [];
       this.left.clear();
       for (const c of this.cells) {
+        noPostIn.add(columnKey(keyX(c), keyZ(c)));
         const id = shape.structureAt.get(c);
         if (id !== undefined) this.left.add(id);
       }
@@ -202,5 +204,6 @@ export class Hollow {
     this.held = [];
     this.of = null;
     this.left.clear();
+    for (const c of this.cells) noPostIn.delete(columnKey(keyX(c), keyZ(c)));
   }
 }

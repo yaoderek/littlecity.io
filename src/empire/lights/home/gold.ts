@@ -77,6 +77,8 @@ const BY_ROLE: Partial<Record<string, ProducerKind>> = {
   glassworks: 'glassworks',
   exchange: 'exchange',
   mint: 'mint',
+  rocketworks: 'rocketworks',
+  charthouse: 'charthouse',
 };
 
 /** The big ships' call rules (not L38-F, the freighter: that is the container port's). */

@@ -149,7 +149,7 @@ export default defineSystem<State>({
     if ((st.readIn -= dt) <= 0) {
       st.readIn = ARROW.every;
       const was = steering ? stand() : null, id = st.goal?.id;
-      st.goal = steering ? (goalsOf(st.stage, v.boat)[0] ?? null) : null;
+      st.goal = steering ? (goalsOf()[0] ?? null) : null;
       if (st.goal) {
         const g = st.goal, solid = v!.solid;
         st.find = !!findsOf(st.stage)?.finds.some((f) => f.x + 0.5 === g.x && f.z + 0.5 === g.z);

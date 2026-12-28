@@ -81,7 +81,7 @@ export const WARSHIPS: Record<WarshipKind, WarshipPlan> = {
     smokes: [{ part: 'middle', at: [0, 0.92, -0.42], r: 0.07 }],
   },
   gunboat: {
-    kind: 'gunboat', long: 4.4, beam: 1.1, deck: 0.42, top: 1.9, down: 4,
+    kind: 'gunboat', long: 4.4, beam: 1.1, deck: 0.42, top: 1.9, down: 5,
     guns: [gun('gun', [0, 0.78, 1.05], 0, 2.3, 2.6, [-0.1, 0.5], 1, 0, 0.12, 0.92)],
     hits: [{ part: 'gun', at: [0, 0.75, 1.05], r: 0.42 }, ...hull(4.4, 1.1, 0.4)],
     smokes: [{ part: 'middle', at: [0, 1.62, -0.78], r: 0.15 }],

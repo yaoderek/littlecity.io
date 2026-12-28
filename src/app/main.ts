@@ -666,8 +666,9 @@ function syncJobs(): void {
       return true;
     },
     // (Interface, Stage 3, marked: the bubble over her opens her card.)
-    openTrader: () => ui?.lights?.openTrader(),
-    trading: () => ui?.lights?.trading() ?? false,
+    openTrader: (port) => ui?.lights?.openTrader(port),
+    trading: () => ui?.lights?.trading() ?? null,
+    atHelm: () => L!.atHelm(),
   });
   // ── end Towns owner ──
   // ── Nations (Stage 5a, marked): the Red Sails' fort, harbour and outposts alive; noticing; their assaults ──
@@ -1068,19 +1069,20 @@ function findsSource(boot: LightsBoot, run: LightsRun): FindsSource {
 }
 
 // ── Interface (Stage 3, marked): the survivor towns as the trader's card and a town's card read them ──
-function townsSource(boot: LightsBoot): TownsSource {
+function townsSource(boot: LightsBoot, run: LightsRun): TownsSource {
   const list = boot.plan.towns ?? [];
   return {
     list,
     colour: (id) => L!.TOWN_COLOURS[Math.abs(list.find((x) => x.id === id)?.seed ?? 0) % L!.TOWN_COLOURS.length]!,
-    // (The Towns owner's deal plays it: the crates carried aboard, the blocks carried ashore.)
-    deal: (i) => towns?.deal(i) ?? { ok: false, why: 'gone' },
+    // (The Towns owner's play it: carried ashore, a map unrolled.)
+    bought: (map) => towns?.bought(map),
     smoke: () => towns?.smoke() ?? [],
     sail: (tw) => {
       const w = list.find((x) => x.id === tw.id);
       if (w) void sea?.sail({ id: w.id, kind: 'shoal', x: w.berth.x, z: w.berth.z, landmass: w.landmass });
     },
-    traderTop: () => L!.drawnTrader(view.stage),
+    traderTop: (port) => (port === undefined || port === 'home' ? L!.drawnTrader(view.stage) : L!.portTraderTop(view.stage, port)),
+    portName: (port) => L!.portName(run.empire, list, port),
     // (At the helm her deals wait until the boat is alongside her.)
     boat: () => sea?.boat() ?? null,
     atHelm: L!.atHelm,
@@ -1240,7 +1242,7 @@ ui = createInterface({
   game,
   // (Shore, Round A: `fireFed` gives the landing's built-up fire to the light field.)
   // (Interface, Stage 3, marked: chapter 4 is playable in this build; its goal shows. Ships, Stage 4: chapter 5 too.)
-  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0 && !!lightsRun?.owed, towns: townsSource(lightsBoot), guide: guideSource(lightsBoot, lightsRun) } } : {}),
+  ...(lightsRun && lightsBoot ? { lightsKit: L!, lights: { empire: lightsRun.empire, opening: lightsBoot.fresh, finds: findsSource(lightsBoot, lightsRun), fireFed: (l: Light) => lightsRun?.fireFed(l), chaptersReady: 5, looked: () => lightsRun?.look(), owing: () => lookIn > 0 && !!lightsRun?.owed, towns: townsSource(lightsBoot, lightsRun), guide: guideSource(lightsBoot, lightsRun) } } : {}),
   // One world: the camera moves as a map (Empire's controls, src/ui/nav.ts).
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),
@@ -1987,11 +1989,11 @@ function frame(now: number): void {
   // (Slice 05b) At a helm no card stays open and none opens (Derek, 2026-12-15: "all the cards should close when
   // I'm in commanding mode"): taking any helm closes them, and one opened there closes the frame it shows.
   // (Home 31; Derek, 2026-12-24: "ship, shop, fleet and trade in one place, always on screen") But the ship menu, asked
-  // for there with its button: it stays, and the cursor is hers while it is up.
-  const helmed = !!lightsRun && L!.atHelm(), menuUp = helmed && !!dockUi?.asked && helmedWas && !filmed;
-  if (helmed && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden && !(menuUp && dockUi!.el.contains(c)))) closeCards();
+  // for there with its button: it stays, and the cursor is hers while it is up. (Sea 54) So does the stall of a trader she lies by.
+  const helmed = !!lightsRun && L!.atHelm(), stays = helmed && helmedWas && !filmed, menuUp = stays && !!dockUi?.asked, stallUp = stays && !menuUp && (ui?.lights?.trading() ?? null) !== null;
+  if (helmed && ui && [...ui.el.getElementsByClassName('lc-lights-card')].some((c) => !(c as HTMLElement).hidden && !(menuUp && dockUi!.el.contains(c)) && !(stallUp && c.classList.contains('lc-stall')))) closeCards();
   helmedWas = helmed;
-  jobs?.frame.hand('menu', menuUp && !!dockUi?.open);
+  jobs?.frame.hand('menu', (menuUp && !!dockUi?.open) || stallUp);
   defence?.frame();
   census('cards+defence');
   // One world: life follows the view. The walkers are chosen near the middle of it (src/life/focus.ts);
@@ -2204,7 +2206,7 @@ window.__lc = {
   /**
    * Towns (Stage 3): the survivor towns and the trader (src/life/lights/towns/start.ts), until the Interface
    * owner's cards: `towns.list` (the world's towns), `towns.state()` (the rules' `towns()`), `towns.here()` (her
-   * call), `towns.deal(i)` (does a deal and plays it), `towns.sail(id)` (the helm, her course set for a town's pier).
+   * call), `towns.sail(id)` (the helm, her course set for a town's pier).
    */
   /** Ships (Stage 4): the yards' orders and the ships afloat (src/life/lights/ships/start.ts), and the shipyard's card. */
   get ships() {
@@ -2217,7 +2219,6 @@ window.__lc = {
       list: plan.towns,
       state: () => run.empire.towns(),
       here: () => run.empire.traderHere(),
-      deal: (i: number) => t.deal(i),
       boat: () => t.show.trader && { state: t.show.trader.boat.state, p: t.show.trader.boat.p, length: t.show.trader.route.length },
       sail: (id: string) => {
         const tw = plan.towns.find((x) => x.id === id);

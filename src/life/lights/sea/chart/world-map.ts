@@ -18,9 +18,10 @@ import type { ChartPicture } from '@/render/chart-window';
 import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
 import { besideMark, placeLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { t } from '@/i18n';
-import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, type Goal } from './goals';
+import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, tipTo, type Goal } from './goals';
 import type { AreasOnMap } from '../areas/names';
 import { countOf, drawCount, gathered, SHIP_MARK, type HerShip, type ShipMark } from './her-ships';
+import stallLines from '../../towns/stall/stall.lines';
 import { inkCross, inkRoute, PITCH } from '../treasure/ink';
 import type { homeButton } from '../../fighting/fleet/home-acts';
 import { ask, askClose, unask } from '../../ask/ask';
@@ -34,6 +35,42 @@ export const WORLD = { most: 700, room: { x: 24, y: 226 }, near: 110, first: 420
 const PX = { art: 24, boat: 30, dot: 4, ring: 8, click: 13, still: 5, name: 12.5, nameH: 14, edge: 3, area: 19, areaH: 21 } as const;
 const RED = '#c8412f', GOLD = 'rgb(214, 146, 28)', INK = '#3a2f2a', PAPER = '#fbf7ee';
 const SHOWN: readonly MarkArt[] = ['home', 'light', 'goal', 'wreck', 'ruin', 'beacon', 'beacon-lit', 'timber', 'town', 'smoke', 'raiders', 'fort', 'fort-taken', 'runway', 'boat'];
+
+/** A trader's ship at anchor, side on, in the map's ink: hull, mast, and a striped sail. */
+function drawTrader(g: CanvasRenderingContext2D, x: number, y: number): void {
+  g.save();
+  g.translate(x, y);
+  [g.lineWidth, g.strokeStyle, g.lineJoin, g.lineCap] = [1.3, INK, 'round', 'round'];
+  g.beginPath();
+  g.arc(0, -1, 11.5, 0, Math.PI * 2);
+  g.fillStyle = PAPER;
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-7.5, 2.5);
+  g.quadraticCurveTo(-6, 7, -3, 7);
+  g.lineTo(4, 7);
+  g.quadraticCurveTo(7, 6.5, 8, 2);
+  g.closePath();
+  g.fillStyle = '#a2744f';
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.moveTo(0.5, 2.5);
+  g.lineTo(0.5, -9.5);
+  g.stroke();
+  g.beginPath();
+  g.moveTo(-5, -7.5);
+  g.lineTo(5.5, -7.5);
+  g.quadraticCurveTo(7.5, -3.5, 5.5, 0);
+  g.lineTo(-5, 0);
+  g.quadraticCurveTo(-3.2, -3.5, -5, -7.5);
+  g.closePath();
+  g.fillStyle = '#e8b44c';
+  g.fill();
+  g.stroke();
+  g.restore();
+}
 
 export interface MapLook {
   x: number;
@@ -138,7 +175,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   let painted: MapLook & { flipped: boolean } | null = null;
   let still: ReturnType<ChartSource['still']> = { lights: [], places: [] };
   let areas: AreasOnMap | null = null;
-  let goals: readonly Goal[] = [], fleet: ShipMark[] = [], pins: { goal: Goal; x: number; y: number }[] = [];
+  let goals: readonly Goal[] = [], fleet: ShipMark[] = [], pins: { goal: Goal; x: number; y: number; turn?: number }[] = [];
   let font = '';
   const widths = new Map<string, number>();
   const width = (name: string): number => {
@@ -176,6 +213,8 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     map.style.transform = `translate(${((painted.x - look.x) * k).toFixed(1)}px, ${((painted.z - look.z) * k).toFixed(1)}px) scale(${z.toFixed(4)}, ${(painted.flipped ? -z : z).toFixed(4)})`;
   };
 
+  /** The middle of a pin's drawing: over its tip, or behind it where the pin is turned. */
+  const bodyOf = (q: { x: number; y: number; turn?: number }): [number, number] => [q.x + (Math.sin(q.turn ?? 0) * PIN_BOX.h) / 2, q.y - (Math.cos(q.turn ?? 0) * PIN_BOX.h) / 2];
   const draw = (): void => {
     if (!g || !look) return;
     const l = look, k = S / l.span, R = S / 2;
@@ -227,6 +266,15 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       boxes.push(box);
       if (d.name) names.push({ id: `place@${d.x},${d.z}`, name: d.name, box, rank: d.rank ?? 9 });
     }
+    // (Sea 54) A trader lying at a port of hers: a small ship side on, her name beside it.
+    for (const q of src.traders?.() ?? []) {
+      const [x, y] = at(q.x, q.z);
+      if (!inside(x, y, 8)) continue;
+      drawTrader(g, x, y);
+      const box: Box = { x: x - 10, y: y - 11, w: 20, h: 20 };
+      boxes.push(box);
+      names.push({ id: `trader@${q.x},${q.z}`, name: stallLines.line('stall.trader'), box, rank: RANK.town });
+    }
     if (hunt?.x) {
       const [sx, sy] = at(hunt.x.x, hunt.x.z);
       inkCross(g, sx, sy, 9);
@@ -237,7 +285,12 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     pins = [];
     for (const q of goals) {
       const [px, py0] = at(q.x, q.z);
-      if (!inside(px, py0, 4)) continue;
+      if (!inside(px, py0, 4)) {
+        // (Home 42) Beyond the sheet: held at its edge, the tip the way it lies. A click takes the sheet there.
+        const m = Math.max(Math.abs(px - R), Math.abs(py0 - R)) / (R - 8);
+        pins.push({ goal: q, x: R + (px - R) / m, y: R + (py0 - R) / m, turn: tipTo(px - R, py0 - R) });
+        continue;
+      }
       const under = boxes.filter((b) => px > b.x - 2 && px < b.x + b.w + 2 && py0 > b.y - 2 && py0 < b.y + b.h + 2);
       const py = Math.max(PIN_BOX.h + 3, Math.min(py0, ...under.map((b) => b.y + 2)));
       pins.push({ goal: q, x: px, y: py });
@@ -245,7 +298,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       for (let i = names.length - 1; i >= 0; i--) if (Math.hypot(names[i]!.box.x + names[i]!.box.w / 2 - px, names[i]!.box.y + names[i]!.box.h / 2 - py0) < 16 && q.text.includes(names[i]!.name)) names.splice(i, 1);
     }
     for (const q of pins) {
-      const box: Box = { x: q.x - PIN_BOX.half, y: q.y - PIN_BOX.h, w: PIN_BOX.half * 2, h: PIN_BOX.h };
+      const [bx, by] = bodyOf(q), box: Box = { x: bx - PIN_BOX.half, y: by - PIN_BOX.h / 2, w: PIN_BOX.half * 2, h: PIN_BOX.h };
       boxes.push(box);
       names.push({ id: `goal:${q.goal.id}`, name: goalName(q.goal.text), box, rank: isPicked(q.goal.id) ? -2 : -1 });
     }
@@ -312,7 +365,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
       g.restore();
       if (countOf(m) > 1) drawCount(g, m.x + (m.hers ? 12 : 8), m.y - (m.hers ? 12 : 9), countOf(m), face);
     }
-    for (const q of [...pins].reverse()) drawPin(g, q.x, q.y, isPicked(q.goal.id) ? 1.15 : 1);
+    for (const q of [...pins].reverse()) drawPin(g, q.x, q.y, isPicked(q.goal.id) ? 1.15 : 1, q.turn);
     const m = chosen === null ? undefined : fleet.find((q) => q.ships.some((w) => w.ship === chosen));
     if (tag.hidden !== !m) tag.hidden = !m;
     if (m) {
@@ -330,7 +383,10 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
   };
   /** (Sea 47) What of hers lies under (x, y) of the sheet: a mission's pin before a ship. */
   const under = (x: number, y: number): { goal: Goal } | { mark: ShipMark } | null => {
-    const p = pins.find((q) => Math.abs(q.x - x) <= PIN_BOX.half + 2 && y >= q.y - PIN_BOX.h - 3 && y <= q.y + 3);
+    const p = pins.find((q) => {
+      const [bx, by] = bodyOf(q);
+      return Math.abs(bx - x) <= PIN_BOX.half + 2 && Math.abs(by - y) <= PIN_BOX.h / 2 + 3;
+    });
     if (p) return { goal: p.goal };
     const m = fleet.filter((q) => q.ships.length > 0).map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) })).filter((q) => q.d <= PX.click).sort((a, b) => a.d - b.d)[0];
     return m ? { mark: m.q } : null;
@@ -339,6 +395,7 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     const hit = under(x, y);
     chosen = null;
     if (hit && 'goal' in hit) {
+      if (look && pins.some((q) => q.goal === hit.goal && q.turn !== undefined)) moved({ ...look, x: hit.goal.x, z: hit.goal.z });
       pick(hit.goal.id);
       goals = src.goals();
     } else if (hit && look) {

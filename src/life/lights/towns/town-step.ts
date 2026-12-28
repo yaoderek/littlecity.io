@@ -1,5 +1,5 @@
-// The one thing to do for a town in sight now (Neighbours 09), read by the Missions ashore (src/ui/lights/guide/todo.ts
-// `townStops`) and at the helm (../fighting/helm-missions). Owner: Neighbours.
+// The one thing to do for a town in sight now (Neighbours 09), read by the Missions (src/ui/lights/guide/todo.ts
+// `townStops`). Owner: Neighbours.
 //
 // Of the towns in sight (./start.ts notes them, nearest to Home first) the first that has something to do:
 //
@@ -15,10 +15,8 @@ import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { num } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
 import townsLines from '../sea/acts/towns.lines';
-import type { TodoLine } from '../todo';
 import { ringOf, townsAtSea, townsSighted } from './hail';
 import moodLines from './mood/mood.lines';
-import lines from './town-step.lines';
 
 export type TownAct = 'hail' | 'join' | 'sorry';
 
@@ -73,18 +71,4 @@ export function townStepDone(id: string): boolean | null {
 export function stepText(step: Pick<TownStep, 'act' | 'town' | 'gold'>): string {
   const town = step.town.name, gold = num(step.gold ?? 0);
   return step.act === 'hail' ? townsLines.line('towns.hail', { town }) : step.act === 'sorry' ? moodLines.line('mood.todo', { town, gold }) : townsLines.line('towns.join', { town, gold });
-}
-
-/**
- * The town step as the helm's Missions list it (../fighting/helm-missions), from chapter 4 as ashore: its line, her
- * picture, where it is done and, under it, how ("Sail to the pier and press E."). Null: none.
- */
-export function townTodo(): TodoLine | null {
-  const s = townsAtSea();
-  const step = townStep();
-  if (!s || !step || s.empire.chapter < 4) return null;
-  const tw = step.town;
-  const text = stepText(step);
-  const hint = lines.line('town-step.helm-pier');
-  return { id: step.id, text, picture: `town-${tw.character}`, at: { ...step.at }, hint };
 }

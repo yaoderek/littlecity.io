@@ -182,12 +182,14 @@ export const PAY = {
   gunWonders: { 'star-fortress': 7000, 'sea-wall': 7000, babel: 18000 } as Readonly<Record<string, number>>,
 
   /**
-   * (Home 38) The work that is always there again (src/life/lights/sea/jobs), by its water: a cargo carried (each way), the
-   * price on a named raider (none in the first water). With what lies on the water (AFLOAT), swims and is fished, about what
+   * (Home 38) The work that is always there again (src/life/lights/sea/jobs), by its water: the price on a named raider (none
+   * in the first water), and a cargo carried, each way. (Home 42) Derek, 2026-12-27, of 220 gold to the Iron City: "really
+   * terrible". A cargo pays gold for each minute of its way (the ships of that water sail `speed` columns a second; `ashore`
+   * minutes more to load and unload), several times what a town of that size earns, and `danger` as much past a fort that still fights. With what lies on the water (AFLOAT), swims and is fished, about what
    * comes back on a trip of each stage (docs/studio/economy/model.py AGAIN_SHARE).
    */
   jobs: {
-    cargo: [75, 225, 400, 950, 2000] as ByStage,
+    cargo: { minute: [130, 180, 360, 600, 1200] as ByStage, speed: [2.6, 2.2, 2.4, 1.9, 2.2] as ByStage, ashore: 1, danger: 1.25 },
     bounty: [0, 450, 850, 2000, 4100] as ByStage,
   },
 

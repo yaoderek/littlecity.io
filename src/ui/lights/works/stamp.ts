@@ -55,7 +55,7 @@ function factsWithout(facts: ShapePlan['facts'], w: World, gone: readonly CellKe
 }
 
 /** The ways each stands before it is turned: its open side toward the usual view, from the south-east, first. */
-const WAYS: Readonly<Record<Exclude<WorkKind | 'marketpost' | EarnerKind, 'fishmarket'> | 'runway', readonly Dir4[]>> = { runway: [2, 1, 3, 0], marketpost: [2, 1, 3, 0], countinghouse: [2, 1, 3, 0], glassworks: [2, 1, 3, 0], exchange: [2, 1, 3, 0], mint: [2, 1, 3, 0], sawpit: [1, 0, 3, 2], quarry: [0, 3, 1, 2], brickworks: [1, 0, 3, 2], factory: [2, 1, 0, 3] };
+const WAYS: Readonly<Record<Exclude<WorkKind | 'marketpost' | EarnerKind, 'fishmarket'> | 'runway', readonly Dir4[]>> = { runway: [2, 1, 3, 0], marketpost: [2, 1, 3, 0], countinghouse: [2, 1, 3, 0], glassworks: [2, 1, 3, 0], exchange: [2, 1, 3, 0], mint: [2, 1, 3, 0], rocketworks: [2, 1, 3, 0], charthouse: [2, 1, 3, 0], sawpit: [1, 0, 3, 2], quarry: [0, 3, 1, 2], brickworks: [1, 0, 3, 2], factory: [2, 1, 0, 3] };
 
 /** The world with these edits done, or the game's own reason one of them is not. */
 function tried(edits: readonly Edit[], world: World, terrain: Terrain): { now: World; why: string | null } {

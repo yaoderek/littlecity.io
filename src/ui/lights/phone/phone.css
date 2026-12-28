@@ -2,7 +2,7 @@
    or a window as narrow as a phone; without it nothing here is drawn). The paper cards, ink lines and type are the
    game's; what is here is where they stand. Every target is 44 px at least. Owner: Look. */
 
-.lc-missions-card, .lc-tab-pic, .lc-phone-name { display: none; }
+.lc-tab-pic, .lc-phone-name { display: none; }
 
 /* A finger never selects, zooms, or drags the page behind. */
 .lc-touch, .lc-touch * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -17,12 +17,6 @@
 .lc-touch .lc-lights-count :is(.lc-gold, .lc-town) { position: relative; }
 .lc-touch .lc-lights-count :is(.lc-gold, .lc-town)::after { content: ''; position: absolute; inset: -14px -6px; }
 .lc-touch .lc-lights-goal.lc-card { display: none; }
-.lc-touch .lc-missions-card:not([hidden]) { display: flex; padding: 3px; }
-.lc-missions-card .lc-btn { position: relative; }
-.lc-touch .lc-missions-card .lc-btn-icon { width: 30px; height: 30px; }
-.lc-phone-dot { position: absolute; top: 3px; right: 3px; width: 11px; height: 11px; box-sizing: border-box; border: 1.6px solid var(--lc-ink); border-radius: 50%; background: var(--lc-dot); animation: lc-phone-dot 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.lc-phone-dot[hidden] { display: none; }
-@keyframes lc-phone-dot { 0% { scale: 0; } 60% { scale: 1.4; } 100% { scale: 1; } }
 .lc-touch .lc-lights-line { max-width: calc(100vw - 24px); font-size: 13.5px; }
 .lc-ui.lc-lights.lc-touch .lc-toasts { top: calc(66px + env(safe-area-inset-top)); }
 /* (Platform 35) Upright, between the buttons at both edges, on two lines if it must. */
@@ -104,3 +98,8 @@
   .lc-touch .lc-tray-tools { right: 0; bottom: calc(100% + 5px); }
   .lc-touch .lc-tray:has(> .lc-stepper:not([hidden])) .lc-tray-tools { right: 150px; bottom: calc(100% + 5px); }
 }
+
+/* (Home 42) "New building unlocked!" stands under the column at the top, never over the bar she builds from. */
+.lc-touch .lc-unlocks .lc-unlock { left: 12px; right: 12px; top: calc(66px + env(safe-area-inset-top)); width: max-content; max-width: calc(100vw - 24px); margin: 0 auto; transform: none !important; }
+.lc-touch .lc-unlocks .lc-unlock:not(:last-child) { visibility: hidden; }
+@media (orientation: portrait) { .lc-touch .lc-unlocks .lc-unlock { top: calc(208px + env(safe-area-inset-top)); } }

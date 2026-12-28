@@ -54,8 +54,9 @@ import { SEA_Y } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
 import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, keepLead, leadCarried, slowFoe, strikeFoe, type Foe, type FoeHer, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { wrecksOf } from '@/empire/lights/fighting/hulls';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
-import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
+import { fleetHitShare, GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -522,7 +523,8 @@ export default defineRules<FleetBag, Fleet>({
     const foeHulls = (x: number, z: number, within: number): HullBox[] =>
       foesOf(ctx)
         .filter((f) => f.afloat && hyp(f.x - x, f.z - z) <= within)
-        .map((f) => roomy({ x: f.x, z: f.z, heading: f.heading ?? 0, long: f.long ?? f.r * 2, beam: f.beam ?? (f.long ?? f.r * 2) / 3 }));
+        .map((f) => roomy({ x: f.x, z: f.z, heading: f.heading ?? 0, long: f.long ?? f.r * 2, beam: f.beam ?? (f.long ?? f.r * 2) / 3 }))
+        .concat(wrecksOf(ctx).filter((w) => hyp(w.x - x, w.z - z) <= within).map((w) => roomy({ ...w })));
     /** (Fighting 06c) Her hull at (x, z, h) no deeper in any other ship's or foe's room than it lies now. */
     const roomOk = (key: string, o: { x: number; z: number; heading: number }, x: number, z: number, h: number): boolean => {
       const now = boxOf(key, o.x, o.z, o.heading), next = boxOf(key, x, z, h);
@@ -537,10 +539,10 @@ export default defineRules<FleetBag, Fleet>({
     };
     /** (Fighting 27) Her hull at `to` no deeper in any foe's hull than at `o` (no room kept). */
     const clearOfFoes = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }): boolean => {
-      const near = foesOf(ctx).filter((f) => f.afloat && !f.passes && hyp(f.x - to.x, f.z - to.z) < 14);
+      const near = foesOf(ctx).filter((f) => f.afloat && !f.passes && hyp(f.x - to.x, f.z - to.z) < 14).map((f): HullBox => boxOfFoe(f)).concat(wrecksOf(ctx).filter((w) => hyp(w.x - to.x, w.z - to.z) < 20));
       if (!near.length) return true;
       const now = drawn(key, o), next = drawn(key, to);
-      return near.map((f) => boxOfFoe(f)).every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
+      return near.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
     };
     /** (Fighting 27) The same for her other ships' hulls. */
     const clearOfOurs = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }): boolean => {
@@ -1782,7 +1784,7 @@ export default defineRules<FleetBag, Fleet>({
           if (hit) {
             // (Sea 29) Her equipment: heavy shot counts more (parts add up), chain shot tears sails, fire shot burns.
             const gk = gearKey(b.ship), fx = shotFxOf(s.content.shop, gk);
-            let now = (parts.get(b.foe) ?? 0) + hitShare(s.content.shop, gk) * (powerOf(s, 'shot') ?? 1);
+            let now = (parts.get(b.foe) ?? 0) + hitShare(s.content.shop, gk) * fleetHitShare(s.content.shop) * (powerOf(s, 'shot') ?? 1);
             while (now >= 1 - 1e-9 && strikeFoe(ctx, b.foe)) now -= 1;
             if (now > 1e-9) parts.set(b.foe, Math.min(1, now));
             else parts.delete(b.foe);

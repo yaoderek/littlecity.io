@@ -39,7 +39,7 @@ describe('the sea’s steady work', () => {
     const s = sea();
     s.run(3);
     const c = s.j.cargo!;
-    expect(c).toMatchObject({ aboard: false, to: { id: 'l1' }, gold: PAY.jobs.cargo[1] });
+    expect(c).toMatchObject({ aboard: false, to: { id: 'l1' }, gold: 450 });
     expect(s.j.act()).toBe(false); // too far off
     Object.assign(s.her, s.j.merchant()!);
     s.run(1);

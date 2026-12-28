@@ -1,16 +1,11 @@
-// (Home 09) The logbook's To do: the story's next steps in order, as short orders, each with a small drawing
-// of the thing, what it costs or needs and what it pays. Owner: Home.
+// The story's part of the Missions (Home 09, Home 42): what may be done now, each a short order, with a small drawing of the
+// thing, what it costs and what it pays. Owner: Home.
 //
-// One source. The first line is always what the guide's goal card says now: the card's own stop (./steps.ts
-// `cardStop`) in chapter 2 from the Stall's first load; else the stop of the guide's first goal step (`firstStep`), and
-// a goal step no stop owns is listed as itself, in its own words. The lines after it are the next stops of
-// the story, in order, not yet done. A stop is no second copy of the guide's rules: it names the guide's
-// steps it is (`steps`, where a tap on it points: ../logbook.ts) and reads whether it is done from the same
-// facts the steps read (the same predicates, exported from ./steps.ts).
+// A stop is no second copy of the guide's rules: it names the guide's steps it is (`steps`, what a click on it says) and reads
+// whether it is done from the same facts the steps read (the same predicates, exported from ./steps.ts).
 //
-// The list is open. A stop the guide does not own (Sea 16's boat, read from the rules' `boatSteps()` through
-// ./boat.ts `boatLog`) is added by giving `todoRows` more stops: see `boatStops`, which makes one stop per
-// rules' step. Anything with an id, a done and a short order can join, at its place in the story.
+// The list is open. Whatever has an id, a done and a short order can join, at its place in the story: the shows' own rows come
+// through src/life/lights/todo.ts. Which of them are missions, what each pays and which is picked: ../missions.
 
 import type { Good } from '../api';
 import { HANDS, IN_BLOCKS, RATE } from '@/empire/lights/home/tuning';
@@ -23,14 +18,14 @@ import { BOAT_STEP_IDS, boatLog } from './boat';
 import { REALM_ID, realmText, type RealmAct } from './realm-todo';
 import realmLines from '../works/realm.lines';
 import { trayItem } from '../../pieces';
-import { LIGHT_ID, lightDone } from './next-light';
-import { cardLine, cardStop, firstStep, STEPS, type Facts, type Step } from './steps';
+import { lightDone } from './next-light';
+import { firstStep, STEPS, type Facts, type Step } from './steps';
 import half from './half-hour.lines';
 import start from './start.lines';
 import { LADDER, nextShipText } from './next-ship';
 import type { Earner } from './earner-plan';
 import earnLines from './earn.lines';
-import { almanacSeen, broughtBack, claimed, docked, earnerUp, felled, homeAgain, roadAsked, sailed, twoHouses, waitsForGold } from './half-hour';
+import { broughtBack, claimed, docked, earnerUp, felled, homeAgain, roadAsked, sailed, twoHouses, waitsForGold } from './half-hour';
 import sail from './setsail.lines';
 
 /** The small drawing: the tray's picture of a piece, a building's drawing (a recipe's entry), a good, a Block, the boat. */
@@ -63,28 +58,20 @@ export interface TodoStop {
   pays?(f: Facts): TodoPay | null;
   /** (Platform 13) Where it is done, on the world (columns): a show's to-do (src/life/lights/todo.ts). */
   at?: { x: number; z: number };
-  /** (Home 36) What it waited for is there (the mend's gold): its line glows softly, nothing more. */
-  ready?(f: Facts): boolean;
-  /** (Fighting 16) A fight in sight now (a show's `lead`: a patrol, a pair, a lookout tower): it is the first line. */
-  lead?: boolean;
-  /** (World 25) A show's row that can wait (`waits`): it takes no other row's place in the fold. */
-  waits?: boolean;
+  /** (Home 42) A show's own row, whole. */
+  line?: TodoLine;
 }
 
-export interface TodoRow {
+/** (Home 42) A stop that may be done now, as the Missions read it. */
+export interface OpenStop {
   id: string;
   text: string;
   picture: TodoPicture;
-  cost: TodoCost | null;
-  pays: TodoPay | null;
-  done: boolean;
-  /** (Home 36) She has clicked it and its hints are up; what it waited for is there. */
-  on?: true;
-  ready?: true;
-  /** The guide's steps it is (where a tap points). */
   steps: readonly string[];
-  /** (Platform 13) Where it is done, on the world (columns), for a show's to-do that has one. */
+  cost?: TodoCost | null;
+  pays: TodoPay | null;
   at?: { x: number; z: number };
+  line?: TodoLine;
 }
 
 const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
@@ -177,7 +164,6 @@ export const STOPS: readonly TodoStop[] = [
     id: 'mend',
     steps: ['boat-mend'],
     want: (f) => f.chapter >= 3 || f.orchards > 0,
-    ready: (f) => f.gold >= f.boat.cost,
     done: (f) => f.boat.repaired,
     text: () => start.line('start.log-mend'),
     picture: () => ({ icon: 'mend' }),
@@ -200,15 +186,6 @@ export const STOPS: readonly TodoStop[] = [
     done: broughtBack,
     text: (f) => half.line(f.sailTo === 'wreck' ? 'half.sail-wreck' : f.sailTo === 'beacon' ? 'half.sail-beacon' : 'half.log-sail'),
     picture: () => ({ boat: true }),
-  },
-  {
-    id: 'almanac',
-    steps: ['almanac'],
-    // (Home 36) A line, never a step: her click on it opens the Almanac (../index.ts). An older town that has a yard knows it.
-    want: (f) => (f.chapter >= 3 || f.orchards > 0) && f.yards === 0,
-    done: almanacSeen,
-    text: () => start.line('start.log-almanac'),
-    picture: () => ({ icon: 'guide' }),
   },
   earnStop('shop', () => ({ free: true })),
   earnStop('stall', () => ({ blocks: 1 })),
@@ -250,7 +227,8 @@ export const STOPS: readonly TodoStop[] = [
   {
     id: 'ship',
     steps: ['yard-ship'],
-    want: (f) => f.chapter >= 3 && (homeAgain(f) || f.yards > 0),
+    // (Home 42) Only once a yard can build her: what she cannot do yet is not listed.
+    want: (f) => f.chapter >= 3 && f.yards > 0,
     done: (f) => f.ships > 0,
     text: () => half.line('half.log-ship'),
     picture: () => ({ boat: true }),
@@ -365,8 +343,7 @@ export function lightStops(f: Facts): TodoStop[] {
  * Each a row while its show gives it, never done (it goes when its show stops giving it).
  */
 export function showStops(): TodoStop[] {
-  // (Neighbours 09b) The next lighthouse's line is given to the hook for the helm; ashore it is its own stop (`lightStops`).
-  return todosOf().filter((l) => !l.id.startsWith(LIGHT_ID) && !SAILS.includes(l.id)).map((l) => ({ id: `show-${l.id}`, steps: [], done: () => false, text: () => l.text, picture: () => ({ icon: l.picture }), ...(l.at ? { at: { x: l.at.x, z: l.at.z } } : {}), ...(l.lead ? { lead: true } : {}), ...(l.waits ? { waits: true } : {}) }));
+  return todosOf().map((line) => ({ id: `show-${line.id}`, steps: [], done: () => false, text: () => line.text, picture: () => ({ icon: line.picture }), ...(line.at ? { at: { x: line.at.x, z: line.at.z } } : {}), line }));
 }
 
 /**
@@ -395,97 +372,25 @@ const firstSail = (f: Facts): boolean => f.boat.repaired && f.yards === 0 && f.c
 export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
   // (Home 32) Her boat mended and never sailed: a show's errand (a net to buy) waits, so nothing leads away from the helm.
   const shows = showStops();
-  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.lead) : shows)];
+  return [...STOPS, ...more, ...realmStops(f), ...nextStops(f), ...lightStops(f), ...townStops(), ...(firstSail(f) ? shows.filter((s) => s.line?.lead) : shows)];
 }
 
 /** (Sea 47) The story's stops that send her to the nearest wreck or dark lighthouse (`Facts.sailAt`). */
 const SAILS: readonly string[] = ['bring-home', 'sail-out'];
-/** The same as the logbook's hook has them, for the helm's Missions and the maps. */
-export function sailTodos(f: Facts): TodoLine[] {
-  const at = f.sailAt;
-  if (!at) return [];
-  // (Home 41) The first errand stands till it is done itself: coins fished up at the harbour's mouth had ended it, and nothing led on.
-  const open = (q: TodoStop): boolean => !q.done(f) || (q.id === 'bring-home' && !!f.errand && f.yards === 0);
-  const s = STOPS.find((q) => SAILS.includes(q.id) && (q.want?.(f) ?? true) && open(q));
-  return s ? [{ id: s.id, text: s.text(f), picture: 'lighthouse', at }] : [];
-}
-
-const rowOf = (s: TodoStop, f: Facts, text?: string, on: string | null = null): TodoRow => ({
-  ...(on === s.id ? { on: true as const } : {}),
-  ...(!s.done(f) && s.ready?.(f) ? { ready: true as const } : {}),
-  id: s.id,
-  text: text ?? s.text(f),
-  picture: s.picture(f),
-  cost: s.cost?.(f) ?? null,
-  pays: s.pays?.(f) ?? null,
-  done: s.done(f),
-  steps: s.steps,
-  ...(s.at ? { at: s.at } : SAILS.includes(s.id) && f.sailAt ? { at: f.sailAt } : {}),
-});
-
 /**
- * The To do now: up to `n` lines, the first what the goal card says now, then the story's stops not yet done:
- * (Slice 04b) those before the first, still not done (what it is for), then the next ones in order.
+ * (Home 42) Every stop that may be done now, in the story's order. `guided`: the first minutes' one step, which stands alone
+ * (Home 36: the one thing the note asks, and nothing yet of what is to come), but for a fight in sight.
  */
-export function todoRows(f: Facts, o: { steps?: readonly Step[]; story?: readonly TodoStop[]; n?: number; mission?: string | null } = {}): TodoRow[] {
-  const on = o.mission ?? null;
-  const steps = o.steps ?? STEPS;
-  const story = (o.story ?? storyOf(f)).filter((s) => s.want?.(f) ?? true);
-  const n = o.n ?? 3;
-  const open = story.filter((s) => !s.done(f));
-  const card = cardStop(f);
-  let first: TodoRow | null = null;
-  let at = -1;
-  if (card) {
-    at = story.findIndex((s) => s.id === card);
-    if (at >= 0) first = rowOf(story[at]!, f, cardLine(f) ?? undefined);
-  }
-  if (!first) {
-    const step = firstStep(steps, f);
-    if (step) {
-      at = story.findIndex((s) => s.steps.includes(step.id));
-      // (Home 36) The guided part: the one thing the note asks, and nothing yet of what is to come.
-      if (step.says === 'start' && at >= 0 && !story.some((s) => s.lead)) return [rowOf(story[at]!, f)];
-      // A goal step no stop owns: listed as itself, in its own words (its card's, else its note's).
-      first = at >= 0 ? rowOf(story[at]!, f, undefined, on) : { id: step.id, text: step.card?.(f) ?? step.text(f), picture: { icon: 'point' }, cost: null, pays: null, done: false, steps: [step.id], ...(on === step.id ? { on: true as const } : {}) };
-    }
-  }
-  if (!first && open[0]) {
-    at = story.indexOf(open[0]);
-    first = rowOf(open[0], f, undefined, on);
-  }
-  if (!first) return [];
-  const after = at >= 0 ? story.slice(at + 1).filter((s) => !s.done(f)) : open;
-  const before = at >= 0 ? story.slice(0, at).filter((s) => !s.done(f)) : [];
-  // (Slice 04b) A mission still open before the one now comes next (the mend under the stall that earns it), then those after.
-  const all = [...before, ...after].filter((s) => s.id !== first.id);
-  // (Neighbours 09b) The next lighthouse's line is always in the first fold, its last line: the rest are folded above it.
-  const light = n > 1 ? all.find((s) => s.id.startsWith(LIGHT_ID)) : undefined;
-  // (Home 33) And before it the next ship and what is missing: a line of its own, so nothing is put out for it.
-  const next = n > 1 ? all.find((s) => s.id.startsWith(NEXT_ID)) : undefined;
-  const rows = foldRows(f, story, first, all.filter((s) => s !== light && s !== next), light ? n - 1 : n, on);
-  return [...rows, ...(next ? [rowOf(next, f, undefined, on)] : []), ...(light ? [rowOf(light, f, undefined, on)] : [])];
-}
-
-/** The first line and the `n - 1` after it (the town in sight's and a show's own kept in the fold; a fight in sight first). */
-function foldRows(f: Facts, story: readonly TodoStop[], first: TodoRow, rest: readonly TodoStop[], n: number, on: string | null): TodoRow[] {
-  // Three kinds of line keep a place in the first fold, not behind the story's, the last named the surest of it: the town in
-  // sight's stop (Neighbours 03b), a show's own mission (World 11: a lookout tower that has seen her), and (Home 18) her
-  // first charter, route or great work, which is done in a moment, once.
-  const room = n - 1;
-  // (Home 34) And the small fight that teaches her fleet, which waits for her click and is done once: the surest of all.
-  // (Fighting 40) "Guard your harbour" is as sure, just behind it.
-  const taught = ['show-guard-harbour', 'show-fleet-lesson'], others = rest.filter((s) => !taught.includes(s.id)), lesson = taught.flatMap((id) => rest.filter((s) => s.id === id));
-  const kept = [...['town-', 'show-', REALM_ID, ...(on ? [on] : [])].map((p) => others.find((s) => s.id.startsWith(p) && (!s.waits || s.id === on))).filter((s): s is TodoStop => !!s), ...lesson];
-  let shown = rest.slice(0, room);
-  if (room > 0 && kept.some((s) => !shown.includes(s))) {
-    const keep = kept.slice(-room);
-    shown = [...rest.filter((s) => !keep.includes(s)).slice(0, room - keep.length), ...keep];
-  }
-  // (Fighting 16) A fight in sight (a show's row that says `lead`) is the first line; what the card says comes after it.
-  const fight = story.find((s) => s.lead && !s.done(f));
-  if (fight && fight.id !== first.id) return [rowOf(fight, f, undefined, on), first, ...shown.filter((s) => s !== fight).map((s) => rowOf(s, f, undefined, on))].slice(0, Math.max(n, 1));
-  return [first, ...shown.map((s) => rowOf(s, f, undefined, on))];
+export function openStops(f: Facts, steps: readonly Step[] = STEPS): { guided: string | null; stops: OpenStop[] } {
+  const open = storyOf(f).filter((s) => (s.want?.(f) ?? true) && !s.done(f)), step = firstStep(steps, f);
+  const guided = step?.says === 'start' && !open.some((s) => s.line?.lead) ? (open.find((s) => s.steps.includes(step.id))?.id ?? null) : null;
+  return {
+    guided,
+    stops: open.map((s) => {
+      const at = s.at ?? (SAILS.includes(s.id) ? f.sailAt : null);
+      return { id: s.id, text: s.text(f), picture: s.picture(f), steps: s.steps, cost: s.cost?.(f) ?? null, pays: s.pays?.(f) ?? null, ...(at ? { at } : {}), ...(s.line ? { line: s.line } : {}) };
+    }),
+  };
 }
 
 /** (Home 36) The mission she clicked is over: done, or no longer in the story. */

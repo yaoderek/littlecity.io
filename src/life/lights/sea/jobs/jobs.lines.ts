@@ -4,7 +4,7 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('jobs', {
   en: {
     'jobs.merchant': 'Merchant',
-    'jobs.home': 'home',
+    'jobs.home': 'your town',
     'jobs.load': 'Take cargo to {to}: {n} gold',
     'jobs.unload': 'Unload the cargo: {n} gold',
     'jobs.todo-load': 'Carry a merchant’s cargo to {to}',

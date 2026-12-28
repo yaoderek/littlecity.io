@@ -1,20 +1,18 @@
-// The towns' rules (Neighbours 02) through createEmpire with the three slots' entries installed: the hail and
+// The towns' rules (Neighbours 02) through createEmpire with its slots' entries installed: the hail and
 // what she says, her want carried in the boat's hold, standing's moves and its drift, joining for a price, and
 // a save from before this order loading as it was.
 
 import { describe, expect, test } from 'vitest';
 import harbour from '@/life/lights/towns/kinds/harbour/harbour.rules';
-import blocks from '@/life/lights/towns/cargo/blocks/blocks.rules';
-import aLoad from '@/life/lights/towns/cargo/a-load/a-load.rules';
 import redSails from '@/life/lights/nations/red-sails/red-sails.rules';
 import { createEmpire } from '../../lights-api';
 import { orchardTown, play, town, TOWNS } from '../testing';
-import { JOIN, STANDING, TOWN_DAY } from '../tuning';
+import { JOIN, STANDING, TOWN_DAY, TRADE } from '../tuning';
 import { NEIGHBOURS_BAG } from './bag';
 import { neighboursOf } from './rules';
 import { voiceKey, type Moment } from './voices';
 
-const CONTENT = [harbour, blocks, aLoad, redSails];
+const CONTENT = [harbour, redSails];
 
 /** An empire in chapter 4 with the towns' content, seeing the orchard town; `extra` laid over its save. */
 function start(extra: Record<string, unknown> = {}) {
@@ -48,7 +46,7 @@ describe('the hail', () => {
     expect(standing('hale')).toBe(STANDING.start + STANDING.hailed);
   });
 
-  test('what it says: a greeting by stance, what its trader pays for, its terms when not wary; red sails when placed and not met', () => {
+  test('what it says: a greeting by stance, its terms when not wary; red sails when placed and not met', () => {
     const said = (standing: number, sails = false) => {
       const snap = start().e.snapshot() as { towns: Record<string, { standing: number }> };
       snap.towns.hale!.standing = standing;
@@ -57,10 +55,10 @@ describe('the hail', () => {
       return n.hailWords('hale');
     };
     const of = (...m: Moment[]) => m.map((k) => voiceKey('Hale', k));
-    expect(said(STANDING.start).map((w) => w.key)).toEqual(of('neutral', 'wants', 'terms'));
-    expect(said(STANDING.friendly)[2]!.gold).toBe(JOIN.prices[0]);
-    expect(said(STANDING.start, true).map((w) => w.key)).toEqual(of('neutral', 'wants', 'terms', 'redSails'));
-    expect(said(10, true).map((w) => w.key)).toEqual(of('wary', 'wants'));
+    expect(said(STANDING.start).map((w) => w.key)).toEqual(of('neutral', 'terms'));
+    expect(said(STANDING.friendly)[1]!.gold).toBe(JOIN.prices[0]);
+    expect(said(STANDING.start, true).map((w) => w.key)).toEqual(of('neutral', 'terms', 'redSails'));
+    expect(said(10, true).map((w) => w.key)).toEqual(of('wary'));
   });
 
   test('with no kind installed she says nothing (an empire made without its content)', () => {
@@ -72,22 +70,15 @@ describe('the hail', () => {
 });
 
 describe('standing', () => {
-  test('her trader leaving with nothing: nothing lost (Sea 53); a deal: +4', () => {
+  test('her trader leaving with nothing: nothing lost (Sea 53)', () => {
     const { e, at, n, standing } = start({ gold: 5000 });
     n.hail('hale');
-    let t = play(e, 50, at);
+    const t = play(e, TRADE.firstCall + 5, at);
     expect(e.traderHere()).not.toBeNull();
     const s0 = standing('hale');
-    t = play(e, 130, t);
+    play(e, TRADE.waits, t);
     expect(e.traderHere()).toBeNull();
     expect(standing('hale')).toBe(s0);
-
-    play(e, 110, t);
-    const call = e.traderHere()!;
-    const i = call.deals.findIndex((d) => d.kind === 'sell-blocks');
-    const s1 = standing('hale');
-    expect(e.deal('hale', i)).toMatchObject({ ok: true });
-    expect(standing('hale')).toBe(s1 + STANDING.deal);
   });
 
   test('with her ship drawn she is here only once made fast; a save that had her here with no ship keeps her call (Sea 53)', () => {
@@ -99,7 +90,7 @@ describe('standing', () => {
     expect(n.traderFast()).toBe(true);
     expect(n.traderFast()).toBe(false);
     expect(e.raidDue).toBeGreaterThan(0); // the first raid's clock: her visit, no deal
-    t = play(e, 110, t);
+    t = play(e, TRADE.waits - 10, t);
     n.traderStays(60);
     play(e, 40, t);
     expect(e.traderHere()).not.toBeNull();

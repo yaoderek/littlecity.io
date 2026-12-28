@@ -12,7 +12,7 @@
 
 import { CELL_H, key, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
-import type { Empire, Good } from '@/empire/lights-api';
+import type { Empire } from '@/empire/lights-api';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { contentOf } from '@/empire/lights/shared/content';
 import hailLight from './hail-light/hail-light.rules';
@@ -59,6 +59,9 @@ export interface TownsAtSea {
   stand(x: number, z: number): number | null;
   /** The ship's bell (silent in tests). */
   bell(): void;
+  /** (Sea 54) The traders lying at her ports now, home's among them, and opening one's stall (its port). Left out: none. */
+  traders?(): readonly { port: string; x: number; z: number; heading: number }[];
+  stall?(port: string): void;
 }
 
 let inUse: TownsAtSea | null = null;
@@ -96,14 +99,9 @@ export function townInSight(): { town: WorldTown; empire: Empire } | null {
   return tw && inUse ? { town: tw, empire: inUse.empire } : null;
 }
 
-/** A good's name, as the shared words name it ("apples", "bread" for loaves). */
-export function goodName(g: Good): string {
-  return t(g === 'loaves' ? 'bread' : g);
-}
-
-/** One of the things it says when first talked to, its name to it, filled in: the good's name, the gold. */
-export function hailLine(w: { key: string; town: string; good?: Good; gold?: number }): string {
-  return voices.line('voices.says', { town: w.town, line: t(w.key, { good: w.good ? goodName(w.good) : '', gold: w.gold !== undefined ? num(w.gold) : '' }) });
+/** One of the things it says when first talked to, its name to it, filled in: the gold. */
+export function hailLine(w: { key: string; town: string; gold?: number }): string {
+  return voices.line('voices.says', { town: w.town, line: t(w.key, { gold: w.gold !== undefined ? num(w.gold) : '' }) });
 }
 
 /** The columns of a town's pier from its berth: the nearest dock (or dry shore) to her berth, and on up toward her middle. */

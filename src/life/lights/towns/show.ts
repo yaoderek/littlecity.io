@@ -3,21 +3,12 @@
 // The shell gives it with `useTowns(stage, show)` (./start.ts); ./towns.system.ts draws from it. Free build and
 // every scenario never have one, so nothing of the towns is drawn there.
 
-import type { CellKey } from '@/core/grid';
 import type { PierLife } from '@/empire/lights/neighbours/slots';
-import type { Gathering } from '@/empire/lights-api';
 import type { LifeStage } from '@/life/api';
 import type { BannerBand } from '@/parts/lights/towns';
 import type { WorldTown } from '@/world/big/towns';
 import type { AnyBerth } from './any-berth';
 import type { SeaRoute, TraderBoat } from './trader';
-
-/** A load bought by her: the player's people carry crates from the producer to her boat. */
-export interface LoadToCarry {
-  g: Gathering;
-  /** Where the work is (the producer's cell: the gathering's first stop). */
-  from: CellKey;
-}
 
 export interface TownsShow {
   towns: readonly WorldTown[];
@@ -36,32 +27,23 @@ export interface TownsShow {
     town: WorldTown;
     /** Where her plank comes down at the player's shore (world units: a pier's deck, or the beach). */
     shore: { x: number; y: number; z: number };
-    /** (Neighbours 04) Where the player's people set a load's crates down for her: the pier's land end at her berth (their paths end on land); unset, at `shore`. */
-    landAt?: { x: number; y: number; z: number } | null;
     /** (Neighbours 04; Sea 53) Her berth along the player's Docks, her route's end. Null: the beach. */
     berth?: AnyBerth | null;
     /** (Neighbours 04) At her berth: where her town's pennant stands on the pier's end beside her (world units). */
     pennant?: { x: number; y: number; z: number } | null;
-    /** Crates on her deck now (her blocks for sale; the player's goods bought). */
+    /** Crates on her deck now (what she has to sell). */
     deck: number;
     /** (Sea 19c) Her way as laid round what is built is built across from shore to shore (towns.system.ts). */
     walled?: boolean;
   } | null;
-  /** Loads bought and not yet taken by the town's people (the system takes them in turn). */
-  loads: LoadToCarry[];
-  /** Lots of blocks sold and not yet carried ashore by her crew. */
-  sold: { blocks: number }[];
-  /** Where the crates of blocks are put down: by the landing's fire. */
-  /** Where her crew set the crates of blocks down; `y` and `along` (a unit step) when it is on a pier's deck. */
+  /** Things bought of her and not yet carried ashore by her crew, a crate each. */
+  bought: number;
+  /** Where her crew set the crates down; `y` and `along` (a unit step) when it is on a pier's deck. */
   pile: { x: number; z: number; y?: number; along?: { x: number; z: number } };
-  /** The rules are told of each stop a load reaches (the gold and `traded` come at the last). */
-  carried(id: number, stop: number): void;
   /** (Neighbours 04) Her town's pier life by its stance now (crew on deck, her boats fishing); absent: neutral's. */
   pierLife?(): PierLife | null;
   /** (Neighbours 04) Where her town's two boats fish off the player's shore while it is friendly. */
   fishers?: { x: number; z: number; heading: number }[];
-  /** Her crew put a crate of blocks down by the fire (the Blocks cards fly). */
-  landed?(n: number): void;
 }
 
 const shows = new WeakMap<LifeStage, TownsShow>();

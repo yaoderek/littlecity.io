@@ -38,7 +38,7 @@ export interface Standing {
 const HIGH: Partial<Record<PlacedKind, number>> = { stall: 1.25, fountain: 1.1, cannon: 0.95, longgun: 1.1, greatgun: 1.15, mortar: 0.85, greatmortar: 1, monument: 2.1, windmill: 1.9, lighthouse: 1.8 };
 const WHOLE_HIGH: Partial<Record<PlacedKind, readonly [middle: number, edge: number]>> = {
   sawpit: [1.05, 1.05], quarry: [1.4, 1.4], brickworks: [1.95, 1.95], factory: [2.2, 2.2], marketpost: [1.25, 1.25], countinghouse: [3.2, 3.2],
-  glassworks: [2.2, 2.2], exchange: [3.9, 2.7], mint: [3, 2.9], fishmarket: [2.7, 2.3], boatyard: [1.8, 1.4], greatmarket: [5, 3.4], drydock: [2.1, 1.7], seafort: [6, 3], runway: [0.7, 0.7],
+  glassworks: [2.2, 2.2], exchange: [3.9, 2.7], mint: [3, 2.9], rocketworks: [2, 1.8], charthouse: [2.7, 2.6], fishmarket: [2.7, 2.3], boatyard: [1.8, 1.4], greatmarket: [5, 3.4], drydock: [2.1, 1.7], seafort: [6, 3], runway: [0.7, 0.7],
 };
 /** These stand storey on storey and are one building. */
 const STACKS = new Set<PlacedKind>(['windmill', 'lighthouse']);

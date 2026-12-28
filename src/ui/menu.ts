@@ -91,6 +91,8 @@ export interface MenuActions {
     /** (Home 42) To the air (F), and north up: neither has a button on the screen. Left out when absent. */
     fly?(): void;
     north?(): void;
+    /** (Home 42) What she has seen at sea, to see again. Left out when absent. */
+    films?: { title: string; list: readonly { id: string; name: string }[]; play(id: string): void };
     /** The guide (src/ui/lights/guide): show it again from this chapter; hide or show its tips. Left out when absent. */
     tips?: { again(): void; off: boolean; setOff(off: boolean): void };
     /** Save empire to a file. Left out when absent. */
@@ -362,6 +364,7 @@ export function createMenu(actions: MenuActions): Menu {
         item('postcard', 'postcard', t('Postcard'), actions.postcard),
         ...(empire.fly ? [item('fly', 'wings', isPhone() ? t('Fly') : `${t('Fly')} (F)`, empire.fly)] : []),
         ...(empire.north ? [item('north', 'compass', t('Turn north up'), empire.north)] : []),
+        ...(empire.films ? [item('films', 'postcard', empire.films.title, () => showFilms(empire.films!), true)] : []),
         // The guide's two switches (src/ui/lights/guide, marked).
         ...(empire.tips
           ? [
@@ -542,6 +545,13 @@ export function createMenu(actions: MenuActions): Menu {
         }),
         back('language-back', showItems),
       ]),
+    );
+  };
+
+  /** (Home 42) Empire: what she has seen at sea, each to see again. */
+  const showFilms = (films: NonNullable<NonNullable<MenuActions['empire']>['films']>): void => {
+    panel.replaceChildren(
+      el('div', { class: 'lc-confirm lc-choice', attrs: { 'data-ui': 'films' } }, [el('p', { text: films.title }), ...films.list.map((f) => item(`film-${f.id}`, 'postcard', f.name, () => films.play(f.id))), back('films-back', showItems)]),
     );
   };
 
