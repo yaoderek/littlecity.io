@@ -1607,9 +1607,9 @@ export default defineRules<Bag, Harpooners>({
     };
     /** Open sea to appear on, HUNT.from columns off, by the seed. */
     const spot = (her: Readonly<Her>): { x: number; z: number } | null => {
-      // (Never in her picture: the one rule, src/empire/lights/shared/births.ts.)
+      // (Never in her picture, those beside it too (`wide`): the one rule, src/empire/lights/shared/births.ts.)
       const [fx, fz] = directionOf(her.heading), side = rand(seed, 'harpooners', bag.met, 'from') < 0.5 ? -1 : 1;
-      return unseenSpot(ctx, { x: her.x, z: her.z, near: HUNT.from[0], far: HUNT.from[1], way: Math.atan2(fz, fx) + (side * HUNT.bow * Math.PI) / 180, luck: rand(seed, 'harpooners', bag.met, 'far'), tall: 5, wide: 8, ok: (x, z) => roomAt(x, z, 6) && wildWater(ctx, x, z, her, HUNT.home) });
+      return unseenSpot(ctx, { x: her.x, z: her.z, near: HUNT.from[0], far: HUNT.from[1], way: Math.atan2(fz, fx) + (side * HUNT.bow * Math.PI) / 180, luck: rand(seed, 'harpooners', bag.met, 'far'), tall: 5, wide: 15, ok: (x, z) => roomAt(x, z, 6) && wildWater(ctx, x, z, her, HUNT.home) });
     };
     let tryIn = 0;
     /** (Scripts.) The next comes now, as it comes at sea. */

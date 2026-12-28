@@ -570,7 +570,7 @@ export default defineRules<Bag, Warships>({
     const spot = (her: Readonly<Her>): { x: number; z: number } | null => {
       // (Never in her picture: the one rule, src/empire/lights/shared/births.ts. Near, for the great ones are slow: seen as she turns.)
       const [fx, fz] = directionOf(her.heading), side = rand(seed, 'warships', bag.met, 'from') < 0.5 ? -1 : 1;
-      return unseenSpot(ctx, { x: her.x, z: her.z, near: MEET.from[0], far: MEET.from[1], way: Math.atan2(fz, fx) + (side * MEET.bow * Math.PI) / 180, luck: rand(seed, 'warships', bag.met, 'far'), tall: 5, wide: 10, ok: (x, z) => openAt(x, z, 14) && wildWater(ctx, x, z, her, MEET.home) });
+      return unseenSpot(ctx, { x: her.x, z: her.z, near: MEET.from[0], far: MEET.from[1], way: Math.atan2(fz, fx) + (side * MEET.bow * Math.PI) / 180, luck: rand(seed, 'warships', bag.met, 'far'), tall: 5, wide: 16, ok: (x, z) => openAt(x, z, 14) && wildWater(ctx, x, z, her, MEET.home) });
     };
     const begin = (at: { x: number; z: number }, her: Readonly<Her>): void => {
       const prep = bag.prep;
