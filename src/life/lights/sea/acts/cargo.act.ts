@@ -12,8 +12,8 @@ const [LONG] = drawnHullOf('cog');
 export default defineAct({
   name: 'cargo',
   targets: (w) => {
-    // (Sea 52: once its boat lies there; it may be on its way in.)
-    const j = contentOf(w.empire, jobs), at = j?.merchant(), m = at && j!.boats.some((b) => b.lies && b.x === at.x && b.z === at.z) ? at : null;
+    // (Sea 52: once its boat lies there; it may be on its way in. One that sailed in lies a little off its very place.)
+    const j = contentOf(w.empire, jobs), at = j?.merchant(), m = at && j!.boats.find((b) => b.lies && Math.hypot(b.x - at.x, b.z - at.z) < 2);
     return m ? [{ id: 'jobs-merchant', x: m.x, z: m.z, reach: JOBS.reach, r: 1, long: LONG, heading: m.heading }] : [];
   },
   word: (w) => {

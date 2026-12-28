@@ -45,6 +45,7 @@ import { LIGHT_ID, lightNumbered } from '../guide/next-light';
 import { NEXT_ID, type OpenStop } from '../guide/todo';
 import start from '../guide/start.lines';
 import logLines from '../logbook.lines';
+import tellsLines from '../works/tells.lines';
 import { pictureOf } from './pictures';
 import { reachOf, rewardsOf } from './rewards';
 import lines from './missions.lines';
@@ -221,7 +222,7 @@ export function createMissions(o: MissionsOptions): Missions {
     const view: MissionView = { id: s.id, picture: pictureOf(s.picture), name: s.text, reward };
     const b = boat(), d = s.at && b ? Math.hypot(s.at.x + 0.5 - b.x, s.at.z + 0.5 - b.z) : 0;
     if (d > FAR.near) view.far = chartLines.line('chart.far', { n: goldText(Math.round((d * FAR.metres) / 10) * 10) }).replace(' ', '\u00a0');
-    const cost = s.cost?.gold ? logLines.line('logbook.cost-gold', { gold: goldText(s.cost.gold) }) : s.cost?.blocks ? logLines.line('logbook.cost-blocks', { n: s.cost.blocks }) : null;
+    const cost = [...(s.cost?.blocks ? [logLines.line('logbook.cost-blocks', { n: s.cost.blocks })] : []), ...(s.cost?.gold ? [logLines.line('logbook.cost-gold', { gold: goldText(s.cost.gold) })] : [])].join(tellsLines.line('tells.and'));
     if (cost) view.where = word('missions.costs', { what: cost });
     else if (s.at) {
       const name = areaAt(s.at);
