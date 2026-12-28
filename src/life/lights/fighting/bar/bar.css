@@ -197,7 +197,7 @@
    hers; on a narrow screen the Missions under it. */
 .lc-foe-bar-up .lc-job-show { margin-top: var(--lc-foe-say-h, var(--lc-foe-bar-h)); }
 .lc-foe-bar-up .lc-job-hint.lc-sea-turnback { margin-top: var(--lc-foe-bar-h); }
-.lc-foe-bar-push .lc-helm-missions { margin-top: var(--lc-foe-bar-h); }
+.lc-foe-bar-push :is(.lc-helm-column, .lc-helm-missions-touch) { margin-top: var(--lc-foe-bar-h); }
 .lc-own-bar-up .lc-job-hint:not(.lc-sea-turnback) { margin-bottom: var(--lc-own-bar-h); }
 
 @media (max-width: 560px), (max-height: 480px) {

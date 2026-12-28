@@ -18,6 +18,7 @@ import { isPicked, lookAt, pick } from '@/life/lights/sea/chart/goals';
 import lines from './helm-missions.lines';
 import './helm-missions.css';
 import { seaLayer } from '@/life/page';
+import { helmColumn } from '@/life/lights/frame/helm-column';
 
 interface State {
   stage: LifeStage;
@@ -63,7 +64,8 @@ function make(st: State, layer: HTMLElement): void {
     st.tucked = !st.tucked;
     paintTuck(st);
   });
-  layer.appendChild(el);
+  // (Home 42) In the frame's column, under the places; on a phone its own line.
+  (TOUCH ? layer : (helmColumn() ?? layer)).appendChild(el);
   Object.assign(st, { el, list, tuck });
   paintTuck(st);
 }

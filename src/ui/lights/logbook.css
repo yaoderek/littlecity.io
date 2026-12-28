@@ -1,7 +1,7 @@
 /* The Empire's Missions (Home 09's logbook, Slice 04b: ./logbook.ts). Owner: Slice. A small card on the right,
    in the count's column under the Almanac's button: the welcome card's paper and type, never bigger. */
 
-/* The column on the right under the count: the Almanac's button, then the Missions (./index.ts). */
+/* The column on the right under the count: the places, then the Missions (./index.ts). */
 .lc-lights-side {
   display: flex;
   flex-direction: column;
@@ -12,7 +12,8 @@
 .lc-lights-side > * { pointer-events: auto; }
 /* The goal line under the count says what the Missions say: it steps aside while they are there. */
 .lc-lights-hud:has(.lc-missions:not([hidden])) > .lc-lights-goal { display: none; }
-.lc-lights-mapped .lc-lights-side { display: none; }
+/* (Home 42) On the flat map the places stay (the Map's own is the way back). */
+.lc-lights-mapped .lc-lights-side > :not(.lc-places) { display: none; }
 .lc-missions.lc-card {
   box-sizing: border-box;
   width: 264px;
@@ -116,4 +117,4 @@
 .lc-logbook-entry { width: 30px; height: auto; display: block; border-radius: 5px; }
 /* A card open over the column (the gold's under the count, or a dock's, a find's, a town's where it stands): the Almanac's
    button and the Missions step aside while it is there, as the goal line did (./index.ts sets this). */
-.lc-lights-side.lc-lights-side-away { visibility: hidden; }
+.lc-lights-side > .lc-lights-side-away { visibility: hidden; }
