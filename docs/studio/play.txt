@@ -4,6 +4,14 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+angler-bait | NEW: a free lighthouse | Loot all round it. Sail up and claim it.
+angler-late | NEW: the same place, a little later | It is angry now.
+anglers-lamp-fight | NEW: what you win there | G makes an enemy stare.
+harpooner-boards | NEW: Harpooners board you | Five seconds. Fire and keep firing.
+harpooner-taken | NEW: your ship is theirs | It fights you with your own guns.
+harpooner-back | NEW: win your ship back | One more hit.
+harpooner-pack | NEW: the skull ship, huge | With two hunters.
+whirlpool | NEW: the whirlpool, drawn again | Do not go near it. Or do.
 plane-guns | NEW: enemy fire that means it | Get out of the closing red rings. Weave to live longer.
 plane-fortress | NEW: fly at the Star Fortress | J the glider, K the biplane, L the blimp. The hardest guns.
 missile-fleet | NEW: the missile, drawn again | Eight warships ahead. Scroll to zoom out.
@@ -144,7 +152,6 @@ hard-fight | Your fleet against a Grey Court patrol | NEW: every gun reaches a q
 fleet-target | Target with T, switch ships with R | You lead three ships against two brigs. NEW: a red crosshair, no flag.
 command-passes | Your ship sinks, you get the next one | What happens when the ship you steer is lost.
 harpooner | A Harpooner hunts you | A ship that spears you and drags you in.
-harpooner-pack | Three Harpooners against your fleet | The same enemy, as a pack.
 iron-fleet | An Iron Fleet squadron | The toughest ordinary ships.
 grey-patrol-lone | A patrol against only your first boat | Tests whether the start is too harsh.
 tower-near | A lookout tower against your first boat | Shoot a tower down.
@@ -213,7 +220,6 @@ treasure-moonpool | The Moon Pool | Where the best map leads.
 races | The racers' dock | Where races start.
 race-1 | NEW: the long race, Through the Stacks | One race, about a minute and a half: slalom, a short way or a wide way, a current that slings you, a leap, and arches with the cliffs coming down.
 storm | A storm at sea | How it looks and sails.
-whirlpool | A whirlpool | A danger in the water.
 rough-sea | Rough seas | Big waves.
 whale-breach | A whale breaching | Sea life.
 dolphin-run | Dolphins speed you along | Sea life that helps.
