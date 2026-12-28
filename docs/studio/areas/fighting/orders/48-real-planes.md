@@ -89,4 +89,7 @@ First send me: a sheet with the runway and the three planes, day and night, besi
 - **On the slip** she is longer than it: ships at anchor in her way move off while she is built and launched.
 - **Jobs.** `frame.swap` (one job straight to another) and a job's `then` (where it goes back to) are new, for any job.
 - **The smoke** of a plane hit or falling is the blasts' billows, in the small blast's own room (`trailPuff`), so nothing is made for it.
+- **The phone's slow frame at take-off** (117 ms): the view's change to the plane and the first far thing made for it (a longship, 16 ms)
+  fell in one frame. Things made in turn on a phone (`life/lights/late.ts`, Platform's) now wait 0.9 s after the view comes to an eye.
+- **Agreed with Look 10:** her size (0.8 of the drawing), a level deck, the parking places; the lift is drawn only.
 - **Scenes:** `carrier-deck`, `carrier-building`.

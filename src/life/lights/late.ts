@@ -8,15 +8,21 @@ import { appView } from './view';
 
 /** From an eye (the helm, fly) all is seen over the sea, so all is made, but one at a time, this far apart (ms), so that one's scraps can go before the next's: together they were the helm's highest. */
 const NEAR_APART = 100, FAR_APART = 500;
-let last = -Infinity;
+/** (Fighting 48) And none in the first moment at an eye (ms): the change of view is work enough, a plane's take-off dropped frames by it. */
+const SETTLES = 900;
+let last = -Infinity, since: number | null = null;
 
 /** Something at (x, z) that is not made yet can wait: past the edge of the view (src/life/focus.ts), or for its turn at an eye. Never so off a phone. */
 export function canWait(x: number, z: number): boolean {
   if (!phoneSized()) return false;
   const asleep = asleepAt(x, z);
-  if (!appView()?.getEyeCamera?.()) return asleep;
+  if (!appView()?.getEyeCamera?.()) {
+    since = null;
+    return asleep;
+  }
   const now = performance.now();
-  if (now - last < (asleep ? FAR_APART : NEAR_APART)) return true;
+  since ??= now;
+  if (now - since < SETTLES || now - last < (asleep ? FAR_APART : NEAR_APART)) return true;
   last = now;
   return false;
 }
