@@ -280,8 +280,10 @@ export class Water {
       // (Run out, they sink into it: only its very front keeps any.)
       r *= 1 - spent * (front ? 0.25 : 1);
       if (r < 0.03) continue;
+      // (The body is drawn in coarser steps than it is reckoned here: over its top small ones sit deep in it, or they would hang in the air.)
+      const sunk = front || fell > 0 ? 0 : 1.3 * Math.max(0, 0.75 - r);
       const a = kept(i, 47) * 3.14 + 0.7 * k, to = r > 0.045 * far ? big : small, n = to === big ? nb++ : ns++;
-      to.set([p[0], p[1] + r * 0.12, p[2] + r * 0.1, r, 0, Math.sin(a), 0, Math.cos(a), 1, 0, 0, hash(i + nth, 48)], n * 12);
+      to.set([p[0], p[1] + r * 0.12 - sunk, p[2] + r * 0.1, r, 0, Math.sin(a), 0, Math.cos(a), 1, 0, 0, hash(i + nth, 48)], n * 12);
       // Small curls, torn off its brow the way it rolls.
       if (s > 0.5 && r > 0.025 * far && far > 8 && k > 0.1 && k < 0.9 && (fell > 0 || at >= 0.8 || v > 0.56 || (front && v > 0.19))) for (let j = 0; j < 3; j++) {
         const kind = (i + j) % 3, u = (hash(i + nth, 51 + j) - 0.5) * 1.9, z = r * (0.32 + 0.4 * hash(i, 54 + j)) * smooth(0.1, 0.2, k) * smooth(0.9, 0.75, k) * clear(p, r), roll = u * 0.7 + 0.1 * Math.sin(t * 4 + i), yaw = u * 0.5 + (j === 1 ? Math.PI : 0), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
