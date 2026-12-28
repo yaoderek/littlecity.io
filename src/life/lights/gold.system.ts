@@ -42,7 +42,9 @@ import { groundY, isLand } from './paths';
 import { soonAt, soundAt } from './sound/hooks';
 import { returnShower } from './work/coins';
 import { onPage } from '../page';
+import { eyeRay } from './sea/eye';
 import { seaOf } from './sea/show';
+import type { EyePose } from '@/render/api';
 
 /** Seconds a star or a card rises, then flies to its count. */
 export const RISE = 0.9, FLY = 1.1;
@@ -180,7 +182,7 @@ function pour(st: State, p: Pay): void {
   const live = st.pours.reduce((n, q) => n + q.coins.length - q.landed, 0), most = capFor(COINS.most, 70, 50);
   const n = coinsFor(p.gold, Math.max(COINS.few, most - live)), t = timesOf(p.gold), unseen = mapK() > 0.5;
   // A fortune's coins are bigger; from far off every coin is.
-  const k = zoomScale(1, 2.6) * (phoneSized() ? 1.25 : 1) * (1 + 0.4 * Math.max(0, Math.log10(Math.max(1, p.gold)) - 3) / 2);
+  const near = zoomScale(1, 2.6) * (phoneSized() ? 1.25 : 1), k = near * seenAt(p.x, p.y, p.z, near * PIECE.coin.wide) * (1 + 0.4 * Math.max(0, Math.log10(Math.max(1, p.gold)) - 3) / 2);
   const seed = ++st.seed, rnd = ((): (() => number) => { let i = 0; return () => rand(seed, i++); })();
   // Before what stands there: far enough out that the heap is in the open.
   let hx = p.x, hz = p.z;
@@ -213,12 +215,27 @@ function shown(at: readonly [number, number] | null): readonly [number, number] 
   return at && (at[0] > 2 || at[1] > 2) ? at : null;
 }
 
+/** The ray through a place on the page, as what is drawn now is seen: the helm, a flight and a film have an eye of their own (`screenToRay` keeps to the town's camera). */
+function rayAt(x: number, y: number): { origin: readonly number[]; dir: readonly number[] } | null {
+  const view = appView();
+  if (!view?.screenToRay || !view.canvas || view.canvas.clientWidth === 0) return null;
+  const eye = view.getEyeCamera?.() as EyePose | null | undefined;
+  return eye ? eyeRay(eye, x, y, view.canvas.clientWidth, view.canvas.clientHeight) : view.screenToRay(x, y);
+}
+
+/** How big what is `size` across must be drawn at a place to be at least SEEN of the picture's height (1 with the town's camera, which has its own way). */
+const SEEN = 0.026;
+function seenAt(x: number, y: number, z: number, size: number): number {
+  const eye = appView()?.getEyeCamera?.() as EyePose | null | undefined;
+  if (!eye) return 1;
+  const d = Math.hypot(x - eye.eye[0], y - eye.eye[1], z - eye.eye[2]);
+  return Math.max(1, Math.min(4, (SEEN * 2 * d * Math.tan((eye.fov * Math.PI) / 360)) / size));
+}
+
 /** The world point under a place on the screen, as far along the eye's ray as the thing is, a little nearer. */
 function target(on: readonly [number, number] | null, fallback: (w: number) => [number, number], x: number, y: number, z: number): [number, number, number] {
-  const view = appView();
-  if (!view?.screenToRay || !view.canvas || view.canvas.clientWidth === 0) return [x, y + 7, z];
-  const t = on ?? fallback(view.canvas.clientWidth);
-  const ray = view.screenToRay(t[0], t[1]);
+  const t = on ?? fallback(appView()?.canvas?.clientWidth ?? 0), ray = rayAt(t[0], t[1]);
+  if (!ray) return [x, y + 7, z];
   const o = ray.origin, d = ray.dir;
   const dist = Math.hypot(x - o[0]!, y - o[1]!, z - o[2]!) * 0.7;
   return [o[0]! + d[0]! * dist, o[1]! + d[1]! * dist, o[2]! + d[2]! * dist];
@@ -242,10 +259,8 @@ const MESH: Record<CoinKind, () => MeshData> = { coin: () => coinMesh(false), bi
 
 /** The eye's ray through the gold count, asked once a frame. */
 function rayTo(on: readonly [number, number] | null, fallback: (w: number) => [number, number]): { o: readonly number[]; d: readonly number[] } | null {
-  const view = appView();
-  if (!view?.screenToRay || !view.canvas || view.canvas.clientWidth === 0) return null;
-  const t = on ?? fallback(view.canvas.clientWidth), ray = view.screenToRay(t[0], t[1]);
-  return { o: ray.origin, d: ray.dir };
+  const t = on ?? fallback(appView()?.canvas?.clientWidth ?? 0), ray = rayAt(t[0], t[1]);
+  return ray && { o: ray.origin, d: ray.dir };
 }
 
 function drawCoins(st: State, dt: number): void {
@@ -391,7 +406,7 @@ function drawFlying(st: State, dt: number): void {
       y = sy + (ty - sy) * u;
       z = sz + (tz - sz) * u;
     }
-    const k = k0 * f.big, pic = f.card;
+    const k = k0 * f.big * seenAt(f.x, f.y, f.z, zoomScale(1, 2.6) * PIECE.coin.wide), pic = f.card;
     if (pic) st.pool.draw(`card:${pic}`, (): MeshData => cardMesh(pic), facingCamera(x, y - 0.25 * k, z, k * 1.2 * COIN_SIZE, M)).setParams(1, 0, 0, TOKEN);
     else st.pool.draw('star', starMesh, facingCamera(x, y, z, k, M)).setParams(1, 0, 0, TOKEN);
   }
