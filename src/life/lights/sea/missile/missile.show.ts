@@ -8,7 +8,7 @@
 //   the hit      the Free game's nuke (src/life/mischief), not drawn here
 
 import { SEA_Y } from '@/core/grid';
-import { rotationZ } from '@/core/mat4';
+import { rotationZ, type Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
@@ -122,7 +122,7 @@ function drops(st: State, i: number, x: number, y: number, z: number, a: number,
     // (They fly apart as they thin.)
     const s = big * (0.55 + 0.75 * easeOut(t)) * Math.min(1, t * 9, (1 - t) * 3.2), px = x + Math.cos(a) * far * t, py = Math.max(SEA_Y - 0.1, y + up * 4 * t * (1 - t) - (y - SEA_Y) * t * t), pz = z + Math.sin(a) * far * t;
     // (None is blown up large as the eye goes up through them.)
-    const eye = appView()?.getEyeCamera?.()?.eye, near = eye ? Math.min(1, Math.max(0, Math.hypot(px - eye[0], py - eye[1], pz - eye[2]) - 1) / 4) : 1;
+    const eye = (appView()?.getEyeCamera?.() as { eye: Vec3 } | null | undefined)?.eye, near = eye ? Math.min(1, Math.max(0, Math.hypot(px - eye[0], py - eye[1], pz - eye[2]) - 1) / 4) : 1;
     place(px, py, pz, a + t, s * near, s * near, s * near, m);
   }, wait, (t) => lit(dark, t));
 }
