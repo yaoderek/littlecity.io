@@ -15,7 +15,7 @@ export async function openCtx(page) {
 export async function captain(page, late, more) {
   const mid = await page.evaluate(async (late) => {
     const get = (p) => import(/* @vite-ignore */ p);
-    const [foes, hold, sail, duel, dodge, danger, eyeM, helmM, shared] = await Promise.all(['/src/empire/lights/fighting/foes.ts', '/src/life/lights/films/hold.ts', '/src/empire/voyage/sailing.ts', '/src/life/lights/fighting/duel/duel.rules.ts', '/src/life/lights/fighting/serpent/dodge.ts', '/src/life/lights/fighting/mate/danger.ts', '/src/life/lights/sea/eye.ts', '/src/empire/jobs/helm.ts', '/src/empire/lights/shared/content.ts'].map(get));
+    const [foes, hold, sail, duel, dodge, danger, beast, eyeM, helmM, shared] = await Promise.all(['/src/empire/lights/fighting/foes.ts', '/src/life/lights/films/hold.ts', '/src/empire/voyage/sailing.ts', '/src/life/lights/fighting/duel/duel.rules.ts', '/src/life/lights/fighting/serpent/dodge.ts', '/src/life/lights/fighting/mate/danger.ts', '/src/life/lights/sea/met/kit/beast.ts', '/src/life/lights/sea/eye.ts', '/src/empire/jobs/helm.ts', '/src/empire/lights/shared/content.ts'].map(get));
     const ctx = window.__ctx, lc = window.__lc, du = shared.contentOf(lc.lights, duel.default), W = window.innerWidth / 2, H0 = window.innerHeight / 2;
     const ORDERS = [[1, 1], [-1, 1], [0, 1], [0, -1]];
     let id = '', held = null, was = null, v = 0;
@@ -30,7 +30,7 @@ export async function captain(page, late, more) {
         if (was) v = Math.min(9, ((me.x - was.x) * fx + (me.z - was.z) * fz) / (ctx.s.played - was.t));
         was = { t: ctx.s.played, x: me.x, z: me.z };
       }
-      const a = Math.hypot(me.x - k.home.x, me.z - k.home.z) > 45 ? Math.atan2(k.home.z - me.z, k.home.x - me.x) : Math.atan2(k.z - me.z, k.x - me.x) + (Math.PI / 2) * (far < 24 ? 1.3 : far > 30 ? 0.4 : 0.9);
+      const a = Math.hypot(me.x - k.home.x, me.z - k.home.z) > 34 || ![6, 14, 22].every((d) => beast.wet(ctx, me.x + fx * d, me.z + fz * d, 8)) ? Math.atan2(k.home.z - me.z, k.home.x - me.x) : Math.atan2(k.z - me.z, k.x - me.x) + (Math.PI / 2) * (far < 24 ? 1.3 : far > 30 ? 0.4 : 0.9);
       const dx = Math.cos(a), dz = Math.sin(a);
       out.off = (Math.atan2(fx * dz - fz * dx, fx * dx + fz * dz) * 180) / Math.PI;
       out.sail = 1;
@@ -41,7 +41,7 @@ export async function captain(page, late, more) {
           const s = { x: me.x, z: me.z, heading: me.heading, v }, long = Math.min(8, Math.max(...signs.map((d) => d.ends)));
           for (let t = 0.1; t < long; t += 0.1) {
             dodge.sailOn(s, kind, { steer, sail }, 0.1);
-            if (signs.some((d) => t < d.ends + 0.2 && d.hits(t, s, kind))) return t;
+            if (!beast.wet(ctx, s.x, s.z, 7) || signs.some((d) => t < d.ends + 0.2 && d.hits(t, s, kind))) return t;
           }
           return 99;
         };

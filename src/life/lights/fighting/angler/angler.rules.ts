@@ -152,7 +152,7 @@ export const ANGLER = {
   // ── its end ──
   water: 95,
   flees: 62,
-  lost: 3,
+  lost: 6,
   kept: 8,
 } as const;
 
