@@ -1,4 +1,4 @@
-// The sea serpent (Fighting 24): the great snake of the warm southern deep. Met now and then as the sea's deck deals
+// The sea serpent (Fighting 24): the great snake of the deep sea. Met now and then as the sea's deck deals
 // things (../../sea/met/deck), it is fought by her ship at the helm and the ships with her. Pure. Drawn by
 // ./serpent.show.ts; how its body lies is ./body.ts.
 //
@@ -22,7 +22,8 @@
 // she could not still sail out of as she lies (./dodge.ts sails her on and sees), nor a lunge while its head is off her
 // screen (`seen`, the drawing's word); a blow never takes over a quarter of a sound hull.
 //
-// Where: warm deep open water in the south, far from home, from any pier, town or lighthouse (SERPENT.south, .open, .keep), not with
+// Where: any deep open water (Derek, 2026-12-28: "sea serpent any deep water") far from home, from any pier, town or
+// lighthouse (SERPENT.home, .open, .keep), not with
 // armed ships near. When: to a ship with a gun and a fleet of FAIR.least (../kraken/fair.ts, whose rest between krakens
 // it borrows), its own rest passed, never with the kraken nor soon after one (the deck deals one thing at a time). It
 // keeps to its own water: she sails far enough and it goes under and is gone, with nothing won.
@@ -36,7 +37,6 @@
 import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
-import { waterWarmth } from '@/core/warmth';
 import { craftKey, foesOf, goneOf, leadOf, shipsSeen, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
@@ -56,9 +56,8 @@ import { inSight, unseenSpot } from '@/empire/lights/shared/births';
 
 export const SERPENT = {
   // ── when and where ──
-  /** Columns south of her home berth its water begins; how warm; open water all round; columns kept from piers and lighthouses. */
-  south: 130,
-  warm: 0.35,
+  /** Columns from her home berth its water begins; open water all round; columns kept from piers and lighthouses. */
+  home: 130,
   open: 11,
   keep: 30,
   /** No armed foe within this many columns as it rises. */
@@ -352,9 +351,9 @@ export default defineRules<SerpentBag, Serpent>({
       return true;
     };
     const safe = (x: number, z: number, her: Readonly<Her>): boolean => unarmed(ctx) || safeWater(x, z, her.home, her.bay, ctx.yardList.map((y) => ({ x: keyX(y.at) + 0.5, z: keyZ(y.at) + 0.5 })));
-    /** The warm southern deep, clear of any pier, town's shore or lighthouse. */
+    /** The deep far from home, clear of any pier, town's shore or lighthouse. */
     const itsWater = (x: number, z: number, her: Readonly<Her>): boolean => {
-      if (z < her.home.z + SERPENT.south || waterWarmth(x, z) < SERPENT.warm || safe(x, z, her)) return false;
+      if (Math.hypot(x - her.home.x, z - her.home.z) < SERPENT.home || safe(x, z, her)) return false;
       for (const l of ctx.lighthouseList?.() ?? []) if (Math.hypot(x - l.x, z - l.z) < SERPENT.keep) return false;
       return wet(x, z, SERPENT.open);
     };
