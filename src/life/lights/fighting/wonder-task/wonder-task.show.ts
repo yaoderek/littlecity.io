@@ -63,7 +63,7 @@ function whereOf(t: Task, marks: readonly Mark[], b: { x: number; z: number }): 
 
 /** What to mark now: its targets, or its lamp when only the light is left. */
 function marksOf(stage: LifeStage, e: Empire, t: Task): readonly Mark[] {
-  if (t.slot === TASK.own) return (contentOf(e, ironCity) as { targets?(): readonly Mark[] } | null)?.targets?.() ?? t.marks;
+  if (t.slot === TASK.own) return contentOf(e, ironCity)?.targets() ?? t.marks;
   if (t.kind !== 'light') return t.marks;
   const lamp = lampOf(stage, t.light);
   return lamp ? [{ id: `lamp-${t.light}`, x: lamp.x, y: lamp.y + 1.2, z: lamp.z }] : [];

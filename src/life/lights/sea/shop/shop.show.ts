@@ -16,6 +16,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { addTodos, type TodoLine } from '@/life/lights/todo';
+import { inFight } from '@/life/lights/fighting/siege/besieging';
 import lines from './shop.lines';
 import shop from './shop.rules';
 import fishing from '../fishing/fishing.rules';
@@ -66,7 +67,8 @@ export default defineSystem<State>({
     });
     st.off = addTodos(st.stage, () => {
       const e = empireOf(st.stage) as (Partial<Empire> & object) | null;
-      return e ? shopTodos(st.stage, e) : [];
+      // (Fighting 46) Not while anyone shoots.
+      return e && !inFight(st.stage) ? shopTodos(st.stage, e) : [];
     });
   },
   dispose(st) {

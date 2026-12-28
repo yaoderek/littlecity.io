@@ -345,7 +345,7 @@ export default defineSystem<State>({
       MADE[st.made++]!();
       return;
     }
-    st.untodo ??= addTodos(st.stage, () => (st.api && fighting(st.api.now) ? [{ id: 'cathedral', text: lines.line('cathedral.mission'), picture: 'cannon', at: st.api.now.phase === 'call' ? { x: DOOR.x, z: DOOR.z } : { x: MIDDLE.x, z: MIDDLE.z }, hint: lines.line(hintOf(st.api.now)) }] : []));
+    st.untodo ??= addTodos(st.stage, () => (st.api && fighting(st.api.now) ? [{ id: 'cathedral', text: lines.line('cathedral.mission'), picture: 'cannon', at: st.api.now.phase === 'call' ? { x: DOOR.x, z: DOOR.z } : { x: MIDDLE.x, z: MIDDLE.z }, hint: lines.line(hintOf(st.api.now)), siege: true }] : []));
     sayTold(st, api);
     if (fighting(k)) {
       const done = (k.verse + k.singers.reduce((a, c) => a + c, 0) / SINGERS.length) / CHOIR_FIGHT.verses.length;

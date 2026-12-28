@@ -61,7 +61,7 @@ import type { BoatStep } from '@/empire/lights/sea/steps';
 import { BERTH_REACH, createVoyage, solidOf, type Voyage } from '@/empire/voyage/voyage';
 import { seaWay } from '@/empire/voyage/sea-way';
 import { nearestClear, seaBuilt } from '@/empire/voyage/solid';
-import { deepestIn, directionOf, drawnHullOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
+import { deepestIn, directionOf, drawnHullOf, headingOf, HULL_GAP, hullFits, hullOf as craftHull, mastheadOf, type Afloat, type Boat, type HullBox, type SeaWind } from '@/empire/voyage/sailing';
 import { CRAFT } from '@/empire/lights/sea/tuning';
 import { FOE_HULL } from '@/empire/lights/fighting/foes';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -1714,6 +1714,11 @@ export function startSea(host: SeaHost): Sea {
     level = { id, on };
     return on;
   };
+  // Her own ship as she hides the ring: whichever she is at the helm of, to half her masts' height (a boat's to her sail).
+  const herSize = (): { long: number; wide: number; tall: number } => {
+    const [long, wide] = drawnHullOf(voyage.craft.kind), mast = mastheadOf(voyage.craft.kind);
+    return { long: long + 0.2, wide: wide + 0.2, tall: mast === null ? RING.sail : mast / 2 };
+  };
   const ringPoints = (o: Offer, eye: EyePose, hidden?: boolean[]): [number, number][] | null => {
     const rad = ringRadius(o.target);
     const y = Math.max(groundAt(o.target.x, o.target.z), SEA_Y) + 0.05;
@@ -1721,7 +1726,7 @@ export function startSea(host: SeaHost): Sea {
     const n = RING.points;
     // (The hulls as they hide the water behind them: to their gunwales, not to a masthead or a rib's tip.)
     const hulls = hidden && o.target.long !== undefined ? [{ ...heldOf(o.target), tall: RING.hull }, ...(fightHer ? [{ ...fightHer, long: 3.2, wide: 1.3, tall: RING.hull }] : [])] : [];
-    const her = hidden && o.target.long === undefined ? { id: 'her', x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading, ...FIGHT.her, tall: RING.sail } : null;
+    const her = hidden && o.target.long === undefined ? { id: 'her', x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading, ...herSize() } : null;
     const on = her ? levelRound(o, rad, y, n) : null;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;

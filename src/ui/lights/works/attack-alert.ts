@@ -10,6 +10,7 @@ import lines from '@/life/lights/fighting/town-attack/town-attack.lines';
 import { HOME } from '@/life/lights/fighting/town-attack/town-attack.show';
 import { carrierOf } from '@/life/lights/fighting/town-attack/robbery.draw';
 import rules, { type Attack, type TownAttack } from '@/life/lights/fighting/town-attack/town-attack.rules';
+import { whereFrom } from '@/life/lights/fighting/where';
 import { seaOf } from '@/life/lights/sea/show';
 import { inJob } from '@/life/lights/view';
 import type { Loot } from '@/life/lights/fighting/town-attack/thieves';
@@ -21,6 +22,8 @@ import type { Empire } from '../api';
 const SAIL = '<svg class="lc-route-sail" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18l-3 4H6z" fill="#5a2f28" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 3v14M11 4 4.5 15H11zM12.5 5c4 2 6 6 6.5 10h-6.5z" fill="#c8362f" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 /** Seconds the end's line stands. */
 const STANDS = 7;
+/** (Home 41) And the word of her first raid's sails. */
+const SIGHTED = 14;
 /** (Neighbours 10) Seconds a town's ship come to help is told of. */
 const HELPS = 6;
 /** Pixels down the screen the sum's foot stands at the least: under the foe's bar, and under the line at the top while it is there. */
@@ -69,7 +72,7 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
   const root = el('div', { class: 'lc-card lc-route-alert lc-attack-alert', attrs: { 'data-ui': 'attack-alert', 'data-ui-keep': '', role: 'status', hidden: '' } }, [el('span', { html: SAIL, attrs: { style: 'display:inline-flex' } }), words, act]);
   const sum = el('b', {});
   const tag = el('div', { class: 'lc-loot-tag', attrs: { 'data-ui': 'loot-tag', 'data-ui-keep': '', hidden: '' } }, [el('span', { html: COIN, attrs: { style: 'display:inline-flex' } }), sum]);
-  let told = -1, until = 0, said = '', rested = false;
+  let told = -1, until = 0, said = '', rested = false, sighted = false;
   /** Since when she has been near the ship that has her gold, at a helm (0: she is not). */
   let near = 0;
   /** (Neighbours 10) The attack a town's ship came to help in, and since when. */
@@ -132,6 +135,14 @@ export function createAttackAlert(o: { empire(): Empire; stage: LifeStage; look(
         rested = true;
         said = lines.line('town-attack.rest', { n: Math.max(1, Math.round(api.rest / 60)) });
         until = now + STANDS;
+      }
+      // (Home 41) Her first raid's sails, some minutes before it: said once.
+      const s = api.sails;
+      if (s && !sighted) {
+        sighted = true;
+        const from = api.town ?? { x: s.x, z: s.z };
+        said = lines.line('town-attack.sails', { where: whereFrom(from, s), n: Math.max(1, Math.round(s.left / 60)) });
+        until = now + SIGHTED;
       }
       const a = api.now, town = api.town, helm = atHelm(), boat = helm ? seaOf(o.stage)?.voyage.boat : null;
       const far = !!boat && !!town && Math.hypot(boat.x - town.x, boat.z - town.z) > HOME;
