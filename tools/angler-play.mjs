@@ -4,6 +4,7 @@
 // frame's length with what it was doing.
 //   tools/turn.sh gpu node tools/angler-play.mjs --ready angler --shots 0.5,2,4 [--next suck,flail] [--at night] [--do claim@3] [--label a] [--captain 0.9] [--mine 2]
 // `--mine 2`: a mine goes off in its open mouth, so many seconds into its drinking.
+// `--fire 2,9`: she clicks where the mouse is (`--aim 720,380`) twice a second between those seconds. `--keys w`: held from the start.
 // `--phase bite:2,suck:3`: a picture so many seconds into the first of each phase. Pictures: .context/tmp/angler-play/<label>/.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,7 +66,9 @@ try {
   const t0 = Date.now(), now = () => (Date.now() - t0) / 1000, left = [...shots], want = [...phases];
   const keys = String(flags.keys ?? '').split(',').filter(Boolean);
   for (const k of keys) await page.keyboard.down(k);
-  let over = false, pressed = !flags.e;
+  let over = false, pressed = !flags.e, fired = 0;
+  const fire = flags.fire ? String(flags.fire).split(',').map(Number) : null, aim = String(flags.aim ?? '720,380').split(',').map(Number);
+  if (fire) await page.mouse.move(aim[0], aim[1]);
   // `--e 2`: her own key, so many seconds in. `--video`: all of it at its true pace, <label>/play.webm (its first frame is the page's).
   if (flags.video) fs.writeFileSync(path.join(OUT, 'from.txt'), String((Date.now() - born) / 1000));
   const sails = flags.captain ? captain(page, Number(flags.captain), () => !over).catch((e) => console.log('CAPTAIN', String(e).slice(0, 400))) : null;
@@ -74,6 +77,10 @@ try {
     if (!pressed && now() >= Number(flags.e)) {
       pressed = true;
       await page.keyboard.press('e');
+    }
+    if (fire && now() >= fire[0] && now() <= fire[1] && now() - fired > 0.5) {
+      fired = now();
+      await page.mouse.click(aim[0], aim[1]);
     }
     if (left.length && now() >= left[0]) {
       const s = left.shift();
