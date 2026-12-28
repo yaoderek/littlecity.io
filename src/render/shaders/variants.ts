@@ -23,6 +23,8 @@ export const pageDefines = (o: { halfInk: boolean; fine: boolean; mist: boolean;
 });
 /** The page's shader as the pass that works the mist out once a block (./mist-page.ts). */
 export const MIST_PASS: Defines = { LIGHT_MIST: 1, MIST_PASS: 1 };
+/** (Look 11) ... and as the one that works the sea out once a block (./sea-look.ts). */
+export const SEA_PASS: Defines = { LIGHT_MIST: 1, MIST_PASS: 1, SEA_PASS: 1 };
 export const INK_PASS: Defines = { INK_ONLY: 1 };
 export const ghostPage = (mist: boolean): Defines => (mist ? { GHOST: 1, LIGHT_MIST: 1 } : { GHOST: 1 });
 

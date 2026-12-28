@@ -30,7 +30,7 @@ import { MIST_GLSL } from '../mist';
 import { DAY_SKY, DAY_SKY_TONES } from './day-sky';
 import { MIST_PAGE, MOTTLE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
-import { SEA_LOOK } from './sea-look';
+import { SEA_FIELDS, SEA_LOOK } from './sea-look';
 
 /** A triangle that covers the screen. */
 export const screenVertex = /* glsl */ `
@@ -264,7 +264,10 @@ ${DAY_SKY}
 #if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
 #define PAGE_LOOK
 ${PAGE_GROUND_LOOK}
-#ifdef LIGHT_MIST
+#ifdef SEA_PASS
+uniform float uBlockPx;
+${SEA_FIELDS}
+#elif defined(MIST_LOW)
 ${SEA_LOOK}
 #endif
 #undef PX
@@ -536,6 +539,17 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
 #ifdef MIST_PASS
 // (Platform 33) The cloud worked out once a block of MIST_BLOCK pixels of the page (./mist-page.ts says why): its tone and how
 // much of it lies there; the light's edge, what is explored, the ships' clearings and where along its ray it was read.
+#ifdef SEA_PASS
+// (Look 11) The sea's fields, once a block (./sea-look.ts).
+void main(){
+  vec2 ndc = vUv * 2.0 - 1.0;
+#ifdef PERSP
+  seaFields(uForward + uRight * ndc.x + uUp * ndc.y, oTone, oField);
+#else
+  seaFields(uForward, oTone, oField);
+#endif
+}
+#else
 uniform float uBlockPx;
 void main(){
   vec4 sid = texture(tId, vUv);
@@ -550,6 +564,7 @@ void main(){
   oTone = vec4(c.tone, c.cover);
   oField = vec4(gMistEdge, c.seen, c.lamps, placeOf(wp, rayM));
 }
+#endif
 #else
 void main(){
   vec2 fc = gl_FragCoord.xy / uPR;     // CSS pixels, so grain and wobble do not depend on the pixel ratio
@@ -572,7 +587,7 @@ void main(){
   {
     ivec2 cells = textureSize(tMottle, 0);
     if (texelFetch(tMottle, clamp(ivec2(floor(vUv * vec2(cells) - 0.5)), ivec2(0), cells - 1), 0).b > 0.5) {
-      fieldM = texture(tMistField, vUv);
+      fieldM = texture(tMistField, MIST_HALF(vUv));
       easy = samePlace(fieldM.w, wpM, rayM);
     }
   }
@@ -767,10 +782,10 @@ void main(){
   // (Look 11) The sea with its swells, its depth and the light on it, by night in its own blue (./sea-look.ts): what carries the
   // sea's ink at the sea's level, and nothing that lies on it.
   float seaK = 0.0;
-#if defined(PAGE_LOOK) && defined(CLOUDED)
+#if defined(PAGE_LOOK) && defined(CLOUDED) && defined(MIST_LOW)
   if (uSeaLook.x >= 0.0 && !whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
     seaK = 1.0;
-    g = seaLook(col, g, g - unlit, rayM);
+    g = seaLook(col, g, g - unlit, wpM.xz, texture(tMistTone, SEA_HALF(vUv)), texture(tMistField, SEA_HALF(vUv)));
   }
 #endif
   if (uGlow > 0.01 && uHalo > 0.0) {
@@ -930,7 +945,7 @@ void main(){
     Cloud c;
 #ifdef MIST_LOW
     if (easy) {
-      toneM = texture(tMistTone, vUv);
+      toneM = texture(tMistTone, MIST_HALF(vUv));
       m.r = mistLit(gMistEdge);
       c = Cloud(toneM.rgb, toneM.a, fieldM.y, fieldM.z, 0.0);
 #ifdef PERSP

@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { MIST_BLOCK, mistEasyFragment } from './shaders/mist-page';
-import { atEye, MIST_PASS } from './shaders/variants';
+import { atEye, MIST_PASS, SEA_PASS } from './shaders/variants';
 
 export interface MistBlocks {
   /** The page is this many device pixels, `ratio` of them to a CSS pixel. */
@@ -33,6 +33,8 @@ export function createMistBlocks(renderer: THREE.WebGLRenderer, o: { vertex: str
   const material = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, number> = {}): THREE.RawShaderMaterial =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: o.vertex, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false });
   const above = material(o.fragment, uniforms, MIST_PASS), eyed = material(o.fragment, uniforms, atEye(MIST_PASS, o.reversed));
+  // (Look 11) The sea worked out once a block, into the same two pictures' upper half (./shaders/sea-look.ts).
+  const seaAbove = material(o.fragment, uniforms, SEA_PASS), seaEyed = material(o.fragment, uniforms, atEye(SEA_PASS, o.reversed));
   const cells = material(mistEasyFragment, { tMistTone: uniforms.tMistTone!, tMistField: uniforms.tMistField! });
   // (Its answer is added to the mottling's picture, in blue.)
   cells.blending = THREE.CustomBlending;
@@ -45,34 +47,42 @@ export function createMistBlocks(renderer: THREE.WebGLRenderer, o: { vertex: str
     mesh.frustumCulled = mesh.matrixAutoUpdate = scene.matrixAutoUpdate = scene.matrixWorldAutoUpdate = false;
     return scene.add(mesh);
   };
-  const scenes = { above: sceneOf(above), eyed: sceneOf(eyed), cells: sceneOf(cells), waves: sceneOf(waves) };
+  const scenes = { above: sceneOf(above), eyed: sceneOf(eyed), seaAbove: sceneOf(seaAbove), seaEyed: sceneOf(seaEyed), cells: sceneOf(cells), waves: sceneOf(waves) };
   return {
     resize(width, height, ratio) {
       const block = MIST_BLOCK * Math.max(1, Math.round(ratio));
       const w = Math.max(1, Math.ceil(width / block)), h = Math.max(1, Math.ceil(height / block));
-      cloud.setSize(w, h);
+      cloud.setSize(w, h * 2);
+      cloud.scissorTest = true;
       mottle.setSize(w, h);
       uniforms.uBlockPx!.value = width / w;
     },
     draw(eye) {
-      renderer.setRenderTarget(cloud);
-      renderer.render(eye ? scenes.eyed : scenes.above, camera);
+      const w = cloud.width, h = cloud.height / 2;
+      for (const [y, scene] of [[0, eye ? scenes.eyed : scenes.above], [h, eye ? scenes.seaEyed : scenes.seaAbove]] as const) {
+        if (y > 0 && (uniforms.uSeaLook!.value as THREE.Vector2).x < 0) continue;
+        cloud.viewport.set(0, y, w, h);
+        cloud.scissor.set(0, y, w, h);
+        renderer.setRenderTarget(cloud);
+        renderer.render(scene, camera);
+      }
       renderer.setRenderTarget(mottle);
       renderer.render(scenes.waves, camera);
       renderer.render(scenes.cells, camera);
     },
     passes: (eye) => [
       { scene: eye ? scenes.eyed : scenes.above, target: cloud },
+      { scene: eye ? scenes.seaEyed : scenes.seaAbove, target: cloud },
       { scene: scenes.waves, target: mottle },
       { scene: scenes.cells, target: mottle },
     ],
     compile(eye) {
-      return Promise.all([renderer.compileAsync(eye ? scenes.eyed : scenes.above, camera), renderer.compileAsync(scenes.cells, camera), renderer.compileAsync(scenes.waves, camera)]);
+      return Promise.all([renderer.compileAsync(eye ? scenes.eyed : scenes.above, camera), renderer.compileAsync(eye ? scenes.seaEyed : scenes.seaAbove, camera), renderer.compileAsync(scenes.cells, camera), renderer.compileAsync(scenes.waves, camera)]);
     },
     dispose() {
       cloud.dispose();
       mottle.dispose();
-      for (const m of [above, eyed, cells, waves]) m.dispose();
+      for (const m of [above, eyed, seaAbove, seaEyed, cells, waves]) m.dispose();
     },
   };
 }

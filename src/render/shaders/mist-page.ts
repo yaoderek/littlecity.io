@@ -30,6 +30,10 @@ export const MIST_PAGE = /* glsl */ `
 #ifdef MIST_LOW
 uniform sampler2D tMistTone;   // the cloud's tone; how much of it
 uniform sampler2D tMistField;  // the light's edge, explored, the ships' clearings, the place read at (placeOf)
+// (Look 11) Both are the mist's in their lower half and the sea's in their upper (./sea-look.ts); half a block kept from the line between.
+vec2 halfOf(vec2 uv, float up){ float h = 1.0 / float(textureSize(tMistField, 0).y); return vec2(uv.x, clamp(uv.y * 0.5, 0.5 * h, 0.5 - 0.5 * h) + up); }
+#define MIST_HALF(uv) halfOf(uv, 0.0)
+#define SEA_HALF(uv) halfOf(uv, 0.5)
 uniform sampler2D tMottle;     // r, g the paper's slow mottling (mottleFragment); b 1 where a cell's four corners say the same or nearly
 #endif
 `;
@@ -42,7 +46,7 @@ uniform sampler2D tMistTone;
 uniform sampler2D tMistField;
 out vec4 oColor;
 void main(){
-  ivec2 at = ivec2(gl_FragCoord.xy), last = textureSize(tMistField, 0) - 1;
+  ivec2 at = ivec2(gl_FragCoord.xy), last = textureSize(tMistField, 0) / ivec2(1, 2) - 1;
   vec4 a0 = vec4(1e4), a1 = vec4(-1e4), b0 = a0, b1 = a1;
   for (int i = 0; i < 4; i++) {
     ivec2 p = min(at + ivec2(i & 1, i >> 1), last);

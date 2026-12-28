@@ -1270,6 +1270,11 @@ ${STORM_UNDER}
 #ifdef SEA_DEPTH
   else glow = min(glow, 0.99);   // (Look 09: a lamp is no token; from above the cloud lies over it.)
 #endif
+#if defined(SEA_DEPTH) || defined(SEA_FLOAT)
+  // (Look 11) A lamp's glow is an even step of the picture's 255, a coin's and a token's an odd one: the first lays its light on
+  // the water, the others do not (./sea-look.ts).
+  glow = (floor(clamp(glow, 0.0, 1.0) * 127.5) * 2.0 + (vParams.w > 1.5 || (pat == 25 && vParams.y > 0.0) ? 1.0 : 0.0)) / 255.0;
+#endif
 #ifdef PAGE_GROUND
   if (glow < 3.5 / 255.0) glow = 0.0;   // (The least glows are the page's marks.)
 #endif
