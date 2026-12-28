@@ -17,6 +17,7 @@ import type { Tray } from '../tray';
 import type { Empire } from './api';
 import { plotPaysOf } from './recipes';
 import { createAwayTag, createGoldCard, type Card } from './cards';
+import filmLines from '@/life/lights/films/films.lines';
 import { filmsSeen, playAgain } from '@/life/lights/films/films.show';
 import { pencilEntry } from '@/life/lights/shore/pencil.system';
 import { createCount, type Count } from './count';
@@ -201,6 +202,8 @@ export interface LightsUi {
   readonly missions: Missions;
   /** (Slice 04b) The Almanac, back on the right. */
   readonly almanac: Almanac;
+  /** (Home 42) What she has seen at sea, for the menu; null: nothing yet. */
+  films(): { title: string; list: readonly { id: string; name: string }[]; play(id: string): void } | null;
   /** (Look 04) The town laid out for a finger: the folded corner, the Missions' round button, the sheets. */
   readonly phone: Phone;
   /** (Home 42) The interface's own acts behind the frame's Map and Home. */
@@ -675,8 +678,6 @@ export function createLightsUi(o: {
       return view ? pencilEntry(view.stage, entry) : false;
     },
     due: () => empire().chapter >= 3 || (guide?.almanacDue() ?? true),
-    seen: () => (view ? filmsSeen(view.stage) : []),
-    again: (id) => void (view && playAgain(view.stage, id)),
     opened: () => {
       only(almanac);
       guide?.saw('almanac');
@@ -1095,6 +1096,10 @@ export function createLightsUi(o: {
     gold,
     missions,
     almanac,
+    films: () => {
+      const list = view ? filmsSeen(view.stage) : [];
+      return view && list.length ? { title: filmLines.line('films.almanac'), list, play: (id) => playAgain(view.stage, id) } : null;
+    },
     phone,
     goes: (acts) => void (goes = acts),
     tools(undo, redo, turn) {

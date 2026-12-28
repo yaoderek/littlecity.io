@@ -65,17 +65,12 @@
 .lc-recipe.lc-almanac[data-at] .lc-recipe-try b { font-size: 12px; }
 .lc-recipe.lc-almanac[data-at] .lc-recipe-three { gap: 4px; }
 
-/* (Home 18) Beyond her harbour: three pictures side by side, the lines of the one tapped under them. */
-.lc-almanac-realm { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
-.lc-almanac-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.lc-almanac-realm-pic .lc-icon { width: 34px; height: 34px; display: block; }
-.lc-almanac-realm .lc-almanac-small[aria-pressed='true'] { background: color-mix(in srgb, var(--lc-pick) 45%, transparent); }
-.lc-almanac-realm p { margin: 6px 2px 0; font-size: 12px; line-height: 1.35; }
-.lc-touch .lc-almanac-realm p { font-size: 14px; }
-
-/* (Slice 06) Seen at sea: a film a line, two beside each other. */
-.lc-almanac-seen { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
-.lc-almanac-films { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
-.lc-almanac-film { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; min-height: 30px; padding: 4px 6px; text-align: left; }
-.lc-almanac-film .lc-icon { width: 16px; height: 16px; display: block; flex: none; }
-.lc-touch .lc-almanac-film { min-height: 44px; }
+/* (Home 42) One building's page: its picture, beside it how it is made, under it what it gives. */
+.lc-almanac-page { border-top: 1.5px dashed color-mix(in srgb, var(--lc-ink) 28%, transparent); }
+.lc-almanac-one { appearance: none; -webkit-appearance: none; border: none; background: none; font: inherit; color: var(--lc-ink); cursor: pointer; border-radius: 10px; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; padding: 4px; }
+.lc-almanac-one:hover { background: color-mix(in srgb, var(--lc-ink) 7%, transparent); }
+.lc-almanac-one:focus-visible { outline: 2px dashed var(--lc-ink); }
+.lc-almanac-one-how { display: grid; justify-items: center; gap: 2px; }
+.lc-almanac-one-how b { font-size: 13px; font-weight: 800; line-height: 1.15; text-align: center; }
+.lc-almanac-page p { margin: 4px 4px 0; font-size: 12px; line-height: 1.35; }
+.lc-touch .lc-almanac-page p { font-size: 14px; }
