@@ -12,6 +12,8 @@ import { lightRoads, roadsLit, squaresOf, type RoadsShown } from './shown';
 
 /** Seconds to come up and to go out; the glow's strength on the road and round a house's light. */
 const UP = 0.22, OUT = 0.35, NEW = 0.5, ROAD = 1.9, HALO = 1.3;
+/** (Look 09) By night they are lights among lights: this much of the day's strength, or road and houses burn white. */
+const BY_NIGHT = { road: 0.4, halo: 0.4 } as const;
 /** How far the light runs out past the road's own squares (columns), and how high it lies over them. */
 const SPILL = 0.75, LIFT = 0.05;
 /** The renderer's warm light by day and night (render/shaders/surface.ts: a beam with param c below -1.5). */
@@ -57,7 +59,7 @@ function haloMesh(): MeshData {
   b.setPattern(PATTERN.beam).setInk('halo').setColor('#ffffff');
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2, c = ((i + 1) / N) * Math.PI * 2;
-    b.tri([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [Math.cos(c), Math.sin(c), 0], { edge: [0.12, 1, 1] });
+    b.tri([0, 0, 0], [Math.cos(a), Math.sin(a), 0], [Math.cos(c), Math.sin(c), 0], { edge: [0.24, 1, 1] });
   }
   return (halo = b.build());
 }
@@ -110,7 +112,7 @@ export default defineSystem<State>({
   sync(st, next) {
     st.shape = next.shape;
   },
-  update(st, dt, _signals, ctx) {
+  update(st, dt, signals, ctx) {
     const lit = roadsLit(ctx.stage);
     if (lit !== st.of && st.shape) {
       const was = st.of;
@@ -136,6 +138,7 @@ export default defineSystem<State>({
     }
     if (!st.sheet.length && !st.pool.live) return;
     st.pool.begin();
+    const day = Math.max(0, Math.min(1, signals.time.light)), road = ROAD * (BY_NIGHT.road + (1 - BY_NIGHT.road) * day), ring = HALO * (BY_NIGHT.halo + (1 - BY_NIGHT.halo) * day);
     const cap = capFor(60, 30, 16), r = zoomScale(0.085, 0.19);
     for (const s of [...st.sheet]) {
       s.k = s.going ? s.k - dt / OUT : Math.min(1, s.k + dt / UP);
@@ -145,7 +148,7 @@ export default defineSystem<State>({
         continue;
       }
       const k = Math.max(0, s.k * s.k * (3 - 2 * s.k));
-      s.mesh.setParams(ROAD * k, 0, LAMP, 0);
+      s.mesh.setParams(road * k, 0, LAMP, 0);
       let n = 0;
       for (const l of s.lights.values()) {
         if (n++ >= cap) break;
@@ -153,7 +156,7 @@ export default defineSystem<State>({
         // (One just joined comes up a little past its size and settles.)
         const own = l.k >= 1 ? 1 : l.k * (1 + 0.9 * Math.sin(l.k * Math.PI)), q = k * own, y = l.y + (1 - k) * -0.18;
         st.pool.draw('bulb', bulbMesh, facingCamera(l.x, y, l.z, r * q, M)).setParams(1);
-        if (!rough()) st.pool.draw('halo', haloMesh, facingCamera(l.x, y, l.z, r * 5.5 * q, M)).setParams(HALO * k, 0, LAMP, 0);
+        if (!rough()) st.pool.draw('halo', haloMesh, facingCamera(l.x, y, l.z, r * 5.5 * q, M)).setParams(ring * k, 0, LAMP, 0);
       }
     }
     st.pool.end();

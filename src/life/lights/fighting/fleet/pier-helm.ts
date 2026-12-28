@@ -64,13 +64,16 @@ export interface ShipParts {
 /**
  * A hull's shape as points: from stern to bow at the waterline (`y0`, a little narrower) and at the rail (`y1`), her
  * beam `x` either side, narrowing to a point at the bow and rounding in at the stern, so her outline reads as a hull.
+ * (Look 09) Her rail rises by `sheer` to bow and stern, and under both she is cut away: level and upright at her ends the
+ * glow was a tub's, short of her bow and out over the water under it.
  */
-const box = (x: number, y0: number, y1: number, z0: number, z1: number): P3[] => {
+const box = (x: number, y0: number, y1: number, z0: number, z1: number, sheer = 0): P3[] => {
   const out: P3[] = [];
   for (let k = 0; k <= 12; k++) {
     const u = (k / 12) * 2 - 1, z = z0 + ((z1 - z0) * k) / 12;
     const half = x * Math.max(0.06, 1 - 0.9 * Math.max(0, u) ** 2.2 - 0.3 * Math.max(0, -u) ** 3);
-    for (const [y, w] of [[y0, 0.85], [y1, 1]] as const) for (const sx of [-1, 1]) out.push([sx * half * w, y, z]);
+    const under = z - (z1 - z0) * (u > 0 ? 0.13 : -0.05) * u * u;
+    for (const [y, w, at] of [[y0, 0.75, under], [y1 + sheer * u * u, 1, z]] as const) for (const sx of [-1, 1]) out.push([sx * half * w, y, at]);
   }
   return out;
 };
@@ -92,14 +95,14 @@ export function shipParts(rig: Pick<ShipRig, 'stern' | 'bow' | 'halfBeam' | 'mas
       room.push([f, a, [ax, Math.max(deck, ay - s.drop), az]]);
     }
   }
-  return { hull: box(rig.halfBeam, -0.15, deck + 0.15, rig.stern, rig.bow), lines, room };
+  return { hull: box(rig.halfBeam, -0.15, deck + 0.15, rig.stern, rig.bow, 0.4), lines, room };
 }
 
 /** The first boat's pieces (./../../sea/meshes.ts RIG: world units, her frame at scale 1). */
 export function boatParts(): ShipParts {
   const head = RIG.headY || 2.2, yard = RIG.yardY || head - 0.1;
   return {
-    hull: box(RIG.beam + 0.08, -0.1, RIG.free + 0.2, RIG.stern, RIG.bow),
+    hull: box(RIG.beam + 0.08, -0.1, RIG.free + 0.1, RIG.stern, RIG.bow, 0.14),
     lines: [[[0, 0.1, RIG.mastZ], [0, head, RIG.mastZ]], [[-RIG.half, yard, RIG.mastZ], [RIG.half, yard, RIG.mastZ]]],
     room: [[[-RIG.half, yard, RIG.mastZ], [RIG.half, yard, RIG.mastZ], [RIG.half, Math.max(0.3, yard - RIG.drop), RIG.mastZ], [-RIG.half, Math.max(0.3, yard - RIG.drop), RIG.mastZ]]],
   };
@@ -259,7 +262,7 @@ export function glowFor(s: { x: number; z: number; heading: number; kind?: strin
   const m = s.kind ? frameOf({ kind: s.kind as ShipKind, x: s.x, z: s.z, heading: s.heading }) : null;
   if (m) return glowDrawn(onScreen(shipPartsOf(s.kind as ShipKind), m, on));
   const half = (s.long ?? 3) / 2;
-  const parts: ShipParts = { hull: box((s.beam ?? 1) / 2, -0.1, 0.75, -half, half), lines: [[[0, 0.6, half * 0.15], [0, 2.6, half * 0.15]]], room: [] };
+  const parts: ShipParts = { hull: box((s.beam ?? 1) / 2, -0.1, 0.75, -half, half, 0.3), lines: [[[0, 0.6, half * 0.15], [0, 2.6, half * 0.15]]], room: [] };
   return glowDrawn(onScreen(parts, frameAt(s, 1, 0), on));
 }
 

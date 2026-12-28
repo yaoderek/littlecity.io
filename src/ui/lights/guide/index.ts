@@ -639,9 +639,11 @@ export function createGuide(o: {
     if (done.salvaged.length || done.relit.length) seen.add('brought');
     let best: Facts['sailTo'] = null, bd = Infinity;
     sailAt = null;
+    // (Home 41) A wreck emptied and nothing lit yet: the dark lighthouse is next, though another wreck lies nearer (the way ended there, out at sea).
+    const lamp = !!done.salvaged.length && !done.relit.length && list.some((f) => (f as { kind?: string }).kind === 'beacon');
     for (const f of list) {
       const kind = (f as { kind?: string }).kind;
-      if (kind !== 'wreck' && kind !== 'beacon') continue;
+      if (kind !== 'beacon' && (kind !== 'wreck' || lamp)) continue;
       if (done.salvaged.includes(f.id) || done.relit.includes(f.id)) continue;
       const d = Math.hypot(f.x - fire.x, f.z - fire.z);
       if (d > 20 && d < bd) [bd, best, sailAt] = [d, kind, { x: f.x, z: f.z }];

@@ -105,3 +105,37 @@ A sky cloud (sky-clouds.ts) thins away as she comes under it. The beam of a smal
 The title on a phone held upright (`penmarsh`, `new-area-far`): it lay across her ship; now a slim block in the sky, under the
 called-out line and beside the round map, clear of ship and town. Sideways it stands 5 px lower, clear of her stern.
 The pass that draws the beams never has SEA_DEPTH, only LIGHT_MIST (surface.ts): what is meant for a beam goes under that.
+
+## The third round: the first half hour, home, then the towns (v181), worst first
+
+1. The Star Fortress's wall is a grey chessboard from above: its merlons are whole blocks, each as big as the gap beside it (warned).
+2. The Upside-Down City's "anchor rope" is a dotted, jagged line: a fisher's ladder 38 storeys long, its rails under a pixel.
+3. The crosshair is printed across the word over what she points at (moor-in, hail, town-sorry).
+4. A ripe field is a wooden deck: straight pale and dark boards, a smooth cut edge (big-field, and every home).
+5. The road's houses' lights burn white by night, and the road with them (road-town, first-road).
+6. The glow round a ship pointed out is a muddy, square blob by night (golden-town, earning-town).
+7. Ice floes are bright violet cut-outs by night (cold-north).
+8. Pale brown wedges in the grass, with no pen line, at the steps of a cliff close under the eye (haverstock, town-first-shot).
+9. Soft orange blobs over open water by night, one above the other (red-sails-waters, greenwood).
+
+## Result, part 6 (the third round, 1 to 7 and 9)
+
+1. A fort's merlon (a block alone on a wall) is drawn smaller and lower, with a cap; the block of the rules is as it was (src/gen/marble/marble.gen.ts).
+2. A ladder longer than eight storeys has wider rails and rungs further apart, so it holds as one line far off (house.gen.ts).
+3. The crosshair lies under the words of what she points at (sea.css).
+4. A ripe field: scattered ears, patches where the wind lies, stalks at its sides, tufts along its open edges (surface.ts, gardens.ts).
+5. The road's light and its lamps' halos follow the hour, 0.4 of the day's strength by night (roads.show.ts).
+6. The glow round a ship pointed out is softer and thinner (pier-helm.css).
+7. Ice floes darken by night with the sea (surface.ts).
+9. The orange blobs were the far lights of lit lands (sea/horizon.ts), hung over bare water that the prepared scenes light to open the view. Such a light now stands only over land. In play hardly any stood over water: it is the scenes' pictures that change.
+
+8. The brown wedges: a meadow beside rock faded toward rock, but rock drawn square (src/gen/terrain/crag.ts) has its own straight edge, which cut the fade off half-way. Beside such rock the grass now stays grass (terrain.gen.ts, only the picture; the levels are as they were).
+
+## Result, part 7
+
+1. The brown wedges at a cliff's step (8 above).
+2. The glow of a ship pointed out follows her hull: her rail rises to bow and stern, she is cut away under both (pier-helm.ts `box`).
+3. The ring round the thing in reach passes under her own ship, and is not drawn over a cliff or a wall: on land only where nearly all of it lies level, else its word stands alone (sea/start.ts).
+
+Looked at and left: the grey patch on the sand by the home fire is a cloud's shadow passing (it drifts away in 40 s).
+
