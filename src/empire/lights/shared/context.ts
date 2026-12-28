@@ -169,7 +169,7 @@ export interface Ctx {
   addStanding(id: string, n: number): void;
   landingAt(): CellKey | null;
   traderTick(): boolean;
-  dealDone(town: string, index: number): void;
+  dealDone(town: string): void;
   canJoin(id: string): boolean;
   nation(id: NationId): NonNullable<LightsState['nations'][NationId]>;
   fortOf(id: NationId): ReturnType<typeof fortNow>;

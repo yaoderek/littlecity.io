@@ -4,7 +4,7 @@
 export const VOICES = ['gruff', 'chatty', 'nervous', 'proud', 'dry', 'sweet'] as const;
 export type Voice = (typeof VOICES)[number];
 /** What a town has words of its own for. */
-export type Moment = 'wary' | 'neutral' | 'friendly' | 'wants' | 'terms' | 'redSails' | 'first' | 'again' | 'sorry' | 'thanks' | 'quits' | 'more';
+export type Moment = 'wary' | 'neutral' | 'friendly' | 'terms' | 'redSails' | 'first' | 'again' | 'sorry' | 'thanks' | 'quits' | 'more';
 
 export function voiceOf(name: string): Voice {
   let h = 2166136261;

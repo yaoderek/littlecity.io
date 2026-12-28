@@ -48,8 +48,7 @@ small choice in the world itself, and leaves by themselves. That shape is the mo
 
 ## Slots (one folder of HOW-TO-WORK's five files, under `src/life/lights/`)
 
-A town's want `towns/wants/<name>/`; a trader's cargo `towns/cargo/<name>/` (today's two deals become
-`blocks/`, `a-load/`); a kind of town `towns/kinds/<name>/`; a visitor from a neighbour is Home's
+A town's want `towns/wants/<name>/`; what a trader sells and buys `towns/stall/` (Sea 54: `goods.ts` is the table); a kind of town `towns/kinds/<name>/`; a visitor from a neighbour is Home's
 `home/visits/<name>/` (Home 08); a nation `nations/<name>/` (Red Sails, then Iron Fleet and Grey Court).
 
 ## Known faults (seen 2026-12-13)

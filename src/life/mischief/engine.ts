@@ -78,11 +78,13 @@ const CATCH: Record<Kind, number> = {
   glassworks: 0.08,
   exchange: 0.03,
   mint: 0.02,
+  rocketworks: 0.4,
+  charthouse: 0.15,
   // (Fighting 48) Boards and canvas on stone.
   runway: 0.3,
 };
 /** Kinds that only ever scorch. */
-const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'goldblock', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort', 'countinghouse', 'glassworks', 'exchange', 'mint']);
+const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument', 'goldblock', 'brickworks', 'factory', 'quarry', 'greatmarket', 'drydock', 'seafort', 'countinghouse', 'glassworks', 'exchange', 'mint', 'charthouse']);
 /** House styles (style.houses) built of timber and thatch burn like kindling; stone-faced ones less. */
 const STYLE_CATCH: Record<number, number> = { 1: 0.65, 2: 1, 3: 1, 4: 0.55, 5: 0.95, 6: 0.5 };
 

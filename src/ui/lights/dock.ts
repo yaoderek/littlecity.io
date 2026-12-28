@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, DYES, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasRare, hullShare, lampShare, LOOKS, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, turnShare, USED, type GearId, type GearKind } from '@/empire/lights/sea/gear';
+import { chartShare, DRAGON, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasOwn, hasRare, hullShare, lampShare, LOOKS, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, TRADERS, turnShare, USED, type GearId, type GearKind, type OwnId } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -75,8 +75,10 @@ import sellRules from '@/life/lights/ships/sell.rules';
 import sellLines from './sell.lines';
 import { shortText } from './short';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
-import { DYED, PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
+import { DRAGON_CLOTH, DYED, PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK, rareIcon } from './gear-icons';
+import { ownPicture } from '@/life/lights/towns/stall/art';
+import stallLines from '@/life/lights/towns/stall/stall.lines';
 import wreckLines from '@/life/lights/sea/wrecks/wrecks.lines';
 import { touchLook } from './phone/look';
 import { pairsFor, routeRow, routeRows, routesKey, sendButton, trades, type RoutesFrom } from './works/routes-tab';
@@ -152,6 +154,10 @@ const FIRST =
 export function dockPicture(kind: DockKind): string {
   return kind === 'first' ? `<svg class="lc-ship-pic" viewBox="0 0 32 24" aria-hidden="true" focusable="false">${FIRST}</svg>` : shipPicture(kind);
 }
+
+/** (Sea 54) One of the traders' own, among what is hers for every ship. */
+const isOwn = (id: string): id is OwnId => (TRADERS as readonly string[]).includes(id);
+const twoCloths = (c: { cloth: string; emblem: string }): string => `linear-gradient(90deg, ${c.cloth} 50%, ${c.emblem} 50%)`;
 
 /** Her name: the first boat is the Hope; a shipyard ship a sea bird's name by her id (a number after the twelfth). */
 export function dockName(ship: ShipRef): string {
@@ -744,29 +750,29 @@ export function createDockUi(o: {
       b.addEventListener('click', () => wear({ lanterns: !now.lanterns }));
       return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [b]);
     }
-    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DYES + (hasRare(sh.bag, 'patched') ? 1 : 0) }, (_, d) => d).filter((d) => d === 0 || d === PATCHED || sh.open('dye')).map((d) => {
+    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DRAGON + 1 }, (_, d) => d).filter((d) => d === 0 || (d === PATCHED ? hasRare(sh.bag, 'patched') : d === DRAGON ? hasOwn(sh.bag, 'dragonsails') : sh.open('dye'))).map((d) => {
       const on = (now.dye ?? 0) === d;
       const b = el('button', { class: `lc-dock-dye${on ? ' lc-dock-dye-on' : ''}`, attrs: { type: 'button', 'data-dye': String(d), 'aria-pressed': String(on), ...(d ? {} : { title: shopLines.line('shop.own-canvas'), 'aria-label': shopLines.line('shop.own-canvas') }) } });
-      b.style.setProperty('--dye', d === PATCHED ? `linear-gradient(90deg, ${PATCHED_CLOTH.cloth} 50%, ${PATCHED_CLOTH.emblem} 50%)` : d ? DYED[d - 1]!.cloth : '#f7ecd2');
+      b.style.setProperty('--dye', d >= PATCHED ? twoCloths(d === DRAGON ? DRAGON_CLOTH : PATCHED_CLOTH) : d ? DYED[d - 1]!.cloth : '#f7ecd2');
       b.addEventListener('click', () => wear({ dye: d }));
       return b;
     }));
   };
   /** (Sea 50) What the wrecks gave that is never sold: on a shelf of its own once there is any, nothing to buy. */
   const foundShelf = (forShip: DockShip | null): HTMLElement[] => {
-    const rare = shop()?.bag.rare ?? [];
-    if (!rare.length) return [];
+    const rare = shop()?.bag.rare ?? [], own = shop()?.bag.own ?? [];
+    if (!rare.length && !own.length) return [];
     return [
       el('p', { class: 'lc-dock-shelf', text: wreckLines.line('wrecks.shelf'), attrs: { 'data-shelf': 'found' } }),
-      ...rare.map((id) =>
+      ...[...rare, ...own].map((id) =>
         el('div', { class: 'lc-deal lc-dock-up lc-dock-gear', attrs: { 'data-gear': id } }, [
           el('div', { class: 'lc-deal-words' }, [
-            el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic lc-dock-gear-pic', html: rareIcon(id) }), el('span', { class: 'lc-ship-name lc-dock-gear-name', text: wreckLines.line(`wrecks.${id}`) })]),
-            el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: wreckLines.line(`wrecks.${id}-what`) }),
+            el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-deal-pic lc-dock-gear-pic', html: isOwn(id) ? ownPicture(id, 'lc-gear-ico') : rareIcon(id) }), el('span', { class: 'lc-ship-name lc-dock-gear-name', text: isOwn(id) ? stallLines.line(`stall.${id}`) : wreckLines.line(`wrecks.${id}`) })]),
+            el('p', { class: 'lc-deal-line lc-dock-what lc-dock-gear-what', text: isOwn(id) ? stallLines.line(`stall.${id}-what`) : wreckLines.line(`wrecks.${id}-what`) }),
             // (Home 41) Nothing to buy or to fit: hers, at work already.
             el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [el('span', { class: 'lc-dock-here-on', text: shopLines.line('shop.yours') })]),
             // (The dyes' own row shows them too, once there are dyes.)
-            ...(id === 'patched' && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
+            ...((id === 'dragonsails' || (id === 'patched' && !own.includes('dragonsails'))) && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
           ]),
         ]),
       ),
@@ -776,7 +782,7 @@ export function createDockUi(o: {
     const sh = shop();
     const e = o.empire();
     const forShip = on !== null ? find(on) : null;
-    const k = `s|${sh?.bag.rare.length ?? 0}|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
+    const k = `s|${sh?.bag.rare.length ?? 0}|${sh?.bag.own.length ?? 0}|${forShip?.ship ?? '-'}|${forShip && sh ? sh.spears(forShip.ship) : 0}|${sh ? GEAR_IDS.map((id) => `${sh.open(id) ? 1 : 0}${sh.stock(id)}${e.gold >= (sh.open(id) ? GEAR[id].price : GEAR[id].unlock) ? 1 : 0}`).join('') : ''}|${forShip && sh ? `${sh.on(forShip.ship).join(',')}|${sh.look(forShip.ship).dye ?? 0}${sh.look(forShip.ship).lanterns ? 1 : 0}` : ''}`;
     if (k === key) return;
     key = k;
     if (!sh) return void body.replaceChildren();

@@ -79,7 +79,7 @@ export const SCENES: readonly Scene[] = [
   CHAINS_SCENE,
   WORKS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
-  { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold and a producer at work, so both her deals can be done.' },
+  { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold for what is on her stall: a click on “Trader” over her opens it.' },
   { id: 'raid-cannon', name: 'A raid, the Cannon by the shore', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, one Lightning held, 300 gold.' },
   ...SHIP_SCENES, // Ships (Stage 4): ./ready/ships.ts
   ...NATION_SCENES, // Nations (Stage 5a): ./ready/nations.ts
@@ -718,7 +718,7 @@ export function pierOf(st: Stage): { x: number; z: number } {
 }
 
 /**
- * The raid scene from the trader's: her two deals done when she lands (the load carried aboard), her town's
+ * The raid scene from the trader's: her trader come in, her town's
  * standing written friendly, so she warns; a Cannon bought and set by the shore; one Lightning bought; played on,
  * touched as a player touches, until the raid sets out within `due` seconds.
  */
@@ -733,13 +733,9 @@ export function raidFrom(st: Stage, due = 8): { x: number; z: number } | null {
   for (let i = 0; i < 4 * 30 && !st.e.traderHere(); i++) st.tick(0.25);
   const here = st.e.traderHere();
   if (here) {
-    here.deals.forEach((_d, i) => {
-      const r = st.e.deal(here.town, i);
-      if (r.ok && r.gathering) r.gathering.stops.forEach((_c, k) => st.e.carried(r.gathering!.id, k));
-    });
     // WRITTEN: her town's standing, RAID_FRIENDLY (12 over friendly, kept through the play-on's quiet days and her
-    // trader's calls): what the deeds of the days the scene skips give her (her hail +5, her want carried +8, the
-    // deals of her trader's other calls +4 each; Neighbours 02). The rules' snapshot is made again with it.
+    // trader's calls): what the deeds of the days the scene skips give her (her hail +5, a deal of each of
+    // her trader's calls). The rules' snapshot is made again with it.
     const snap = st.e.snapshot() as { towns: Record<string, { standing: number }> };
     const t = snap.towns[here.town];
     if (t && t.standing < RAID_FRIENDLY) {

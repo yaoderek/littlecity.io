@@ -5,7 +5,7 @@ export const ALLY_REACH = 12;
 
 /**
  * Survivor towns' standing (design 10; Neighbours 02): 0–100, from 30; wary under 25, neutral from 25, friendly
- * from 50. Hailed +5 once (the first hail; a town met before the hail took its +5 when met), a deal +4, a
+ * from 50. Hailed +5 once (the first hail; a town met before the hail took its +5 when met), the first deal of a trader's call +8 (Sea 54; two at +4 before), a
  * kindness +8 (`want`); fired on, it turns wary at once (MEMORY). A town day (TOWN_DAY, 480 s of play) with none of these drifts her 1 toward 25 (`home`); a town not
  * yet met, or joined, never drifts. The old gift of gold is gone (Neighbours 02b): only these deeds move her.
  */
@@ -14,7 +14,7 @@ export const STANDING = {
   neutral: 25,
   friendly: 50,
   hailed: 5,
-  deal: 4,
+  deal: 8,
   want: 8,
   drift: 1,
   home: 25,
@@ -47,27 +47,17 @@ export const MEMORY = {
 } as const;
 
 /**
- * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call due 45 s of play after chapter 4 begins; made fast, she
- * stays 120 s (longer while her card is open), then calls again 4 minutes after she last came in. Her blocks: a lot of 10 to 20 at half the first
- * bought block's price each, however many the player has bought (over twice what the market post pays for one, so nothing
- * is made by carrying them there). Her load: about a minute of the
- * producer's gold (Home 33; it was three) (a quarter more for the good the town wants), at least 10; a load of hand-caught fish 15
- * (a little more than a catch is worth: the trade is the point). Platform 05: were 30 and 40, set on the old gold
- * (an orchard's load is 10 now). The lot follows the player's block price (Home 03's): 4 to 6 minutes at 1.30 g/s.
+ * The trader: the first call due 45 s of play after chapter 4 begins. Made fast she stays five minutes, long enough to
+ * come back for from the near sea (longer while her card is open), and calls again three minutes after she has left
+ * (Sea 54; it was two minutes and two). What she sells and buys: src/life/lights/towns/stall/goods.ts.
  */
 export const TRADE = {
   firstCall: 45,
-  waits: 120,
-  every: 240,
+  waits: 300,
+  /** From one coming in to the next. */
+  every: 480,
   /** (Sea 53) Her visit this long overdue: the first raid waits for her no more. */
   missed: 300,
-  blocksMin: 10,
-  blocksMax: 20,
-  blockShare: 0.5,
-  loadSeconds: 60,
-  wantedBonus: 1.25,
-  loadMin: 10,
-  fishLoad: 15,
 } as const;
 
 /**

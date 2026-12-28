@@ -35,8 +35,7 @@ export const JOB_SECONDS = 30;
  * the beacon's headland and the landing, and home. The finds lie about 30 to 60 columns out (design 5's
  * wilds band); a skiff sails a column in about two seconds. */
 export const SAIL = { toWreck: 60, dive: 40, toBeacon: 90, land: 20, home: 90 };
-/** Chapter 4: seconds the crates take to go aboard; a raid's fight after the landing; the builders' mend. */
-export const CRATE_SECONDS = 20;
+/** Chapter 4: a raid's fight after the landing; the builders' mend. */
 export const RAID_FIGHT = 60;
 export const MEND_SECONDS = 30;
 /** The first house burnt out (2 by 2, one storey: four squares). */
@@ -246,7 +245,6 @@ export interface SimResult {
   lighthouseAt: number | null;
   /** Chapter 4 (with `upTo` 4): minutes of play when the trader first landed, the first deal, the first raid, chapter 4 done. */
   traderAt: number | null;
-  dealAt: number | null;
   raidAt: number | null;
   ch4At: number | null;
   /** Chapter 5 (with `upTo` 5): minutes of play at each milestone; an 8-hour return at chapter 5's start: its gold, and the chapter after it. */
@@ -366,9 +364,8 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   lookUp();
     e.tick(now, play);
   const done = () => (upTo === 6 ? redAt !== null : upTo === 5 ? ch5At !== null : upTo === 4 ? ch4At !== null : chapter3 ? lighthouseAt !== null : flag !== null);
-  // Chapter 4: the trader, crates being carried, the raid under way, the mend owed.
+  // Chapter 4: the trader, the raid under way, the mend owed.
   let traderAt: number | null = null;
-  let dealAt: number | null = null;
   let raidAt: number | null = null;
   let ch4At: number | null = null;
   // Chapter 5: the first link at work, the first handcart, the shipyard, the first ship launched, the first route, 80 people, chapter 5 done.
@@ -390,7 +387,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
   let assaultOn: { id: number; endsAt: number } | null = null;
   let voyage: { step: 'battle'; at: number } | null = null;
   let ch6Snap: { snap: unknown; now: number; built: number } | null = null;
-  let crates: { id: number; last: number; at: number }[] = [];
   let raidOn: { id: number; endsAt: number } | null = null;
   let mendOwed = false;
   let mendEndsAt: number | null = null;
@@ -400,7 +396,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       traderAt ??= play / 60;
       say('the trader landed');
     });
-    e.on('traded', () => (dealAt ??= play / 60));
     e.on('assault', (p) => {
       firstAssaultAt ??= play / 60;
       assaults++;
@@ -443,7 +438,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
       if (ruined) seeRuined();
       lookUp();
     e.tick(now, play);
-      crates = [];
       if (mendEndsAt !== null) mendEndsAt = play;
       sittings++;
       inSitting = 0;
@@ -535,18 +529,6 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
         }
       }
       e.touched(play); // the model is at the game all through its sittings
-      // Both deals of each call, as soon as they can be paid (the blocks keep a little gold back).
-      const h = e.traderHere();
-      if (h)
-        h.deals.forEach((d, i) => {
-          if (d.done) return;
-          if (d.kind === 'sell-blocks' && e.gold < d.price + GOLD_KEPT) return;
-          const r = e.deal(h.town, i);
-          if (r.ok && r.gathering) crates.push({ id: r.gathering.id, last: r.gathering.stops.length - 1, at: play + CRATE_SECONDS });
-          if (r.ok) say(`a deal: ${d.kind}`);
-        });
-      for (const c of crates.filter((c) => c.at <= play)) e.carried(c.id, c.last);
-      crates = crates.filter((c) => c.at > play);
       // The raid plays out: a town with no cannon loses its first house and a little gold.
       const on = raidOn as { id: number; endsAt: number } | null; // set by the raid event's listener
       if (on && play >= on.endsAt) {
@@ -810,7 +792,7 @@ export function simulate(seed: number, kind: PlayerKind, capMinutes = 60, log?: 
     }
     activeFive = active.gold - g0;
   }
-  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, fireAt, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, dealAt, raidAt, ch4At, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, noticedAt, firstAssaultAt, fleetAt, sailedAt, redAt, fleetMade, assaults, away8ch6, order, longestIdle, unmakeable, awayHour, activeFive };
+  return { seed, kind, chapter2, flag, sittings, people: e.people, rate: e.rate, gold: e.gold, broke, brokeFelled, activeMinutes: busyMinute.filter((x) => x > 0).length, stallAt, fireAt, boatAt, wreckAt, relitAt, lighthouseAt, traderAt, raidAt, ch4At, yardAt, launchAt, routeAt, people80At, ch5At, away8, away8Chapter, noticedAt, firstAssaultAt, fleetAt, sailedAt, redAt, fleetMade, assaults, away8ch6, order, longestIdle, unmakeable, awayHour, activeFive };
 }
 
 /** Every kind of player on `seeds` seeds, through chapter `upTo`'s end (2: the flag). */
@@ -848,7 +830,7 @@ export function pacingTable(results: readonly SimResult[]): string {
     }
   }
   if (results.some((r) => r.ch4At !== null)) {
-    lines.push('', '| Player | Chapter 4 begins | Trader first lands | First deal | First raid | Chapter 4 done | Done after chapter 3 |', '|---|---|---|---|---|---|---|');
+    lines.push('', '| Player | Chapter 4 begins | Trader first lands | First raid | Chapter 4 done | Done after chapter 3 |', '|---|---|---|---|---|---|');
     for (const kind of Object.keys(PLAYERS) as PlayerKind[]) {
       const rs = results.filter((r) => r.kind === kind);
       const col = (pick: (r: SimResult) => number | null) => {
@@ -856,7 +838,7 @@ export function pacingTable(results: readonly SimResult[]): string {
         return `${f(Math.min(...xs))} / ${f(med(xs))} / ${f(Math.max(...xs))}`;
       };
       lines.push(
-        `| ${kind} | ${col((r) => r.relitAt)} | ${col((r) => r.traderAt)} | ${col((r) => r.dealAt)} | ${col((r) => r.raidAt)} | ${col((r) => r.ch4At)} | ${col((r) => (r.ch4At === null || r.relitAt === null ? null : r.ch4At - r.relitAt))} |`,
+        `| ${kind} | ${col((r) => r.relitAt)} | ${col((r) => r.traderAt)} | ${col((r) => r.raidAt)} | ${col((r) => r.ch4At)} | ${col((r) => (r.ch4At === null || r.relitAt === null ? null : r.ch4At - r.relitAt))} |`,
       );
     }
   }

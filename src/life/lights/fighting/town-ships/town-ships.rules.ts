@@ -125,7 +125,6 @@ export default defineRules<TownShipsBag, TownShips>({
         if (id === TRADER_SHIP) {
           const tr = s.trader;
           if (tr.here) tr.here = null;
-          tr.fish = null;
           tr.nextAt = Math.max(tr.nextAt ?? 0, s.played + TOWN_SHIP.back);
         }
         told.push({ what: 'sunk', id, town: sh.town, x: sh.x, z: sh.z, at: s.played });

@@ -35,7 +35,7 @@ import type { Mat4, Mat4Like, Vec3 } from '@/core/mat4';
 import { compose, rotationX, rotationZ, translation } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { craftUpKey, shipKey, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
-import { GEAR_IDS, RARES, type GearId, type RareId } from '@/empire/lights/sea/gear';
+import { GEAR_IDS, hasOwn, RARES, type GearId, type RareId } from '@/empire/lights/sea/gear';
 import { harpoon } from '../fighting/kraken/kraken.meshes';
 import { hasScale } from '../fighting/serpent/scale';
 import { figureheadMesh } from '../fighting/serpent/scale.mesh';
@@ -51,6 +51,7 @@ import { wornBy } from '../sea/treasure/worn';
 import { rareMesh } from '../sea/wrecks/rares.meshes';
 import wreckRules from '../sea/wrecks/wrecks.rules';
 import { seaOf } from '../sea/show';
+import { ownMesh, type OwnWorn } from '../towns/stall/own.meshes';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { lateenFrame } from '@/parts/actors/ships/sail.part';
 import { cached } from '@/parts/lights/art';
@@ -128,7 +129,7 @@ const NONE: Levels = { hull: 0, guns: 0, sails: 0 };
 /** (Sea 29) Her levels, and what is fitted to her from the Shop. */
 export type Dressed = Levels & { gear?: readonly Fitting[] };
 /** (Fighting 24) What stands on her: a piece from the Shop, or the sea serpent's scale, a figurehead on her stem. */
-export type Fitting = GearId | 'figurehead' | Worn | Rare;
+export type Fitting = GearId | 'figurehead' | Worn | Rare | OwnWorn;
 /** (Sea 50) What a wreck gave that the Shop never sells, on the ship she steers; the patched sails are her canvas's own. */
 type Rare = Exclude<RareId, 'patched'>;
 const RARE = RARES.filter((k): k is Rare => k !== 'patched');
@@ -137,7 +138,10 @@ const isRare = (id: Fitting): id is Rare => (RARE as readonly Fitting[]).include
 type Worn = Exclude<Keepsake, Cloth>;
 const WORN = KEEPSAKES.filter((k): k is Worn => !isCloth(k));
 const isWorn = (id: Fitting): id is Worn => (WORN as readonly Fitting[]).includes(id);
-const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead', ...WORN, ...RARE];
+/** (Sea 54) What a trader sold her that shows: the pennant on every ship, the dragon's head and the admiral's flag on the one she steers. */
+const OWN_WORN: readonly OwnWorn[] = ['pennant', 'dragonhead', 'admiral'];
+const isOwnWorn = (id: Fitting): id is OwnWorn => (OWN_WORN as readonly Fitting[]).includes(id);
+const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead', ...WORN, ...RARE, ...OWN_WORN];
 /** Each town's figurehead (and, Sea 42, treasures) put up already: each has its moment once, not again as it goes over to the next ship she steers. */
 const headed = new WeakMap<LifeStage, Set<Fitting>>();
 /** Her levels as the empire played on this stage has them (none: level 0), and (Sea 29) what is fitted to her. */
@@ -149,6 +153,15 @@ export function levelsOn(stage: LifeStage, ship: 'first' | number): Dressed {
 }
 /** (Sea 29) What is fitted to her (the Shop's rules: ../sea/shop/shop.rules.ts); (Fighting 23) a kraken spear on her deck while she carries one; (Fighting 24) the serpent's figurehead on the ship she steers. */
 function gearOf(e: object, ship: 'first' | number, stage: LifeStage): readonly Fitting[] {
+  const list = fittedOf(e, ship, stage), bag = contentOf(e, shopRules)?.bag;
+  if (!bag?.own.length) return list;
+  const steered = craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
+  // (One head on a stem: a golden figurehead or the serpent reared there keeps its place; hers and the maiden give way.)
+  const taken = list.includes('goldhead') || (typeof ship === 'number' && contentOf(e, giftRules)?.worn(ship) === 'serpents-crest');
+  const own = OWN_WORN.filter((k) => hasOwn(bag, k) && (k === 'pennant' || steered) && !(k === 'dragonhead' && taken));
+  return own.length ? [...list.filter((k) => !(own.includes('dragonhead') && (k === 'figurehead' || k === 'maiden'))), ...own] : list;
+}
+function fittedOf(e: object, ship: 'first' | number, stage: LifeStage): readonly Fitting[] {
   const sh = contentOf(e, shopRules);
   const on: readonly Fitting[] = sh?.on(ship) ?? [], spear = sh !== null && sh.spears(ship) > 0;
   const head = hasScale(contentOf(e, serpentRules)) && craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
@@ -349,6 +362,10 @@ const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number;
   oldbell: { t: 0.8, side: 0, size: 0.75, deck: true, dx: -0.2 },
   luckycoin: { t: 0.5, side: 0, size: 0.9 },
   wheel: { t: 0.2, side: 0, size: 0.95, deck: true, dx: 0.05 },
+  // (Sea 54)
+  pennant: { t: 0.5, side: 0, size: 1.1 },
+  dragonhead: { t: 1, side: 0, size: 1.05 },
+  admiral: { t: 0.05, side: 0, size: 1, dx: 0.5 },
 };
 
 /** (Sea 29) A piece's spot on a hull. */
@@ -366,6 +383,8 @@ export function gearSpot(h: DressHull, id: Fitting): GearSpot {
     const yd = h.yard ?? ([0, h.top(0.5) + h.halfBeam * 3, h.z(0.5, top)] as Vec3);
     return { x: yd[0], y: yd[1] + h.halfBeam * 0.9, z: yd[2], fz, size: h.small ? 0.9 : 1.1 };
   }
+  // (Sea 54) The racing pennant flies above all else at her masthead.
+  if (id === 'pennant' && h.yard) return { x: h.yard[0], y: h.yard[1] + h.halfBeam * 0.9, z: h.yard[2], fz, size: a.size * (h.small ? 0.85 : 1) };
   if (id === 'rudder') {
     const t0 = 0.01, st = h.top(t0);
     return { x: 0, y: st, z: h.z(t0, st * 0.5), fz, size: (st + h.keel(t0) * 0.5) / h.halfBeam / 2 };
@@ -439,6 +458,7 @@ export function gearMesh(id: Fitting): MeshData {
   if (id === 'figurehead') return figureheadMesh();
   if (isWorn(id)) return keepsakeMesh(id);
   if (isRare(id) && id !== 'goldnet') return rareMesh(id);
+  if (isOwnWorn(id)) return ownMesh(id);
   return cached(`dress-gear:3:${id}`, () => {
     const b = new MeshBuilder({ ink: `dress-gear-${id}` });
     if (beltPiece(b, id)) return b.build(); // (Sea 43)
@@ -737,7 +757,7 @@ export class Dress {
     for (const id of list) {
       if (this.gear.has(id) || !FITTINGS.includes(id)) continue;
       this.gear.set(id, this.stage.spawnMesh(HULL_GEAR.has(id) ? hullGearMesh(this.hull, id) : gearMesh(id), HIDDEN));
-      const once = id === 'figurehead' || isWorn(id) || isRare(id);
+      const once = id === 'figurehead' || isWorn(id) || isRare(id) || (isOwnWorn(id) && id !== 'pennant');
       let put = headed.get(this.stage);
       if (!put) headed.set(this.stage, (put = new Set()));
       const again = once && put.has(id);

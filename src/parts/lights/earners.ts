@@ -25,6 +25,7 @@ import { clockFace } from '@/parts/monuments/openings';
 import { PALETTE, RAMPS } from '@/style/palette';
 import { BRICK } from './brick-yard';
 import { bollard, flag, lantern } from './great-works';
+import { drawCharthouse, drawRocketworks } from './makers';
 import { arch, crate, wholeFrame } from './whole-works';
 
 const PALE = PALETTE.stone, SHADE = PALETTE.stoneShade, CREAM = '#f3ead7', GOLD = '#e8b84a', DARK = '#5a5350', WHITE = PALETTE.white, IRON = PALETTE.metal;
@@ -43,6 +44,7 @@ export function earnerFrame(kind: EarnerKind, first: CellKey, rot: Dir4): { x: n
 export const EARNER_SMOKE: Readonly<Partial<Record<EarnerKind, readonly [at: Vec3, puffs: number, size: number]>>> = {
   glassworks: [[-0.72, 2.75, -0.05], 4, 1.15],
   mint: [[0.52, 3.05, -0.5], 3, 0.8],
+  rocketworks: [[-1.04, 1.7, -0.6], 3, 0.6],
 };
 
 /** A tall window with an arched head on the wall z = 0: stone round it, glass in it, glazing bars. */
@@ -55,7 +57,7 @@ function pane(b: MeshBuilder, id: string, w: number, h: number, glass: ColorInpu
   });
 }
 /** Two shutters, open, on either side of a square window. */
-function shuttered(b: MeshBuilder, id: string, w: number, h: number, leaf: ColorInput): void {
+export function shuttered(b: MeshBuilder, id: string, w: number, h: number, leaf: ColorInput): void {
   const q = (x0: number, x1: number, y0: number, y1: number, z: number): void => flat(b, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, 1]);
   b.with({ color: CREAM, pattern: PATTERN.none, ink: `${id}-frame` }, () => b.box([-w / 2 - 0.035, -0.035, 0], [w / 2 + 0.035, h + 0.035, 0.02], { skip: ['n'] }));
   b.with({ color: PALETTE.glass, pattern: PATTERN.glass, ink: `${id}-glass` }, () => q(-w / 2, w / 2, 0, h, 0.024));
@@ -66,7 +68,7 @@ function shuttered(b: MeshBuilder, id: string, w: number, h: number, leaf: Color
   b.with({ color: leaf, pattern: PATTERN.planks, ink: `${id}-leaves` }, () => { for (const s of [1, -1]) b.box([s > 0 ? w / 2 + 0.035 : -w / 2 - 0.035 - w * 0.52, -0.02, 0], [s > 0 ? w / 2 + 0.035 + w * 0.52 : -w / 2 - 0.035, h + 0.02, 0.03], { skip: ['n'] }); });
 }
 /** A roof of two slopes, its ridge along Z: half-width `x`, from the eaves `y0` to the ridge `y1`, `z0` to `z1`; white boards at its ends. */
-function gabled(b: MeshBuilder, x: number, y0: number, y1: number, z0: number, z1: number, color: ColorInput, ink: string, edge: ColorInput = WHITE): void {
+export function gabled(b: MeshBuilder, x: number, y0: number, y1: number, z0: number, z1: number, color: ColorInput, ink: string, edge: ColorInput = WHITE): void {
   const t = 0.05;
   b.with({ color, pattern: PATTERN.shingles, ink }, () => {
     for (const s of [1, -1]) {
@@ -81,7 +83,7 @@ function gabled(b: MeshBuilder, x: number, y0: number, y1: number, z0: number, z
   });
 }
 /** A barrel standing. */
-function barrel(b: MeshBuilder, x: number, y: number, z: number, r = 0.12): void {
+export function barrel(b: MeshBuilder, x: number, y: number, z: number, r = 0.12): void {
   b.at(translation(x, y, z), () => {
     b.with({ color: RAMPS.wood[1]!, pattern: PATTERN.planksAcross, ink: `barrel${x}${z}` }, () => b.lathe([[r * 0.84, 0], [r, r * 1.1], [r * 0.84, r * 2.2], [0, r * 2.2]], { segments: 10 }));
     b.with({ color: IRON, pattern: PATTERN.none, ink: `hoops${x}${z}` }, () => { for (const y0 of [0.4, 1.6]) b.lathe([[r * 0.95, r * y0], [r * 1.0, r * (y0 + 0.02)], [r * 1.0, r * (y0 + 0.2)], [r * 0.95, r * (y0 + 0.22)]], { segments: 10 }); });
@@ -411,4 +413,4 @@ function drawMint(b: MeshBuilder): void {
   for (const s of [1, -1]) lantern(b, s * 0.52, 0.025, 1.28);
 }
 
-export const drawEarner: Readonly<Record<EarnerKind, (b: MeshBuilder) => void>> = { fishmarket: drawFishMarket, countinghouse: drawCountingHouse, glassworks: drawGlassworks, exchange: drawExchange, mint: drawMint };
+export const drawEarner: Readonly<Record<EarnerKind, (b: MeshBuilder) => void>> = { fishmarket: drawFishMarket, countinghouse: drawCountingHouse, glassworks: drawGlassworks, exchange: drawExchange, mint: drawMint, rocketworks: (b) => drawRocketworks(b), charthouse: (b) => drawCharthouse(b) };

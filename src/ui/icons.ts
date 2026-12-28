@@ -286,6 +286,20 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M4.4 25.4 L43.6 25.2 L43.6 28.6 L4.4 28.8 Z" fill="${C.stone}"/><path d="M7 28.8 L41 28.6 L41 39 L7 39.2 Z" fill="${C.ink}"/>` +
     `<g fill="${C.white}" stroke-width="1.5"><path d="M7 28.8 L11 28.8 L11 39.2 L7 39.2 Z M14.6 28.8 L18.4 28.8 L18.4 39.2 L14.6 39.2 Z M29.6 28.7 L33.4 28.7 L33.4 39.1 L29.6 39.1 Z M37 28.6 L41 28.6 L41 39 L37 39 Z"/></g>` +
     `<path d="M21 39.2 L21 33 Q24 29.4 27 33 L27 39.1 Z" fill="${C.yellow}" stroke-width="1.4"/><path d="M4.4 39.2 L43.6 39 L43.6 41.6 L46 41.6 L46 44.4 L2 44.6 L2 41.8 L4.4 41.8 Z" fill="${C.stoneShade}"/>`,
+  // The Fireworks workshop (Sea 54): a brick hall under a blue roof, and the great rocket on its frame before it.
+  rocketworks:
+    `<path d="M3.6 43.8 L3.8 25 L33 24.8 L33 43.7 Z" fill="${C.brick}"/><path d="M1.6 25.4 L7.4 12.6 L28.6 12.4 L35 25.2 Z" fill="${C.roofBlue}"/><path ${thin} d="M4.8 19.4 L31.8 19.2"/>` +
+    `<path d="M8 43.7 L8 35 Q8.2 31 12 31 Q15.8 31 16 35 L16 43.7 Z" fill="${C.redDark}"/><path ${thin} d="M12 31.2 L12 43.6"/><path d="M19.4 30.6 L24.6 30.6 L24.6 36.6 L19.4 36.6 Z" fill="${C.glass}" stroke-width="1.5"/>` +
+    `<path d="M30 45 L35.6 31 M44.6 45 L39.4 31" stroke="${C.ink}" stroke-width="4.2"/><path d="M30 45 L35.6 31 M44.6 45 L39.4 31" stroke="${C.wood}" stroke-width="1.7"/>` +
+    `<path d="M33 37 L33.2 13.4 L41.8 13.3 L42 37 Z" fill="${C.red}"/><path d="M33.1 31.6 L41.9 31.5 L41.9 34.5 L33.1 34.6 Z M33.2 17 L41.8 16.9 L41.8 19.8 L33.2 19.9 Z" fill="${C.white}" stroke-width="1.3"/><path d="M31.2 14 L37.5 2.4 L43.8 13.9 Z" fill="${C.yellow}"/>` +
+    `<path d="M37.5 21.8 L38.6 24.4 L41 24.6 L39.2 26.3 L39.8 29 L37.5 27.5 L35.2 29 L35.8 26.3 L34 24.6 L36.4 24.4 Z" fill="${C.yellow}" stroke-width="1"/>`,
+  // The Chart house: two pale floors, a balcony with a brass telescope, a little glass room on the blue roof.
+  charthouse:
+    `<path d="M24 1 L24 6" stroke-width="1.8"/><path d="M24.2 1 L30 2.5 L24.2 4.3 Z" fill="${C.red}" stroke-width="1.3"/><path d="M15.4 10.4 L24 4.8 L32.6 10.3 Z" fill="${C.roofBlue}"/><path d="M17.4 10.4 L30.6 10.3 L30.6 17 L17.4 17.1 Z" fill="${C.glass}"/><path ${thin} d="M24 10.4 L24 17"/>` +
+    `<path d="M6 22 L15 15.8 L33 15.7 L42 21.9 Z" fill="${C.roofBlue}"/><path d="M9 22 L39 21.9 L39 44 L9 44.1 Z" fill="${C.wall}"/>` +
+    `<g stroke-width="1.4"><path d="M12.4 24.4 L17.4 24.4 L17.4 30 L12.4 30 Z M30.6 24.3 L35.6 24.3 L35.6 29.9 L30.6 29.9 Z M12.4 36.8 L17.4 36.8 L17.4 42 L12.4 42 Z M30.6 36.7 L35.6 36.7 L35.6 41.9 L30.6 41.9 Z" fill="${C.glass}"/></g><path d="M21 31 L21 26.4 Q24 23 27 26.4 L27 31 Z" fill="${C.roofBlue}" stroke-width="1.4"/>` +
+    `<path d="M20.4 44 L20.4 38.4 Q24 34.2 27.6 38.4 L27.6 44 Z" fill="${C.roofBlue}" stroke-width="1.6"/><path d="M4 31.4 L44 31.2 L44 34.4 L4 34.6 Z" fill="${C.wood}"/>` +
+    `<path d="M5.4 31.2 L5.4 26.6 L34 26.5" fill="none" stroke="${C.ink}" stroke-width="1.3"/><path d="M41 31.2 L41 25" stroke-width="2"/><path d="M34.8 25.6 L45 19.6 L46.8 22.8 L36.2 28 Z" fill="${C.yellow}" stroke-width="1.6"/>`,
   // The Mint: a stone strongroom, its turrets under golden cones, its great round door.
   mint:
     `<path d="M6.4 44 L6.6 20.4 L41.6 20.2 L41.8 43.8 Z" fill="${C.stone}"/><path d="M13.6 20.4 L13.6 16.6 L18 16.6 L18 20.3 M21.8 20.3 L21.8 16.6 L26.2 16.6 L26.2 20.3 M30 20.3 L30 16.5 L34.4 16.5 L34.4 20.2" fill="${C.stone}"/>` +

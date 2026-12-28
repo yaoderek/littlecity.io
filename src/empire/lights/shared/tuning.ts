@@ -51,6 +51,9 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   glassworks: { price: 480, growth: 1, chapter: 0 },
   exchange: { price: 1000, growth: 1, chapter: 0 },
   mint: { price: 2700, growth: 1, chapter: 0 },
+  // (Sea 54) Offered once she has their plans (home/realm.ts `due`).
+  rocketworks: { price: 200, growth: 1, chapter: 0 },
+  charthouse: { price: 480, growth: 1, chapter: 0 },
   // (Sea 43) An older town's boathouse. (Home 37) No longer sold: the price is what one taken up was worth.
   boatyard: { price: 250, growth: 1.5, chapter: 0 },
   // (Fighting 40) The Mortar, offered by home/offer.ts with the second raid or the frigate. What a gun grows into is never

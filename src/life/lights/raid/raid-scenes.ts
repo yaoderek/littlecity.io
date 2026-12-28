@@ -11,17 +11,12 @@ import { walksOf } from '@/resolve/walks';
 
 type At = { x: number; z: number };
 
-/** Her trader's deals done when she lands, every load carried aboard (the first deal brings the first raid), and played on until it is due within a minute. */
+/** Her trader come in (her first visit starts the first raid's clock), and played on until it is due within a minute. */
 export function dealsDone(st: Stage): void {
-  // WRITTEN: gold for her deals (what the town earns while she sails in).
+  // WRITTEN: gold for her stall (what the town earns while she sails in).
   st.grant({ gold: 600 });
   for (let i = 0; i < 4 * 30 && !st.e.traderHere(); i++) st.tick(0.25);
-  const here = st.e.traderHere();
-  here?.deals.forEach((_d, i) => {
-    const r = st.e.deal(here.town, i);
-    if (r.ok && r.gathering) r.gathering.stops.forEach((_c, k) => st.e.carried(r.gathering!.id, k));
-  });
-  // Played on, touched as a player touches, until the raid the first deal brought is due within a minute (the
+  // Played on, touched as a player touches, until the first raid is due within a minute (the
   // scene then holds it for midday: raidAtMidday).
   for (let i = 0; i < 4 * 900; i++) {
     const d = st.e.raidDue;

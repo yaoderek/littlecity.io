@@ -20,6 +20,8 @@ import harpoonerLines from '../../fighting/harpooners/harpooners.lines';
 import { areasOnMap } from '../areas/names';
 import { goalsOf } from './goals';
 import { herShips } from './her-ships';
+import roundsRules from '../../towns/rounds/rounds.rules';
+import { traderAt } from '../../towns/towns.system';
 import { CHART, type ChartDot, type ChartSource } from './chart';
 import { placeFound, RANK } from '@/render/maplabels';
 import { placeName } from '../acts/place.act';
@@ -67,6 +69,10 @@ export function chartSource(h: ChartHost): ChartSource {
       }
       for (const b of raceNow()?.rivals ?? []) out.push({ x: b.x, z: b.z, tone: 'ink' });
       return out;
+    },
+    traders() {
+      const home = empire.traderHere() ? traderAt(view.stage) : null;
+      return [...(home ? [{ x: home.x, z: home.z }] : []), ...(contentOf(empire, roundsRules)?.lying() ?? [])];
     },
     ships: () => herShips(view.stage, empire, voyage),
     goals: () => goalsOf(view.stage, voyage.boat),

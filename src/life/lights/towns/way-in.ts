@@ -23,10 +23,9 @@ export interface WayIn {
   shore: At;
   /** Her berth alongside (null: the beach). */
   berth: AnyBerth | null;
-  /** Where the crates go, along the Docks toward the land; where her town's pennant stands; where paths on land end. */
+  /** Where the crates go, along the Docks toward the land; where her town's pennant stands. */
   pile?: { x: number; z: number; y: number; along: { x: number; z: number } };
   pennant?: At;
-  landAt?: At;
 }
 
 export interface Shore {
@@ -92,7 +91,7 @@ export function wayIn(s: Shore): WayIn | null {
   return liesClear(route, atSea, size, others) ? { route, shore: beach.shore, berth: null } : null;
 }
 
-/** On the Docks beside her: her plank's foot, the crates a few steps toward the land, her town's pennant, the land they lead to. */
+/** On the Docks beside her: her plank's foot, the crates a few steps toward the land, her town's pennant. */
 function ashore(s: Shore, b: AnyBerth): Omit<WayIn, 'route' | 'berth'> {
   const size = s.plan.size, { deck, out } = b;
   const isLand = (c: number): boolean => s.height[c]! > 0 && !s.atSea.has(c);
@@ -109,11 +108,9 @@ function ashore(s: Shore, b: AnyBerth): Omit<WayIn, 'route' | 'berth'> {
     const d = Math.hypot(x - s.plan.landing.fire.x, z - s.plan.landing.fire.z);
     if (d > far) [far, flag] = [d, { x: x + out.x * 0.3, z: z + out.z * 0.3 }];
   }
-  const end = back[back.length - 1]!, land = at(end);
   return {
     shore: { ...deck, y: CELL_H },
     pile: { ...pile, y: CELL_H, along },
     pennant: { ...flag, y: CELL_H },
-    landAt: { ...land, y: lands ? s.height[end]! * CELL_H : CELL_H },
   };
 }
