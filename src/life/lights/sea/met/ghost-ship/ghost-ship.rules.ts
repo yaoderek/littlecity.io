@@ -13,7 +13,7 @@ import { headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { fleetStrength, shipsOwned } from '../../../fighting/kraken/fair';
 import { joinDeck } from '../deck/deck.rules';
 import { inRound, lobAt, swim, Teller, type Lob, type Swimmer, type Told } from '../kit/acts';
-import { bagOf, BEAST, clamp01, coin, fightNear, grow, gunsAboard, harbour, helmCraft, nibble, Way, wet, whole, wildWater } from '../kit/beast';
+import { bagOf, BEAST, clamp01, coin, fightNear, grow, gunsAboard, Hail, harbour, helmCraft, nibble, Way, wet, whole, wildWater } from '../kit/beast';
 
 export const GHOST = {
   /** Her fleet's strength (../../../fighting/kraken/fair.ts) before it is ever met. */
@@ -76,6 +76,7 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
   read: (v) => ({ met: whole(bagOf(v).met), beaten: whole(bagOf(v).beaten) }),
   install({ ctx, bag, seed }) {
     const teller = new Teller<GhostTold['what']>(ctx), way = new Way();
+    const hail = new Hail();
     let now: GhostNow | null = null, claims: FoeClaim[] = [], aim: { x: number; z: number } | null = null;
     const go = (k: GhostNow, p: GhostPhase): void => {
       k.phase = p;
@@ -102,17 +103,18 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
     joinDeck(ctx, {
       name: 'ghost-ship',
       fight: true,
+      tall: 4,
       may(at, her, prepared) {
         if (her.kind === 'dinghy' || gunsAboard(ctx, helmCraft(ctx, her)) < 1 || !wildWater(ctx, at.x, at.z, her, BEAST.near) || !wet(ctx, her.x, her.z, 12) || !wet(ctx, at.x, at.z, 5)) return false;
         return prepared === true || (fleetStrength(shipsOwned(ctx.s)) >= GHOST.least && !fightNear(ctx, her));
       },
       begin(at, her) {
         bag.met++;
-        const strong = grow(ctx, her), dir: 1 | -1 = rand(seed, 'ghost-ship', bag.met) < 0.5 ? -1 : 1, d = Math.hypot(at.x - her.x, at.z - her.z) || 1;
-        // (Out of the fog, not at the horizon.)
-        const x = her.x + ((at.x - her.x) / d) * 16, z = her.z + ((at.z - her.z) / d) * 16;
-        now = { n: bag.met, t: 0, x: wet(ctx, x, z, 1) ? x : at.x, z: wet(ctx, x, z, 1) ? z : at.z, yaw: Math.atan2(her.x - x, her.z - z) + dir * 1.5, v: GHOST.sails, phase: 'come', pt: 0, hits: Math.round(GHOST.hits[0] + (GHOST.hits[1] - GHOST.hits[0]) * clamp01(strong)), taken: 0, strong, dir, stared: 0, wait: 3, balls: [] };
-        teller.tell('up', now.x, now.z, { first: bag.met === 1 });
+        const strong = grow(ctx, her), dir: 1 | -1 = rand(seed, 'ghost-ship', bag.met) < 0.5 ? -1 : 1;
+        // (Sea 52: out of the fog where the deck laid it, out of her sight.)
+        const { x, z } = at;
+        now = { n: bag.met, t: 0, x, z, yaw: Math.atan2(her.x - x, her.z - z) + dir * 1.5, v: GHOST.sails, phase: 'come', pt: 0, hits: Math.round(GHOST.hits[0] + (GHOST.hits[1] - GHOST.hits[0]) * clamp01(strong)), taken: 0, strong, dir, stared: 0, wait: 3, balls: [] };
+        hail.begin();
         reclaim();
       },
       step(dt, her) {
@@ -121,6 +123,7 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
         k.t += dt;
         k.pt += dt;
         const craft = helmCraft(ctx, her), d = Math.hypot(k.x - her.x, k.z - her.z);
+        if (hail.now(ctx, dt, her, k.x, k.z, 4)) teller.tell('up', k.x, k.z, { first: bag.met === 1 });
         for (const q of k.balls) {
           q.t += dt;
           if (q.t < q.T) continue;
@@ -194,6 +197,10 @@ export default defineRules<{ met: number; beaten: number }, Ghost>({
       cut() {
         now = null;
         reclaim();
+      },
+      off() {
+        if (now && now.phase !== 'dead' && now.phase !== 'leave') go(now, 'leave');
+        if (now) now.balls = [];
       },
       always(dt, her) {
         way.step(dt, her);

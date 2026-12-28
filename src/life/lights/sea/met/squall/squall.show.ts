@@ -24,7 +24,7 @@ export default defineSystem<State>({
   create: (ctx) => ({ stage: ctx.stage, said: null, on: 0, told: false }),
   update(st, dt, signals: Signals) {
     const e = empireOf(st.stage), rules = e ? contentOf(e, squall) : null, now = rules?.now ?? null, v = seaOf(st.stage)?.voyage;
-    if (now || st.told) tellWild('squall', now ? [{ x: now.x, z: now.z, r: now.r + 2, k: 0.9 }] : []);
+    if (now || st.told) tellWild('squall', now ? [{ x: now.x, z: now.z, r: now.r + 2, k: 0.9 * now.k }] : []);
     st.told = !!now;
     if (now && now !== st.said && v?.helm) {
       st.said = now;

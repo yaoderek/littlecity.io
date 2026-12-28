@@ -110,7 +110,7 @@ describe('rough water and storms', () => {
     s.run(20, () => tellHer(s.ctx(), her));
     expect(s.r.struck).toBe(0);
     Object.assign(her, { x: a.x + STORM.r + STORM.left + 5 });
-    s.run(0.5, () => tellHer(s.ctx(), her));
+    s.run(STORM.dies + 0.5, () => tellHer(s.ctx(), her));
     expect(s.r.storm).toBeNull();
     // Near home, rough or not, none builds.
     const h = sea(3, { x: 60, z: 60 });

@@ -8,7 +8,7 @@
 // `inSight(ctx, x, z, tall)`   the camera of this moment (town, helm, flight, map) has that place in its picture, or would
 //                              with a turn of SIGHT.turn degrees, and a thing `tall` world units high would stand there more
 //                              than SIGHT.least pixels high. So: beside her, behind her, beyond the picture's edge, or so far
-//                              out that it is a speck, it is not in sight. While a film has the view, everything is.
+//                              out that it is a speck, or low in the water under the unexplored sea's cloud, it is not in sight. While a film has the view, everything is.
 // `unseenSpot(ctx, want)`      a place not in sight, as near as may be to where it is wanted; null: none now, ask again.
 // `mayGo(ctx, x, z, tall)`     it may vanish there.
 //
@@ -30,6 +30,8 @@ export const SIGHT = {
   /** A ship, and what lies low in the water (world units). */
   ship: 3,
   low: 0.8,
+  /** The cloud over the unexplored sea hides what is no higher than this. */
+  under: 2,
 } as const;
 
 /** What the camera shows: where a point of the world falls, in shares of the picture (0 to 1 both ways), and how many pixels (of 800) one world unit is high there. Null: behind it. */
@@ -39,6 +41,8 @@ export interface Sight {
   /** The margin across and up, in shares of the picture. */
   across: number;
   up: number;
+  /** The unexplored sea's cloud lies thick over that place: what is low in the water there is not seen. */
+  mist?(x: number, z: number): boolean;
 }
 
 /** An eye's sight (the helm's, a flight's): `yaw` and `pitch` as the view has them (degrees; yaw 0 looks to -z), `fov` up and down. */
@@ -74,6 +78,7 @@ export function tellSight(ctx: Ctx, sight: Sight | null, film = false): void {
 
 /** Whether `s` shows a thing `tall` high standing at (x, z) on the water, its margin counted. */
 export function shows(s: Sight, x: number, z: number, tall: number): boolean {
+  if (tall <= SIGHT.under && s.mist?.(x, z)) return false;
   for (const y of [0, tall]) {
     const q = s.at(x, y, z);
     if (q && q.px * tall > SIGHT.least && q.u > -s.across && q.u < 1 + s.across && q.v > -s.up && q.v < 1 + s.up) return true;
@@ -92,6 +97,8 @@ export function inSight(ctx: Ctx, x: number, z: number, tall: number = SIGHT.shi
   if (wide > 0) for (let k = 0; k < 8; k++) if (shows(s, x + Math.cos((k * Math.PI) / 4) * wide, z + Math.sin((k * Math.PI) / 4) * wide, tall)) return true;
   return false;
 }
+/** The page is open and has said what it shows. */
+export const watched = (ctx: Ctx): boolean => !!told.get(ctx)?.sight;
 export const mayGo = (ctx: Ctx, x: number, z: number, tall: number = SIGHT.ship): boolean => !inSight(ctx, x, z, tall);
 
 export interface Want {

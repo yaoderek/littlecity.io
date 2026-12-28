@@ -13,12 +13,12 @@
 import { PAY } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
 import { ROUTE_RAID } from '@/empire/lights/home/tuning';
+import { inSight, mayGo, watched } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { hullsRound, hullsOf, mayLie, sailClear } from '@/empire/lights/fighting/hulls';
 import { craftSea } from '@/empire/voyage/solid';
 import { leaveWreck } from '../../fighting/wreckage/wreckage.rules';
-import { inSight, mayGo } from '@/empire/lights/shared/births';
 
 export type RaidPhase = 'hunts' | 'alongside' | 'flees';
 /** How the last one ended. */
@@ -86,6 +86,8 @@ const LONG = 4, BEAM = 1.2;
 const TOUCH = 0.06, ABEAM = 2.5, HARBOUR = 14;
 /** Abeam of an escorted ship it keeps this far off: within her escort's reach on either side. */
 const KEPT_OFF = 5;
+/** Seconds it hunts her before it gives up (Sea 52: it may set out from a good way off). */
+const HUNTS = 170;
 const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -124,13 +126,12 @@ export default defineRules<RouteRaidBag, RouteRaid>({
       for (let k = 1; k <= n; k++) for (const o of [0, 0.9, -0.9]) if (!w(Math.floor(a.x + ((b.x - a.x) * k) / n + px * o), Math.floor(a.z + ((b.z - a.z) * k) / n + pz * o))) return false;
       return true;
     };
-    /** Seconds it hunts at the most: longer, come from further out. */
-    let hunts = 60;
-    /** (Fighting 48) As near as `from`, or as much further out as it takes to begin out of her sight; none now: asked again. */
+    /** (Sea 52) Never where it would be seen coming into being: on the nearest ring round her with such a place. */
     function come(t: Trader, from: number = ROUTE_RAID.from, bearing?: number): boolean {
-      return comeFrom(t, from, bearing) || (bearing === undefined && [34, 48, 64].some((d) => comeFrom(t, d)));
+      if (bearing !== undefined || !watched(ctx)) return comeAt(t, from, bearing);
+      return [1, 1.6, 2.3, 3.2, 4.2].some((k) => comeAt(t, from * k));
     }
-    function comeFrom(t: Trader, from: number, bearing?: number): boolean {
+    function comeAt(t: Trader, from: number, bearing?: number): boolean {
       if (bag.raider) return false;
       const w = sea(), start = bearing ?? rand(seed, 'route-raid-from', bag.n) * Math.PI * 2;
       for (let i = 0; i < 24; i++) {
@@ -139,11 +140,10 @@ export default defineRules<RouteRaidBag, RouteRaid>({
         const x = t.x + Math.sin(a) * from, z = t.z + Math.cos(a) * from;
         if (!ctx.realm.open(x, z) || !roomy(w, x, z, 2) || (bearing === undefined && inSight(ctx, x, z))) continue;
         let clear = true;
-        for (let k = 1; k < 10 && clear; k++) clear = roomy(w, x + ((t.x - x) * k) / 10, z + ((t.z - z) * k) / 10, 0);
+        for (let k = 1; k < Math.max(10, from / 2) && clear; k++) clear = roomy(w, x + ((t.x - x) * k) / Math.max(10, from / 2), z + ((t.z - z) * k) / Math.max(10, from / 2), 0);
         if (!clear) continue;
         const side = Math.sin(a - t.yaw) >= 0 ? 1 : -1;
         bag.raider = { ship: t.ship, x, z, yaw: a + Math.PI, phase: 'hunts', t: 0, taken: 0, side, laden: false, reload: 0.8 };
-        hunts = 60 + Math.max(0, from - ROUTE_RAID.from) * 1.4;
         bag.n++;
         prey = { x: t.x, z: t.z };
         track = [prey];
@@ -248,7 +248,7 @@ export default defineRules<RouteRaidBag, RouteRaid>({
           over(end, guard);
         };
         if (r.phase !== 'flees') {
-          if (!t || !t.sailing || !ctx.realm.open(r.x, r.z) || (r.phase === 'hunts' && r.t > hunts)) flee('away');
+          if (!t || !t.sailing || !ctx.realm.open(r.x, r.z) || (r.phase === 'hunts' && r.t > HUNTS)) flee('away');
           else {
             // Her escort's guns.
             const g = t.guard;

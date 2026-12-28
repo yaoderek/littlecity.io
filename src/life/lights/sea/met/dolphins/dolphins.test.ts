@@ -71,7 +71,8 @@ describe('dolphins', () => {
     s.run(2);
     expect(foesOf(s.ctx())).toEqual([]);
     s.her.helm = false;
-    s.d.step(0.05, s.her);
+    // (Sea 52: off ahead and away, not gone before her eyes.)
+    for (let t = 0; t < 6; t += 0.05) s.d.step(0.05, s.her);
     expect(s.pods.now).toBeNull();
     expect(s.pods.pace).toBe(1);
   });

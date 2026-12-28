@@ -94,6 +94,8 @@ export const STORM = {
   helm: 0.5,
   /** She is this many columns clear of its edge: it ends for her. */
   left: 70,
+  /** Seconds it takes to die away. */
+  dies: 6,
   /** Seconds a told strike is kept for the drawing. */
   kept: 4,
 } as const;
@@ -170,6 +172,8 @@ export interface StormNow {
   t: number;
   /** 0 to 1: how far it has come (gathering) and is still on (its last seconds of raging fall away). */
   k: number;
+  /** (Sea 52) Let go as it gathered: how far it had come, from which it dies away. Left out: all of it. */
+  top?: number;
   /** Its patch. */
   patch: number;
 }
@@ -380,6 +384,12 @@ export default defineRules<Bag, RoughSea>({
       strikes.length = 0;
       nextStrike = Infinity;
     };
+    /** (Sea 52) It dies away over its last seconds: never gone at once, wherever she looks. */
+    const letGo = (st: StormNow): void => {
+      if (st.phase === 'gathering') [st.phase, st.top] = ['raging', st.k];
+      st.t = Math.max(st.t, STORM.rage - STORM.dies);
+      nextStrike = Infinity;
+    };
     const end = (): void => {
       storm = null;
       bag.ended = s.played;
@@ -430,11 +440,7 @@ export default defineRules<Bag, RoughSea>({
         st.t += dt;
         // (Fighting 46) A siege of a great place has begun: the storm does not join it. One still gathering goes, one over her blows itself out.
         if (siegeOf(ctx)) {
-          if (st.phase === 'gathering') {
-            end();
-            return true;
-          }
-          st.t = Math.max(st.t, STORM.rage - 6);
+          letGo(st);
         }
         // It drifts on its own way and with its patch.
         st.x += driftX * dt;
@@ -449,20 +455,14 @@ export default defineRules<Bag, RoughSea>({
             changed = true;
           }
         } else {
-          st.k = st.t > STORM.rage - 6 ? smooth((STORM.rage - st.t) / 6) : 1;
+          st.k = (st.top ?? 1) * (st.t > STORM.rage - STORM.dies ? smooth((STORM.rage - st.t) / STORM.dies) : 1);
           if (st.t >= STORM.rage) {
             end();
             return true;
           }
         }
-        if (her && Math.hypot(her.x - st.x, her.z - st.z) > st.r + STORM.left) {
-          end();
-          return true;
-        }
-        if (!her && st.phase === 'gathering') {
-          end();
-          return true;
-        }
+        if (her && Math.hypot(her.x - st.x, her.z - st.z) > st.r + STORM.left) letGo(st);
+        if (!her && st.phase === 'gathering') letGo(st);
         // Strikes: a tell, then its bolt on that ship.
         for (const k of strikes) {
           if (k.bolt !== null || now - k.at < STORM.tell) continue;
@@ -476,7 +476,7 @@ export default defineRules<Bag, RoughSea>({
             changed = true;
           }
         }
-        if (st.phase === 'raging' && st.t < STORM.rage - 6 && now >= nextStrike) {
+        if (st.phase === 'raging' && st.t < STORM.rage - STORM.dies && now >= nextStrike) {
           strikeN++;
           const there = inStorm();
           if (there.length) {
