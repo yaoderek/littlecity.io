@@ -96,30 +96,12 @@ function plumage(b: MeshBuilder, y0: number, y1: number, rows: number, across: n
   }
 }
 
-/** Her body from her talons to her throat. */
-export function bodyMesh(v: Voice): MeshData {
-  return cached(`siren-body-${v}`, () => {
+/** Her body from her talons to her throat, or (`skirt`) what hangs from her girdle: apart, for the wind to move. */
+export function bodyMesh(v: Voice, skirt = false): MeshData {
+  return cached(`siren-body-${v}-${skirt ? 1 : 0}`, () => {
     const L = LOOKS[v], b = new MeshBuilder({ ink: `siren-${v}` });
     b.setPattern(NONE);
-    // Her tail behind and under her, over the rock's edge.
-    for (let i = 0; i < 9; i++) {
-      const u = (i - 4) / 4;
-      b.setInk(`tail${i % 2}`);
-      b.at([1, 0, 0, 0, 0, Math.cos(0.75), Math.sin(0.75), 0, 0, -Math.sin(0.75), Math.cos(0.75), 0, 0, 1.15, -0.62, 1], () =>
-        feather(b, u * 0.34, 0, -0.03 * Math.abs(i - 4), u * 0.55, 2.9 - 0.5 * Math.abs(u), 0.62, L.wing[3], mix(L.feather, L.tip, 0.35 + 0.4 * Math.abs(u)), L.tip));
-    }
-    // Her talons, dark gold, hooked over the rock.
-    b.setInk('talon').setColor('#c79a4c');
-    for (const s of [-1, 1]) {
-      tube(b, [[0.36 * s, 0.85, 0.3], [0.38 * s, 0.2, 0.62]], [0.2, 0.15], { seg: 8 });
-      for (const [q, l] of [[-0.42, 0.62], [0.02, 0.78], [0.45, 0.62]] as const) {
-        const dx = Math.sin(q), dz = Math.cos(q);
-        b.setInk('talon').setColor('#c79a4c');
-        tube(b, [[0.38 * s, 0.17, 0.62], [0.38 * s + dx * l * 0.6, 0.2, 0.62 + dz * l * 0.6], [0.38 * s + dx * l, 0.02, 0.62 + dz * l]], [0.14, 0.12, 0.09], { seg: 7 });
-        b.setInk('claw').setColor('#3a2c33');
-        tube(b, [[0.38 * s + dx * l * 0.96, 0.05, 0.62 + dz * l * 0.96], [0.38 * s + dx * (l + 0.2), -0.1, 0.62 + dz * (l + 0.2)], [0.38 * s + dx * (l + 0.24), -0.34, 0.62 + dz * (l + 0.24)]], [0.1, 0.07, 0.01], { seg: 6 });
-      }
-    }
+    if (skirt) {
     b.setPattern(NONE);
     // Her robe: sailcloth, in folds, its hem torn into tails; weed grown through it.
     b.setInk('robe').setColor(L.robe);
@@ -142,6 +124,28 @@ export function bodyMesh(v: Voice): MeshData {
       const a = i * 0.93 + 0.7, y = 2.35 - 0.16 * (i % 3), l = 1.1 + 0.8 * hash(i, 9);
       tube(b, [0, 0.17, 0.34, 0.5, 0.67, 0.84, 1].map((k): Vec3 => [Math.sin(a + 0.16 * Math.sin(k * 5)) * (girthAt(y - k * l) + 0.05), y - k * l, Math.cos(a + 0.16 * Math.sin(k * 5)) * (girthAt(y - k * l) + 0.05)]), [0.05, 0.08, 0.085, 0.08, 0.065, 0.045, 0.012], { seg: 5 });
     }
+      return b.build();
+    }
+    // Her tail behind and under her, over the rock's edge.
+    for (let i = 0; i < 9; i++) {
+      const u = (i - 4) / 4;
+      b.setInk(`tail${i % 2}`);
+      b.at([1, 0, 0, 0, 0, Math.cos(0.75), Math.sin(0.75), 0, 0, -Math.sin(0.75), Math.cos(0.75), 0, 0, 1.15, -0.62, 1], () =>
+        feather(b, u * 0.34, 0, -0.03 * Math.abs(i - 4), u * 0.55, 2.9 - 0.5 * Math.abs(u), 0.62, L.wing[3], mix(L.feather, L.tip, 0.35 + 0.4 * Math.abs(u)), L.tip));
+    }
+    // Her talons, dark gold, hooked over the rock.
+    b.setInk('talon').setColor('#c79a4c');
+    for (const s of [-1, 1]) {
+      tube(b, [[0.36 * s, 0.85, 0.3], [0.38 * s, 0.2, 0.62]], [0.2, 0.15], { seg: 8 });
+      for (const [q, l] of [[-0.42, 0.62], [0.02, 0.78], [0.45, 0.62]] as const) {
+        const dx = Math.sin(q), dz = Math.cos(q);
+        b.setInk('talon').setColor('#c79a4c');
+        tube(b, [[0.38 * s, 0.17, 0.62], [0.38 * s + dx * l * 0.6, 0.2, 0.62 + dz * l * 0.6], [0.38 * s + dx * l, 0.02, 0.62 + dz * l]], [0.14, 0.12, 0.09], { seg: 7 });
+        b.setInk('claw').setColor('#3a2c33');
+        tube(b, [[0.38 * s + dx * l * 0.96, 0.05, 0.62 + dz * l * 0.96], [0.38 * s + dx * (l + 0.2), -0.1, 0.62 + dz * (l + 0.2)], [0.38 * s + dx * (l + 0.24), -0.34, 0.62 + dz * (l + 0.24)]], [0.1, 0.07, 0.01], { seg: 6 });
+      }
+    }
+    b.setPattern(NONE);
     // A girdle of rope, a shell at its knot.
     b.setInk('rope').setColor('#c9a877');
     smoothLathe(b, [[0.5, 2.36], [0.58, 2.4], [0.58, 2.5], [0.5, 2.55]], { segments: 20 });
@@ -165,8 +169,8 @@ export function bodyMesh(v: Voice): MeshData {
   });
 }
 
-export type Face = 'calm' | 'sing' | 'shriek';
-/** Her head, her neck at the origin. */
+export type Face = 'calm' | 'shriek';
+/** Her head, her neck at the origin: its hair (`hairMesh`) and, calm, its mouth (`mouthMesh`) are apart. */
 export function headMesh(v: Voice, f: Face): MeshData {
   return cached(`siren-head-${v}-${f}`, () => {
     const L = LOOKS[v], b = new MeshBuilder({ ink: `siren-${v}` }), Y = 0.62, R = 0.5;
@@ -177,6 +181,55 @@ export function headMesh(v: Voice, f: Face): MeshData {
     // Her hair: over her crown and down her back, in long locks that lift when she shrieks.
     b.setPattern(NONE).setInk('hair').setColor(L.hair);
     smoothBall(b, 0, Y + 0.13, -0.1, R * 1.06, R * 1.0, R * 0.98, 18, 11);
+    b.setPattern(LIT);
+    crown(b, v, Y);
+    // Her face.
+    const front = 0.46, dark = '#3a2331';
+    for (const s of [-1, 1]) {
+      if (wild) {
+        b.setInk('socket').setColor('#2a1626');
+        smoothBall(b, s * 0.175, Y + 0.05, front - 0.065, 0.135, 0.165, 0.07, 12, 7);
+        b.setInk('eye').setColor('#fff3b0');
+        smoothBall(b, s * 0.175, Y + 0.05, front - 0.035, 0.1, 0.135, 0.05, 12, 7);
+        b.setInk('brow').setColor(dark);
+        tube(b, [[s * 0.06, Y + 0.15, front + 0.005], [s * 0.2, Y + 0.26, front - 0.03], [s * 0.33, Y + 0.33, front - 0.14]], [0.018, 0.024, 0.01], { seg: 5 });
+        continue;
+      }
+      // Half closed, looking down at her ship: under a heavy lid a line of light, long lashes, brows drawn up in the middle as if she wept.
+      b.setInk('eye').setColor(mix(L.glow, dark, 0.3));
+      smoothBall(b, s * 0.18, Y + 0.018, front - 0.048, 0.105, 0.05, 0.055, 12, 7);
+      b.setInk('head').setColor(mix(L.skin, L.feather, 0.3));
+      smoothBall(b, s * 0.18, Y + 0.085, front - 0.058, 0.128, 0.078, 0.075, 12, 7);
+      b.setInk('lash').setColor(dark);
+      tube(b, [[s * 0.065, Y + 0.05, front + 0.004], [s * 0.13, Y + 0.022, front + 0.02], [s * 0.21, Y + 0.018, front + 0.012], [s * 0.29, Y + 0.04, front - 0.045], [s * 0.35, Y + 0.035, front - 0.115]], [0.007, 0.014, 0.018, 0.014, 0.003], { seg: 5 });
+      b.setInk('brow').setColor(L.hair);
+      tube(b, [[s * 0.07, Y + 0.255, front - 0.03], [s * 0.18, Y + 0.232, front - 0.05], [s * 0.31, Y + 0.155, front - 0.12]], [0.012, 0.018, 0.006], { seg: 5 });
+    }
+    b.setInk('head').setColor(mix(L.skin, '#c98a7a', 0.2));
+    smoothBall(b, 0, Y - 0.075, front - 0.002, 0.03, 0.075, 0.035, 8, 6);
+    if (wild) {
+      // Too wide a mouth, and what is in it.
+      const h = 0.27, w = 0.19, y = Y - 0.41;
+      b.setInk('lip').setColor('#b0434e');
+      smoothBall(b, 0, y, front - 0.075, w + 0.035, h + 0.035, 0.06, 12, 8);
+      b.setInk('maw').setColor('#4a1428');
+      smoothBall(b, 0, y, front - 0.05, w, h, 0.06, 12, 8);
+      b.setInk('teeth').setColor('#fff7e4');
+      for (const up of [1, -1]) for (let i = -2; i <= 2; i++) {
+        const x = i * 0.062, yy = y + up * (h * Math.sqrt(1 - (x / w) ** 2) - 0.01);
+        b.tri([x - 0.03, yy, front + 0.004], [x + 0.03, yy, front + 0.004], [x, yy - up * 0.1, front + 0.022]);
+        b.tri([x + 0.03, yy, front + 0.004], [x - 0.03, yy, front + 0.004], [x, yy - up * 0.1, front + 0.022]);
+      }
+    }
+    return b.build();
+  });
+}
+
+/** Her long hair, its root at her neck's joint as her head's is: `wild`: flung up about her. */
+export function hairMesh(v: Voice, wild: boolean): MeshData {
+  return cached(`siren-hair-${v}-${wild ? 1 : 0}`, () => {
+    const L = LOOKS[v], b = new MeshBuilder({ ink: `siren-${v}` }), Y = 0.62;
+    b.setPattern(NONE);
     const locks = v === 'high' ? 9 : 11, long = v === 'low' ? 1.7 : v === 'mid' ? 2.7 : 2.1;
     for (let i = 0; i < locks; i++) {
       const u = (i / (locks - 1)) * 2 - 1, a = Math.PI + u * 1.9, s = Math.sin(a), c = Math.cos(a), l = long * (0.78 + 0.22 * hash(i, 5)) * (1 - 0.3 * Math.abs(u));
@@ -184,62 +237,26 @@ export function headMesh(v: Voice, f: Face): MeshData {
       b.setInk(i % 2 ? 'lock' : 'hair').setColor(i % 2 ? L.hairLight : L.hair);
       tube(b, [[s * 0.4, Y + 0.2, c * 0.4], [s * (0.56 + lift * 0.3), Y - l * 0.25 + lift * 0.5, c * (0.56 + lift * 0.35)], [s * (0.6 + lift * 0.7) + sw, Y - l * 0.62 + lift * 1.1, c * (0.62 + lift * 0.8)], [s * (0.5 + lift * 1.1) - sw, Y - l + lift * 1.9, c * (0.56 + lift * 1.2)]], [0.17, 0.19, 0.14, 0.02], { seg: 7 });
     }
+    if (wild) return b.build();
     // Two locks before her ears.
     for (const s of [-1, 1]) {
       b.setInk('lock').setColor(L.hairLight);
       tube(b, [[s * 0.36, Y + 0.28, 0.24], [s * 0.47, Y - 0.1, 0.24], [s * 0.42, Y - 0.62, 0.3], [s * 0.36, Y - (v === 'mid' ? 1.3 : 0.95), 0.36]], [0.11, 0.1, 0.075, 0.015], { seg: 6 });
     }
-    b.setPattern(LIT);
-    crown(b, v, Y);
-    // Her face.
-    const front = 0.46, dark = '#3a2331';
-    b.setInk('face');
-    for (const s of [-1, 1]) {
-      if (f === 'calm') {
-        b.setColor(dark);
-        tube(b, [[s * 0.07, Y + 0.05, front + 0.01], [s * 0.17, Y - 0.005, front - 0.01], [s * 0.28, Y + 0.04, front - 0.075]], [0.014, 0.024, 0.014], { seg: 5 });
-      } else {
-        const h = wild ? 0.135 : 0.052;
-        b.setInk('socket').setColor(wild ? '#2a1626' : dark);
-        smoothBall(b, s * 0.175, Y + 0.05, front - 0.065, wild ? 0.135 : 0.122, h + (wild ? 0.03 : 0.018), 0.07, 12, 7);
-        b.setInk('eye').setColor(wild ? '#fff3b0' : L.glow);
-        smoothBall(b, s * 0.175, Y + 0.05, front - 0.035, wild ? 0.1 : 0.088, h, 0.05, 12, 7);
-        if (!wild) {
-          // (Heavy lids and long lashes: she sings half asleep.)
-          b.setInk('lid').setColor(mix(L.skin, L.feather, 0.45));
-          smoothBall(b, s * 0.175, Y + 0.098, front - 0.045, 0.125, 0.052, 0.072, 12, 6);
-          b.setInk('lash').setColor(dark);
-          tube(b, [[s * 0.06, Y + 0.06, front + 0.018], [s * 0.18, Y + 0.075, front + 0.032], [s * 0.29, Y + 0.075, front - 0.05], [s * 0.36, Y + 0.12, front - 0.13]], [0.01, 0.019, 0.016, 0.004], { seg: 5 });
-        }
-      }
-      b.setInk('brow').setColor(wild ? dark : L.hair);
-      tube(b, wild ? [[s * 0.06, Y + 0.15, front + 0.005], [s * 0.2, Y + 0.26, front - 0.03], [s * 0.33, Y + 0.33, front - 0.14]] : [[s * 0.08, Y + 0.2, front - 0.015], [s * 0.19, Y + 0.255, front - 0.05], [s * 0.31, Y + 0.2, front - 0.125]], [0.018, 0.024, 0.01], { seg: 5 });
-      if (!wild) {
-        b.setInk('cheek').setColor(mix(L.skin, '#ee8f86', 0.28));
-        smoothBall(b, s * 0.26, Y - 0.12, front - 0.105, 0.075, 0.045, 0.03, 8, 4);
-      }
-    }
-    b.setInk('nose').setColor(mix(L.skin, '#c98a7a', 0.16));
-    smoothBall(b, 0, Y - 0.065, front + 0.012, 0.028, 0.055, 0.032, 7, 5);
-    if (f === 'calm') {
-      b.setInk('mouth').setColor('#b0434e');
-      tube(b, [[-0.1, Y - 0.215, front - 0.045], [0, Y - 0.245, front - 0.015], [0.1, Y - 0.215, front - 0.045]], [0.015, 0.032, 0.015], { seg: 6 });
-    } else {
-      // Too wide a mouth, and what is in it.
-      const h = wild ? 0.27 : 0.07, w = wild ? 0.19 : 0.062, y = Y - (wild ? 0.41 : 0.265);
-      b.setInk('lip').setColor('#b0434e');
-      smoothBall(b, 0, y, front - 0.075, w + (wild ? 0.035 : 0.028), h + (wild ? 0.035 : 0.024), 0.06, 12, 8);
-      b.setInk('maw').setColor('#4a1428');
-      smoothBall(b, 0, y, front - 0.05, w, h, 0.06, 12, 8);
-      if (wild) {
-        b.setInk('teeth').setColor('#fff7e4');
-        for (const up of [1, -1]) for (let i = -2; i <= 2; i++) {
-          const x = i * 0.062, yy = y + up * (h * Math.sqrt(1 - (x / w) ** 2) - 0.01);
-          b.tri([x - 0.03, yy, front + 0.004], [x + 0.03, yy, front + 0.004], [x, yy - up * 0.1, front + 0.022]);
-          b.tri([x + 0.03, yy, front + 0.004], [x - 0.03, yy, front + 0.004], [x, yy - up * 0.1, front + 0.022]);
-        }
-      }
-    }
+    return b.build();
+  });
+}
+
+/** Where her mouth is from her neck's joint; the mouth itself: soft lips a little parted, their middle at the origin. She sings by how far it opens (its height). */
+export const MOUTH: Vec3 = [0, 0.355, 0.42];
+export function mouthMesh(v: Voice): MeshData {
+  return cached(`siren-mouth-${v}`, () => {
+    const b = new MeshBuilder({ ink: `siren-${v}` }), lip = mix(v === 'low' ? '#a8485a' : v === 'mid' ? '#c9564f' : '#c0707a', LOOKS[v].skin, 0.12);
+    b.setPattern(LIT).setInk('mouth').setColor('#5a1c30');
+    smoothBall(b, 0, 0, -0.012, 0.07, 0.05, 0.03, 12, 7);
+    b.setInk('mouth').setColor(lip);
+    tube(b, [[-0.095, 0.004, -0.018], [-0.04, 0.05, 0.012], [0, 0.04, 0.02], [0.04, 0.05, 0.012], [0.095, 0.004, -0.018]], [0.007, 0.019, 0.016, 0.019, 0.007], { seg: 6 });
+    tube(b, [[-0.092, 0, -0.018], [-0.045, -0.046, 0.01], [0, -0.056, 0.018], [0.045, -0.046, 0.01], [0.092, 0, -0.018]], [0.007, 0.02, 0.026, 0.02, 0.007], { seg: 6 });
     return b.build();
   });
 }
@@ -414,12 +431,16 @@ export function footMesh(): MeshData {
   });
 }
 
-/** The milk of the fog on the water: a round wash lying flat, 1 from its middle to its rim, thinning to nothing there. */
-export function fogPoolMesh(): MeshData {
-  return cached('siren-fog-pool', () => {
-    const b = new MeshBuilder({ ink: 'siren-fog' });
-    b.setPattern(MIST).setInk('fog').setColor('#f6f2f2');
-    lyingSoft(b, [0, 0], Array.from({ length: 40 }, (_, i) => [Math.sin((i / 40) * TAU) * (0.9 + 0.1 * Math.sin(i * 0.9)), Math.cos((i / 40) * TAU) * (0.9 + 0.1 * Math.sin(i * 0.9))] as [number, number]), 0.5);
+/** A thin streak of fog lying over the water, about 2 long and narrow, drawn out to nothing at its ends and sides (MIST). */
+export function streakMesh(k: number): MeshData {
+  return cached(`siren-streak-${k}`, () => {
+    const b = new MeshBuilder({ ink: 'siren-fog' }), n = 16;
+    b.setPattern(MIST).setInk('fog').setColor('#fbf7f8');
+    const side = (q: number): [number, number][] => Array.from({ length: n }, (_, i) => {
+      const u = (i + 0.5) / n;
+      return [(u * 2 - 1) * q, 0.05 * Math.sin(u * 7 + k * 2.1) + q * Math.sin(Math.PI * u) ** 0.7 * (0.13 + 0.05 * Math.sin(u * 11 + k * 3 + q))];
+    });
+    lyingSoft(b, [0, 0.05 * Math.sin(3.5 + k * 2.1)], [...side(1), ...side(-1)], 0.3);
     return b.build();
   });
 }
