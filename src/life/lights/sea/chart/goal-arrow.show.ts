@@ -173,7 +173,7 @@ export default defineSystem<State>({
     }
     const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0, at = g ? stand() : null;
     // (Wonders 02: a wonder she may light from here is reached, however far in its light hangs.)
-    const there = !!g && ((!!g.first && !!v!.light) || st.find ? d < FIND_REACH || isAt(v!.reached, g) : d < ARROW.there));
+    const there = !!g && ((!!g.first && !!v!.light) || (st.find ? d < FIND_REACH || isAt(v!.reached, g) : d < ARROW.there));
     // (Wonders 02: in the view its targets wear their own marks.)
     if (!g || !at || there || (g.first && at.on)) {
       st.at = null;
