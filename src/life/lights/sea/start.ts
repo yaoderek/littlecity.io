@@ -176,7 +176,7 @@ import { chartSource } from './chart/source';
 import { mountHelmColumn } from '@/life/lights/frame/helm-column';
 import { homeButton } from '@/life/lights/fighting/fleet/home-acts';
 import { mountHelmHome } from '@/life/lights/fighting/fleet/helm-home';
-import { onLookAt } from './chart/goals';
+import { onLookAt, missionKey } from './chart/goals';
 import { mountWorldMap } from './chart/world-map';
 import { treasureKey } from './treasure/card';
 import { huntNow } from './treasure/hunt';
@@ -2058,6 +2058,8 @@ export function startSea(host: SeaHost): Sea {
     // (Home 31) M the world map, B the ship menu: in town as here.
     if (host.jobs.frame.active === 'helm' && voyage.helm && !host.jobs.frame.gliding && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.code === 'KeyM') toggleMap();
+      // (Home 43) A mission by its number.
+      else if (missionKey(e)) void 0;
       else if (e.code === 'KeyH' && helmHome.press()) void 0;
       else if (e.code !== 'KeyB' || !toggleMenu()) return helmKey(e);
       e.preventDefault();

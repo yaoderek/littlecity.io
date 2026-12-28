@@ -30,12 +30,14 @@ import { paint } from '@/life/lights/frame/places';
 import areaRules from '@/life/lights/sea/areas/areas.rules';
 import { areaName } from '@/life/lights/sea/areas/names';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
-import { onPick, setPin } from '@/life/lights/sea/chart/goals';
+import { onMissionKey, onPick, setPin } from '@/life/lights/sea/chart/goals';
 import jobLines from '@/life/lights/sea/jobs/jobs.lines';
 import jobs from '@/life/lights/sea/jobs/jobs.rules';
 import { portName } from '@/life/lights/sea/jobs/jobs.show';
 import { seaOf } from '@/life/lights/sea/show';
+import belt from '@/life/lights/sea/shop/belt/belt.rules';
 import treasure from '@/life/lights/sea/treasure/treasure.rules';
+import { soundAt } from '@/life/lights/sound/hooks';
 import { stepFor, stepText } from '@/life/lights/towns/town-step';
 import { townsAtSea } from '@/life/lights/towns/hail';
 import { portName as traderPort } from '@/life/lights/towns/rounds/ports';
@@ -115,7 +117,7 @@ export function createMissions(o: MissionsOptions): Missions {
   const word = lines.line;
   const card = createMissionCard(
     {
-      title: start.line('start.title'), choose: word('missions.choose'), letGo: word('missions.let-go'), surprise: word('missions.surprise'), done: logLines.line('logbook.done'),
+      title: start.line('start.title'), choose: word('missions.choose'), chooseKeys: (from, to) => word('missions.choose-keys', { from, to }), letGo: word('missions.let-go'), surprise: word('missions.surprise'), done: logLines.line('logbook.done'),
       more: (n) => word('missions.more', { n }), gold: (n) => word('missions.gold', { n: goldText(n) }), blocks: (n) => word('missions.blocks', { n: goldText(n) }),
       rate: (n) => word('missions.rate', { n: n * 60 < 10 ? (Math.round(n * 600) / 10).toLocaleString() : goldText(Math.round(n * 60)) }), step: (n, of) => word('missions.step', { n, of }),
     },
@@ -333,6 +335,18 @@ export function createMissions(o: MissionsOptions): Missions {
   };
 
   onPick((id) => pick(id));
+  // (Home 43; Derek, 2026-12-28: "maybe bind them to numbers?") The mouse aims at the helm: a number picks. Only while the card is
+  // to be seen: over a map, in a race, in flight and in a film the keys are not its.
+  onMissionKey((e) => {
+    if (!helm() || !card.el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+    if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return false;
+    const was = picks()?.id ?? null;
+    if (!card.key(e.code)) return false;
+    if (o.stage && (picks()?.id ?? null) !== was) soundAt(o.stage, 'tap');
+    return true;
+  });
+  /** The first number that is free: those before it use what is fitted to the ship she steers (../../../life/lights/sea/shop/belt). */
+  const firstKey = (): number | null => (helm() && !o.touch() ? 1 + (contentOf(o.empire(), belt)?.items().length ?? 0) : null);
   const api: Missions = {
     el: card.el,
     refresh() {
@@ -387,7 +401,7 @@ export function createMissions(o: MissionsOptions): Missions {
       big = top ?? picked;
       const one = rows.find((r) => r.s.id === big);
       setPin(one?.s.at ? { id: one.s.id, text: one.view.solo ? one.view.now! : one.view.name, x: one.s.at.x + 0.5, z: one.s.at.z + 0.5, ...(one.s.line?.first ? { first: true } : {}) } : null);
-      card.draw(rows.map((r) => r.view), { big, picked, few: LIST.few, danger: danger ? { name: danger.text, how: danger.line?.hint ?? '' } : null, aside: o.season() });
+      card.draw(rows.map((r) => r.view), { big, picked, few: LIST.few, first: firstKey(), danger: danger ? { name: danger.text, how: danger.line?.hint ?? '' } : null, aside: o.season() });
       const off = !o.shown() || (at && (mapK() > 0.05 || (o.touch() && fight)));
       card.el.classList.toggle('lc-mission-away', off);
     },
@@ -397,6 +411,7 @@ export function createMissions(o: MissionsOptions): Missions {
     dispose() {
       setPin(null);
       onPick(null);
+      onMissionKey(null);
       card.el.remove();
     },
   };
