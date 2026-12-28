@@ -74,6 +74,8 @@ export default defineSystem<State>({
     const at = s && Number.isFinite(s.x) && Number.isFinite(s.z) ? { x: s.x, z: s.z, heading: s.heading } : undefined;
     if (!v.takeHelm(helmOf(p.to), at)) return;
     d.passDone();
+    // (Sea 56) Taken by the Harpooners: they say it (../harpooners).
+    if (p.taken) return;
     const b = v.boat;
     sayKept(st.back, st.stage, { ui: 'fighting-command', text: e && contentOf(e, lesson)?.passing() ? lessonLines.line('fleet-lesson.passed') : passLine(p.from, p.to), x: b.x, y: SEA_Y + 3.4, z: b.z, life: COMMAND.say, follow: () => ({ x: v.boat.x, y: SEA_Y + 3.4, z: v.boat.z }) });
   },

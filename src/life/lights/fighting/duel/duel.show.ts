@@ -361,7 +361,7 @@ export default defineSystem<State>({
     const share = d.sinking?.key === 'first' ? d.sunkShare() : null;
     tellRig(st.stage, { torn: afloat ? mine.hits : 0, lowered: false, sink: share?.down ?? 0, gone: !share && d.firstLost });
     const k = d.sinking;
-    if (k) {
+    if (k && !k.taken) {
       const id = `${k.key}@${k.at}`;
       if (!st.wrecked.has(id)) {
         st.wrecked.add(id);
