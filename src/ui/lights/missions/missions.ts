@@ -309,7 +309,7 @@ export function createMissions(o: MissionsOptions): Missions {
       const s = still(picked);
       if (s) all.push(s);
     }
-    const top = all.find((s) => s.line?.first) ?? all.find((s) => s.line?.siege) ?? all.find((s) => s.id === 'show-town-attack') ?? null;
+    const top = all.find((s) => s.line?.now) ?? all.find((s) => s.line?.first) ?? all.find((s) => s.line?.siege) ?? all.find((s) => s.id === 'show-town-attack') ?? null;
     const b = boat(), from = b ?? home(), far = (s: OpenStop): number => (s.at && from ? Math.hypot(s.at.x - from.x, s.at.z - from.z) : Infinity);
     // (World 25) What can wait comes high only as the nearest thing to do; else it is under "more".
     const nearest = all.filter((s) => s.at && s !== top).sort((p, q) => far(p) - far(q))[0];

@@ -329,8 +329,8 @@ export default defineSystem<State>({
         if (k && k.phase !== 'won') {
           const d = k.dreams[0];
           return [
-            ...(d ? [{ id: 'sirens-dream', text: lines.line('sirens.wake'), picture: 'cannon', at: { x: d.x, z: d.z }, hint: lines.line('sirens.wake-hint'), lead: true, first: true, ends: () => lines.line('sirens.awake') }] : []),
-            k.phase === 'call' ? { id: 'sirens', text: lines.line('sirens.follow'), picture: 'sail', at: p, hint: lines.line('sirens.follow-hint'), lead: true, first: !d } : { id: 'sirens', text: lines.line('sirens.mission'), picture: 'cannon', at: p, hint: lines.line('sirens.hint'), lead: true, first: !d },
+            ...(d ? [{ id: 'sirens-dream', text: lines.line('sirens.wake'), picture: 'cannon', at: { x: d.x, z: d.z }, hint: lines.line('sirens.wake-hint'), lead: true, now: true, ends: () => lines.line('sirens.awake') }] : []),
+            k.phase === 'call' ? { id: 'sirens', text: lines.line('sirens.follow'), picture: 'sail', at: p, hint: lines.line('sirens.follow-hint'), lead: true, now: !d } : { id: 'sirens', text: lines.line('sirens.mission'), picture: 'cannon', at: p, hint: lines.line('sirens.hint'), lead: true, now: !d },
           ];
         }
         return api.known && !k ? [{ id: 'sirens', text: lines.line('sirens.follow'), picture: 'sail', at: p, hint: lines.line('sirens.follow-hint'), waits: true }] : [];

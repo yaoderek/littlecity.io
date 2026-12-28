@@ -59,6 +59,13 @@ const ART: Readonly<Partial<Record<ItemId, string>>> = {
     `<path d="M22 38c1-3 5-4 11-4s10 1 11 4c0 4-4 7-11 7s-11-3-11-7z" fill="#9a9084" ${INK}/><path d="M23 37c2-3 18-3 20 0-3 2-17 2-20 0z" fill="#86a656" ${INK}/>` +
     `<path d="M29.500 22h7l1.500 14.500H28z" fill="#fff6e6" ${INK}/><path d="M29.200 26.500h7.700l.4 4.200h-8.600z" fill="#dc5a40"/>` +
     `<path d="M30.500 16h5v6h-5z" fill="#ffd75a" ${INK}/><path d="M29 16l4-4.500 4 4.500z" fill="#dc5a40" ${INK}/>`,
+  // The conch, its rose mouth toward one, a feather behind it.
+  'sirens-shell':
+    `<circle cx="24" cy="24" r="21" fill="#f9dfe2"/>` +
+    `<path d="M7 41C5 29 11 14 25 5c1 10-4 26-14 34z" fill="#8d86bd" ${INK}/><path d="M8 40C11 28 16 17 24 7" fill="none" stroke="#3a2f2a" stroke-width="1.300" stroke-linecap="round"/>` +
+    `<path d="M44 9c-3 0-5 1-7 3-6-1-13 1-17 7-6 1-9 6-8 12 1 8 9 13 18 11 9-2 14-9 13-18-1-4-1-6-2-8z" fill="#f3e2cc" ${INK}/>` +
+    `<path d="M37 12c1 2 1 4 0 6M41 14c-6 0-11 2-14 5M20 19c4-1 9 0 12 2" fill="none" stroke="#d9a58c" stroke-width="1.800" stroke-linecap="round"/>` +
+    `<path d="M15 33c-1-7 5-12 13-11 6 1 9 4 9 8-1 7-6 10-12 10-5 0-9-3-10-7z" fill="#f6b7ae" ${INK}/><path d="M20 33c0-4 3-7 8-6 3 1 4 2 4 4-1 4-4 5-7 5s-5-1-5-3z" fill="#c9606c"/>`,
 };
 
 export const itemPicture = (id: ItemId, cls = 'lc-item-pic'): string => `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${(ART[id] ?? `<g transform="scale(2)" fill="none" stroke="#3a2f2a" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">${WORN_ART[id as keyof typeof WORN_ART]}</g>`).replace(/(\.\d+?)0+(?=\D)/g, '$1')}</svg>`;

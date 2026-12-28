@@ -51,7 +51,7 @@ export const FINDS: Readonly<Record<RareId, number>> = { patched: 200, cat: 250,
 /** For the treasures and the beaten giants' items. */
 export const ITEMS_PAY: Readonly<Record<ItemId, number>> = {
   colours: 500, fireflies: 600, stripes: 1200, parrot: 1500, goldgun: 2500, ghost: 2500, goldhead: 2500, fishbowl: 4000, kite: 4000,
-  'living-heart': 3000, 'drowned-bell': 3000, 'krakens-arm': 4000, 'serpents-crest': 5000, 'anglers-lamp': 5000, 'sky-anchor': 8000,
+  'living-heart': 3000, 'drowned-bell': 3000, 'krakens-arm': 4000, 'serpents-crest': 5000, 'anglers-lamp': 5000, 'sirens-shell': 6000, 'sky-anchor': 8000,
 };
 
 const round = (n: number): number => (n < 100 ? Math.max(5, Math.round(n / 5) * 5) : Math.round(n / 10) * 10);

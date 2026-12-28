@@ -49,17 +49,17 @@ import { HUNG, PERCHES, RING, ROOM, TEETH, turned, VOICES } from './place';
 
 /** Where they may lie, the one wanted most first: open water ROOM about, clear of every place, light, wonder and whirlpool (the test). Ids are saved: add at the end, never change one. */
 export const SPOTS: readonly { id: string; x: number; z: number }[] = [
+  // (The last three lie nearer a guarded wonder: only when the rest is seen.)
   { id: 'north-east', x: 560, z: 244 },
+  { id: 'low-south', x: 576, z: 776 },
+  { id: 'far-south', x: 412, z: 808 },
+  { id: 'west', x: 244, z: 728 },
+  { id: 'corner', x: 944, z: 220 },
+  { id: 'far-west', x: 100, z: 756 },
+  { id: 'south', x: 440, z: 616 },
   { id: 'east', x: 692, z: 400 },
   { id: 'far-east', x: 796, z: 360 },
-  { id: 'far-south', x: 412, z: 808 },
-  { id: 'low-south', x: 576, z: 776 },
-  { id: 'west', x: 244, z: 728 },
-  { id: 'south', x: 440, z: 616 },
-  { id: 'far-west', x: 100, z: 756 },
-  { id: 'corner', x: 944, z: 220 },
 ];
-
 
 export const SIRENS = {
   /** Ships they sing to: one of these at the helm, in a fleet of so much strength (../../fighting/kraken/fair.ts). */

@@ -32,12 +32,17 @@ import type { Power, Used } from './power';
 import { beastGives, isBeast } from './beast';
 import { seizing, type Seized } from './kraken/seize';
 import { dashing, DASH, type Dash } from './serpent/dash';
+import { sirensAt } from '../../sea/sirens/sirens.rules';
+import { calling, type Called } from './sirens/calling';
 import { mending } from './world-tree/mending';
 
 /** Columns from a wonder's water she is there; and off her ship a gift comes to lie, nearest first. */
 export const GIVING = { near: 16, off: [9, 11, 13, 16, 19] } as const;
 /** An item afloat: her hull within `take` columns of it takes it; after `waits` seconds it drifts to her, `drift` columns a second; left `gone` columns behind, it is given again another time. */
 export const ADRIFT = { take: 2.4, waits: 25, drift: 0.7, gone: 90 } as const;
+
+/** No gift comes up this near the middle of the Sirens' rocks (columns). */
+const ROCKS = 20;
 
 export interface GiftsBag {
   given: string[];
@@ -90,6 +95,8 @@ export interface WonderGifts {
   readonly dash: Readonly<Dash> | null;
   /** The Angler's Lamp burning, and whom it has taken in. */
   readonly beckoned: Readonly<Beckoned> | null;
+  /** The Sirens' Shell sung through, and whom it calls. */
+  readonly called: Readonly<Called> | null;
   /** The item of the ship she steers that waits for her word (G), how far it is ready (0 to 1) and whether it is at work; null: none. */
   power(): { item: ItemId; ready: number; on: boolean } | null;
   /** Her word: toward a point of the water, or (null) at what it finds itself. */
@@ -128,9 +135,9 @@ export default defineRules<GiftsBag, WonderGifts>({
     const s = ctx.s;
     const fleet = () => fleetOf(ctx);
     const bell = bells(ctx), leaf = mending(ctx), isle = isles(ctx, () => fleet()?.focused ?? null);
-    const arms = seizing(ctx, () => fleet()?.focused ?? null), crest = dashing(ctx), lamp = beckoning(ctx);
+    const arms = seizing(ctx, () => fleet()?.focused ?? null), crest = dashing(ctx), lamp = beckoning(ctx), shell = calling(ctx);
     /** The items that wait for her word. */
-    const powers: Partial<Record<ItemId, Power>> = { 'sky-anchor': isle, 'krakens-arm': arms, 'serpents-crest': crest, 'anglers-lamp': lamp };
+    const powers: Partial<Record<ItemId, Power>> = { 'sky-anchor': isle, 'krakens-arm': arms, 'serpents-crest': crest, 'anglers-lamp': lamp, 'sirens-shell': shell };
     // (Her dash is a share of her pace: the duel's `craftPace` asks, for the helm and the fleet.)
     Object.assign(ctx, { rushOf: (key: string) => (crest.rush(key) ? DASH.pace : 1) });
     const mine = (): { item: ItemId; how: Power; her: ReturnType<typeof shipsWith>[number] } | null => {
@@ -149,7 +156,10 @@ export default defineRules<GiftsBag, WonderGifts>({
     /** Open water for a hull near (x, z), toward `to` first but a little to one side of the way there; clear of hers. */
     const water = (hull: readonly [number, number], x: number, z: number, heading: number, to: { x: number; z: number }): { x: number; z: number } | null => {
       const [long, beam] = hull, [fx, fz] = directionOf(heading), a0 = Math.atan2(to.z - z, to.x - x) + 0.7;
+      const rocks = sirensAt(ctx);
       const free = (cx: number, cz: number): boolean => {
+        // (The Sirens' rocks are no land of the map's.)
+        if (rocks && Math.hypot(cx - rocks.x, cz - rocks.z) < ROCKS) return false;
         for (let a = -long / 2 - 1; a <= long / 2 + 1; a += 0.8) for (let b = -beam / 2 - 1; b <= beam / 2 + 1; b += 0.8) if (!ctx.isWater?.(Math.floor(cx + fx * a - fz * b), Math.floor(cz + fz * a + fx * b))) return false;
         return !ctx.s.ships.some((q) => {
           const w = fleet()?.where(q.id);
@@ -252,6 +262,9 @@ export default defineRules<GiftsBag, WonderGifts>({
       get beckoned() {
         return lamp.lit;
       },
+      get called() {
+        return shell.called;
+      },
       get dash() {
         return crest.dash;
       },
@@ -350,7 +363,7 @@ export default defineRules<GiftsBag, WonderGifts>({
               break;
             }
         }
-        for (const did of [bell.step(), leaf.step(dt), isle.step(dt), hand.step(dt), arms.step(), crest.step(dt), lamp.step(dt)]) if (did) changed = true;
+        for (const did of [bell.step(), leaf.step(dt), isle.step(dt), hand.step(dt), arms.step(), crest.step(dt), lamp.step(dt), shell.step(dt)]) if (did) changed = true;
         return changed;
       },
     };

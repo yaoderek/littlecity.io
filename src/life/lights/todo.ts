@@ -29,6 +29,8 @@ export interface TodoLine {
   ends?: () => string | null;
   /** (Wonders 02) The wonder whose waters she is in: before every other row, even the one she chose. */
   first?: boolean;
+  /** (Sea 55) A fight she is in this moment, wherever it is: before a wonder's row too. */
+  now?: boolean;
   /** (Wonders 02) What it gives, beside its small picture (inline SVG). */
   gives?: { text: string; svg: string };
   /** (Wonders 02) The id of a row this one says better: that one is not listed. */

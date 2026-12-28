@@ -62,6 +62,7 @@ const LIGHT: Readonly<Partial<Record<ItemId, readonly [halo: string, mote: strin
   'krakens-arm': ['#ffc7b8', '#ffd9a0'],
   'serpents-crest': ['#9ff0d8', '#ffc596'],
   'anglers-lamp': ['#ffe3a0', '#ffd36b'],
+  'sirens-shell': ['#ffd0d6', '#e9defa'],
 };
 
 /** An item's light (MIST), 1 in radius. */

@@ -1983,7 +1983,7 @@ export function startSea(host: SeaHost): Sea {
     use() {
       const eye = touch ? null : view.getEyeCamera();
       const g = contentOf(empire, giftRules), did = g?.use(eye ? waterAt(eyeRay(eye, ...aimPoint(), W(), H())) : null);
-      if (did === 'no' && ['krakens-arm', 'anglers-lamp'].includes(g?.power()?.item ?? '')) passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
+      if (did === 'no' && ['krakens-arm', 'anglers-lamp', 'sirens-shell'].includes(g?.power()?.item ?? '')) passing.say({ key: 'belt', text: giftLines.line('gift.no-foe'), life: 2.4 });
       return did === 'ok';
     },
   }, {

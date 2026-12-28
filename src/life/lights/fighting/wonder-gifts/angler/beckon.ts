@@ -19,6 +19,16 @@ export interface Beckoned {
   foes: readonly string[];
 }
 
+/** (The Sirens' shell asks it too) A foe that dreams: it turns to her and comes, slowly, and its guns are laid wide. */
+export function entranced(ctx: Ctx, o: Readonly<{ x: number; z: number }>, f: Foe, how: Readonly<{ pace: number; stops: number; turn: number }>, dt: number): void {
+  if (f.heading === null) return;
+  dazeFoe(ctx, f.id, ctx.s.played + 0.5);
+  slowFoe(ctx, f.id, 0.1, ctx.s.played + 0.4);
+  const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1, off = ((((headingOf(dx, dz) - f.heading) % 360) + 540) % 360) - 180, go = d > how.stops + (f.long ?? 4) / 2 ? how.pace * dt : 0;
+  const x = f.x + (dx / d) * go, z = f.z + (dz / d) * go, open = ctx.isWater?.(Math.floor(x + (dx / d) * 3), Math.floor(z + (dz / d) * 3)) ?? true;
+  moveFoe(ctx, f.id, open ? x : f.x, open ? z : f.z, f.heading + Math.max(-how.turn * dt, Math.min(how.turn * dt, off)));
+}
+
 export function beckoning(ctx: Ctx): Power & { readonly lit: Readonly<Beckoned> | null; step(dt: number): boolean } {
   let lit: Beckoned | null = null;
   const rests = new Map<string, number>();
@@ -50,12 +60,7 @@ export function beckoning(ctx: Ctx): Power & { readonly lit: Readonly<Beckoned> 
         }
         for (const id of lit.foes) {
           const f = foeById(ctx, id);
-          if (!f || f.taken >= f.hits || f.heading === null) continue;
-          dazeFoe(ctx, id, t + 0.5);
-          slowFoe(ctx, id, 0.1, t + 0.4);
-          const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1, off = ((((headingOf(dx, dz) - f.heading) % 360) + 540) % 360) - 180, go = d > BECKON.stops + (f.long ?? 4) / 2 ? BECKON.pace * dt : 0;
-          const x = f.x + (dx / d) * go, z = f.z + (dz / d) * go, open = ctx.isWater?.(Math.floor(x + (dx / d) * 3), Math.floor(z + (dz / d) * 3)) ?? true;
-          moveFoe(ctx, id, open ? x : f.x, open ? z : f.z, f.heading + Math.max(-BECKON.turn * dt, Math.min(BECKON.turn * dt, off)));
+          if (f && f.taken < f.hits) entranced(ctx, o, f, BECKON, dt);
         }
         return false;
       }

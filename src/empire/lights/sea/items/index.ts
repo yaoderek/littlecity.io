@@ -13,12 +13,13 @@ import { drownedBell } from './drowned-bell';
 import { krakensArm } from './krakens-arm';
 import { livingHeart } from './living-heart';
 import { serpentsCrest } from './serpents-crest';
+import { sirensShell } from './sirens-shell';
 import { skyAnchor } from './sky-anchor';
 import { TREASURE_ITEMS } from './treasures';
 
 export type { ItemDef } from './define';
 
-export const ITEMS = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'krakens-arm': krakensArm, 'serpents-crest': serpentsCrest, 'anglers-lamp': anglersLamp, ...TREASURE_ITEMS } as const satisfies Record<string, ItemDef>;
+export const ITEMS = { 'living-heart': livingHeart, 'drowned-bell': drownedBell, 'sky-anchor': skyAnchor, 'krakens-arm': krakensArm, 'serpents-crest': serpentsCrest, 'anglers-lamp': anglersLamp, 'sirens-shell': sirensShell, ...TREASURE_ITEMS } as const satisfies Record<string, ItemDef>;
 export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as readonly ItemId[];
 export const isItem = (id: unknown): id is ItemId => typeof id === 'string' && Object.hasOwn(ITEMS, id);

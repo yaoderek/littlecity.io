@@ -2,7 +2,7 @@
 // first one she beats is gone (its own rewards are its rules', and stay); beaten in an older save, the next time she is on open water. Owner: Fighting. Pure.
 import type { Ctx } from '@/empire/lights/shared/context';
 
-export const BEASTS = ['kraken', 'serpent', 'angler'] as const;
+export const BEASTS = ['kraken', 'serpent', 'angler', 'sirens'] as const;
 export type Beast = (typeof BEASTS)[number];
 export const isBeast = (wonder: string): wonder is Beast => (BEASTS as readonly string[]).includes(wonder);
 
