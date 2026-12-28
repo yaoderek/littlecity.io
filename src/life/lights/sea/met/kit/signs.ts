@@ -112,17 +112,4 @@ export class Signs {
     line(1, 0.72);
     if (e < 1) line(1 + (1 - e) * 0.9, 0.4);
   }
-  /** (Fighting 50) The band between `r0` and `r1` out from (x, z), from the way `from` round to `to`: it fills the way the blow will come. */
-  band(x: number, z: number, r0: number, r1: number, from: number, to: number, e: number, gone = 0, n = 12): void {
-    const r = (r0 + r1) / 2, step = (to - from) / n;
-    for (let j = 0; j < n; j++) {
-      const u = j / n;
-      if (u + 1 / n < gone) continue;
-      const a = from + step * j, b = a + step, x0 = x + Math.sin(a) * r, z0 = z + Math.cos(a) * r, x1 = x + Math.sin(b) * r, z1 = z + Math.cos(b) * r;
-      const h = this.washes.next();
-      h?.setMatrix(place(x0, SEA_Y + LIFT.wash, z0, Math.atan2(x1 - x0, z1 - z0), r1 - r0, 1, Math.hypot(x1 - x0, z1 - z0), this.m));
-      h?.setParams(fill(u, e));
-      for (const q of [r0, r1]) this.stroke(x + Math.sin(a) * q, z + Math.cos(a) * q, x + Math.sin(a + step * 0.62) * q, z + Math.cos(a + step * 0.62) * q, 2.2);
-    }
-  }
 }

@@ -79,7 +79,7 @@ export const BAIT = {
   mist: 6,
   dusk: 0.62,
   /** She may claim it from here: the word is on it well before she must lose way. Its rock is so wide a hull to her ships. */
-  reach: 17,
+  reach: 21,
   rock: 6.4,
   /** Pieces afloat round it, the last the one nearest the rock. */
   afloat: 7,
@@ -959,7 +959,7 @@ export default defineRules<AnglerBag, Angler>({
           return;
         }
         if (bag.prep) {
-          const [fx, fz] = directionOf(her.heading), at0 = bag.prep === 'bait' ? 25 : 14;
+          const [fx, fz] = directionOf(her.heading), at0 = bag.prep === 'bait' ? 20 : 14;
           lay(her.x + fx * at0 + fz, her.z + fz * at0 - fx, her);
           bait!.seen = true;
           if (bag.prep === 'turn') turn();
