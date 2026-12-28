@@ -11,7 +11,7 @@
 import type { Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { airborne, MIST } from '@/gen/airborne';
-import { blade, lump, mixColor, tube, type Rgb } from '@/parts/ground/kit';
+import { lump, mixColor, tube, type Rgb } from '@/parts/ground/kit';
 import { cached, lyingSoft } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
 
@@ -228,18 +228,6 @@ function barnacles(b: MeshBuilder, at: Vec3, n: Vec3, size: number, many: number
     b.setInk('hole').setColor(HUE.deep);
     tube(b, [e(h * 0.93), e(h * 0.94)], r * 0.55, { seg: 8, capEnd: true });
   }
-}
-
-/** A long ribbon of weed hanging from a place. */
-function weed(b: MeshBuilder, at: Vec3, long: number, wide: number, seed: number, face: Vec3 = [0, 0.2, 1]): void {
-  b.setPattern(NONE).setInk('weed').setColor(seed % 2 ? HUE.weed : HUE.weedDark);
-  const pts: Vec3[] = [], w: number[] = [];
-  for (let i = 0; i <= 6; i++) {
-    const u = i / 6;
-    pts.push([at[0] + 0.35 * Math.sin(u * 5 + seed), at[1] - long * u, at[2] + 0.3 * Math.cos(u * 4 + seed * 2) - 0.2]);
-    w.push(wide * (0.5 + 0.5 * Math.abs(Math.cos(u * 7 + seed))) * (1 - 0.75 * u));
-  }
-  blade(b, pts, w, unit(face), unit(face));
 }
 
 /** Its head above the mouth and its body, one piece: hide, upper lip and teeth, the roof of its mouth and its throat. */

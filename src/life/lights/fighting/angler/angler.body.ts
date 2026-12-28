@@ -4,10 +4,15 @@ import { SEA_Y } from '@/core/grid';
 import type { Mat4, Vec3 } from '@/core/mat4';
 import type { InstanceHandle, LifeStage } from '@/life/api';
 import { fly, mulInto, place } from '@/life/motion/pose';
-import { lampGlowMesh, towerMesh, towerSize } from '@/parts/lights/lighthouse';
+import { lampGlowMesh, towerBeamMesh, towerMesh, towerSize } from '@/parts/lights/lighthouse';
 import { facingCamera } from '@/life/lights/view';
 import { cupMesh, EYES, eyeMesh, FIN, finMesh, foamMesh, hash, headMesh, hingeMesh, HEAD, jawMesh, lidMesh, onHead, pourMesh, ROOT, shadeMesh, stalkMesh, TAIL, tailMesh } from './angler.meshes';
+import { chestShutMesh } from '@/life/lights/sea/treasure/meshes';
+import { dinghyMesh } from '@/life/lights/sea/meshes';
+import { bellMesh } from '@/life/lights/sea/shop/belt/belt.meshes';
+import { firelightMesh } from '@/life/mischief/meshes';
 import { ISLE, isleMesh, shoreMesh } from './bait.meshes';
+import type { Shape } from './angler.rules';
 
 const HIDDEN: Mat4 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -90, 0, 1];
 const mat = (): Mat4 => new Array<number>(16).fill(0);
@@ -37,7 +42,7 @@ export interface Held {
   foam: number;
   wet: number;
   /** Its lure: the rock's foot (the sea's line on it) in the world, how it leans, whether its lamp burns (0 to 1). Null: torn off. */
-  lure: { x: number; y: number; z: number; yaw: number; tilt: number; roll: number; lit: number } | null;
+  lure: { x: number; y: number; z: number; yaw: number; tilt: number; roll: number; lit: number; shape?: Shape } | null;
 }
 const POURS = 18;
 /** How far its jaw opens (radians). */
@@ -45,21 +50,23 @@ export const GAPE = 1.42;
 
 export class AnglerBody {
   private readonly parts: InstanceHandle[] = [];
-  private readonly head: InstanceHandle;
-  private readonly jaw: InstanceHandle;
-  private readonly hinges: InstanceHandle[];
-  private readonly eyes: { calm: InstanceHandle; angry: InstanceHandle; up: InstanceHandle; low: InstanceHandle }[];
-  private readonly fins: InstanceHandle[];
-  private readonly tail: InstanceHandle;
-  private readonly stalk: InstanceHandle[];
-  private readonly cup: InstanceHandle;
-  private readonly foam: InstanceHandle[];
-  private readonly shade: InstanceHandle;
-  private readonly pours: InstanceHandle[];
+  private head!: InstanceHandle;
+  private jaw!: InstanceHandle;
+  private readonly hinges: InstanceHandle[] = [];
+  private readonly eyes: { calm: InstanceHandle; angry: InstanceHandle; up: InstanceHandle; low: InstanceHandle }[] = [];
+  private readonly fins: InstanceHandle[] = [];
+  private tail!: InstanceHandle;
+  private readonly stalk: InstanceHandle[] = [];
+  private cup!: InstanceHandle;
+  private readonly foam: InstanceHandle[] = [];
+  private shade!: InstanceHandle;
+  private readonly pours: InstanceHandle[] = [];
   readonly bait: Bait;
   private readonly m = mat();
   private readonly l = mat();
   private readonly o = mat();
+  /** What is still to be made: one piece at a time as she nears, so no frame is long. */
+  private readonly todo: (() => void)[];
 
   constructor(stage: LifeStage) {
     const add = (mesh: Parameters<LifeStage['spawnMesh']>[0]): InstanceHandle => {
@@ -67,22 +74,40 @@ export class AnglerBody {
       this.parts.push(h);
       return h;
     };
-    this.head = add(headMesh());
-    this.jaw = add(jawMesh());
-    this.hinges = [1, -1].map(() => add(hingeMesh()));
-    this.eyes = EYES.map(() => ({ calm: add(eyeMesh(false)), angry: add(eyeMesh(true)), up: add(lidMesh(false)), low: add(lidMesh(true)) }));
-    this.fins = ([1, -1] as const).map((s) => add(finMesh(s)));
-    this.tail = add(tailMesh());
-    this.stalk = Array.from({ length: JOINTS }, () => add(stalkMesh()));
-    this.cup = add(cupMesh(ISLE.r));
-    this.foam = [0, 1].map((n) => add(foamMesh(n)));
-    this.shade = add(shadeMesh());
-    this.pours = Array.from({ length: POURS }, (_, i) => add(pourMesh(i % 3)));
     this.bait = new Bait(stage);
+    this.todo = [
+      () => void (this.head = add(headMesh())),
+      () => void (this.jaw = add(jawMesh())),
+      () => void this.hinges.push(add(hingeMesh()), add(hingeMesh())),
+      () => {
+        for (const _ of EYES) this.eyes.push({ calm: add(eyeMesh(false)), angry: add(eyeMesh(true)), up: add(lidMesh(false)), low: add(lidMesh(true)) });
+      },
+      () => void this.fins.push(add(finMesh(1))),
+      () => void this.fins.push(add(finMesh(-1))),
+      () => void (this.tail = add(tailMesh())),
+      () => {
+        for (let i = 0; i < JOINTS; i++) this.stalk.push(add(stalkMesh()));
+      },
+      () => void (this.cup = add(cupMesh(ISLE.r))),
+      () => void this.foam.push(add(foamMesh(0)), add(foamMesh(1))),
+      () => void (this.shade = add(shadeMesh())),
+      () => {
+        for (let i = 0; i < POURS; i++) this.pours.push(add(pourMesh(i % 3)));
+      },
+    ];
+  }
+  /** One more piece of it (`all`: every one). True: it is whole. */
+  make(all = false): boolean {
+    do this.todo.shift()?.();
+    while (all && this.todo.length);
+    return !this.todo.length;
+  }
+  get whole(): boolean {
+    return !this.todo.length;
   }
 
   /** `eye`: the camera's place. */
-  pose(p: Held, night: number, seconds: number): void {
+  pose(p: Held, night: number, seconds: number, eye: Vec3 | null = null): void {
     const { m, l, o } = this;
     fly(p.x, p.y, p.z, p.yaw, p.pitch, p.roll, SIZE, m);
     this.head.setMatrix(m);
@@ -111,7 +136,7 @@ export class AnglerBody {
     this.tail.setMatrix(mulInto(o, m, fly(TAIL[0], TAIL[1], TAIL[2], p.tail, 0.06, 0, 1, l)));
     this.pull(p);
     this.water(p, seconds);
-    this.bait.pose(p.lure, night, seconds);
+    this.bait.pose(p.lure, night, seconds, eye);
   }
 
   /** The stalk from its brow to its lure: a rod bent by what hangs on it, coming up under the stone. */
@@ -179,46 +204,83 @@ export class AnglerBody {
   }
 }
 
-/** The lure as she sees it before she knows: a little lighthouse on its rock. */
+/** A lit light's lamp as the real ones burn (../../lighthouses/towers.show.ts): its beam's turn in seconds, how it fades as it points at the eye. */
+const LAMP = { turn: 24, day: 0.8, night: 1, gone: 0.22, full: 0.5, glow: 1.5, least: 0.016, strong: 0.85 } as const;
+/** What stands on the rock when it is no lighthouse: its drawing, how big, how high its light hangs. */
+const PROPS: Readonly<Record<Exclude<Shape, 'light'>, { mesh: () => ReturnType<typeof chestShutMesh>; size: number; lamp: number }>> = {
+  chest: { mesh: chestShutMesh, size: 3.2, lamp: 2.6 },
+  bell: { mesh: bellMesh, size: 5, lamp: 3.4 },
+  boat: { mesh: dinghyMesh, size: 1.5, lamp: 1.8 },
+};
+
+/** The lure as she sees it before she knows: a little lighthouse on its rock (later a chest, a bell, a boat run aground). */
 export class Bait {
   private readonly isle: InstanceHandle;
   private readonly shore: InstanceHandle;
   private readonly lit: InstanceHandle;
   private readonly dead: InstanceHandle;
   private readonly glow: InstanceHandle;
+  private readonly beam: InstanceHandle;
+  private readonly pool: InstanceHandle;
+  private readonly props = new Map<Shape, InstanceHandle>();
   private readonly m = mat();
-  constructor(stage: LifeStage) {
+  private readonly g = mat();
+  constructor(private readonly stage: LifeStage) {
     this.isle = stage.spawnMesh(isleMesh(), HIDDEN);
     this.shore = stage.spawnMesh(shoreMesh(), HIDDEN);
     this.lit = stage.spawnMesh(towerMesh('harbour', 'lit'), HIDDEN);
     this.dead = stage.spawnMesh(towerMesh('harbour', 'dead'), HIDDEN);
     this.glow = stage.spawnMesh(lampGlowMesh(), HIDDEN);
+    this.beam = stage.spawnMesh(towerBeamMesh(), HIDDEN);
+    this.pool = stage.spawnMesh(firelightMesh(), HIDDEN);
   }
-  /** `g.y`: the sea's line on its rock. */
-  pose(g: Held['lure'], night: number, seconds: number): void {
+  /** `g.y`: the sea's line on its rock. `eye`: the camera's place, if it is known. `beam`: its light goes round, as a light's does. */
+  pose(g: Held['lure'], night: number, seconds: number, eye: Vec3 | null = null, beam = false): void {
     if (!g) return this.hide();
-    const { m } = this;
+    const { m } = this, shape = g.shape ?? 'light';
     fly(g.x, g.y, g.z, g.yaw, g.tilt, g.roll, 1, m);
     this.isle.setMatrix(m);
     this.shore.setMatrix(HIDDEN);
     const up = ISLE.top;
     for (const k of [0, 1, 2]) m[12 + k]! += m[4 + k]! * up;
-    const on = g.lit > 0.35;
-    (on ? this.lit : this.dead).setMatrix(m);
-    (on ? this.lit : this.dead).setParams(on ? 1 : 0);
-    (on ? this.dead : this.lit).setMatrix(HIDDEN);
+    const on = g.lit > 0.35, h = shape === 'light' ? towerSize('harbour').lamp : PROPS[shape].lamp;
+    if (shape === 'light') {
+      (on ? this.lit : this.dead).setMatrix(m);
+      (on ? this.lit : this.dead).setParams(on ? 1 : 0);
+      (on ? this.dead : this.lit).setMatrix(HIDDEN);
+    } else {
+      this.lit.setMatrix(HIDDEN);
+      this.dead.setMatrix(HIDDEN);
+      let p = this.props.get(shape);
+      if (!p) this.props.set(shape, (p = this.stage.spawnMesh(PROPS[shape].mesh(), HIDDEN)));
+      const z = PROPS[shape].size;
+      p.setMatrix(mulInto(this.g, m, place(0, 0, 0, 0.5, z, z, z, mat())));
+    }
+    for (const [k, p] of this.props) if (k !== shape) p.setMatrix(HIDDEN);
+    const x = m[12]! + m[4]! * h, y = m[13]! + m[5]! * h, z = m[14]! + m[6]! * h;
     if (g.lit > 0.01) {
-      const h = towerSize('harbour').lamp, size = 1.5 * g.lit * (1 + 0.03 * Math.sin(seconds * 1.7));
-      this.glow.setMatrix(facingCamera(m[12]! + m[4]! * h, m[13]! + m[5]! * h, m[14]! + m[6]! * h, size, mat() as number[]));
-      this.glow.setParams((0.6 + 0.25 * night) * Math.min(1.1, g.lit), 0, -2);
+      const far = eye ? Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z) : 0, size = Math.max(shape === 'light' ? LAMP.glow : 0.9, far * LAMP.least) * Math.min(1.15, g.lit) * (1 + 0.03 * Math.sin(seconds * 1.7));
+      this.glow.setMatrix(facingCamera(x, y, z, size, this.g as number[]));
+      this.glow.setParams(LAMP.strong * Math.min(1.1, g.lit), 0, -2);
     } else this.glow.setMatrix(HIDDEN);
+    // (Its beam, as a light's: never straight at the eye.)
+    const yaw = ((seconds / LAMP.turn) % 1) * Math.PI * 2 + 1.7, off = eye ? Math.atan2(eye[0] - x, eye[2] - z) - yaw : Math.PI, turned = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    const strong = beam && shape === 'light' ? (LAMP.day + (LAMP.night - LAMP.day) * night) * Math.max(0, Math.min(1, (turned - LAMP.gone) / (LAMP.full - LAMP.gone))) * g.lit : 0;
+    if (strong > 0.01) {
+      this.beam.setMatrix(place(x, y, z, yaw, 1, 1, 1, this.g));
+      this.beam.setParams(strong, 0, -1);
+    } else this.beam.setMatrix(HIDDEN);
+    if (beam && night > 0.05 && g.lit > 0.05) {
+      this.pool.setMatrix(place(x, m[13]! - 0.1, z, 0, 4.4, 1.2, 4.4, this.g));
+      this.pool.setParams(0.12 * night * g.lit);
+    } else this.pool.setMatrix(HIDDEN);
   }
   /** At rest on the sea, its foam round it. */
   rest(x: number, y: number, z: number, yaw: number): void {
     this.shore.setMatrix(place(x, y + 0.012, z, yaw, 1, 1, 1, this.m));
   }
   private all(): InstanceHandle[] {
-    return [this.isle, this.shore, this.lit, this.dead, this.glow];
+    return [this.isle, this.shore, this.lit, this.dead, this.glow, this.beam, this.pool, ...this.props.values()];
   }
   hide(): void {
     for (const h of this.all()) h.setMatrix(HIDDEN);

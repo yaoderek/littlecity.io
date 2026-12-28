@@ -30,15 +30,25 @@ const ownOf = (l: { id: string; kind: Parameters<typeof towerLook>[0]['kind'] })
   return look === 'stripes' || look === 'stone' || look === 'rock' ? { own: look } : {};
 };
 
+/** (Fighting 50) What another says is a light (it is not): it stands on the map as one. */
+const claimed = new Map<string, () => LightMark | null>();
+export function claimMark(who: string, mark: () => LightMark | null): () => void {
+  claimed.set(who, mark);
+  return () => {
+    if (claimed.get(who) === mark) claimed.delete(who);
+  };
+}
+
 /** The lights the map shows: those lit, those she knows (`known`), the goal, and, once a wonder is lit, the Great one. Never throws. */
 export function lightMarks(empire: Reads, known: (id: string) => boolean): LightMark[] {
   try {
     const goal = empire.nextLighthouse()?.id ?? null;
     const some = empire.lightsLit().lit > 0;
-    return empire
+    const real: LightMark[] = empire
       .lighthouses()
       .filter((l) => l.kind !== 'fort' && (l.state === 'lit' || (l.step !== null && (l.id === goal || known(l.id) || (l.step === 'great' && some)))))
       .map((l) => ({ id: l.id, x: l.x, z: l.z, lit: l.state === 'lit', goal: l.id === goal, great: l.step === 'great', ...ownOf(l), name: nameOf(l.n) }));
+    return [...real, ...[...claimed.values()].flatMap((f) => f() ?? [])];
   } catch {
     return [];
   }
