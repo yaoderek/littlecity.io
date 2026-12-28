@@ -18,12 +18,13 @@
 // What is under way (a kite up, mines, a raft) is a moment's, and not saved. Drawn by ./belt.show.ts.
 
 import { PAY } from '@/empire/lights/sea/pay';
-import { atHelmOf, claimShips, craftKey, enemy, foeById, foesOf, goneOf, hideShips, shipsSeen, slowFoe, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { atHelmOf, blowFoe, claimShips, craftKey, enemy, foeById, foesOf, goneOf, hideShips, shipsSeen, slowFoe, strikeFoe, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { fitted, GEAR_FX, gearOn, USED, type GearId } from '@/empire/lights/sea/gear';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, hullGap, headingOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { key as cellKey } from '@/core/grid';
+import { mouthOf } from '../../../fighting/angler/mouth';
 import { boxOfFoe, boxOfShip, hullLeft, mendShip, spareShips } from '../../../fighting/duel/duel.rules';
 
 export const BELT = {
@@ -203,6 +204,19 @@ export default defineRules<Bag, Belt>({
           mines = mines.filter((m) => {
             if (s.played - m.at > BELT.floats) return false;
             if (s.played - m.at < BELT.armed) return true;
+            // (Into the Angler's open mouth with the sea, and off in there.)
+            const maw = mouthOf(ctx), far = maw ? Math.hypot(maw.x - m.x, maw.z - m.z) : Infinity;
+            if (maw && far < maw.reach) {
+              if (far <= maw.r) {
+                blowFoe(ctx, maw.foe, BELT.mineHits);
+                tell({ what: 'blast', foe: maw.foe, x: m.x, z: m.z, at: s.played });
+                changed = true;
+                return false;
+              }
+              m.x += ((maw.x - m.x) / far) * maw.pull * dt;
+              m.z += ((maw.z - m.z) / far) * maw.pull * dt;
+              return true;
+            }
             const box: HullBox = { x: m.x, z: m.z, heading: 0, long: 0.5, beam: 0.5 };
             const f = foes.find((q) => enemy(q) && q.afloat && !q.passes && q.taken < q.hits && Math.hypot(q.x - m.x, q.z - m.z) < 14 && hullGap(boxOfFoe(q), box) <= BELT.touch);
             if (!f) return true;

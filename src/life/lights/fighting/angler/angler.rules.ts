@@ -48,6 +48,7 @@ import { claimBattle, claimDangers, type Danger } from '../mate/danger';
 import { hullFrom, waysOut, type Sailing } from '../serpent/dodge';
 import { gunsOn, shipsNow, slowness, Told, Way, type Ship } from '../wonder-fights/fights';
 import { leaveWreck, wrecksAfloat } from '../wreckage/wreckage.rules';
+import { openMouth } from './mouth';
 import { go, HOLD, holdStep, lying, SWEPT, type Hold } from './angler.hold';
 
 /** What the bait is: a light the first time; after that each in its turn. */
@@ -104,6 +105,8 @@ export const ANGLER = {
   gag: [0.7, 3, 12] as readonly [number, number, number],
   gagIn: 0.6,
   gagTimes: 2,
+  /** A blast it has swallowed: at least this share of all its health. */
+  gulp: 0.12,
   // ── the bite: half the ring across and along, its sign at least, and longer at most ──
   across: 14,
   along: 8.6,
@@ -263,7 +266,8 @@ export interface Angler {
   claim(): boolean;
   /** The film shows its turn: it takes over how it is held, and hands it back. */
   turned(k: Readonly<Hold>): void;
-  prepare(what: Prep): void;
+  /** `shape`: what the bait is. */
+  prepare(what: Prep, shape?: Shape): void;
   /** Scenes and tests: the attack it makes next. */
   next(a: Attack): void;
 }
@@ -300,7 +304,7 @@ export default defineRules<AnglerBag, Angler>({
     const told = new Told<AnglerTold>();
     let light = 1, keep: readonly { x: number; z: number }[] = [];
     let out: { x: number; z: number; yaw: number } | null = null;
-    let claims: FoeClaim[] = [], asked: Attack | null = null, tryIn = 0, lost = 0, lastIn = Infinity, gulped = 0, gulpAt = -Infinity;
+    let claims: FoeClaim[] = [], asked: Attack | null = null, tryIn = 0, lost = 0, lastIn = Infinity, gulped = 0, gulpAt = -Infinity, blownAt = -Infinity;
     /** She has found out, and the deck has not dealt it yet. */
     let turning = false;
     const way = new Way(), set = { x: 0, z: 0 }, thrown = new Map<string, { x: number; z: number; till: number }>();
@@ -574,6 +578,7 @@ export default defineRules<AnglerBag, Angler>({
     const id = (part: string): string => `angler-${now!.n}-${part}`;
     const reclaim = (k: AnglerNow): void => {
       claims = [];
+      openMouth(ctx, k.phase === 'suck' && !k.ending ? { foe: id('maw'), x: k.x + Math.sin(k.yaw) * 9, z: k.z + Math.cos(k.yaw) * 9, r: 7, reach: ANGLER.reach, pull: 6 } : null);
       if (k.ending) return;
       const more = { hits: k.of, taken: Math.min(k.taken, k.of - 1), afloat: true } as const, s0 = Math.sin(k.yaw), c0 = Math.cos(k.yaw);
       if (!PHASES_UNDER.has(k.phase) && k.up > -9 && k.phase !== 'bite') {
@@ -591,9 +596,14 @@ export default defineRules<AnglerBag, Angler>({
       for (const f of k.fry) if (k.t - f.born > 0.6) claims.push({ id: f.id, x: f.x, z: f.z, r: 1.5, hits: ANGLER.fryHits, taken: Math.min(f.taken, ANGLER.fryHits - 1), afloat: true, passes: true });
     };
     const partOf = (name: string): Part => (name === 'maw' ? 'maw' : name === 'eye' ? 'eye' : name.startsWith('lamp') ? 'lamp' : 'hide');
-    const struck = (which: string, hits?: number): void => {
+    const struck = (which: string, hits?: number, blast = false): void => {
       const k = now;
       if (!k || k.ending) return;
+      // (One blast finds many parts of it: the first of them has it all.)
+      if (blast && !which.includes('-fry-')) {
+        if (s.played - blownAt < 0.4) return;
+        blownAt = s.played;
+      }
       const c = claims.find((f) => f.id === which);
       if (!c) return;
       const small = k.fry.find((f) => f.id === which);
@@ -627,8 +637,9 @@ export default defineRules<AnglerBag, Angler>({
         // What goes off in there together it cannot keep down.
         if (s.played - gulpAt > ANGLER.gagIn) [gulped, gulpAt] = [0, s.played];
         gulped += hits ?? 1;
-        if (gulped >= share(k.guns, ANGLER.gag)) {
-          n *= ANGLER.gagTimes;
+        // (And whatever is made to go off, a bomb, a mine, a shell, at once and dearly.)
+        if (blast || gulped >= share(k.guns, ANGLER.gag)) {
+          n = Math.max(n * ANGLER.gagTimes, blast ? k.of * ANGLER.gulp : 0);
           k.struck = true;
           k.upFor = HOLD.gag;
           k.last = 'suck';
@@ -656,11 +667,12 @@ export default defineRules<AnglerBag, Angler>({
       reclaim(k);
       ctx.emit('changed', null);
     };
-    ctx.claimFoes('angler', () => claims, (q) => struck(q), { blow: struck });
+    ctx.claimFoes('angler', () => claims, (q) => struck(q), { blow: (q, n) => struck(q, n, true) });
 
     // ── its end ──
     const end = (): void => {
       now = null;
+      openMouth(ctx, null);
       claims = [];
       thrown.clear();
       letGoAll(ctx);
@@ -1141,8 +1153,9 @@ export default defineRules<AnglerBag, Angler>({
           go(now, 'loom');
           now.pt = HOLD.loom;
         },
-        prepare(what) {
+        prepare(what, shape) {
           bag.prep = what;
+          if (shape) bag.met = SHAPES.indexOf(shape);
         },
         next(a) {
           asked = a;
