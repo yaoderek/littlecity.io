@@ -226,6 +226,7 @@ function makeDrawn(st: State, f: Find): Drawn | null {
     if (status.done) return null;
     const x = f.x + 0.5, z = f.z + 0.5;
     d.bottle = { h: stage.spawnMesh(bottleMesh(), HIDDEN), glint: rough() ? null : stage.spawnMesh(glintMesh(), HIDDEN), up: -1 };
+    d.bottle.glint?.setParams(1, 0.01);   // (Look 11: a mark, not a lamp: it lays no light on the water.)
     d.top = { x, y: SEA_Y + 0.5, z };
     d.taps = [{ x, y: SEA_Y + 0.1, z, r: 0.7 }];
   } else return null;

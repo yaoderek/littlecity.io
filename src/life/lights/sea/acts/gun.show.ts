@@ -91,6 +91,7 @@ export class Fx {
   play(key: string, mesh: () => MeshData, life: number, pose: (t: number, m: number[]) => void, delay = 0, strong?: (t: number) => number): void {
     if (this.live.length >= 96) return;
     const h = this.idle.get(key)?.pop() ?? this.stage.spawnMesh(mesh(), HIDDEN);
+    if (key === 'treasure-glint') h.setParams(1, 0.01);   // (Look 11: a mark, not a lamp: it lays no light on the water.)
     this.live.push({ h, key, age: -delay, life, pose, strong });
   }
 

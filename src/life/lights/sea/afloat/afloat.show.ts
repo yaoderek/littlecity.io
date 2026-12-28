@@ -82,6 +82,7 @@ export default defineSystem<State>({
       if (!own[k]) {
         own[k] = st.stage.spawnMesh(MESH[look](), HIDDEN);
         if (look === 'coin') own[k].setParams(GOLD_LIT, GOLD_KEPT);
+        if (look === 'glint') own[k].setParams(1, 0.01);   // (Look 11: as a coin, it lays no light on the water.)
       }
       own[k].setMatrix(m);
     };

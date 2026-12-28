@@ -46,6 +46,9 @@ vec3 seaByDepth(vec3 c, vec2 xz){
   return mix(mild, other, min(1.0, abs(w)));
 }`;
 
+/** (Look 11) The Empire's water where a hull, a pier or a rock stands in it (the Free game's: ./surface.ts). */
+export const WATER_SHADE = 'vec3(0.6, 0.71, 0.86)';
+
 /** The grounding's pictures and measures. */
 export const GROUND_UNIFORMS = /* glsl */ `
 // Grounding (shaders/ground.ts): the town's heights seen from above, and the shade baked from them.
@@ -349,25 +352,31 @@ ${SEASON_OPEN}
 ${GRASS_LOOK}
 
 ${WHIRL_SEA}
+// (Look 11) Whether ./sea-look.ts lays its own patches and swells over this water: then it needs neither the old ones nor the far dashes.
+#if defined(LIGHT_MIST) && defined(MIST_LOW)
+uniform vec2 uSeaLook;
+#define SEA_PLAIN true
+#else
+#define SEA_PLAIN false
+#endif
 /** Open water at vW: surface.ts's, away from any shore. */
 vec3 openWater(bool plain){
   vec3 c = seaByDepth(uSea, vW.xz);
   if (plain) return c * uSeaKeep;
-  float m = n2(vW.xz * 0.32 + vec2(uTime * 0.03, 0.0));
-  c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.5, 0.8, m) * 0.45);
+  if (!SEA_PLAIN) c = mix(c, c * (uSeaDeep / uSea), smoothstep(0.5, 0.8, n2(vW.xz * 0.32 + vec2(uTime * 0.03, 0.0))) * 0.45);
   c = whirlSea(seaWild(c, vW.xz), vW.xz);
   c *= uSeaKeep;
   vec2 r2 = normalize(uCamRight.xz);
   float fw = span(vec2(-r2.y, r2.x)) * 1.2;
   float near = fade(0.2), far = 1.0 - near, wide = max(0.03, 0.75 / PX);
   if (near * gWildCalm > 0.0) c = mix(c, uFoam, waveMarks(vW.xz - uTime * 0.07, r2, 0.55, 0.1, 0.0, 0.11, 0.08, 0.05, 26.0, 0.014, 1.5, 0.7, 0.45, 0.011, fw) * lighter(0.011, fw) * 0.85 * near * gWildCalm);
-  if (far * gWildCalm > 0.0) c = mix(c, uFoam, waveMarks(vW.xz - uTime * 0.155, r2, 1.9, 0.12, 31.0, 0.4, 0.4, 0.2, 5.5, 0.05, 0.9, 0.45, 0.34, wide, fw) * lighter(wide, fw) * 0.7 * far * gWildCalm);
+  if (!SEA_PLAIN && far * gWildCalm > 0.0) c = mix(c, uFoam, waveMarks(vW.xz - uTime * 0.155, r2, 1.9, 0.12, 31.0, 0.4, 0.4, 0.2, 5.5, 0.05, 0.9, 0.45, 0.34, wide, fw) * lighter(wide, fw) * 0.7 * far * gWildCalm);
   c = mix(c, uFoam, clamp(gWildFoam, 0.0, 1.0) * 0.9);
   if (uSeasonOn > 0.5) {
     c = greySea(c);
     if (uWet.y > 0.0) c = rainOnWater(c);
   }
-  return c * mix(vec3(1.0), vec3(0.8, 0.84, 0.93), grounding(vec3(0.0, 1.0, 0.0)) * uGround);
+  return c * mix(vec3(1.0), ${WATER_SHADE}, grounding(vec3(0.0, 1.0, 0.0)) * uGround);
 }
 
 /** Open grass at vW: surface.ts's, lying flat and clear of sand, storm and snow. \`tone\` its colour in the light, id its ink. */
@@ -522,7 +531,7 @@ export const PAGE_GROUND_UNIFORMS = [
   'tSeaDepth', 'uSeaDepth', 'uSeaRamp', 'uSeaBands', 'uSeaBand6', 'uSeaRough', 'uSheet', 'uSheetWay',
   'tHeight', 'tShade', 'uMap', 'uMapRange', 'uGround', 'uSlope', 'uCast',
   'uWhirl',
-  'uFine', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
+  'uFine', 'uSeaLook', 'uSeasonOn', 'uSeason', 'uWet', 'uGrassRef', 'uSpringGreen', 'uSpringMix', 'uAutumnGrass', 'uAutumnGrassMix', 'uFrost', 'uSnowCol', 'uWetTint',
 ] as const;
 
 /** The shader with the ground left to the page (the town pass), or shading it (the page). */

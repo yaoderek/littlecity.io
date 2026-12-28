@@ -30,6 +30,7 @@ import { MIST_GLSL } from '../mist';
 import { DAY_SKY, DAY_SKY_TONES } from './day-sky';
 import { MIST_PAGE, MOTTLE } from './mist-page';
 import { PAGE_GROUND_LOOK } from './page-ground';
+import { SEA_FIELDS, SEA_LOOK } from './sea-look';
 
 /** A triangle that covers the screen. */
 export const screenVertex = /* glsl */ `
@@ -263,6 +264,12 @@ ${DAY_SKY}
 #if defined(PAGE_GROUND) && !defined(INK_ONLY) && !defined(GHOST)
 #define PAGE_LOOK
 ${PAGE_GROUND_LOOK}
+#ifdef SEA_PASS
+uniform float uBlockPx;
+${SEA_FIELDS}
+#elif defined(MIST_LOW)
+${SEA_LOOK}
+#endif
 #undef PX
 #undef CSS
 #endif
@@ -532,6 +539,17 @@ Cloud cloudAt(vec3 wp, float bg, vec3 rayM, float upM, vec4 m, float water, floa
 #ifdef MIST_PASS
 // (Platform 33) The cloud worked out once a block of MIST_BLOCK pixels of the page (./mist-page.ts says why): its tone and how
 // much of it lies there; the light's edge, what is explored, the ships' clearings and where along its ray it was read.
+#ifdef SEA_PASS
+// (Look 11) The sea's fields, once a block (./sea-look.ts).
+void main(){
+  vec2 ndc = vUv * 2.0 - 1.0;
+#ifdef PERSP
+  seaFields(uForward + uRight * ndc.x + uUp * ndc.y, oTone, oField);
+#else
+  seaFields(uForward, oTone, oField);
+#endif
+}
+#else
 uniform float uBlockPx;
 void main(){
   vec4 sid = texture(tId, vUv);
@@ -546,6 +564,7 @@ void main(){
   oTone = vec4(c.tone, c.cover);
   oField = vec4(gMistEdge, c.seen, c.lamps, placeOf(wp, rayM));
 }
+#endif
 #else
 void main(){
   vec2 fc = gl_FragCoord.xy / uPR;     // CSS pixels, so grain and wobble do not depend on the pixel ratio
@@ -568,7 +587,7 @@ void main(){
   {
     ivec2 cells = textureSize(tMottle, 0);
     if (texelFetch(tMottle, clamp(ivec2(floor(vUv * vec2(cells) - 0.5)), ivec2(0), cells - 1), 0).b > 0.5) {
-      fieldM = texture(tMistField, vUv);
+      fieldM = texture(tMistField, MIST_HALF(vUv));
       easy = samePlace(fieldM.w, wpM, rayM);
     }
   }
@@ -700,6 +719,7 @@ void main(){
   g *= mix(uShadeTint, uTint, smoothstep(-0.15, 0.35, facing));
   g = mix(vec3(dot(g, LUM)), g, uSat) + uLift;
 #ifdef LIGHT_MIST
+  vec3 unlit = g;
   // Home 05b: a flame lights what is round it (warmlight.ts has the same arithmetic as warmAt(); change
   // both together). At the world point under the pixel, by how near the flame is and how the surface faces
   // it, the thing's own colours come back out of the night, warmed: amber by the flame, rose where the
@@ -758,6 +778,18 @@ void main(){
   g = mix(g, col, glow * (1.0 - 0.8 * seaMark));
 #else
   g = mix(g, col, glow);
+#endif
+  // (Look 11) The sea with its swells, its depth and the light on it, by night in its own blue (./sea-look.ts): what carries the
+  // sea's ink at the sea's level, and nothing that lies on it.
+  float seaK = 0.0;
+#if defined(PAGE_LOOK) && defined(CLOUDED) && defined(MIST_LOW)
+  if (!whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
+    seaK = 1.0;
+    g = seaLook(col, g, g - unlit, wpM.xz, texture(tMistTone, SEA_HALF(vUv)), texture(tMistField, SEA_HALF(vUv)));
+  } else if (uSeaLook.y > 0.0 && uWhirl.z > 0.0 && !whole && glow >= 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && length(wpM.xz - uWhirl.xy) < uWhirl.z * 2.0) {
+    // (A whirlpool's own water, by night in the sea's blue as well: it stood in it purple.)
+    g = mix(g, mix(col * vec3(0.38, 0.54, 0.82) + vec3(0.015, 0.045, 0.10), col, glow), uSeaLook.y);
+  }
 #endif
   if (uGlow > 0.01 && uHalo > 0.0) {
     // A warm halo round anything lit: two rings of taps on the glow channel.
@@ -911,12 +943,12 @@ void main(){
     float night = clamp(uGlow, 0.0, 1.0);
     // (Platform 33) Well inside the light there is no cloud, no bank and no rim: only the moon on the water.
     float claimSeen = 1.0, claimLit = 1.0;
-    if (gMistEdge < MIST_LIT && bg < 0.5) g += night * water * (g * 0.35 + vec3(0.02, 0.04, 0.09));
+    if (gMistEdge < MIST_LIT && bg < 0.5) g += night * water * (1.0 - seaK) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     else {
     Cloud c;
 #ifdef MIST_LOW
     if (easy) {
-      toneM = texture(tMistTone, vUv);
+      toneM = texture(tMistTone, MIST_HALF(vUv));
       m.r = mistLit(gMistEdge);
       c = Cloud(toneM.rgb, toneM.a, fieldM.y, fieldM.z, 0.0);
 #ifdef PERSP
@@ -958,6 +990,8 @@ void main(){
     // Open water (the point is at the sea's level): explored, it is all but clear (her track a road of open sea).
     fogged = (1.0 - lit) * c.cover * low * (1.0 - step(OWN_LIGHT, glow));
     fogged *= 1.0 - wonder;
+    // (Look 11: over the deeper sea even that thin veil stood as a grey band across the water she has sailed.)
+    fogged *= 1.0 - 0.85 * seaK * seen;
     // (Look 09: nor is what gives its own light under the thin veil of water once sailed: that greyed a coin's upper half, down to
     // a level line at the sea's own height. In whole cloud it lies as before.)
     fogged *= 1.0 - seen * smoothstep(0.05, 0.3, glow);
@@ -986,7 +1020,7 @@ void main(){
     }
 #endif
     // (By night open water is moonlit: lighter and bluer than the night's cloud.)
-    g += night * water * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
+    g += night * water * (1.0 - seaK) * (1.0 - fogged) * (g * 0.35 + vec3(0.02, 0.04, 0.09));
     // The light's rim: the mist just past its edge is lit warm, strongest at the edge and gone within a
     // few columns. By day a faint warm wash; by night the lamp yellow of a house window, thinned, the one
     // warm thing in a dark world.
