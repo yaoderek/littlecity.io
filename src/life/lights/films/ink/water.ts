@@ -2,7 +2,7 @@
 // flung up from a point. Its sums are the shader's own (./glsl.ts WALL_SUM), so a boat can lie on its foot. Owner: Slice.
 
 import { add, clamp, cross, hash, hue, lerp, mix3, pose, smooth, sub, unit, type Eye, type V3 } from './maths';
-import { agesAt, letBy, lobeAt, type Ages } from './breaker';
+import { agesAt, humpAt, letBy, lobeAt, type Ages } from './breaker';
 import { ball, claw } from './shapes';
 import type { InkStage, Many } from './stage';
 
@@ -59,7 +59,7 @@ export function wallAt(w: Wall, prof: readonly number[][], u: number, v: number,
   const a = r ? 0.5 * Math.sin(x * 0.047 + ph * 0.6) + 0.3 * Math.sin(x * 0.121 - ph * 0.9 + 1.7) + 0.2 * Math.sin(x * 0.29 + ph * 1.4 + 0.6) : 0, b = r ? (0.6 * Math.sin(x * 0.083 - ph * 0.7 + 2.4) + 0.4 * Math.sin(x * 0.21 + ph * 1.1)) * smooth(4, 46, Math.abs(x - 8)) : 0;
   const lobes = g ? g.lobes * lobeAt(x, ph) * (behind ? 0 : 1 - v) : 0, let_ = g ? letBy(g, x) : 1;
   const z = lobes + q[0] * (g?.long ?? 1) * w.tall * (1 + 0.12 * j * (behind ? 1 - v : v)) + (r ? r.k * w.tall * 0.13 * b * up : 0) - (r ? r.bend : w.tall * 0.35) * u * u, c = Math.cos(w.yaw), s = Math.sin(w.yaw);
-  return [w.at[0] + x * c + z * s, w.at[1] + q[1] * tall * let_ * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
+  return [w.at[0] + x * c + z * s, w.at[1] + q[1] * (g ? 1 + 0.16 * g.lobes * humpAt(x, ph) * (behind ? 1 - v : 1) : 1) * tall * let_ * (1 + (r?.k ?? 0) * 0.2 * a * up), w.at[2] - x * s + z * c];
 }
 
 /** How far what has broken is heaved up and out at a place of it (./glsl.ts WALL_SUM `heap`): out, up. */
@@ -115,6 +115,9 @@ export class Water {
   private readonly drops: Many;
   /** The same claws of fewer corners, where there are very many. */
   private readonly crowdOf: Many[];
+  /** Billows of white water: those that stand large on the page, and the others. */
+  private readonly great: Many;
+  private readonly lesser: Many;
 
   constructor(private readonly ink: InkStage) {
     this.claws = [0, 1, 2].map((k) => {
@@ -125,7 +128,9 @@ export class Water {
       const s = claw(k, true);
       return ink.many(s.position, s.normal, 12);
     });
-    const b = ball(1);
+    const b = ball(1), round = ball(3);
+    this.great = ink.many(round.position, round.normal, 12);
+    this.lesser = ink.many(b.position, b.normal, 12);
     this.drops = ink.many(b.position, b.position, 12);
   }
 
@@ -195,13 +200,12 @@ export class Water {
       if (high < 0.15) continue;
       let p: V3, size: number;
       if (turns < 0) {
-        // It rolls: up over its top, down its front, in its own time; the most of it along its very front, where it tumbles over itself.
-        const at = hash(i, 24), k = (t * (0.5 + 0.3 * hash(i, 31)) + hash(i, 32)) % 1, front = at < 0.46, middle = !front && at < 0.72, v = front ? 0.015 + 0.21 * (1 - k) : middle ? 0.44 + 0.19 * (1 - k) : k < 0.25 ? 0.25 - k : 1 - (0.25 * (k - 0.25)) / 0.75, behind = !front && !middle && k < 0.25;
-        p = skin(x, v, behind);
-        size = (front ? Math.max(0.5, high * 0.12) : high * 0.12) * (0.55 + 0.9 * hash(i, 5) ** 1.5) * smooth(0, 0.12, k) * smooth(1, 0.88, k);
-        // (Some are flung clear of it.)
-        const flung = age < 2.4 && at > 0.95 ? (t * 1.1 + hash(i, 25)) % 1 : 0;
-        if (flung > 0) p = [p[0], p[1] + high * (0.25 + 0.6 * hash(i, 28)) * 4 * flung * (1 - flung) * smooth(2.4, 1.6, age), p[2] + high * 0.3 * flung];
+        // Broken, there are only a few, small, torn off its edges: the front's, and the top's, where it goes over.
+        const at = hash(i, 24), k = (t * (0.5 + 0.3 * hash(i, 31)) + hash(i, 32)) % 1;
+        if (at > 0.24) continue;
+        p = skin(x, at < 0.1 ? 0.03 + 0.18 * hash(i, 26) : 0.05 * hash(i, 26), at >= 0.1);
+        size = high * lerp(0.04, 0.1, hash(i, 5) ** 2) * Math.sin(Math.PI * k);
+        p = [p[0], p[1] + (at < 0.1 ? 0.35 : 1.1) * size, p[2] + size * 0.6];
       } else {
         // (On its lip: the great ones at its edge, smaller behind; heavier as it falls.)
         // (Down, its outer side is the front of it all: thick with them from the water to its top.)
@@ -213,6 +217,27 @@ export class Water {
       const roll = (hash(i, 8) - 0.5) * 1.1 + 0.08 * Math.sin(t * 5 + i), yaw = (hash(i, 9) - 0.5) * 1.6 + (hash(i, 11) > 0.5 ? Math.PI : 0), pitch = -0.35 + 0.6 * hash(i, 12);
       const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2), cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
       claws[rank]!.set([p[0], p[1], p[2], size, cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr, cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr, 0, 1 + (i % 7), 0, 0], count[rank]!++ * 12);
+    }
+    // What has broken: billows, great and small and none like the next, over one another, that well up at the top of each roll of it, tumble down its front and go under.
+    const M = 900, big = new Float32Array(M * 12), small = new Float32Array(M * 12);
+    let nb = 0, ns = 0;
+    for (let i = 0; i < M; i++) {
+      const x = along(i, 41), age = ageAt(x), high = highAt(x), there = smooth(0.9, 1.35, age + 0.25 * hash(i, 42)) * smooth(0.12, 0.5, high);
+      if (there <= 0) continue;
+      const life = t * (0.55 + 0.35 * hash(i, 43)) + hash(i, 44), k = life % 1, nth = Math.floor(life) * 7, at = hash(i + nth, 45), s = hash(i + nth, 46), front = at < 0.5, middle = !front && at < 0.78;
+      const v = front ? 0.03 + 0.21 * (1 - k) : middle ? 0.42 + 0.22 * (1 - k) : k < 0.3 ? 0.3 - k : 1 - (0.24 * (k - 0.3)) / 0.7, behind = !front && !middle && k < 0.3, p = skin(x, v, behind), far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
+      // (Right before the eye the small ones are left out: there it is a few great ones.)
+      let r = (0.16 + high * 0.035 + (0.3 + high * 0.15) * s ** 3) * there * Math.sin(Math.PI * clamp(0.1 + 0.9 * k)) ** 0.5;
+      if (s < 0.75) r *= smooth(4, 13, far + 9 * s);
+      r = Math.min(r, 0.2 * far);
+      if (r < 0.03) continue;
+      const a = hash(i, 47) * 3.14 + 0.7 * k, to = r > 0.045 * far ? big : small, n = to === big ? nb++ : ns++;
+      to.set([p[0], p[1] + r * 0.12, p[2] + r * 0.1, r, 0, Math.sin(a), 0, Math.cos(a), 1, 0, 0, hash(i + nth, 48)], n * 12);
+    }
+    const soft = { ...told, uManyInk: 0.5 };
+    for (const [m, d, n] of [[this.great, big, nb], [this.lesser, small, ns]] as const) if (n) {
+      this.ink.place(m, d, n, true);
+      this.ink.crowd(m, soft);
     }
     // What is thrown up where the lip comes down: sheets of drops, higher than the wave, and falling.
     let m = 0;

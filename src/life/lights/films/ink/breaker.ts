@@ -24,8 +24,8 @@ const HOLLOW: readonly [Points, Points] = [
 ];
 /** The lip comes down in front of it, thick and heavy. */
 const FALLS: readonly [Points, Points] = [
-  [[2.3, 0], [1.6, 0.01], [1.05, 0.04], [0.62, 0.11], [0.34, 0.23], [0.22, 0.38], [0.26, 0.54], [0.44, 0.68], [0.74, 0.755], [1.08, 0.74], [1.4, 0.62], [1.64, 0.44], [1.79, 0.24], [1.86, 0.03]],
-  [[1.86, 0.03], [2.02, 0.22], [1.98, 0.46], [1.78, 0.68], [1.46, 0.86], [1.04, 0.96], [0.56, 0.97], [0.05, 0.89], [-0.5, 0.72], [-1.05, 0.52], [-1.65, 0.32], [-2.35, 0.15], [-3.1, 0.03], [-3.9, -0.04]],
+  [[2.3, 0], [1.6, 0.01], [1.05, 0.04], [0.62, 0.11], [0.34, 0.23], [0.22, 0.38], [0.24, 0.54], [0.38, 0.67], [0.6, 0.74], [0.84, 0.73], [1.04, 0.62], [1.18, 0.45], [1.26, 0.24], [1.3, 0.03]],
+  [[1.3, 0.03], [1.48, 0.2], [1.5, 0.44], [1.38, 0.66], [1.14, 0.84], [0.82, 0.94], [0.42, 0.96], [-0.02, 0.89], [-0.52, 0.73], [-1.05, 0.52], [-1.65, 0.32], [-2.35, 0.15], [-3.1, 0.03], [-3.9, -0.04]],
 ];
 /** Broken: a front of white water in steps, low before, high behind. */
 const BROKE: readonly [Points, Points] = [
@@ -34,7 +34,7 @@ const BROKE: readonly [Points, Points] = [
 ];
 /** Run out: a long low back behind a lip of foam. */
 const RUN: readonly [Points, Points] = [
-  [[2.98, 0], [2.9, 0.15], [2.77, 0.31], [2.6, 0.46], [2.4, 0.58], [2.17, 0.66], [1.92, 0.72], [1.68, 0.77], [1.4, 0.8], [1.12, 0.84], [0.84, 0.88], [0.56, 0.92], [0.28, 0.96], [0, 0.97]],
+  [[2.78, 0], [2.92, 0.13], [2.98, 0.27], [2.9, 0.4], [2.7, 0.5], [2.42, 0.58], [2.1, 0.65], [1.68, 0.77], [1.4, 0.8], [1.12, 0.84], [0.84, 0.88], [0.56, 0.92], [0.28, 0.96], [0, 0.97]],
   [[0, 0.97], [-0.3, 0.95], [-0.6, 0.9], [-0.9, 0.83], [-1.2, 0.75], [-1.5, 0.66], [-1.8, 0.57], [-2.1, 0.47], [-2.4, 0.37], [-2.7, 0.27], [-3, 0.18], [-3.35, 0.1], [-3.7, 0.03], [-4.1, -0.05]],
 ];
 const LIFE = [HOLLOW, FALLS, BROKE, RUN] as const, YOUNG = [PEAK, THROWN, HOLLOW] as const;
@@ -54,5 +54,7 @@ export interface Ages { at: readonly [Section, Section, Section]; age: readonly 
 export const agesAt = (a: Ages, x: number): [number, number] => [smooth(0, a.near, a.x - x), smooth(0, a.far, x - a.x)];
 /** The torn front of what has broken: how much further out it is at `x`. */
 export const lobeAt = (x: number, run: number): number => 0.5 * Math.sin(x * 0.41 + run * 0.5) + 0.3 * Math.sin(x * 0.93 - run * 0.8 + 1.7) + 0.2 * Math.sin(x * 1.9 + run + 0.6);
+/** How ragged what has broken stands along itself: of its height, more or less at `x`. */
+export const humpAt = (x: number, run: number): number => 0.55 * Math.sin(x * 0.67 + run * 0.8 + 0.4) + 0.3 * Math.sin(x * 1.43 - run * 1.2 + 2.1) + 0.15 * Math.sin(x * 2.9 + run * 1.7);
 /** What of its height the land on either side leaves it. */
 export const letBy = (a: Ages, x: number): number => 1 - a.between[2] * 0.97 * Math.max(smooth(a.between[1], a.between[1] + 9, x), smooth(a.between[0], a.between[0] - 9, x));

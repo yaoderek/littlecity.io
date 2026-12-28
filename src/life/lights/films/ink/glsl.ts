@@ -602,6 +602,7 @@ vec3 wallAt(float u, float v){
   tall *= 1.0 + uWallB.x * 0.2 * a * up;
   if (uAges.w > 0.5) {
     q.x *= uAgesK.w; tall *= 1.0 - uLet.z * 0.97 * max(smoothstep(uLet.y, uLet.y + 9.0, x), 1.0 - smoothstep(uLet.x - 9.0, uLet.x, x));
+    q.y *= 1.0 + 0.16 * uLet.w * (0.55 * sin(x * 0.67 + ph * 0.8 + 0.4) + 0.3 * sin(x * 1.43 - ph * 1.2 + 2.1) + 0.15 * sin(x * 2.9 + ph * 1.7)) * (uWallB.w > 0.5 ? 1.0 - v : 1.0);
     q.x += uLet.w / uWall.x * (0.5 * sin(x * 0.41 + ph * 0.5) + 0.3 * sin(x * 0.93 - ph * 0.8 + 1.7) + 0.2 * sin(x * 1.9 + ph + 0.6)) * (uWallB.w > 0.5 ? 0.0 : 1.0 - v);
   }
   vec2 heap = vec2(0.0); billow = 0.5;
@@ -774,7 +775,7 @@ void main(){
     }
     // (White water's own tones: bright on its billows, blue in the creases between them, and the sea's own blue at the very bottom of those.)
     float sun = dot(n, normalize(uSun * vec3(1.0, 1.0, 0.4) + vec3(-0.35, 0.5, 0.2)));
-    float l = 0.52 * sqrt(max(0.0, vBillow)) + 0.24 * (sun - 0.5) + 0.42 * (no3(vec3(vP.x * 0.2, vP.y * 0.2, vP.z * 0.17 - uTwo * 0.2)).b - 0.46) + 0.3 * (no3(vec3(vP.x * 0.5, vP.y * 0.5, vP.z * 0.42 - uTwo * 0.4)).b - 0.42);
+    float l = 0.52 * sqrt(max(0.0, vBillow)) + 0.24 * (sun - 0.5) + 0.5 * (no3(vec3(vP.x * 0.075, vP.y * 0.09, vP.z * 0.065 - uTwo * 0.07)).b - 0.44) + 0.2 * (no3(vec3(vP.x * 0.2, vP.y * 0.24, vP.z * 0.17 - uTwo * 0.18)).b - 0.44);
     vec3 low = uWallC[4] * vec3(0.6, 0.755, 0.94), froth = mix(low, mix(low, uWallC[4], 0.62), cut(l - 0.4, 0.012));
     froth = mix(froth, uWallC[4], cut(l - 0.5, 0.012)); froth = mix(froth, mix(uWallC[2], uWallC[3], 0.5), (1.0 - cut(l - 0.21, 0.012)) * 0.75);
     float old = clamp(vAge, 0.0, 3.0), shed = smoothstep(0.25, 1.9, old);
@@ -904,7 +905,9 @@ layout(location = 4) in vec4 aMore;
 out vec3 vP, vN; flat out vec4 vMore; out vec3 vL;
 vec3 turn(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main(){
-  vec3 l = aPos; l.y += aMore.z * abs(l.x) * abs(l.x) * 1.1;
+  // (A billow of white water: no ball, but heaved this way and that.)
+  vec3 l = aPos; if (aMore.x > 0.5) l *= 0.8 + 0.42 * no3(aPos * 0.13 + aAt.w * 1.7 + aMore.w).b + 0.16 * (no3(aPos * 0.31 + aMore.w).b - 0.4);
+  l.y += aMore.z * abs(l.x) * abs(l.x) * 1.1;
   vP = aAt.xyz + turn(aTurn, l * aAt.w); vN = turn(aTurn, aNor); vMore = aMore; vL = aPos;
   gl_Position = uVP * vec4(vP, 1.0);
 }
@@ -915,6 +918,14 @@ uniform vec3 uManyC, uManyShade;
 uniform float uManyInk;
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  if (vMore.x > 0.5) {
+    // White water in the mass: white on top, a pale side, and blue where it turns under into the next; hardly a line, and that broken.
+    float grain = no3(vP * 0.045 / max(0.35, vMore.z + 0.35)).r - 0.5, l = 0.72 * n.y + 0.5 * dot(n, uSun) + grain * 0.7;
+    vec3 c = mix(uManyShade * vec3(0.86, 0.9, 0.97), uManyShade, cut(l + 0.22, 0.02)); c = mix(c, mix(uManyShade, uManyC, 0.62), cut(l - 0.1, 0.02)); c = mix(c, uManyC, cut(l - 0.34, 0.02));
+    float k; c = air(c, vP, k);
+    put(c, uManyInk * cut(no3(vP * 0.07 + 0.31).g - 0.5, 0.02) * (1.0 - 0.8 * k), n * 0.12, 34.0);
+    return;
+  }
   float d = dot(n, uSun) + (no3(vP * 0.06).b - 0.5) * 0.7;
   vec3 c = mix(uManyShade, mix(uManyShade, uManyC, 0.6), cut(d + 0.12, 0.01));
   c = mix(c, uManyC, cut(d - 0.2, 0.01));

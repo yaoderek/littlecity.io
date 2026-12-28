@@ -28,7 +28,7 @@ const KEYS: readonly Stop[] = ([
   // Up with her; the hush, in which it still comes nearer; back; and away.
   [AT.grip + 0.8, -46, 8.4, -2.4, -0.1, -0.12, 63, -4], [AT.hang, -51, 9.6, -2.8, -0.09, -0.12, 58, 3], [AT.draw, -55.5, 8.2, -2.4, -0.08, -0.1, 55, 6], [AT.thrown, -58.5, 8, -1.8, -0.05, -0.04, 63, -7], [AT.thrown + 0.4, -60.5, 8, -1.2, -0.02, 0, 68, -13],
   // Up the wave at her rail; over its top, and round behind her; down with it, and in.
-  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -72, 7.2, 3, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -93, 8.6, 8, 0, -0.34, 78, -4], [AT.over, -118, 9, 10, -0.2, -0.42, 77, 0], [AT.over + 0.45, -118, 9.4, 10, -0.2, -0.45, 77, 1], [AT.falls - 0.1, -84, 13, 1, 0, -0.55, 72, 2], [AT.falls + 0.35, -60, 16, 0, 0.14, -0.66, 70, 1],
+  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -72, 7.2, 3, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -93, 8.6, 8, 0, -0.34, 78, -4], [AT.over, -92, 10, 8, -0.1, -0.4, 77, 0], [AT.over + 0.45, -60, 14, 3, -0.05, -0.42, 77, 1], [AT.falls - 0.1, -46, 18, -2, 0, -0.5, 73, 2], [AT.falls + 0.35, -42, 20, 0, 0.08, -0.6, 70, 1],
   [BREAKS, -45, 14, 0, 0.12, -0.55, 62, 0], [BREAKS + 0.7, -70, 10, 0, 0.05, -0.4, 60, 0], [FILM.touch, -118, 8.8, 3, 0, -0.3, 56, 0], [FILM.sand, -120, 9, 3, 0, -0.24, 54, 0],
 ] as const).map(([t, round, far, ...v]) => ({ t, v: [round, Math.log(far), ...v] }));
 
@@ -116,7 +116,7 @@ export class Way {
     const h = flow([[AT.wind, 0], [AT.sail, 0.35], [AT.bolt, 0.2], [AT.grip, 0.15], [AT.lands, 0.8], [AT.top, 0.6], [AT.falls, 0.8], [FILM.touch, 0]], t, 0.25), r = Math.exp(far);
     let e: V3 = add(p, [Math.sin(round * DEG) * r + 0.25 * h * heave(t, 0), high + 0.3 * h * heave(t, 1), Math.cos(round * DEG) * r]);
     // It goes down before her, to stand low by the beach, and lets the wave bring her past it; and comes from there to the game's own place.
-    const post = smooth(AT.falls - 0.3, BREAKS - 0.1, t);
+    const post = smooth(AT.falls - 0.45, BREAKS - 0.1, t);
     if (post > 0) e = mix3(e, [46.4, 2.4, 21.4], post);
     if (stands) e = mix3(e, stands, home);
     // Out from the wave's face, however it leans.
