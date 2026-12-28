@@ -93,9 +93,9 @@ def storm(AT, FILM, LONG):
             c = f[i + B // 2]
             y[i:i + B] += np.fft.irfft(np.fft.rfft(x[i:i + B] * win, axis=0) * np.exp(-((q - c) / (c * .13)) ** 2 / 2)[:, None], B, axis=0)
         put(y * (gust ** 2.2)[:, None] * 1.5, 0, 1.0, (-.4, .45)[k], .45, 'howl')
-    rain = line([(AT.wind, 0), (AT.sail, .7), (AT.bolt, .8), (AT.under, .25), (AT.eye, .35), (AT.blow, .7), (AT.hang, .6), (AT.hang + .15, .12), (AT.draw, .12), (AT.thrown, .7), (AT.top, .5), (AT.falls, .7), (AT.broke + .4, 0)], n)
+    rain = line([(AT.wind, 0), (AT.sail, .7), (AT.bolt, .8), (AT.under, .25), (AT.eye, .35), (AT.blow, .7), (AT.hang, .6), (AT.hang + .15, .12), (AT.draw, .12), (AT.thrown, .7), (AT.top, .5), (AT.broke, .6), (AT.broke + .6, 0)], n)
     put(bed('0740', 60, whole, 1, hp=500, lp=9000) * rain[:, None], 0, .42, 0, .1, 'rain')
-    rough = line([(AT.out, 0), (AT.wind, .35), (AT.sail, .8), (AT.bolt, .8), (AT.under - .2, .3), (AT.eye, .4), (AT.blow, .9), (AT.hang, .7), (AT.hang + .15, .15), (AT.draw, .2), (AT.thrown, .8), (AT.lands, 1.3), (AT.top, 1.1), (AT.falls, 1.5), (AT.broke, 1.4), (FILM.touch, .7), (FILM.sand, .25), (FILM.sand + 2, 0)], n)
+    rough = line([(AT.out, 0), (AT.wind, .35), (AT.sail, .8), (AT.bolt, .8), (AT.under - .2, .3), (AT.eye, .4), (AT.blow, .9), (AT.hang, .7), (AT.hang + .15, .15), (AT.draw, .2), (AT.thrown, .8), (AT.lands, 1.3), (AT.top, 1.1), (AT.falls, 1.2), (AT.broke, 1.5), (AT.broke + 1, 1.4), (FILM.touch, .7), (FILM.sand, .25), (FILM.sand + 2, 0)], n)
     put(bed('2570', 60, whole, .85, lp=3000, hp=45) * rough[:, None], 0, .9, 0, .12, 'sea')
     # ── her, in the night ────────────────────────────────────────────────────────────────────────
     creak = lambda a, d, rate, **k: rec('0306', a, d, rate, hp=70, lp=k.get('lp', 1700), fade=(.06, .3))
@@ -184,18 +184,18 @@ def storm(AT, FILM, LONG):
     put(noise(d, 28, 260, 71, -.25) * g[:, None].astype(np.float32), AT.thrown, 2.6, 0, .15, 'wave')
     put(noise(d, 900, 7000, 72, -.4) * (g ** 1.6)[:, None].astype(np.float32), AT.thrown, 1.2, 0, .15, 'wave')
     put(creak(1.2, 2.2, .55), AT.lands + 1.0, .3, .2, .3, 'wood')
-    whoosh(AT.over - .1, AT.falls - AT.over + .1, 2.6, 160, 1800, 44)
+    whoosh(AT.over - .1, AT.broke - AT.over + .1, 2.6, 160, 1800, 44)
     # It falls: a blow under everything; then white water for as long as it takes.
-    put(thump(74, 24, 1.8), AT.falls, 1.5, 0, .2, 'wave')
-    thun('crack', AT.falls + .03, .8, .6, 2600, 0, .3)
-    put(rec('1022', 1.7, 3.2, .5, lp=2200, fade=(.02, 2)), AT.falls + .02, .45, 0, .3, 'wave')
-    m = FILM.sand - AT.falls + 1.5
+    put(thump(74, 24, 1.8), AT.broke, 1.5, 0, .2, 'wave')
+    thun('crack', AT.broke + .03, .8, .6, 2600, 0, .3)
+    put(rec('1022', 1.7, 3.2, .5, lp=2200, fade=(.02, 2)), AT.broke + .02, .45, 0, .3, 'wave')
+    m = FILM.sand - AT.broke + 1.5
     t = np.arange(int(m * SR)) / SR
     e = (np.minimum(1, t / .05) * np.exp(-t / 1.05)).astype(np.float32)
-    put(noise(m, 45, 3600, 73, -.45) * e[:, None], AT.falls, 5.2, 0, .15, 'wave')
-    put(noise(m, 2000, 9500, 74, -.3) * (np.minimum(1, t / .2) * np.exp(-t / .8)).astype(np.float32)[:, None], AT.falls + .1, 1.4, 0, .1, 'wave')
-    splash(AT.falls + .35, .8, .42)
-    splash(AT.broke, .6, .5, -.3, '1519')
+    put(noise(m, 45, 3600, 73, -.45) * e[:, None], AT.broke, 5.2, 0, .15, 'wave')
+    put(noise(m, 2000, 9500, 74, -.3) * (np.minimum(1, t / .2) * np.exp(-t / .8)).astype(np.float32)[:, None], AT.broke + .1, 1.4, 0, .1, 'wave')
+    splash(AT.broke + .35, .8, .42)
+    splash(AT.broke + .7, .6, .5, -.3, '1519')
     # Up the sand; she touches; it runs back.
     up = FILM.touch - AT.broke
     put(noise(up + 1.6, 350, 6000, 81, -.4) * line([(0, 0), (up * .8, 1), (up + .1, .8), (up + 1.6, 0)], int((up + 1.6) * SR))[:, None], AT.broke, .9, 0, .1, 'shore')

@@ -13,13 +13,13 @@ import { FILM } from './beats';
 import { boatOf, pair, plank, seats, type Boat } from './props';
 import { type Tower, towerFile } from './tower';
 import { AT } from './way';
-import { ahead, type Laid, laid, other, type Shore, toGame } from './landing';
+import { ahead, BAY, bayOf, laid, other, toGame, type Laid, type Shore } from './landing';
 import { World } from './world';
 
 /** What its first picture is drawn with. */
 const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
 /** Seconds of the film, one for each thing it draws and no more: the lamp waits for them all. */
-const SHOTS = [AT.pass[0], AT.pass[2], AT.sail, AT.bolt + 0.05, AT.under, AT.eye, AT.blow + 0.01, AT.blow + 0.3, AT.grip + 0.5, AT.thrown + 0.4, AT.lands + 0.4, AT.over + 0.4, AT.falls + 0.5, FILM.touch, FILM.hers + 0.3];
+const SHOTS = [AT.pass[0], AT.pass[2], AT.sail, AT.bolt + 0.05, AT.under, AT.eye, AT.blow + 0.01, AT.blow + 0.3, AT.grip + 0.5, AT.thrown + 0.4, AT.lands + 0.4, AT.over + 0.4, AT.falls + 0.5, AT.broke + 0.2, FILM.touch, FILM.hers + 0.3];
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
@@ -78,7 +78,11 @@ export class Trailer {
   /** The beach it comes to, told each frame (null: not there yet). Which way round the picture is is settled while it is still dark. */
   land(shore: Shore | null, t: number): void {
     this.shore = shore;
-    if (shore && (t < AT.lit[0] + 0.1 || !this.laid) && t < AT.falls) this.laid = laid(shore, other(shore));
+    if (shore && (t < AT.lit[0] + 0.1 || !this.laid) && t < AT.falls) {
+      const l = laid(shore, other(shore));
+      if (!this.laid || l.to[0] !== this.laid.to[0] || l.to[1] !== this.laid.to[1] || l.flip !== this.laid.flip) this.ink.shore(bayOf(l, shore.ground), BAY.wide, BAY.long);
+      this.laid = l;
+    }
   }
   shore: Shore | null = null;
   private laid: Laid | null = null;
@@ -93,7 +97,7 @@ export class Trailer {
   }
   draw(t: number): void {
     this.ink.eased = t >= FILM.under;
-    const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip, ahead(t, this.shore, this.laid));
+    const page = this.world.draw(t, this.world.landing(t, this.shore, this.laid), this.flip, ahead(t, this.shore, this.laid), this.shore);
     page.flip = this.flip;
     this.ink.end(page);
   }

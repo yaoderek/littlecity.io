@@ -6,7 +6,7 @@
 import { firstCorner } from '@/render/first-corner';
 import type { Bent } from './arm';
 import type { Packed } from './pack';
-import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, SURGE_F, SURGE_V, THING_F, THING_V, TIDE_F, WALL_F, WALL_V } from './glsl';
+import { MANY_F, MANY_V, PAGE_F, PUFF_F, PUFF_V, SEA_F, SEA_V, SHADE_F, SKY_F, SKY_V, STROKE_F, STROKE_V, STRAND_F, STRAND_V, THING_F, THING_V, TIDE_F, WALL_F, WALL_V } from './glsl';
 import { lensOf, type Eye, type Lens, type M4, mul, type V3 } from './maths';
 
 type Num = number | readonly number[] | Float32Array;
@@ -73,6 +73,8 @@ export interface Many {
   readonly corners: number;
   readonly each: WebGLBuffer;
   readonly buffers: WebGLBuffer[];
+  /** How many numbers each has. */
+  readonly floats: number;
   count: number;
 }
 
@@ -147,7 +149,7 @@ const SOURCES = {
   wall: [WALL_V, WALL_F],
   tide: [WALL_V, TIDE_F],
   many: [MANY_V, MANY_F],
-  surge: [SURGE_V, SURGE_F],
+  strand: [STRAND_V, STRAND_F],
 } as const;
 export type ProgName = keyof typeof SOURCES;
 
@@ -200,6 +202,8 @@ export class InkStage {
   private readonly progs = new Map<ProgName, Prog>();
   private readonly pending = new Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>();
   private noise: WebGLTexture;
+  /** Its lumps alone, for the sums that must say what a shader says. */
+  private readonly lump: Uint8Array;
   private color!: WebGLTexture;
   private id!: WebGLTexture;
   private depth!: WebGLTexture;
@@ -250,8 +254,9 @@ export class InkStage {
     }
     this.noise = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_3D, this.noise);
-    const N = 48;
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseBytes(N));
+    const N = 48, bytes = noiseBytes(N);
+    this.lump = bytes.filter((_, i) => i % 4 === 2);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, k, gl.REPEAT);
@@ -395,15 +400,19 @@ export class InkStage {
       gl.vertexAttribDivisor(first + k, 1);
     }
     gl.bindVertexArray(null);
-    return { vao, corners: position.length / 3, each, buffers, count: 0 };
+    return { vao, corners: position.length / 3, each, buffers, floats, count: 0 };
   }
   place(m: Many, data: Float32Array, count: number, moving = false): void {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.each);
-    gl.bufferData(gl.ARRAY_BUFFER, data, moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * m.floats), moving ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
     m.count = count;
   }
 
+  /** A phone's page: what is very many may be fewer there, and larger. */
+  get small(): boolean {
+    return Math.min(this.canvas.clientWidth, this.canvas.clientHeight) < 520;
+  }
   /** A very large picture is drawn a step smaller while another is drawn beside it. */
   eased = false;
   private size(): void {
@@ -500,6 +509,13 @@ export class InkStage {
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
   }
 
+  /** The lumps of the noise at a place (./glsl.ts no3(...).b). */
+  lumps(x: number, y: number, z: number): number {
+    const N = 48, at = (v: number): [number, number, number] => { const q = (v - Math.floor(v)) * N - 0.5, i = Math.floor(q); return [(i + N) % N, (i + 1) % N, q - i]; };
+    const [x0, x1, fx] = at(x), [y0, y1, fy] = at(y), [z0, z1, fz] = at(z), d = this.lump, row = (j: number, k: number): number => { const o = (k * N + j) * N; return d[o + x0]! * (1 - fx) + d[o + x1]! * fx; };
+    return ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz) + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz) / 255;
+  }
+
   begin(eye: Eye, look: Look, t: number): Lens {
     const gl = this.gl;
     this.size();
@@ -574,11 +590,28 @@ export class InkStage {
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
 
-  /** The broken wave, running (./glsl.ts SURGE_V says what it is told). */
-  surge(told: Told): void {
-    if (!this.progs.has('surge')) return;
+  private bay: WebGLTexture | null = null;
+  /** How far up from the water's edge each place of the bay lies (`w` by `h` bytes, 0 to 255 for -16 to 16 columns). */
+  shore(bytes: Uint8Array, w: number, h: number): void {
     const gl = this.gl;
-    this.use('surge').all(told);
+    if (this.bay) gl.deleteTexture(this.bay);
+    this.bay = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, this.bay);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  }
+  /** The bay's floor and its beach (./glsl.ts STRAND_F says what it is told). */
+  strand(told: Told): void {
+    if (!this.progs.has('strand') || !this.bay) return;
+    const gl = this.gl, p = this.use('strand');
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, this.bay);
+    p.set('tShore', 5);
+    p.all(told);
     gl.bindVertexArray(this.sheet.vao);
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
@@ -648,7 +681,7 @@ export class InkStage {
     [
       (): void => (gl.deleteFramebuffer(this.target), drop(this.color)),
       (): void => drop(this.id, this.depth),
-      (): void => drop(this.shadow, this.noise),
+      (): void => drop(this.shadow, this.noise, this.bay),
       (): void => canvas.remove(),
       (): void => gl.getExtension('WEBGL_lose_context')?.loseContext(),
       // (Last: while its context lives, a canvas made small waits for the card, 65 ms.)

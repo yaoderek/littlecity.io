@@ -6,11 +6,12 @@
 
 import { add, clamp, cross, dot, lensOf, lerp, mix3, pose, smooth, sub, unit, type Eye, type V3 } from '../../films/ink/maths';
 import { seaAt } from '../../films/ink/sea';
-import { onWall, overAt, profile } from '../../films/ink/water';
+import { frontAt, onWall, overAt, profile } from '../../films/ink/water';
 import { FILM } from './beats';
+import { breaking, BREAKS } from './breaking';
 import type { BoatPose } from './crew';
 import { flow, flows, over, type Points, type Stop } from './flow';
-import { drawn, onSurge, resting, run, type Laid, type Shore } from './landing';
+import { drawn, resting, run, type Laid, type Shore } from './landing';
 import { AT, boat, faceUp, lived, seas, tide, turned, wall } from './way';
 
 const DEG = Math.PI / 180;
@@ -27,8 +28,8 @@ const KEYS: readonly Stop[] = ([
   // Up with her; the hush, in which it still comes nearer; back; and away.
   [AT.grip + 0.8, -46, 8.4, -2.4, -0.1, -0.12, 63, -4], [AT.hang, -51, 9.6, -2.8, -0.09, -0.12, 58, 3], [AT.draw, -55.5, 8.2, -2.4, -0.08, -0.1, 55, 6], [AT.thrown, -58.5, 8, -1.8, -0.05, -0.04, 63, -7], [AT.thrown + 0.4, -60.5, 8, -1.2, -0.02, 0, 68, -13],
   // Up the wave at her rail; over its top, and round behind her; down with it, and in.
-  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -72, 7.2, 3, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -93, 8.6, 8, 0, -0.34, 78, -4], [AT.over + 0.2, -124, 8.8, 7, 0, -0.34, 77, 0], [AT.falls, -136, 8, 4.2, 0, -0.32, 72, 2],
-  [AT.falls + 1.2, -130, 8.4, 4.3, 0, -0.33, 65, 0], [FILM.touch, -127, 8.8, 3.6, 0, -0.24, 58, 0], [FILM.sand, -172, 9, 3.6, 0, -0.24, 54, 0],
+  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -72, 7.2, 3, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -95, 8.8, 8.4, -0.08, -0.16, 78, -4], [AT.over, -110, 9.6, 9.6, -0.2, -0.06, 77, 0], [AT.over + 0.25, -100, 11, 7.6, -0.16, -0.12, 77, 1], [AT.over + 0.62, -60, 14.5, 2, -0.05, -0.42, 76, 1], [AT.falls - 0.1, -46, 18, -2, 0, -0.5, 73, 2], [AT.falls + 0.35, -42, 20, 0, 0.08, -0.6, 70, 1],
+  [BREAKS, -45, 14, 0, 0.12, -0.55, 62, 0], [BREAKS + 0.7, -70, 10, 0, 0.05, -0.4, 60, 0], [FILM.touch, -118, 8.8, 3, 0, -0.3, 56, 0], [FILM.sand, -120, 9, 3, 0, -0.24, 54, 0],
 ] as const).map(([t, round, far, ...v]) => ({ t, v: [round, Math.log(far), ...v] }));
 
 /** Over how long her way is evened (seconds): the seams between what the sea, the arm and the wave do with her. */
@@ -37,7 +38,7 @@ const EVEN: Points = [[AT.grip - 0.5, 0], [AT.grip - 0.15, 0.06], [AT.thrown, 0.
 const HELD: Points = [[AT.wind, 0.4], [AT.sail, 0.26], [AT.eye, 0.3], [AT.blow, 0.2], [AT.thrown, 0.15], [AT.lands, 0.16], [AT.top, 0.2], [AT.falls, 0.24], [FILM.touch, 0.3], [FILM.sand - 0.4, 0.02]];
 const LATE: Points = [[AT.wind, 0], [AT.sail, 0.08], [AT.grip, 0.12], [AT.draw, 0.16], [AT.lands, 0.07], [AT.falls, 0.08], [FILM.touch, 0]];
 /** What strikes: when, how hard. The page rings with it, less and less. */
-const STRIKES: readonly (readonly [number, number])[] = [[AT.sail, 0.05], [AT.bolt, 0.05], [AT.blow, 0.2], [AT.grip, 0.08], [AT.thrown, 0.07], [AT.lands, 0.22], [AT.broke, 0.12], [FILM.touch, 0.1]];
+const STRIKES: readonly (readonly [number, number])[] = [[AT.sail, 0.05], [AT.bolt, 0.05], [AT.blow, 0.2], [AT.grip, 0.08], [AT.thrown, 0.07], [AT.lands, 0.22], [BREAKS, 0.12], [FILM.touch, 0.1]];
 
 const RATE = 60;
 const axes = (b: BoatPose): { fwd: V3; up: V3 } => {
@@ -58,7 +59,7 @@ const heave = (t: number, k: number): number => 0.6 * Math.sin(t * 2.3 + k * 2) 
 function crest(t: number, e: V3): number {
   let y = 0, k = 0;
   for (let i = -4; i <= 4; i++) {
-    const g = tide(t + i * 0.09), h = g ? overAt(g, e[0], e[2]) : -1e3, m = Math.exp(-0.5 * (i / 2) ** 2);
+    const g = breaking(t + i * 0.09) ?? tide(t + i * 0.09), h = g ? overAt(g, e[0], e[2]) : -1e3, m = Math.exp(-0.5 * (i / 2) ** 2);
     if (h < -100) continue;
     y += m * h;
     k += m;
@@ -71,7 +72,7 @@ export class Way {
   constructor(readonly rock = 0, readonly shore: Shore | null = null, readonly laid: Laid | null = null) {}
 
   private raw(t: number): BoatPose {
-    return t < AT.falls ? boat(t, this.rock) : run(t, this.shore, this.laid, this.rock).her;
+    return t < AT.over ? boat(t, this.rock) : run(t, this.shore, this.laid, this.rock).her;
   }
   private told(i: number): { at: V3; fwd: V3; up: V3 } {
     let q = this.kept.get(i);
@@ -102,19 +103,24 @@ export class Way {
   eye(t: number, aspect: number): Eye {
     const late = flow(LATE, t, 0.15), p = this.mean(t - late, Math.max(0.02, flow(HELD, t, 0.2)), 'at');
     let [round, far, high, sx, sy, fov, roll] = flows(KEYS, t, flow([[AT.out, 0.55], [AT.sail, 0.3], [AT.speck, 0.34], [AT.arm, 0.3], [AT.blow, 0.17], [AT.grip, 0.24], [AT.thrown, 0.18], [AT.top, 0.32], [FILM.sand, 0.4]], t, 0.3)) as [number, number, number, number, number, number, number];
-    const { shore, laid } = this, home = shore && laid ? smooth(FILM.touch - 1.5, FILM.sand - 0.05, t) : 0, own = 1 - home;
+    const { shore, laid } = this, home = shore && laid ? smooth(FILM.touch - 0.5, FILM.sand - 0.6, t) : 0, own = 1 - home;
     // The game's own view of her on the beach, told the same way: it comes to that.
-    let beach: V3 | null = null;
+    let beach: V3 | null = null, stands: V3 | null = null;
     if (shore && laid && home > 0) {
-      const g = resting(shore, laid.flip, t), y = g.yaw * DEG, q = g.pitch * DEG, e = drawn(laid, ...(g.eye as [number, number, number])), d = sub(e, p), a = Math.atan2(d[0], d[2]) / DEG;
+      const g = resting(shore, laid.flip, t), y = g.yaw * DEG, q = g.pitch * DEG, e = drawn(laid, ...(g.eye as [number, number, number]));
+      stands = e;
       beach = unit(sub(drawn(laid, g.eye[0] - Math.sin(y) * Math.cos(q), g.eye[1] + Math.sin(q), g.eye[2] - Math.cos(y) * Math.cos(q)), e));
-      [round, far, high, roll] = [lerp(round, a > 30 ? a - 360 : a, home), lerp(far, Math.log(Math.hypot(d[0], d[2])), home), lerp(high, d[1], home), roll * own];
+      roll *= own;
       fov = lerp(fov, aspect < 1.15 ? (2 * Math.atan(Math.tan((g.fov * DEG) / 2) / Math.min(1.7, Math.sqrt(1.15 / aspect) * 1.06))) / DEG : g.fov, home);
     }
     const h = flow([[AT.wind, 0], [AT.sail, 0.35], [AT.bolt, 0.2], [AT.grip, 0.15], [AT.lands, 0.8], [AT.top, 0.6], [AT.falls, 0.8], [FILM.touch, 0]], t, 0.25), r = Math.exp(far);
     let e: V3 = add(p, [Math.sin(round * DEG) * r + 0.25 * h * heave(t, 0), high + 0.3 * h * heave(t, 1), Math.cos(round * DEG) * r]);
+    // It goes down before her, to stand low by the beach, and lets the wave bring her past it; and comes from there to the game's own place.
+    const post = smooth(AT.falls - 0.45, BREAKS - 0.1, t);
+    if (post > 0) e = mix3(e, [46, 3.5, 21.6], post);
+    if (stands) e = mix3(e, stands, home);
     // Out from the wave's face, however it leans.
-    const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.falls - 0.5, AT.falls, t));
+    const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.top, AT.over, t));
     if (face > 0) {
       const o = faceUp(t), off = dot(sub(e, p), o);
       e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.5, 2.8], [AT.top - 0.45, 9], [AT.top + 0.2, 3.4]], t, 0.28) - off, 0.8));
@@ -124,10 +130,14 @@ export class Way {
     const w = wall(t), g = tide(t);
     let sea = 0;
     for (let i = -4; i <= 4; i++) sea += seaAt(seas(t + i * 0.08, this.rock), lived(t + i * 0.08) + this.rock, e[0], e[2]) / 9;
-    if (own > 0 && t < AT.falls + 0.6) y = lerp(y, over(y, sea + 1, 1.6), own * (1 - smooth(AT.falls, AT.falls + 0.6, t)));
+    if (own > 0 && t < AT.falls + 0.6) y = lerp(y, over(y, sea + 1, 1.6), own * (1 - smooth(AT.falls - 0.6, AT.falls, t)));
     if (w && t < AT.thrown) y = over(y, Math.max(0, onWall(w, profile(w.curl), e[0], e[2]).y) * smooth(2, 20, w.tall) + 0.6, 0.7);
-    if (g && t > AT.top - 0.7 && t < AT.falls + 0.3) y = lerp(y, over(y, crest(t, e) + 3.2, 1.6), smooth(AT.top - 0.7, AT.top - 0.15, t) * (1 - smooth(AT.falls - 0.2, AT.falls + 0.3, t)));
-    if (t > AT.falls && own > 0) { const s = run(t, shore, laid, this.rock).surge; if (s) y = lerp(y, over(y, onSurge(s, e[0], e[2]) + 0.9, 0.8), own * smooth(AT.falls, AT.falls + 0.4, t)); }
+    if (g && t > AT.top - 0.7 && t < AT.falls + 0.3) y = lerp(y, over(y, crest(t, e) + 3.2 + 4 * smooth(AT.top, AT.over, t), 1.6), smooth(AT.top - 0.7, AT.top - 0.15, t) * (1 - smooth(AT.over + 0.35, AT.over + 0.8, t)));
+    if (t > AT.over + 0.1) {
+      let on = 0;
+      for (let i = -3; i <= 3; i++) { const q = breaking(t + i * 0.06); on += Math.max(0, q ? frontAt(q, e[0], e[2]) : 0) / 7; }
+      y = lerp(y, over(y, on + 1.1, 0.8), smooth(AT.over + 0.4, AT.falls - 0.1, t));
+    }
     e = [e[0], y, e[2]];
     const mine = facing(e, p, sx, sy, fov, roll, aspect), f = beach ? unit(mix3(mine, beach, home)) : mine, side = unit(cross(f, [0, 1, 0]));
     e = add(add(e, side, ringing(t, 0) * own), [0, 1, 0], ringing(t, 1) * own);

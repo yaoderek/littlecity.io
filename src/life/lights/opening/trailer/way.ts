@@ -148,7 +148,7 @@ function reckoned(): Ridden[] {
   }), kept = even(at, 0.05), fwd = even(raw.map((r) => r.fwd), 0.12), up = even(raw.map((r) => r.up), 0.12);
   return raw.map((_, i) => ({ at: kept[i]!, fwd: unit(fwd[i]!), up: unit(up[i]!) }));
 }
-function ridden(t: number): Ridden {
+export function ridden(t: number): Ridden {
   const r = (rode ??= reckoned()), f = clamp((t - AT.lands) * RATE, 0, RODE - 1e-6), i = Math.floor(f), a = r[i]!, b = r[i + 1]!, k = f - i;
   return { at: mix3(a.at, b.at, k), fwd: unit(mix3(a.fwd, b.fwd, k)), up: unit(mix3(a.up, b.up, k)) };
 }
