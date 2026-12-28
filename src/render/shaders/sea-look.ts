@@ -152,7 +152,8 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
     vec2 none = vec2(0.0), back = ray.xz / min(ray.y, -0.22 * length(ray));
     float up = swellAt(p, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, none);
     vec2 q = p + back * up * 0.85 * near1;
-    q += (vec2(n2(q * 0.9 + 5.0), n2(q * 0.9 + 17.0)) - 0.5) * 0.7;   // (a hand's edge, not a ruler's)
+    vec3 hand = n2g(q * 0.9 + 5.0);
+    q += vec2(hand.x - 0.5, hand.y * 0.3) * 0.7;   // (a hand's edge, not a ruler's)
     vec2 s1 = vec2(0.0), s2 = vec2(0.0);
     float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, s1) * near1 + 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
     wave = s1 * 0.62 * near1 + s2 * 0.30 * near2;
@@ -166,12 +167,22 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
     }
   }
 #endif
-  if (all_) {
+  // (The fine ripples: only in the light's road and out where things are mirrored, not under the eye, where they said little.)
+  float road = 0.0, ripple = 1.0;
+#ifdef PERSP
+  vec3 v = normalize(ray);
+  float low = clamp(1.0 + v.y, 0.0, 1.0);    // 1 looking level over the water
+  float off = acos(clamp(dot(normalize(v.xz), way), -1.0, 1.0));
+  float wide = mix(0.42, 0.15, smoothstep(0.35, 0.97, low));
+  road = exp(-off * off / (wide * wide)) * smoothstep(0.42, 0.62, low);   // (it ends short of her, where the gun's ring lies)
+  ripple = max(smoothstep(0.0, 0.1, road), smoothstep(0.28, 0.45, low));
+#endif
+  if (all_ && ripple > 0.0) {
     vec2 cp = vec2(dot(p, vec2(0.8, 0.6)) * 1.9, dot(p, vec2(-0.6, 0.8)) * 0.95);
     float fine = 1.0 - smoothstep(0.7, 1.8, max(span(vec2(1.52, 1.14)), span(vec2(-0.57, 0.76))));
     if (fine > 0.0) {
       vec2 a = n2g(cp + uTime * vec2(-0.42, 0.11)).yz + n2g(cp * 1.7 + 31.0 + uTime * vec2(0.35, 0.23)).yz * 0.7;
-      chop = (a.x * vec2(0.8, 0.6) + a.y * 0.6 * vec2(-0.6, 0.8)) * fine * (0.55 + 0.45 * wind);
+      chop = (a.x * vec2(0.8, 0.6) + a.y * 0.6 * vec2(-0.6, 0.8)) * fine * ripple * (0.55 + 0.45 * wind);
     }
   }
   float toSun = -dot(wave + chop * 0.2, way);            // above 0: this face looks toward the light
@@ -189,17 +200,11 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
 
   // ── light on it: the sky in the faces that lean away, the road, the glints
   vec3 shine = seaShine(dusk);
-  float road = 0.0;
 #ifdef PERSP
-  vec3 v = normalize(ray);
-  float low = clamp(1.0 + v.y, 0.0, 1.0);    // 1 looking level over the water
   float sheen = pow(low, 4.0) * clamp(0.7 + 0.8 * dot(wave, normalize(v.xz)), 0.0, 1.0) * 0.55;
   vec3 sky = uSkyOn > 0.5 ? mix(skyMid(), skyLow(), 0.35) : vec3(0.62, 0.78, 0.90);
   sky = mix(mix(sky, vec3(0.46, 0.50, 0.54), dusk), vec3(0.15, 0.27, 0.46), night);
   laid = vec4(sky * sheen, sheen);
-  float off = acos(clamp(dot(normalize(v.xz), way), -1.0, 1.0));
-  float wide = mix(0.42, 0.15, smoothstep(0.35, 0.97, low));
-  road = exp(-off * off / (wide * wide)) * smoothstep(0.42, 0.62, low);   // (it ends short of her, where the gun's ring lies)
   laid.rgb += shine * road * (0.06 + 0.16 * smoothstep(0.0, 0.4, toSun)) * (all_ ? 1.0 : 0.6);
 #else
   // (From above there is no road: a little of the light lies where the wind ruffles the water.)
@@ -268,7 +273,7 @@ vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
   vec3 rim = mix(mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.60, 0.20), dusk), vec3(0.52, 0.70, 0.95), night), heart = mix(mix(vec3(1.0), vec3(1.0, 0.90, 0.58), dusk), vec3(0.88, 0.95, 1.0), night);
   sea = mix(sea, mix(rim, heart, smoothstep(0.05, 0.22, form.w)) * (1.0 + 0.12 * dusk), smoothstep(0.0, 0.06, form.w) * SPARK);
 #ifdef PERSP
-  // The crests: dabs of light, gold by dusk; and a pencil line here and there where one ends in the shade.
+  // The crests: dabs of light, gold by dusk.
   float cap = smoothstep(0.0, 0.05, form.z);
   sea = mix(sea, mix(rim, heart, smoothstep(0.02, 0.16, form.z)), cap * 0.8);
 #endif

@@ -783,10 +783,10 @@ void main(){
   // sea's ink at the sea's level, and nothing that lies on it.
   float seaK = 0.0;
 #if defined(PAGE_LOOK) && defined(CLOUDED) && defined(MIST_LOW)
-  if (uSeaLook.x >= 0.0 && !whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
+  if (!whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
     seaK = 1.0;
     g = seaLook(col, g, g - unlit, wpM.xz, texture(tMistTone, SEA_HALF(vUv)), texture(tMistField, SEA_HALF(vUv)));
-  } else if (uSeaLook.x >= 0.0 && uSeaLook.y > 0.0 && uWhirl.z > 0.0 && !whole && glow >= 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && length(wpM.xz - uWhirl.xy) < uWhirl.z * 2.0) {
+  } else if (uSeaLook.y > 0.0 && uWhirl.z > 0.0 && !whole && glow >= 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && length(wpM.xz - uWhirl.xy) < uWhirl.z * 2.0) {
     // (A whirlpool's own water, by night in the sea's blue as well: it stood in it purple.)
     g = mix(g, mix(col * vec3(0.38, 0.54, 0.82) + vec3(0.015, 0.045, 0.10), col, glow), uSeaLook.y);
   }

@@ -355,7 +355,7 @@ ${WHIRL_SEA}
 // (Look 11) Whether ./sea-look.ts lays its own patches and swells over this water: then it needs neither the old ones nor the far dashes.
 #if defined(LIGHT_MIST) && defined(MIST_LOW)
 uniform vec2 uSeaLook;
-#define SEA_PLAIN (uSeaLook.x >= 0.0)
+#define SEA_PLAIN true
 #else
 #define SEA_PLAIN false
 #endif

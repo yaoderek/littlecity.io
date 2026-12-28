@@ -60,7 +60,6 @@ export function createMistBlocks(renderer: THREE.WebGLRenderer, o: { vertex: str
     draw(eye) {
       const w = cloud.width, h = cloud.height / 2;
       for (const [y, scene] of [[0, eye ? scenes.eyed : scenes.above], [h, eye ? scenes.seaEyed : scenes.seaAbove]] as const) {
-        if (y > 0 && (uniforms.uSeaLook!.value as THREE.Vector2).x < 0) continue;
         cloud.viewport.set(0, y, w, h);
         cloud.scissor.set(0, y, w, h);
         renderer.setRenderTarget(cloud);

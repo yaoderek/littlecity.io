@@ -4471,7 +4471,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       su.uSlope.value = grade.slope;
       su.uCast.value = grade.cast;
       // (Platform 36) The fine pencil comes and goes over a second: a level changed is not seen as a pop.
-      su.uSeaLook.value.set((globalThis as { __sea?: number }).__sea ?? given()?.sea ?? 1, grade.stars);
+      su.uSeaLook.value.set(given()?.sea ?? 1, grade.stars);
       const fine = given()?.marks ?? 1, was = su.uFine.value;
       su.uFine.value = was === fine || !shownYet ? fine : was + Math.sign(fine - was) * Math.min(Math.abs(fine - was), Math.max(0, dt));
       if (seaDepthOn) {
