@@ -13,6 +13,87 @@
   ],
   "cards": [
     {
+      "id": "platform-39",
+      "title": "Performance review",
+      "area": "Performance",
+      "ref": "Platform 39",
+      "state": "todo",
+      "what": "Starts when all the work above is merged. Every slow place measured against v176 and v183, then mended.",
+      "links": []
+    },
+    {
+      "id": "platform-40",
+      "title": "Nothing appears in front of you",
+      "area": "World & sea",
+      "ref": "Platform 37",
+      "state": "building",
+      "what": "Raids and events start out of sight. Storms and whirlpools are stronger.",
+      "links": []
+    },
+    {
+      "id": "fighting-47",
+      "title": "Enemies to be scared of",
+      "area": "Enemies & fights",
+      "ref": "Fighting 47",
+      "state": "building",
+      "what": "Harpooners, new ship sizes, mortar, all weapons in balance.",
+      "links": []
+    },
+    {
+      "id": "world-24",
+      "title": "The harbour is lit",
+      "area": "World & sea",
+      "ref": "World 24",
+      "state": "building",
+      "what": "A dock lights the whole harbour. Won islands light the water round them.",
+      "links": []
+    },
+    {
+      "id": "world-25",
+      "title": "Treasure maps that are fun",
+      "area": "World & sea",
+      "ref": "World 25",
+      "state": "building",
+      "what": "One X just past what you have explored. An ordinary mission.",
+      "links": []
+    },
+    {
+      "id": "sea-54",
+      "title": "Traders worth a visit",
+      "area": "World & sea",
+      "ref": "Sea 54",
+      "state": "building",
+      "what": "Ship items, building plans, treasure maps. They buy your finds, and call at every port you own.",
+      "links": []
+    },
+    {
+      "id": "home-42",
+      "title": "One mission that leads, and a tidy screen",
+      "area": "Start & economy",
+      "ref": "Home 42",
+      "state": "building",
+      "what": "Pick one mission: reward, next step, one pin. Buttons grouped, painted icons. The Almanac is the building book.",
+      "links": []
+    },
+    {
+      "id": "look-11",
+      "title": "A sea with depth",
+      "area": "Look & art",
+      "ref": "Look 11",
+      "state": "building",
+      "what": "Swells, clear shallows, deep blue nights, reflections.",
+      "links": []
+    },
+    {
+      "id": "flight-01",
+      "title": "Real planes and a runway",
+      "area": "Enemies & fights",
+      "ref": "Flight 01",
+      "state": "building",
+      "what": "Runway, glider, biplane, blimp, timers, clouds that lift you, aim lines, better crashes. Aircraft carrier last.",
+      "links": []
+    },
+    {
       "id": "sea-50",
       "title": "Wrecks give you things",
       "area": "World & sea",
