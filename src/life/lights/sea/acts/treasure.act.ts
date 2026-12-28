@@ -9,6 +9,7 @@ import { defineAct } from './act';
 
 export default defineAct({
   name: 'treasure',
+  // (Only once she lies at the X, where it is done once: a pier or a wreck beside it took E.)
   first: true,
   targets(w) {
     const t = contentOf(w.empire, treasure), s = t?.up ? t.spot(t.up.id) : null;

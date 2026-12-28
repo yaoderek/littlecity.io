@@ -130,8 +130,8 @@ export default defineSystem<State>({
     // at the helm, and ashore its line was the only one that said so.
     const town = voyage?.helm ? townTodo() : null;
     // (Neighbours 09b) At her pier her line leads: a shoal nearer than her ring ("Fish here") no longer sorts above it.
-    // (Fighting 46) A siege's own row before all but (Wonders 02) her wonder's.
-    const rank = (r: TodoLine): number => (r.first ? -4 : r.siege ? -3 : isPicked(r.id) ? -2 : r === town && far(r) <= AT_PIER ? -1 : far(r));
+    // (Fighting 46) A siege's own row before all but (Wonders 02) her wonder's; (World 25) one that can wait after all.
+    const rank = (r: TodoLine): number => (r.first ? -4 : r.siege ? -3 : isPicked(r.id) ? -2 : r === town && far(r) <= AT_PIER ? -1 : r.waits ? 1e6 + far(r) : far(r));
     const sorted = voyage?.helm && layer && mapK() <= 0.05 ? [...todosOf(st.stage), ...(town ? [town] : [])].sort((p, q) => rank(p) - rank(q)) : [];
     // (Neighbours 09b) A row that is always kept (the next lighthouse's) holds the last of the three when nearer ones fill them.
     const kept = sorted.find((r) => r.keep);

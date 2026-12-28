@@ -16,7 +16,7 @@ import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { splash } from '@/life/lights/sea/life/splash';
 import { dinghyMesh } from '@/life/lights/sea/meshes';
 import { barrelMesh } from '@/life/lights/sea/rescue/meshes';
-import { glintMesh as starMesh } from '@/life/lights/sea/treasure/haul';
+import { glintMesh as starMesh } from '@/life/lights/sea/treasure/glint';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { capFor, facingCamera } from '@/life/lights/view';
 import { fly } from '@/life/motion/pose';

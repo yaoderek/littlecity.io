@@ -32,6 +32,8 @@ export interface TodoLine {
   gives?: { text: string; svg: string };
   /** (Wonders 02) The id of a row this one says better: that one is not listed. */
   instead?: string;
+  /** (World 25) It can wait: after every other row, here, at the helm and among the pins, however near it is, and it takes no other's place. Until she picks it. */
+  waits?: boolean;
 }
 
 const sources = new WeakMap<LifeStage, Set<() => readonly TodoLine[]>>();
@@ -69,5 +71,6 @@ export function todosOf(stage: LifeStage | null = inUse): TodoLine[] {
     }
   }
   const instead = new Set(out.map((r) => r.instead));
-  return instead.size > 1 || !instead.has(undefined) ? out.filter((r) => !instead.has(r.id)) : out;
+  const rows = instead.size > 1 || !instead.has(undefined) ? out.filter((r) => !instead.has(r.id)) : out;
+  return rows.sort((a, b) => Number(!!a.waits) - Number(!!b.waits));
 }
