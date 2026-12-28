@@ -3,8 +3,6 @@
 // follows its shore. It lights the picture and lets her build there; nothing pays, is found or is raided for it
 // (./light.ts `wash`). Pure.
 
-import type { Light } from './light';
-
 export const WASH = {
   /** The harbour's water, this far by water from the bay's middle (from the cove, in a world drawn without a bay): out past its mouth. */
   bay: 50,
@@ -14,7 +12,7 @@ export const WASH = {
   band: 7,
   /** Its land, this far overland from the light: a small island whole, of a great land what lies about it. */
   land: 60,
-  /** A light that stands in the water (a rock's tower, a wreck) is of the land this near. */
+  /** A light with no reach given is of the land this near. */
   near: 8,
 } as const;
 
@@ -26,9 +24,10 @@ export interface Chart {
 
 /**
  * Steps out from `from` (columns, at 0) over the columns `on` lets through, up to `far`: straight steps cost 1, slanting ones
- * √2, so that what is reached is round. Each column reached, with how far it is.
+ * √2, so that what is reached is round. One of `from` may start further out (a column and how far, in tenths). Each column
+ * reached, with how far it is, in tenths.
  */
-function flood(size: number, from: Iterable<number>, far: number, on: (i: number) => boolean): Map<number, number> {
+function flood(size: number, from: Iterable<number | readonly [number, number]>, far: number, on: (i: number) => boolean): Map<number, number> {
   const at = new Map<number, number>(), rings: number[][] = [];
   // (Tenths of a column: 10 and 14, a bucket each.)
   const put = (i: number, d: number): void => {
@@ -36,7 +35,10 @@ function flood(size: number, from: Iterable<number>, far: number, on: (i: number
     at.set(i, d);
     (rings[d] ??= []).push(i);
   };
-  for (const i of from) put(i, 0);
+  for (const f of from) {
+    if (typeof f === 'number') put(f, 0);
+    else put(f[0], f[1]);
+  }
   for (let d = 0; d < rings.length; d++)
     for (const i of rings[d] ?? []) {
       if (at.get(i) !== d) continue;
@@ -66,12 +68,13 @@ export function harbourWash(chart: Chart, landing: { fire: { x: number; z: numbe
   return [...new Set([...shore.keys(), ...isleWash(chart, landing.fire)])];
 }
 
-/** The island a light stands on, and the water round it. Empty: no land about it. */
-export function isleWash({ size, height }: Chart, at: Pick<Light, 'x' | 'z'>): number[] {
+/**
+ * The land about a light (the island it stands on, and any other its own reach touches: its disc would end in a line
+ * across that one), and the water round it. Empty: no land about it.
+ */
+export function isleWash({ size, height }: Chart, at: { x: number; z: number; reach?: number }): number[] {
   const dry = (i: number): boolean => height[i]! > 0;
-  const near = flood(size, [column(size, at.x, at.z)], WASH.near, () => true);
-  const foot = [...near].filter(([i]) => dry(i)).sort((a, b) => a[1] - b[1])[0];
-  if (!foot) return [];
-  const land = flood(size, [foot[0]], WASH.land, dry);
+  const about = flood(size, [column(size, at.x, at.z)], Math.max(WASH.near, at.reach ?? 0), () => true);
+  const land = flood(size, [...about].filter(([i]) => dry(i)), WASH.land, dry);
   return [...flood(size, land.keys(), WASH.band, (i) => !dry(i) || land.has(i)).keys()];
 }
