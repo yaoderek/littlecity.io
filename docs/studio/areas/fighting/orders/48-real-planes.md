@@ -69,4 +69,24 @@ First send me: a sheet with the runway and the three planes, day and night, besi
   are now built ahead, not on her return.
 - **Scenes:** `plane-glider` (the first flight), `plane-guns` (three grey frigates), `runway`, `plane-biplane`, `plane-blimp`.
 - **Not ours:** `sea/race/long.test.ts` ("sailed roughly") fails on this Mac at 400805d2f too, and passes on GitHub.
-- **Not done:** piece 9, the aircraft carrier.
+
+### Piece 9: the aircraft carrier (Flight 01, 2026-12-28)
+
+- **The ship.** Look 08's drawing (`src/parts/actors/ships/carrier/`), hers at 0.8 of it: 18.4 long, 4.4 wide, the ironclad about 13. From
+  the shipyard, last of its ships; her own picture in the shop. She goes down the ways as the ironclad does, with steam and no salute.
+- **Price** (proposal, in the code):
+
+| Ship | Unlock | Build | Blocks | Hull | Guns | Speed |
+|---|---|---|---|---|---|---|
+| Ironclad (as it was) | 60,000 | 20,000 | 1,200 | | | |
+| Aircraft carrier | 90,000 | 30,000 | 1,600 | 36 | 2 | 2.1 |
+
+- **Flying from her.** At her helm a button for each plane she has: J glider, K biplane, L blimp, with the seconds of its return as a ring.
+  The planes stand on the deck, the blimp at the mast. The eye goes over from the helm to the plane, never by way of the town. Low
+  over the deck lands; Escape, or the end of the flight, is her helm again. She glides to a stop meanwhile. Planes are still built at
+  the runway. Her first flight's lesson is only given at the runway.
+- **She is lost while a plane is up:** nothing to land on, so the plane comes down as anywhere else, and is fetched or built anew.
+- **On the slip** she is longer than it: ships at anchor in her way move off while she is built and launched.
+- **Jobs.** `frame.swap` (one job straight to another) and a job's `then` (where it goes back to) are new, for any job.
+- **The smoke** of a plane hit or falling is the blasts' billows, in the small blast's own room (`trailPuff`), so nothing is made for it.
+- **Scenes:** `carrier-deck`, `carrier-building`.

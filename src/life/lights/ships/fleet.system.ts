@@ -30,7 +30,7 @@ import { raidsOf } from '@/life/raid/raids';
 import { fleetPose as battlePose } from '../fighting/fleet/afloat';
 import { ShipBody } from '@/life/ships/body';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import { anchorOf, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
+import { anchorOf, hullOnSlip, onSlip, type ShipyardChain, type YardGeo } from '@/life/town/chains/shipyard';
 import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import type { Empire } from '@/empire/lights-api';
 import { guardedBy, HOME } from '@/empire/lights/home/realm';
@@ -277,6 +277,14 @@ function yardGeo(st: State, yardKey: string): YardGeo | null {
   const chain = raidsOf(st.stage).board?.chains.find((c) => c.id === 'shipyard') as ShipyardChain | undefined;
   const y = chain?.yards.find((o) => !o.dead && anchorOf(o.geo) === anchor);
   return y?.geo ?? st.show?.pieceYards().find((p) => p.key === yardKey)?.geo ?? null;
+}
+
+/** (Fighting 48) The water a long ship on the slip takes: from her bow on it to her stern where she comes to rest off its end. */
+function slipLane(st: State, yardKey: string, kind: ShipKind): HullBox | null {
+  const g = yardGeo(st, yardKey);
+  if (!g) return null;
+  const dr = drawingOf(kind), h = hullOnSlip(dr.hull, dr.scale), from = h.u0 - h.fwd, to = g.n + 2 * h.aft + 1.6, p = onSlip(g, 0, (from + to) / 2);
+  return { x: p.x, z: p.z, heading: headingOf(g.yaw), long: to - from, beam: hullOf(kind)[1] };
 }
 
 /**
@@ -1302,12 +1310,12 @@ export default defineSystem<State>({
     const seen = new Set<number>();
     // (Sea 18) Every craft afloat this frame, as the voyage has them (hers as drawn), and land: what her ships keep off.
     const v = seaOf(ctx.stage)?.voyage;
-    const hulls = v && typeof v.afloat === 'function' ? v.afloat() : [];
+    let hulls: Afloat[] = v && typeof v.afloat === 'function' ? v.afloat() : [];
     const b = v?.boat;
     const first = v && b && v.craft?.kind === 'first' && !hulls.some((h) => h.what === 'first') ? { x: b.x, z: b.z, heading: b.heading, long: HULL[0], beam: HULL[1] } : null;
     st.age += dt;
     // (Sea 06b) Which of the others have lain still a second or more.
-    const resting: HullBox[] = [];
+    let resting: HullBox[] = [];
     const live = new Set<string>();
     for (const h of hulls) {
       if (h.what.startsWith('ship:')) continue;
@@ -1319,6 +1327,11 @@ export default defineSystem<State>({
       if (t >= 1 && h.what !== 'first') resting.push(h);
     }
     for (const k of [...st.still.keys()]) if (!live.has(k)) st.still.delete(k);
+    // (Fighting 48) A carrier on the slip is longer than it: her ships at anchor make room for her, and for her launch.
+    for (const s of director.ships) {
+      const lane = s.kind === 'carrier' && (s.state === 'building' || director.onSlip(s.id)) ? slipLane(st, s.yard, s.kind) : null;
+      if (lane) [hulls, resting] = [[...hulls, { what: `slip:${s.id}`, ...lane }], [...resting, lane]];
+    }
     const sea: Sea = { hulls, solid: v?.solid ?? null, first, resting };
     for (const s of director.ships) {
       if (s.state === 'building' || director.onSlip(s.id)) continue;

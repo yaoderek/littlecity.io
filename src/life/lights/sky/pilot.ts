@@ -264,16 +264,19 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
       if (!over.solid(ax, ay, az) && !over.solid(ax, ay - 0.6, az)) aside = next;
     }
     const [x, y0, z] = eyeAt(aside);
-    let y = y0;
+    let y = y0, rose = 0;
     // (On a deck, over her bridge and funnel, never in or behind them.)
     if (o.strip.deck && ground) {
       const q = alongStrip(o.strip, x, z), near = smooth((q.side - 0.2) / 1.6) * smooth((q.along + 5) / 4) * smooth((16 - q.along) / 4);
-      y += 3.4 * near;
+      rose = 3.4 * near;
     }
+    const low = y;
+    y += rose;
     y = Math.max(y, SEA_Y + 0.6, air.ground(Math.floor(x), Math.floor(z)) * CELL_H + 0.8);
     for (let i = 0; i < 24 && over.solid(x, y - 0.3, z); i++) y += 0.4;
     const [fx, , fz] = noseOf({ heading: p.heading, pitch: 0 }), look = ground ? 9 : 8 + 7 * Math.min(1, high / 14);
-    const behind: EyePose = { eye: [x, y, z], yaw: camYaw, pitch: camPitch * 0.8 - look - (stays ? Math.min(12, o.t * 8) : 0), fov, roll, stream: [p.x + fx * 30, p.z + fz * 30, 0] };
+    const flat = Math.max(1, Math.hypot(x - p.x, z - p.z)), lookDown = (from: number, by: number): number => (Math.atan2(from + by - p.y, flat) - Math.atan2(from - p.y, flat)) / DEG;
+    const behind: EyePose = { eye: [x, y, z], yaw: camYaw, pitch: camPitch * 0.8 - look - lookDown(low, rose) - (stays ? Math.min(12, o.t * 8) : 0), fov, roll, stream: [p.x + fx * 30, p.z + fz * 30, 0] };
     // (By the hangar there is no room behind her: she is seen from her side, and the eye swings in behind her as she runs.)
     const at = alongStrip(o.strip, p.x, p.z).along, want = o.phase === 'stand' ? 1 : o.phase === 'run' ? 1 - Math.min(1, Math.max(0, (at - STRIP.stand) / 4.2)) : o.phase === 'land' && o.t > PILOTING.down + PILOTING.roll * 0.4 ? 1 : 0;
     beside += (want - beside) * (1 - Math.exp(-dt / (o.phase === 'land' ? 0.5 : 0.16)));

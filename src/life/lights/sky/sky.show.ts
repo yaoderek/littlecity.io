@@ -406,7 +406,7 @@ export default defineSystem<State>({
       // (Shot down: fire at her, and a thick dark tail all the way.)
       if (o.phase === 'fall') for (let i = 0; i < 2; i++) if (tick(24 + i * 7)) {
         const at = rand(Math.floor(st.clock * 60), 'sky-fire', i) - 0.5;
-        trailPuff(st.stage, p.x + at * 0.7, p.y + 0.3 + i * 0.25, p.z - at * 0.6, 0.85 + 0.3 * at, 0.9);
+        trailPuff(st.stage, p.x + at * 0.7, p.y + 0.3 + i * 0.25, p.z - at * 0.6, 0.7 + 0.25 * at, 0.9);
         st.fx.play('sky-flame', flameMesh, 0.4, (t, m) => {
           const s = (0.75 + at * 0.4) * (1 - t) * (0.5 + t);
           place(p.x + at, p.y + 0.15 + t * 0.7, p.z + at * 0.5, at * 9, s, s * 1.5, s, m);

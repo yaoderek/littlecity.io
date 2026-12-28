@@ -53,8 +53,9 @@ export function deckOn(into: Strip, ship: { x: number; z: number; heading: numbe
 export const newDeck = (): Strip => ({ first: -1 as CellKey, rot: 0, x: 0, y: 0, z: 0, ax: 0, az: -1, heading: 0, deck: true });
 /** Where a plane lies parked on her: rows along the deck's strip and squares to its right, its turn from her bow (radians), its height over the boards. */
 export function parkedOn(i: number): { along: number; side: number; turn: number } {
+  // (The one astern of the start: clear of the tail of the plane that stands there.)
   const p = C.parked[i]!;
-  return { along: STRIP.stand + (p.at[2] - C.start[2]) * CARRIER_SCALE, side: -(p.at[0] - C.start[0]) * CARRIER_SCALE, turn: p.yaw };
+  return { along: STRIP.stand + (p.at[2] - C.start[2]) * CARRIER_SCALE - (i === 2 ? 1.1 : 0), side: -(p.at[0] - C.start[0]) * CARRIER_SCALE, turn: p.yaw };
 }
 /** Where a blimp's nose is made fast. */
 export const MOORED = { along: STRIP.stand + (C.mooring[2] - C.start[2]) * CARRIER_SCALE, side: -(C.mooring[0] - C.start[0]) * CARRIER_SCALE, up: (C.mooring[1] - C.deck.y) * CARRIER_SCALE } as const;
