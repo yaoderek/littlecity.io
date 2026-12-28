@@ -16,7 +16,7 @@
 // and SEA_LOOK, a pixel at a time, mixes the colours and cuts the edges: of light and shade, of a crest, of a glint.
 
 const SHARED = /* glsl */ `
-uniform vec2 uSeaLook;    // x 1: all of it, 0: the colour, the patches and the swells (../levels.ts: sea); y: how far it is night (0 to 1)
+// uSeaLook: x 1: all of it, 0: the colour, the patches and the swells (../levels.ts: sea); y: how far it is night (0 to 1)
 float seaEven(){ return smoothstep(0.1, 0.8, (uTint.r - uTint.b) * 3.2) * (1.0 - uSeaLook.y); }
 float seaShoal(vec2 p){ return smoothstep(uSeaBands.y, uSeaBand6, uSeaDepth.y > 0.5 ? texture(tSeaDepth, p * uSeaDepth.x).r : 0.3); }
 vec3 seaShine(float dusk){ return mix(mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.76, 0.42), dusk), vec3(0.80, 0.90, 1.0), uSeaLook.y); }
@@ -24,6 +24,7 @@ vec3 seaShine(float dusk){ return mix(mix(vec3(1.0, 0.98, 0.90), vec3(1.0, 0.76,
 
 /** Once a block: what the page lays between its blocks. */
 export const SEA_FIELDS = /* glsl */ `
+uniform vec2 uSeaLook;    // (the page's has it from ./page-ground.ts)
 ${SHARED}
 #ifdef PERSP
 // The swells run with the light, the sun's and the moon's (they stand nearly across the sky from each other): run across it,
@@ -149,17 +150,18 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   if (near1 > 0.0) {
     // Where the pixel's ray meets the swell itself: a crest stands before the water behind it.
     vec2 none = vec2(0.0), back = ray.xz / min(ray.y, -0.22 * length(ray));
-    float up = swellAt(p, SWELL, 0.36, 0.80, 0.041, 3.4, 3.0, none);
+    float up = swellAt(p, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, none);
     vec2 q = p + back * up * 0.85 * near1;
     q += (vec2(n2(q * 0.9 + 5.0), n2(q * 0.9 + 17.0)) - 0.5) * 0.7;   // (a hand's edge, not a ruler's)
     vec2 s1 = vec2(0.0), s2 = vec2(0.0);
-    float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 3.4, 3.0, s1) * near1 + 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
+    float high = swellAt(q, SWELL, 0.36, 0.80, 0.041, 5.0, 3.0, s1) * near1 + 0.35 * swellAt(q, SECOND, 0.83, 1.25, 0.083, 2.6, 19.0, s2) * near2;
     wave = s1 * 0.62 * near1 + s2 * 0.30 * near2;
     // The light caught along the top of a swell, in dabs that ride with it.
     vec2 r = p - SWELL * uTime * 2.2;
     vec2 rs = vec2(dot(r, SWELL) * 2.6, dot(r, vec2(-SWELL.y, SWELL.x)) * 0.9);
     float dab = 0.65 * n2(rs + 37.0) + 0.35 * n2(rs * 2.3 + 11.0);
-    form.z = (high * near1 - 0.86) * 0.6 - 1.1 * (0.60 - dab);
+    // (Here and there along it, never the whole length of one.)
+    form.z = (high * near1 - 0.86) * 0.6 - 1.1 * (0.60 - dab) - 0.6 * smoothstep(0.62, 0.40, n2(rs * vec2(0.10, 0.22) + 71.0)) - 0.35 * (1.0 - smoothstep(20.0, 42.0, away));   // (nor hard by the eye, where a dab is a sheet)
   }
 #endif
   if (all_) {
@@ -207,10 +209,11 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
   // ── what stands in it, broken by the swell. (Not from a height: it is too small there to be missed, and dear.)
 #ifndef PERSP
   float close_ = 1.0 - smoothstep(26.0, 34.0, length(uUp));   // (half the columns the page is high)
-  if (close_ <= 0.0) return;
 #else
-  const float close_ = 1.0;
+  // (Steeply down into it one sees the water, not what stands over it: least of all her own mast and lamp, under her stern.)
+  float close_ = smoothstep(0.28, 0.52, low);
 #endif
+  if (close_ <= 0.0) return;
   if (!waterBy()) return;
   vec3 n = normalize(vec3(-wave.x * 0.06 - chop.x * 0.03, 1.0, -wave.y * 0.06 - chop.y * 0.03));
   vec3 r = reflect(normalize(ray), n);
@@ -259,14 +262,13 @@ vec3 seaLook(vec3 col, vec3 g, vec3 fire, vec2 at, vec4 form, vec4 laid){
   }
   sea = net < 0.0 ? sea * (1.0 + 0.24 * net * (1.0 - 0.7 * night)) : sea + (1.0 - sea) * net * 0.26 * (1.0 - 0.6 * max(night, dusk));
   sea = sea * (1.0 - laid.a) + laid.rgb;
-  vec3 shine = seaShine(dusk);
   // (A glint is pale in its middle and deeper round it: by dusk gold round a bright heart, not one flat tan.)
   vec3 rim = mix(mix(vec3(0.80, 0.92, 1.0), vec3(1.0, 0.60, 0.20), dusk), vec3(0.52, 0.70, 0.95), night), heart = mix(mix(vec3(1.0), vec3(1.0, 0.90, 0.58), dusk), vec3(0.88, 0.95, 1.0), night);
   sea = mix(sea, mix(rim, heart, smoothstep(0.05, 0.22, form.w)) * (1.0 + 0.12 * dusk), smoothstep(0.0, 0.06, form.w) * SPARK);
 #ifdef PERSP
   // The crests: dabs of light, gold by dusk; and a pencil line here and there where one ends in the shade.
   float cap = smoothstep(0.0, 0.05, form.z);
-  sea = mix(sea, mix(mix(vec3(0.92, 0.98, 1.0), shine, dusk), vec3(0.62, 0.78, 0.97), night), cap * 0.72);
+  sea = mix(sea, mix(rim, heart, smoothstep(0.02, 0.16, form.z)), cap * 0.8);
 #endif
   // A fire's light lies on the water by it, on the faces turned up to it.
   return sea + max(fire, vec3(0.0)) * max(night, dusk) * (0.55 + 0.45 * lit - 0.25 * shade_);
