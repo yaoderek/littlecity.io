@@ -72,7 +72,7 @@ describe('the hail', () => {
 });
 
 describe('standing', () => {
-  test('her trader leaving with nothing: -3; a deal: +4', () => {
+  test('her trader leaving with nothing: nothing lost (Sea 53); a deal: +4', () => {
     const { e, at, n, standing } = start({ gold: 5000 });
     n.hail('hale');
     let t = play(e, 50, at);
@@ -80,7 +80,7 @@ describe('standing', () => {
     const s0 = standing('hale');
     t = play(e, 130, t);
     expect(e.traderHere()).toBeNull();
-    expect(standing('hale')).toBe(s0 + STANDING.leftEmpty);
+    expect(standing('hale')).toBe(s0);
 
     play(e, 110, t);
     const call = e.traderHere()!;

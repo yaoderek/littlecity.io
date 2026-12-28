@@ -44,7 +44,7 @@ import { FLAG } from '@/style/flag';
 import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
-import { Keeper, laneOf } from '@/empire/voyage/keepoff';
+import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import { SeaRoute } from './trader';
 import { hullOf } from '@/empire/voyage/sailing';
 import { seaOf } from '../sea/show';
@@ -117,7 +117,8 @@ interface Carry {
 }
 interface Crew {
   w: Walker;
-  task: 'aboard' | 'out' | 'back';
+  /** `post`: (Sea 53) ashore by the plank while she lies there. */
+  task: 'aboard' | 'out' | 'back' | 'post';
   crate: boolean;
 }
 
@@ -175,6 +176,11 @@ export function traderAt(stage: LifeStage): Readonly<typeof TRADER_AT> | null {
   TRADER_AT.z = k.z;
   TRADER_AT.heading = k.heading;
   return TRADER_AT;
+}
+
+/** (Sea 53) Nobody of hers is ashore (she waits for them before she casts off). */
+export function crewAboard(stage: LifeStage): boolean {
+  return !states.get(stage)?.crew.some((c) => c.task !== 'aboard');
 }
 
 /** What the towns' life is doing (tests and the pictures). */
@@ -339,6 +345,23 @@ function stepBanners(st: State, show: TownsShow, dt: number, signals: Signals): 
 
 // ─────────────────────────────────────────────────────────────── her boat ──
 
+/** (Sea 53) Her way home from a berth: astern off it along the way she came in, then her bow swung round as she gathers way. */
+const ASTERN = 8;
+const SWING = 9;
+const homeways = new WeakMap<SeaRoute, Lane>();
+function asternOff(route: SeaRoute): Lane {
+  let lane = homeways.get(route);
+  if (!lane) {
+    const out = laneOf(route), L = route.length;
+    lane = (s) => {
+      const p = out(s), k = clamp01((L - s - ASTERN) / SWING);
+      return { x: p.x, z: p.z, heading: (p.heading + 180 * easeInOut(k)) % 360 };
+    };
+    homeways.set(route, lane);
+  }
+  return lane;
+}
+
 function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): void {
   const tr = show.trader;
   if (!tr) {
@@ -356,7 +379,7 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
   const back = tr.boat.speed < -0.01 || tr.boat.state === 'back';
   // (Sea 18) She keeps off every other hull on her way (keepoff.ts): round it, or waiting clear of it; her model is
   // held back to what she made. Her rectangle is the cog's, as the voyage's list of craft has it.
-  const out = laneOf(route), home = laneOf(route, 0, true);
+  const out = laneOf(route), home = tr.berth ? asternOff(route) : laneOf(route, 0, true);
   if (!st.keep) st.keep = new Keeper(cl, cb, back ? home : out, tr.boat.p * L);
   if (st.keepRoute !== route) {
     st.keep.onto(tr.boat.p * L);
@@ -603,6 +626,10 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
   }
   const pile = show.pile;
   const down = { x: shore.x, y: shore.y, z: shore.z };
+  // (Sea 53) Made fast, one of them comes down to stand by the plank while she lies there, facing the way the player's people come.
+  const staying = moored && tr.boat.lie === 0;
+  const px = pile.x - shore.x, pz = pile.z - shore.z, pl = Math.hypot(px, pz) || 1, by = Math.min(0.8, pl * 0.6);
+  const post = { x: shore.x + (px / pl) * by, z: shore.z + (pz / pl) * by };
   // (Neighbours 04) A wary town's trader comes with no crew on deck: they come up only to carry the crates bought.
   const onDeck = show.pierLife?.()?.crew ?? true;
   st.crew.forEach((c, i) => {
@@ -622,6 +649,10 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
         c.w.at(on, st.yaw);
         c.w.pace = CARRY_PACE;
         c.w.walk([top, down, ...st.paths.way(down, spot)]);
+      } else if (i === 1 && onDeck && staying && st.ashore === 0 && st.plank >= 1 && !c.w.left) {
+        c.task = 'post';
+        c.w.at(on, st.yaw);
+        c.w.walk([top, down, { ...post, y: shore.y }]);
       } else if (!onDeck) c.w.hide();
       else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
     } else if (c.task === 'out' && c.w.arrived) {
@@ -634,6 +665,12 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
       show.landed?.(1);
       const p = spots[i % spots.length]!;
       c.w.walk([...st.paths.way({ x: c.w.x, z: c.w.z }, down), down, top, onHull(st, [p[0], p[1], p[2]])]);
+    } else if (c.task === 'post') {
+      if (!staying || st.ashore > 0) {
+        c.task = 'back';
+        const p = spots[i % spots.length]!;
+        c.w.walk([down, top, onHull(st, [p[0], p[1], p[2]])]);
+      } else if (c.w.arrived) c.w.face(pile.x + px, pile.z + pz);
     } else if (c.task === 'back' && c.w.arrived) c.task = 'aboard';
     c.w.update(dt);
   });

@@ -3,12 +3,12 @@
 // Empire, and what the Empire's type does not name yet (Neighbours 02: the hail, joining for a price, a gun fired
 // by her) is read with `neighboursOf(empire)`.
 //
-// Standing (Neighbours 02, tuning.ts STANDING): hailed +5 once, a deal +4, her trader leaving
-// with nothing -3; fired on, she turns wary and remembers it (./memory.ts); a town day with none of these drifts her 1 toward 25. Her
+// Standing (Neighbours 02, tuning.ts STANDING): hailed +5 once, a deal +4 (Sea 53: a trader gone home with nothing
+// costs nothing); fired on, she turns wary and remembers it (./memory.ts); a town day with none of these drifts her 1 toward 25. Her
 // trader's cargo and her kind are the slots' (slots.ts), found by file name under src/life/lights/towns/.
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
-import type { Empire, Good, NationId, ProducerKind, Town, TownState } from '../../lights-api';
+import type { Deal, Empire, Good, NationId, ProducerKind, Town, TownState } from '../../lights-api';
 import { ruinUninhabitable } from '@/world/damage';
 import { fortNow } from '../fighting/war';
 import type { Ctx } from '../shared/context';
@@ -54,6 +54,21 @@ export interface Neighbours {
   sorryPrice(id: string): number | null;
   /** (10) She says sorry with that gold: all is forgotten. False: nothing to be sorry for, or not the gold. */
   saySorry(id: string): boolean;
+  /**
+   * (Sea 53) Her trader's ship is drawn and sails (the shell's word, once): a call is then no clock's. When it is due she
+   * is on her way, and she is here from `traderFast` on. Without it (the rules alone) she is here the moment it is due.
+   */
+  traderSails(): void;
+  /** (Sea 53) None may come in now: a raid is under way, or her town is hostile. */
+  traderBarred(): boolean;
+  /** (Sea 53) Her ship is made fast at the player's shore: she is here, her deals drawn, her stay's clock begun. False: she may not. */
+  traderFast(): boolean;
+  /** (Sea 53) She stays this many seconds more at least (her card is open, crates are being carried). */
+  traderStays(seconds: number): void;
+  /** (Sea 53) The save has her here, but there is no place for her ship: her call is due still, nothing lost. */
+  traderNotIn(): void;
+  /** (Sea 53) What her next call would sell and buy (on her deck as she comes in), or null: no first town. */
+  nextDeals(): readonly Deal[] | null;
   /** (10) What passed between her and the towns in the last seconds (each the same object while it is kept). */
   deeds(): readonly Deed[];
 }
@@ -155,34 +170,47 @@ export function installNeighbours(ctx: Ctx): void {
     if (tr.here) {
       if (s.played < tr.here.leavesAt) return false;
       const town = tr.here.town;
-      const empty = tr.here.deals.every((d) => !d.done);
       tr.here = null;
       tr.fish = null;
-      if (empty) addStanding(town, STANDING.leftEmpty);
       emit('traderLeft', { town });
       return true;
     }
     if (tr.nextAt === null) tr.nextAt = s.played + TRADE.firstCall;
-    if (s.played < tr.nextAt) return false;
-    // (Fighting 30) None sails into a fight, nor to a broken pier: she comes once it is over and mended.
-    if (s.raid.under || pierBroken(ctx)) return false;
-    // (Neighbours 10) Nor from a town she has fired on again and again.
-    if (isHostile(ctx, t.id)) return false;
+    // (Sea 53) The first raid waits on no trader for ever: her first visit long due and she has not come in.
+    if (s.played >= tr.nextAt + TRADE.missed) firstRaid();
+    if (s.played < tr.nextAt || sailing.has(ctx)) return false;
+    // (Fighting 30) Not to a broken pier: she comes once it is mended. (Sea 53: a ship that is drawn takes another berth.)
+    return !pierBroken(ctx) && callNow();
+  }
+  /** (Sea 53) The first raid's clock, begun by the trader's first visit (or `TRADE.missed` after it was due); once. */
+  function firstRaid(): void {
+    if (s.raid.nextAt === null && s.raid.count === 0) s.raid.nextAt = s.played + RAID.afterFirstDeal;
+  }
+  function barred(): boolean {
+    const t = ctx.townList[0];
+    // (Fighting 30) None sails into a fight. (Neighbours 10) Nor from a town she has fired on.
+    return !t || s.chapter < 4 || !!s.raid.under || isHostile(ctx, t.id);
+  }
+  /** She is here: her deals drawn, her stay's clock begun, the next call set. False: barred, or here already. */
+  function callNow(): boolean {
+    const t = ctx.townList[0], tr = s.trader;
+    if (!t || tr.here || barred()) return false;
     const deals = dealsOf(t, tr.calls);
     tr.calls++;
     tr.here = { town: t.id, deals, leavesAt: s.played + TRADE.waits };
     // (Neighbours 04) Her kind's pier life by her stance: a wary town's trader comes seldom (twice the wait).
     const seldom = kindFor(ctx, characterOf(t))?.pier[stanceOf(townOf(t.id).standing)].trader === 'seldom';
     tr.nextAt = s.played + TRADE.every * (seldom ? SELDOM : 1);
+    firstRaid();
     emit('trader', { town: t.id, deals });
+    ctx.checkChapter();
     return true;
   }
   function dealDone(town: string, index: number): void {
     addStanding(town, STANDING.deal);
     dealCounted(ctx, town);
-    const first = !s.traded;
     s.traded = true;
-    if (first && s.raid.nextAt === null && s.raid.count === 0) s.raid.nextAt = s.played + RAID.afterFirstDeal;
+    firstRaid();
     emit('traded', { town, index, standing: townOf(town).standing });
     ctx.checkChapter();
     emit('changed', null);
@@ -217,11 +245,14 @@ export function installNeighbours(ctx: Ctx): void {
     return fortNow(id, n.lost, n.weakUntil > s.played);
   }
   Object.assign(ctx, { townOf, addStanding, landingAt, traderTick, dealDone, canJoin, nation, fortOf });
-  hooks.set(ctx, { joinPrice, joinWhy });
+  const nextDeals = (): Deal[] | null => (ctx.townList[0] ? dealsOf(ctx.townList[0], s.trader.calls) : null);
+  hooks.set(ctx, { joinPrice, joinWhy, barred, callNow, nextDeals });
 }
 
 /** Neighbours' own hooks on a context (not the shared Ctx's: neighboursApi reads them). */
-const hooks = new WeakMap<Ctx, { joinPrice(id: string): number | null; joinWhy(id: string): ReturnType<Neighbours['joinWhy']> }>();
+const hooks = new WeakMap<Ctx, { joinPrice(id: string): number | null; joinWhy(id: string): ReturnType<Neighbours['joinWhy']>; barred(): boolean; callNow(): boolean; nextDeals(): Deal[] | null }>();
+/** (Sea 53) The empires whose trader is drawn: her ship says when she is here. */
+const sailing = new WeakSet<Ctx>();
 
 export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
   const s = ctx.s;
@@ -277,6 +308,23 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
     sorryPrice: (id) => sorryPrice(ctx, id),
     saySorry: (id) => saySorry(ctx, id),
     deeds: () => deedsOf(ctx),
+    traderSails: () => void sailing.add(ctx),
+    traderBarred: () => my.barred(),
+    traderFast() {
+      if (!my.callNow()) return false;
+      emit('changed', null);
+      return true;
+    },
+    traderStays(seconds) {
+      const h = s.trader.here;
+      if (h) h.leavesAt = Math.max(h.leavesAt, s.played + seconds);
+    },
+    traderNotIn() {
+      if (!s.trader.here) return;
+      [s.trader.here, s.trader.fish, s.trader.nextAt] = [null, null, s.played];
+      emit('changed', null);
+    },
+    nextDeals: () => my.nextDeals(),
     askToJoin(id) {
       const t = ctx.townList.find((x) => x.id === id);
       if (!t || !ctx.canJoin(id)) return false;

@@ -29,8 +29,8 @@ export interface ChapterFacts {
   /** Chapter 5: a shipyard standing, a ship launched (people is `people`; an Empire's bar has no happiness, Home 12d). */
   shipyard?: boolean;
   launched?: boolean;
-  /** Chapter 4: a deal done with a survivor town; a raid seen off, or its ruins all mended. */
-  traded?: boolean;
+  /** Chapter 4: a survivor town's trader has come in (Sea 53: a deal is not asked), or a raid has; a raid seen off, or its ruins all mended. */
+  visited?: boolean;
   raidAnswered?: boolean;
 }
 
@@ -39,7 +39,7 @@ const LINES: Record<number, string> = {
   1: phrase('Get a roof up and a fire lit before dark'),
   2: phrase('Settle twelve people and get a stall earning'),
   3: phrase('Repair the boat and relight a dead beacon'),
-  4: phrase('Trade with a survivor town, and see off a raid or mend after it'),
+  4: phrase('See off a raid, or mend after it'),
   5: phrase('Grow to 80 people and launch a ship from a shipyard: a long dock into the water, a dock along the shore, a small house and a tall one, set touching'),
   // Chapter 6, its first half (Stage 5a): the Red Sails; the other two nations come in Stage 5b.
   6: phrase('Build a bridge and beat the Red Sails'),
@@ -52,7 +52,7 @@ export function goalOf(chapter: number, f: ChapterFacts): Goal {
   if (chapter === 1) return { line: LINES[1]!, done: f.houseBuilt ? 1 : 0, of: 1 };
   if (chapter === 2) return { line: LINES[2]!, done: f.stallEarning ? 1 : 0, of: 1 };
   if (chapter === 3) return { line: LINES[3]!, done: (f.boatRepaired ? 1 : 0) + (f.launched ? 1 : 0), of: 2 };
-  if (chapter === 4) return { line: LINES[4]!, done: (f.traded ? 1 : 0) + (f.raidAnswered ? 1 : 0), of: 2 };
+  if (chapter === 4) return { line: LINES[4]!, done: (f.visited ? 1 : 0) + (f.raidAnswered ? 1 : 0), of: 2 };
   if (chapter === 5)
     return {
       line: LINES[5]!,

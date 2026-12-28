@@ -6,7 +6,7 @@ export const ALLY_REACH = 12;
 /**
  * Survivor towns' standing (design 10; Neighbours 02): 0–100, from 30; wary under 25, neutral from 25, friendly
  * from 50. Hailed +5 once (the first hail; a town met before the hail took its +5 when met), a deal +4, a
- * kindness +8 (`want`); her trader leaves with nothing -3; fired on, it turns wary at once (MEMORY). A town day (TOWN_DAY, 480 s of play) with none of these drifts her 1 toward 25 (`home`); a town not
+ * kindness +8 (`want`); fired on, it turns wary at once (MEMORY). A town day (TOWN_DAY, 480 s of play) with none of these drifts her 1 toward 25 (`home`); a town not
  * yet met, or joined, never drifts. The old gift of gold is gone (Neighbours 02b): only these deeds move her.
  */
 export const STANDING = {
@@ -16,7 +16,6 @@ export const STANDING = {
   hailed: 5,
   deal: 4,
   want: 8,
-  leftEmpty: -3,
   drift: 1,
   home: 25,
 } as const;
@@ -48,8 +47,8 @@ export const MEMORY = {
 } as const;
 
 /**
- * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call 45 s of play after chapter 4 begins; she waits
- * 120 s, then calls again 4 minutes after she last landed. Her blocks: a lot of 10 to 20 at half the first
+ * The trader (docs/lights/CONTRACTS.md, Stage 3): the first call due 45 s of play after chapter 4 begins; made fast, she
+ * stays 120 s (longer while her card is open), then calls again 4 minutes after she last came in. Her blocks: a lot of 10 to 20 at half the first
  * bought block's price each, however many the player has bought (over twice what the market post pays for one, so nothing
  * is made by carrying them there). Her load: about a minute of the
  * producer's gold (Home 33; it was three) (a quarter more for the good the town wants), at least 10; a load of hand-caught fish 15
@@ -60,6 +59,8 @@ export const TRADE = {
   firstCall: 45,
   waits: 120,
   every: 240,
+  /** (Sea 53) Her visit this long overdue: the first raid waits for her no more. */
+  missed: 300,
   blocksMin: 10,
   blocksMax: 20,
   blockShare: 0.5,
