@@ -1070,8 +1070,8 @@ function townsSource(boot: LightsBoot): TownsSource {
   return {
     list,
     colour: (id) => L!.TOWN_COLOURS[Math.abs(list.find((x) => x.id === id)?.seed ?? 0) % L!.TOWN_COLOURS.length]!,
-    // (The Towns owner's deal plays it: the crates carried aboard, the blocks carried ashore.)
-    deal: (i) => towns?.deal(i) ?? { ok: false, why: 'gone' },
+    // (The Towns owner's play it: carried ashore, a map unrolled.)
+    bought: (map) => towns?.bought(map),
     smoke: () => towns?.smoke() ?? [],
     sail: (tw) => {
       const w = list.find((x) => x.id === tw.id);
@@ -2201,7 +2201,7 @@ window.__lc = {
   /**
    * Towns (Stage 3): the survivor towns and the trader (src/life/lights/towns/start.ts), until the Interface
    * owner's cards: `towns.list` (the world's towns), `towns.state()` (the rules' `towns()`), `towns.here()` (her
-   * call), `towns.deal(i)` (does a deal and plays it), `towns.sail(id)` (the helm, her course set for a town's pier).
+   * call), `towns.sail(id)` (the helm, her course set for a town's pier).
    */
   /** Ships (Stage 4): the yards' orders and the ships afloat (src/life/lights/ships/start.ts), and the shipyard's card. */
   get ships() {
@@ -2214,7 +2214,6 @@ window.__lc = {
       list: plan.towns,
       state: () => run.empire.towns(),
       here: () => run.empire.traderHere(),
-      deal: (i: number) => t.deal(i),
       boat: () => t.show.trader && { state: t.show.trader.boat.state, p: t.show.trader.boat.p, length: t.show.trader.route.length },
       sail: (id: string) => {
         const tw = plan.towns.find((x) => x.id === id);

@@ -3,7 +3,12 @@
 import { describe, expect, test } from 'vitest';
 import { contentOf } from '@/empire/lights/shared/content';
 import { createEmpire } from '@/empire/lights/empire';
-import { GEAR, GEAR_FX, hasNet, hitShare, lampShare, readGear, reachMore, shotFxOf, SLOTS } from '@/empire/lights/sea/gear';
+import { COUNTED, GEAR, GEAR_FX, GEAR_IDS, hasNet, hitShare, lampShare, readGear, reachMore, shotFxOf, SLOTS, STOCKED } from '@/empire/lights/sea/gear';
+import { isSold } from '@/empire/lights/sea/items';
+import { askFor, backFor, FINDS, ITEMS_PAY, OWN, OWN_IDS, ownPay, payFor, STALL } from '../../towns/stall/goods';
+import stall, { HOME } from '../../towns/stall/stall.rules';
+import { play, TOWNS } from '@/empire/lights/testing';
+import { TRADE } from '@/empire/lights/tuning';
 import shop from './shop.rules';
 
 const ship = (id: number, kind: string) => ({ id, kind, state: 'idle', startedAt: 0, yard: 'y', route: null });
@@ -73,8 +78,8 @@ describe('the shop', () => {
   });
 
   test('a broken bag reads as nothing; the effects read the bag', () => {
-    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] }, spears: {}, looks: {}, rare: [] });
-    expect(readGear('junk')).toEqual({ open: [], store: {}, on: {}, spears: {}, looks: {}, rare: [] });
+    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] }, spears: {}, looks: {}, rare: [], own: [] });
+    expect(readGear('junk')).toEqual({ open: [], store: {}, on: {}, spears: {}, looks: {}, rare: [], own: [] });
     // (Sea 43) How she looks: a colour there is, her lanterns; anything else her own canvas.
     expect(readGear({ looks: { first: { dye: 2, lanterns: true }, 3: { dye: 99 }, 4: { dye: 1.5, lanterns: 1 }, bad: { dye: 1 } } }).looks).toEqual({ first: { dye: 2, lanterns: true } });
     const bag = { on: { '3': ['net', 'lamp', 'long', 'heavy', 'chain'] } };
@@ -106,5 +111,57 @@ describe("the Shop's Missions", () => {
     expect(shopTodos({} as typeof stage, rich.e).map((r) => r.id)).toEqual(['shop-mortar']);
     rich.s.unlock('mortar');
     expect(shopTodos({} as typeof stage, rich.e)).toEqual([]);
+  });
+});
+
+describe('a trader\'s stall (Sea 54): the gold', () => {
+  const at = (saved: Record<string, unknown> = {}) => {
+    const both = [shop, stall], base = createEmpire(1, null, 0, both).snapshot() as Record<string, unknown>;
+    const e = createEmpire(1, { ...base, chapter: 6, boatRepaired: true, gold: 50_000, ships: [ship(1, 'cog'), ship(2, 'frigate')], ...saved }, 0, both);
+    e.setTowns(TOWNS);
+    play(e, TRADE.firstCall + 2);
+    return { e, api: contentOf(e, stall)!, s: contentOf(e, shop)! };
+  };
+
+  test('nothing is ever sold back for what it costs', () => {
+    for (const id of GEAR_IDS) for (const open of [true, false]) if (payFor(id)) expect(askFor(id, open), id).toBeGreaterThan(payFor(id) * (STOCKED.includes(id) || COUNTED.includes(id) ? STALL.lot : 1));
+    for (const id of OWN_IDS) expect(ownPay(id), id).toBeLessThan(OWN[id].price);
+    for (const n of [...Object.values(FINDS), ...Object.values(ITEMS_PAY), ...OWN_IDS.map(ownPay)]) expect(backFor(n)).toBeGreaterThan(n);
+  });
+
+  test('bought: paid once and hers; short of gold: nothing taken; the same stall when the save is opened again', () => {
+    const { e, api } = at();
+    const goods = api.goods(HOME);
+    expect(goods.length).toBeGreaterThanOrEqual(3);
+    const i = goods.findIndex((g) => g.kind === 'own'), g = goods[i]!, price = api.price(g)!, had = e.gold;
+    expect(g).toMatchObject({ kind: 'own' });
+    expect(api.buy(HOME, i).why).toBeNull();
+    expect(e.gold).toBe(had - price);
+    expect(api.buy(HOME, i).why).toBe('got');
+    expect(e.gold).toBe(had - price);
+    const again = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0, [shop, stall]);
+    again.setTowns(TOWNS);
+    expect(contentOf(again, stall)!.goods(HOME)).toEqual(goods);
+    const poor = at({ gold: 0 }), left = poor.e.gold;
+    expect(poor.api.goods(HOME).map((_, k) => poor.api.buy(HOME, k).why)).toEqual(poor.api.goods(HOME).map(() => 'gold'));
+    expect(poor.e.gold).toBe(left);
+  });
+
+  test('sold: only what is on no ship, once; it is remembered, and nothing is sold with no trader in', () => {
+    const { e, api, s } = at({ content: { shop: { open: ['mortar', 'net'], store: { mortar: 1, net: 2, spear: 2 }, on: { 2: ['heavy'] }, looks: { 1: { dye: 7 } }, rare: ['cat', 'patched'] } } });
+    expect(api.finds().map((f) => f.id)).toEqual(['mortar', 'cat']); // (the patched sails are on a ship, heavy shot too)
+    let gold = e.gold;
+    expect(api.sell(HOME, { kind: 'rare', id: 'cat' })).toBe(FINDS.cat);
+    expect(api.sell(HOME, { kind: 'rare', id: 'cat' })).toBe(0);
+    expect(api.sell(HOME, { kind: 'gear', id: 'heavy' })).toBe(0);
+    expect(api.sellRest(HOME)).toBe(payFor('net') * 2);
+    expect(e.gold).toBe((gold += FINDS.cat + payFor('net') * 2));
+    expect([s.stock('spear'), s.stock('net')]).toEqual([2, 0]);
+    expect(isSold((e.snapshot() as { content: Record<string, unknown> }).content, 'cat')).toBe(true);
+    play(e, TRADE.waits + 1, { play: TRADE.firstCall + 2, now: (TRADE.firstCall + 2) * 1000 });
+    expect(e.traderHere()).toBeNull();
+    gold = e.gold;
+    expect(api.sell(HOME, { kind: 'gear', id: 'mortar' })).toBe(0);
+    expect(e.gold).toBe(gold);
   });
 });

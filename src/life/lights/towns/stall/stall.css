@@ -21,3 +21,12 @@
 .lc-stall-find i svg { width: 26px; height: 26px; }
 .lc-stall-find b { flex: 1; min-width: 0; font-weight: 600; line-height: 1.1; }
 .lc-stall-find em { font-style: normal; font-weight: 700; }
+.lc-stall-goods[data-n='3'] { grid-template-columns: repeat(3, 1fr); }
+/* On the gold cloth: nobody else has it. */
+.lc-stall-only { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2.5px 6px 3px; border-radius: 7px; background: #a8641c; color: #fff7dc; }
+.lc-stall-got .lc-stall-draw { opacity: 0.45; }
+.lc-stall-good > .lc-stall-done { width: 100%; min-height: 30px; margin: auto 0 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; opacity: 0.6; }
+.lc-stall-ico { width: 26px; height: 26px; }
+/* Asked once more before it goes. */
+.lc-stall-find.lc-stall-sure { border-color: #b4532a; background: #ffe9cf; }
+.lc-stall-find[aria-disabled='true'] { opacity: 0.5; }

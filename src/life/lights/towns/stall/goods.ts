@@ -7,7 +7,7 @@
 //          of it, so that a workshop does not earn more by its goods than by its trade; each find (`FINDS`, `ITEMS_PAY`,
 //          `OWN`) for its own price
 
-import { GEAR, type GearId, type RareId } from '@/empire/lights/sea/gear';
+import { GEAR, TRADERS, type GearId, type OwnId, type RareId } from '@/empire/lights/sea/gear';
 import type { ItemId } from '@/empire/lights/sea/items';
 import type { Stage } from '@/empire/lights/sea/pay';
 
@@ -23,6 +23,9 @@ export const STALL = {
   map: 0.4,
   /** Rockets or spears in one lot. */
   lot: 3,
+  /** What pays less has no row of its own; what pays this or more is asked for once more. */
+  row: 50,
+  asks: 1000,
 } as const;
 
 /** What only the traders have: once each, hers for good, in no slot. `from`: the first water it is sold in. */
@@ -34,9 +37,9 @@ export const OWN = {
   powder: { price: 3000, from: 3 },
   dragonhead: { price: 9000, from: 4 },
   admiral: { price: 20000, from: 4 },
-} as const satisfies Record<string, { price: number; from: Stage }>;
-export type OwnId = keyof typeof OWN;
-export const OWN_IDS = Object.keys(OWN) as readonly OwnId[];
+} as const satisfies Record<OwnId, { price: number; from: Stage }>;
+export type { OwnId };
+export const OWN_IDS: readonly OwnId[] = TRADERS;
 
 /** The plans of the buildings she cannot build without them. */
 export const PLANS = { rocketworks: { price: 300, from: 1 }, charthouse: { price: 900, from: 2 } } as const satisfies Record<string, { price: number; from: Stage }>;

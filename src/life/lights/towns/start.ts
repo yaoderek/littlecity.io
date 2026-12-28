@@ -8,10 +8,10 @@
 //     (./towns.system.ts); seen from afar she is not met;
 //   - keeps the first town's trader (`TraderBoat`) sailing by the rules' word: `visitDue`, `traderHere()` and
 //     the town's `route`; her route made over open water from her town's berth to the player's landing beach;
-//   - shows a bubble over her while she lies at the player's shore; a tap opens her card (the Interface
-//     owner's: `openTrader`), and until there is one it does her next deal (a stand-in);
-//   - does a deal (`deal(index)`): the rules' `deal`, then what it shows: a load's crates carried aboard by
-//     the town's people (the rules told at each stop), a lot of blocks carried ashore by her crew;
+//   - shows a bubble over her while she lies at the player's shore; a tap opens her stall (the Interface
+//     owner's: `openTrader`);
+//   - plays what was bought of her (`bought`): a crate carried ashore by her crew, a treasure map unrolled (what she sells and
+//     buys is her stall's: ./stall, Sea 54);
 //   - gives the map every unmet town's smoke (`smoke()`).
 
 import { canvasBox } from '@/life/lights/boxes';
@@ -19,7 +19,7 @@ import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import { hullOf, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
 import type { World } from '@/core/world';
-import type { Deal, Empire, TownState } from '@/empire/lights-api';
+import type { Empire, TownState } from '@/empire/lights-api';
 import { t } from '@/i18n';
 import type { TownView } from '@/render/api';
 import { flatStart } from '@/render/sea/plan';
@@ -27,9 +27,7 @@ import { soundAt } from '@/life/lights/sound/hooks';
 import { TOWN_COLOURS, type BannerBand } from '@/parts/lights/towns';
 import type { WorldPlan } from '@/world/big/empire-world';
 import type { WorldTown } from '@/world/big/towns';
-import { BOW_OFF, crewAboard, drawnTrader, townsLife, traderAt } from './towns.system';
-import { expectBlockCards, riseTo } from '../gold.system';
-import { CARDS_A_CRATE, crateCards, cratesOf } from './crates';
+import { BOW_OFF, crewAboard, drawnTrader, traderAt } from './towns.system';
 import { actTag, tagWords } from '../tag/tag';
 import { fishSpots, TraderBoat } from './trader';
 import { isBoathouse } from '@/empire/lights-api';
@@ -40,6 +38,8 @@ import { PIER_LIFE, StanceWatch } from './standing-seen';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { seaOf } from '../sea/show';
 import { useTowns, type TownsShow } from './show';
+import { unrollMap } from '../sea/treasure/treasure.show';
+import stallLines from './stall/stall.lines';
 import { groundAt, noteSighted, pierOf, tickHail, useTownsAtSea, type TownPier } from './hail';
 import { contentOf } from '@/empire/lights/shared/content';
 import mood from './mood/mood.rules';
@@ -57,8 +57,10 @@ const MAP_ZOOM = 0.5;
 /** (Sea 53) Seconds between looks for a place for her, and between looks at her berth as she comes in to it. */
 const LOOK_AGAIN = 5;
 const LOOK_BERTH = 1;
-/** She stays this long after her card is shut, or the last crate is down (seconds). */
+/** She stays this long after her card is shut (seconds). */
 const LINGER = 8;
+/** Crates on her deck as she sets out. */
+const CRATES = 5;
 
 export interface TownsHost {
   view: TownView;
@@ -77,7 +79,7 @@ export interface TownsHost {
   busy(): boolean;
   /** At the helm: hold a name up in the helm's caption (true if shown there). */
   announce?(name: string): boolean;
-  /** The Interface owner's trader card, opened from the bubble over her (absent: the stand-in does her next deal). */
+  /** The Interface owner's trader card, opened from the bubble over her. */
   openTrader?(): void;
   /** (Sea 53) Her card is open: she does not leave under it. */
   trading?(): boolean;
@@ -86,8 +88,8 @@ export interface TownsHost {
 export interface Towns {
   readonly show: TownsShow;
   frame(dt: number): void;
-  /** Does deal `index` of the trader here, and plays it (crates carried aboard, or ashore). The interface's card calls this, never the rules' `deal` directly. */
-  deal(index: number): ReturnType<Empire['deal']>;
+  /** Something was bought of the trader here (the interface's card says so): it is carried ashore; `map`: it is unrolled. */
+  bought(map: boolean): void;
   /** The unmet towns' smoke for the map (chapter 4 begun). */
   smoke(): { x: number; z: number }[];
   /** A stamp that changes when `smoke()` does. */
@@ -194,17 +196,14 @@ export function startTowns(host: TownsHost): Towns {
   let taken = 0, stuck = 0, wasAlong = 0;
   /** No place for her: she waits at home, or outward bound comes about. */
   let noPlace = false;
-  /** (Neighbours 04) Block cards still to fly from crates bought and not yet set down on the shore. */
-  let cardsOwed = 0;
   /**
-   * Where her crew set the crates of blocks down: at her berth, on the pier's deck a few steps shoreward of her
-   * plank's foot (each crate's cards must reach the Blocks tile within its wait: blocks-shown.ts); else by the
+   * Where her crew set the crates down: at her berth, on the pier's deck a few steps shoreward of her
+   * plank's foot; else by the
    * landing's fire.
    */
   function pileFor(r: WayIn | null): TownsShow['pile'] {
     return r?.pile ?? { x: plan.landing.fire.x + 0.5 + 1.6, z: plan.landing.fire.z + 0.5 + 1.2 };
   }
-  const pileY = (): number => show.pile.y ?? (host.height[Math.floor(show.pile.x) + Math.floor(show.pile.z) * size] ?? 1) * CELL_H;
   const show: TownsShow = {
     towns,
     banner: (id) => {
@@ -223,19 +222,8 @@ export function startTowns(host: TownsHost): Towns {
       return neighboursOf(empire).kindOf(s.id)?.pier[s.stance] ?? PIER_LIFE[s.stance];
     },
     fishers: [],
-    loads: [],
-    sold: [],
+    bought: 0,
     pile: pileFor(null),
-    carried: (id, stop) => empire.carried(id, stop),
-    landed: (n) => {
-      // A crate set down (on the pier, or by the fire): its cards rise from the pile to the Blocks tile.
-      const cards = Math.min(cardsOwed, n * CARDS_A_CRATE);
-      if (cards <= 0) return;
-      cardsOwed -= cards;
-      const at = show.pile;
-      riseTo(view.stage, at.x, pileY() + 0.4, at.z, cards, { card: 'blocks', big: 1.1, up: 0.9, spread: 0.3 });
-      expectBlockCards(view.stage, 'trader', cardsOwed);
-    },
   };
   useTowns(view.stage, show);
   /** A way for her laid (or laid again): from home, or (Sea 53) under way, from where along it she is nearest. False: no place. */
@@ -244,7 +232,7 @@ export function startTowns(host: TownsHost): Towns {
     const w = first ? makeRoute() : null;
     if (!w || !first) return false;
     const was = show.trader;
-    show.trader = { boat, route: w.route, town: first, shore: w.shore, berth: w.berth, pennant: w.pennant ?? null, landAt: w.landAt ?? null, deck: was?.deck ?? 0 };
+    show.trader = { boat, route: w.route, town: first, shore: w.shore, berth: w.berth, pennant: w.pennant ?? null, deck: was?.deck ?? 0 };
     show.fishers = fishSpots(w.route, solidNow(), othersNow());
     show.pile = pileFor(w);
     boat.setLength(w.route.length);
@@ -279,73 +267,28 @@ export function startTowns(host: TownsHost): Towns {
     if (!contentOf(empire, mood)?.fell().includes(p.town)) joined(p.town);
   });
 
-  // Her blocks for sale on deck (from the moment she sets out: below).
-  const deckOf = (deals: readonly Deal[]): number => {
-    const sell = deals.find((d): d is Extract<Deal, { kind: 'sell-blocks' }> => d.kind === 'sell-blocks');
-    return sell ? cratesOf(sell.blocks) : 0;
-  };
-  const offTrader = empire.on('trader', (p) => {
-    readIn = 0;
-    if (show.trader && p.town === first?.id) show.trader.deck = deckOf(p.deals);
-  });
-  const offLeft = empire.on('traderLeft', () => {
-    readIn = 0;
-    // Crates bought and not yet carried when she went: their cards are not waited for (the tile catches up).
-    if (cardsOwed > 0 && show.sold.length === 0) {
-      cardsOwed = 0;
-      expectBlockCards(view.stage, 'trader', 0);
-    }
-    // A load bought and never taken up before she went: told in full at once (the gold is not lost).
-    for (const l of show.loads.splice(0)) l.g.stops.forEach((_, i) => empire.carried(l.g.id, i));
-  });
+  const offTrader = empire.on('trader', () => (readIn = 0));
+  const offLeft = empire.on('traderLeft', () => (readIn = 0));
 
   // ── the bubble over her ──
   const layer = document.createElement('div');
   layer.className = 'lc-sea';
   layer.dataset.ui = 'towns';
   host.parent.appendChild(layer);
-  // (Platform 13) A clickable tag (../tag/tag.ts): its scales, "Trade" and the click mark; it lifts under the pointer.
+  // (Platform 13) A clickable tag (../tag/tag.ts): its scales, "Trader" and the click mark; it lifts under the pointer.
   const bubble = actTag({
     ui: 'trader',
     picture: SCALES_SVG,
     how: 'click',
-    act: () => {
-      if (host.openTrader) return host.openTrader();
-      // The stand-in until the Interface owner's card: her next deal not yet done.
-      const here = empire.traderHere();
-      const i = here?.deals.findIndex((d) => !d.done) ?? -1;
-      if (i >= 0) {
-        const r = deal(i);
-        if (!r.ok && r.why === 'gold') host.tell(t('Not enough gold'));
-      }
-    },
+    act: () => host.openTrader?.(),
   });
   layer.appendChild(bubble);
   let wordWas = '';
 
-  const deal = (index: number): ReturnType<Empire['deal']> => {
-    const here = empire.traderHere();
-    const town = here?.town ?? first?.id ?? '';
-    const d = here?.deals[index];
-    const r = empire.deal(town, index);
-    if (!r.ok) return r;
-    if (r.gathering) show.loads.push({ g: r.gathering, from: r.gathering.stops[0] ?? 0 });
-    else if (d?.kind === 'sell-blocks') {
-      show.sold.push({ blocks: d.blocks });
-      // (Neighbours 04) The blocks are the player's the moment they are paid for; the crew carries the crates up
-      // from her deck to the pile (on the pier at her berth, else by the fire) one by one, and each crate set down sends its cards to the Blocks
-      // tile: the count rises crate by crate (./blocks-shown.ts holds it while cards are still to come).
-      cardsOwed += crateCards(d.blocks);
-      expectBlockCards(view.stage, 'trader', cardsOwed);
-    }
-    readIn = 0;
-    return r;
-  };
-
   /**
    * Her sailing (Sea 53). A place for her is looked for till there is one; her way is laid afresh as she sets out (Docks,
    * light and ships move), and her berth looked at as she comes in: taken since, she takes another. Made fast, and only
-   * then, the rules have her here; she stays while her card is open or crates are carried.
+   * then, the rules have her here; she stays while her card is open.
    */
   const stepTrader = (dt: number, town: WorldTown): void => {
     again -= dt;
@@ -384,7 +327,7 @@ export function startTowns(host: TownsHost): Towns {
     const now = show.trader ?? tr;
     const end = now.route.at(now.route.length - (now.berth ? 0 : BOW_OFF)), at = boat.p >= 1 ? traderAt(view.stage) : null;
     const wasHome = boat.state === 'home';
-    if (here && (host.trading?.() || cardsOwed > 0 || (townsLife(view.stage)?.carrying ?? 0) > 0)) rules.traderStays(LINGER);
+    if (here && host.trading?.()) rules.traderStays(LINGER);
     const step = boat.step(dt, { due, here, walled: !!now.walled || noPlace || barred, in: !at || Math.hypot(at.x - end.x, at.z - end.z) < 2.2, aboard: crewAboard(view.stage) });
     // (Laid afresh as she sets out, but where nothing has moved and her berth is free: a search over the sea.)
     if (wasHome && boat.state === 'out' && !(laidIn === host.world() && now.berth && standsClear(now.berth, solidNow(), othersNow()))) {
@@ -394,7 +337,7 @@ export function startTowns(host: TownsHost): Towns {
         again = LOOK_AGAIN;
       }
     }
-    if (boat.state === 'out' && show.trader && show.trader.deck === 0) show.trader.deck = deckOf(rules.nextDeals() ?? []);
+    if (boat.state === 'out' && show.trader && show.trader.deck === 0) show.trader.deck = CRATES;
     if (step.moored && !here) rules.traderFast();
     if (step.home && show.trader) show.trader.deck = 0;
   };
@@ -438,7 +381,7 @@ export function startTowns(host: TownsHost): Towns {
       const r = canvasBox(view.canvas);
       const away = host.busy() || view.getEyeCamera() !== null || cam.zoom < Math.max(MAP_ZOOM, flatStart(r.width / Math.max(1, r.height)));
       const here = empire.traderHere();
-      const on = !away && boat.state === 'moored' && here !== null && here.deals.some((d) => !d.done);
+      const on = !away && boat.state === 'moored' && here !== null;
       const top = on ? drawnTrader(view.stage) : null;
       if (!top) setHidden(bubble, true);
       else {
@@ -447,12 +390,15 @@ export function startTowns(host: TownsHost): Towns {
         else {
           setHidden(bubble, false);
           bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-          const text = t('Trade');
+          const text = stallLines.line('stall.trader');
           if (text !== wordWas) tagWords(bubble, SCALES_SVG, (wordWas = text));
         }
       }
     },
-    deal,
+    bought(map) {
+      show.bought++;
+      if (map) unrollMap(view.stage);
+    },
     smoke: () => towns.filter((tw) => show.smoke(tw.id)).map((tw) => ({ x: Math.round(tw.x), z: Math.round(tw.z) })),
     dispose() {
       offMet();
@@ -463,7 +409,6 @@ export function startTowns(host: TownsHost): Towns {
       offLeft();
       useTowns(view.stage, null);
       useTownsAtSea(null);
-      expectBlockCards(view.stage, 'trader', 0);
       layer.remove();
     },
   };

@@ -9,18 +9,15 @@
 //             the stance changes the old banner is hauled down and the new one run up after it
 //   her boat  the trader's cog (the base game's merchant cog), on her route from her town's pier to the
 //             player's shore and back, her sails set as she goes and furled when she lies; riding the swell,
-//             a wake behind her. Crates on her deck: her blocks for sale, the player's goods bought
-//   loading   a bought load: the player's people come out, take up a crate each at the producer and carry it
-//             to her (the rules told at each stop: the gold comes at the last); with nobody to carry, the
-//             crates go along all the same
-//   ashore    blocks sold: two of her crew carry the crates ashore to the pile (on the pier beside her plank,
-//             else by the fire); each one set down, the Blocks cards fly from it; then they go back aboard
+//             a wake behind her. Crates on her deck: what she has to sell
+//   ashore    a thing bought of her: one of her crew carries a crate ashore to the pile (on the pier beside her plank,
+//             else by the fire), then goes back aboard
 //
 // Caps: one boat; smoke puffs 16 a town (9 on a phone, 6 at the rough levels); hands per load 2 (1 rough);
 // two crew. Out of view costs nothing: the boat at home and far from the view is not posed, the banners are
 // posed only when they change.
 
-import { CELL_H, key as keyOf, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
+import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
@@ -35,10 +32,6 @@ import { Footing } from '@/life/mischief/drops';
 import { ShipBody } from '@/life/ships/body';
 import { billowSails } from '@/life/lights/ships/billow';
 import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
-import type { Person } from '@/life/people/crowd';
-import { raidsOf } from '@/life/raid/raids';
-import type { Board, PlanStep } from '@/life/town/board';
-import { reaches } from '@/life/town/hands';
 import { flagBannerMesh } from '@/parts/lights/flag';
 import { FLAG } from '@/style/flag';
 import { BANNER_TOP, crateMesh, plankMesh, POLE_FOOT, townBannerMesh, townPoleMesh, townSmokeMesh, type BannerBand } from '@/parts/lights/towns';
@@ -48,14 +41,11 @@ import { Keeper, laneOf, type Lane } from '@/empire/voyage/keepoff';
 import { SeaRoute } from './trader';
 import { hullOf } from '@/empire/voyage/sailing';
 import { seaOf } from '../sea/show';
-import { coinsFromCell } from '../gold.system';
 import { groundY, Paths } from '../paths';
 import { capFor, rough } from '../view';
 import { Walker } from '../walker';
-import { LoadPlay } from './loading';
-import { cratesOf } from './crates';
 import { releasePierLife, stepPierLife } from './pier-life';
-import { townsOf, type LoadToCarry, type TownsShow } from './show';
+import { townsOf, type TownsShow } from './show';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 import { TRADER_SHIP, townShipDown } from '../fighting/town-ships/down';
 
@@ -110,11 +100,6 @@ interface Banner {
   /** The last band asked for. */
   band: BannerBand | null;
 }
-interface Carry {
-  play: LoadPlay;
-  hands: Person[];
-  /** Crates in hand on the way (drawn by the people themselves). */
-}
 interface Crew {
   w: Walker;
   /** `post`: (Sea 53) ashore by the plank while she lies there. */
@@ -141,19 +126,16 @@ interface State {
   keep: Keeper | null;
   keepRoute: unknown;
   deck: InstanceHandle[];
-  carrying: Carry[];
   crew: Crew[];
   /** Crates of blocks still to carry ashore. */
   ashore: number;
   /** Her gangplank: how far slid out (0 in … 1 out), and its instance while out. */
   plank: number;
   plankH: InstanceHandle | null;
-  chain: { id: string; sync(): void; offer: () => null; keeps: () => boolean };
   m: Mat4;
   m2: Mat4;
   m3: Mat4;
   /** Tests: loads finished, crates set down by the fire. */
-  carried: number;
   landed: number;
   /** (Neighbours 04) Seconds before the next crate may be taken up (her crew set them down one by one). */
   carryWait: number;
@@ -184,7 +166,7 @@ export function crewAboard(stage: LifeStage): boolean {
 }
 
 /** What the towns' life is doing (tests and the pictures). */
-export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; heading: number; state: string } | null; carrying: number; carried: number; crew: number; landed: number } | null {
+export function townsLife(stage: LifeStage): { puffs: number; banners: Record<string, BannerBand | null>; boat: { x: number; z: number; heading: number; state: string } | null; crew: number; landed: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const boat = st.show?.trader;
@@ -201,7 +183,7 @@ export function townsLife(stage: LifeStage): { puffs: number; banners: Record<st
   const heading = k ? k.heading : ((((yaw * 180) / Math.PI + 180) % 360) + 360) % 360;
   // (Fighting 19) Sunk by her guns and under: no hull of hers on the water until her town has another.
   const under = (townShipDown(stage, TRADER_SHIP) ?? 0) >= 1;
-  return { puffs, banners, boat: boat && at && !under ? { x: k ? k.x : at.x, z: k ? k.z : at.z, heading, state: boat.boat.state } : null, carrying: st.carrying.length, carried: st.carried, crew: st.crew.length, landed: st.landed };
+  return { puffs, banners, boat: boat && at && !under ? { x: k ? k.x : at.x, z: k ? k.z : at.z, heading, state: boat.boat.state } : null, crew: st.crew.length, landed: st.landed };
 }
 
 // ───────────────────────────────────────────────────────────────── smoke ──
@@ -459,102 +441,7 @@ function stepBoat(st: State, show: TownsShow, dt: number, signals: Signals): voi
 
 // ─────────────────────────────────────────────────────── loads and blocks ──
 
-/** Walkable cells to stand at for a cell: itself, then beside it, nearest first (as ripe.system's). */
-function standCells(board: Board, c: CellKey): CellKey[] {
-  const nav = board.nav;
-  if (!nav) return [];
-  const ok = (k: CellKey): boolean => nav.nodeAt.has(k) && !board.shape?.kinds.has(k);
-  const out: CellKey[] = [];
-  if (ok(c)) out.push(c);
-  const x = keyX(c), z = keyZ(c), y = keyY(c);
-  for (let r = 1; r <= 3; r++) {
-    for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]] as const) {
-      for (const dy of [0, 1, -1]) {
-        if (y + dy < 0) continue;
-        const k = keyOf(x + dx, y + dy, z + dz);
-        if (ok(k) && !out.includes(k)) out.push(k);
-      }
-    }
-  }
-  return out;
-}
-
-/** Who can be called to carry: a grown-up out and about or at home, not held by a chain of their own. */
-function handy(board: Board, p: Person): boolean {
-  if (p.child || p.raider || p.shutIn || p.leaving || p.mode === 'gone' || p.scuffle) return false;
-  if (!(p.visible || p.mode === 'home') || board.claimedBy(p) !== null) return false;
-  const plan = board.plans.get(p);
-  return !plan || (!plan.chain.id.startsWith('lights') && plan.chain.id !== 'raid' && plan.chain.id !== 'wedding');
-}
-
-/** The shore column she lies off (at her berth, the pier's land end), as a cell on the ground. */
-function shoreCell(st: State, show: TownsShow): CellKey {
-  const s = show.trader!.landAt ?? show.trader!.shore;
-  const y = Math.round(s.y / CELL_H);
-  return keyOf(Math.floor(s.x), y, Math.floor(s.z));
-}
-
-function startLoad(st: State, show: TownsShow, l: LoadToCarry): void {
-  const tr = show.trader!;
-  const play = new LoadPlay(l.g, { x: keyX(l.from) + 0.5, z: keyZ(l.from) + 0.5 }, tr.landAt ?? tr.shore, (id, stop) => show.carried(id, stop));
-  const carry: Carry = { play, hands: [] };
-  st.carrying.push(carry);
-  const board = raidsOf(st.stage).board;
-  if (!board?.nav) return;
-  const free = board.crowd.people.filter((p) => handy(board, p));
-  const c0 = board.centre(l.from);
-  free.sort((a, b) => Math.hypot(a.x - c0.x, a.z - c0.z) - Math.hypot(b.x - c0.x, b.z - c0.z) || a.index - b.index);
-  const near = free.slice(0, 10);
-  const pick = standCells(board, l.from).find((k) => near.some((p) => reaches(board, p, k))) ?? null;
-  if (pick === null) return;
-  const hands = near.filter((p) => reaches(board, p, pick)).slice(0, rough() ? 1 : Math.min(2, Math.max(1, l.g.crew ?? 2)));
-  const shore = shoreCell(st, show);
-  hands.forEach((p, i) => {
-    const drop = standCells(board, shore).find((k) => reaches(board, p, k)) ?? null;
-    const steps: PlanStep[] = [];
-    steps.push(board.stepAt(pick, { pose: 'tend', linger: 1.2, load: null, brisk: true, tag: 'lights:load', done: () => void (i === 0 && play.reached(0)) }));
-    if (drop !== null)
-      steps.push(board.stepAt(drop, { load: 'crate', linger: 0.8, pose: 'tend', brisk: true, tag: 'lights:aboard', done: (q) => {
-        q.load = null;
-        play.crateAboard();
-        tr.deck++;
-        if (i === 0 && !play.done) {
-          play.reached(1);
-          if (l.g.gold > 0) coinsFromCell(st.stage, l.g.stops[l.g.stops.length - 1]!, shore);
-        }
-      } }));
-    const home = board.homeStep(p, { tag: 'lights:load-home', linger: 0.3, load: null });
-    if (home) steps.push(home);
-    board.claim(p, st.chain);
-    board.assign(p, { chain: st.chain, at: 0, steps, fail: () => void (i === 0 && play.finish()) });
-  });
-  carry.hands = hands;
-}
-
-function stepLoads(st: State, show: TownsShow, dt: number): void {
-  // A load waits for her to be in (crates go aboard her, not into the sea).
-  while (show.loads.length && show.trader && show.trader.boat.state === 'moored') startLoad(st, show, show.loads.shift()!);
-  const board = raidsOf(st.stage).board;
-  for (const c of [...st.carrying]) {
-    const going = c.hands.some((p) => board?.plans.get(p)?.chain === st.chain && p.mode !== 'gone');
-    const alone = c.hands.length === 0;
-    const was = c.play.done;
-    c.play.step(dt, alone);
-    if (alone && c.play.done && !was && show.trader) {
-      show.trader.deck++;
-      if (c.play.g.gold > 0) coinsFromCell(st.stage, c.play.g.stops[c.play.g.stops.length - 1]!, shoreCell(st, show));
-    }
-    // The hands are home (or were called away): anything not told is told now.
-    if (!alone && !going && !c.play.done) c.play.finish();
-    if (c.play.done && (!going || alone)) {
-      for (const p of c.hands) board?.unclaim(p);
-      st.carrying.splice(st.carrying.indexOf(c), 1);
-      st.carried++;
-    }
-  }
-}
-
-/** (Neighbours 04) Her crew's pace carrying crates (brisk: the Blocks tile waits for each crate's cards). */
+/** (Neighbours 04) Her crew's pace carrying crates (brisk). */
 const CARRY_PACE = 1.8;
 /** (Neighbours 04) Seconds between one crew member taking up a crate and the next (one by one, the count rising). */
 const CARRY_APART = 1.4;
@@ -601,7 +488,8 @@ function poseLink(h: InstanceHandle, a: { x: number; y: number; z: number }, b: 
  */
 function stepCrew(st: State, show: TownsShow, dt: number): void {
   const tr = show.trader;
-  for (const lot of show.sold.splice(0)) st.ashore += cratesOf(lot.blocks);
+  st.ashore += show.bought;
+  show.bought = 0;
   st.carryWait = Math.max(0, st.carryWait - dt);
   const ship = st.ship;
   if (!tr || !ship || !st.drawn) return;
@@ -630,7 +518,7 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
   const staying = moored && tr.boat.lie === 0;
   const px = pile.x - shore.x, pz = pile.z - shore.z, pl = Math.hypot(px, pz) || 1, by = Math.min(0.8, pl * 0.6);
   const post = { x: shore.x + (px / pl) * by, z: shore.z + (pz / pl) * by };
-  // (Neighbours 04) A wary town's trader comes with no crew on deck: they come up only to carry the crates bought.
+  // (Neighbours 04) A wary town's trader comes with no crew on deck: they come up only to carry what was bought.
   const onDeck = show.pierLife?.()?.crew ?? true;
   st.crew.forEach((c, i) => {
     if (c.task === 'aboard') {
@@ -656,13 +544,12 @@ function stepCrew(st: State, show: TownsShow, dt: number): void {
       } else if (!onDeck) c.w.hide();
       else if (c.w.left <= 0.01) c.w.at(on, st.yaw);
     } else if (c.task === 'out' && c.w.arrived) {
-      // Set down at the pile: its cards rise to the Blocks tile (start.ts, `landed`).
+      // Set down at the pile.
       c.crate = false;
       c.w.load = null;
       c.task = 'back';
       st.landed++;
       if (tr.deck > 0) tr.deck--;
-      show.landed?.(1);
       const p = spots[i % spots.length]!;
       c.w.walk([...st.paths.way({ x: c.w.x, z: c.w.z }, down), down, top, onHull(st, [p[0], p[1], p[2]])]);
     } else if (c.task === 'post') {
@@ -698,8 +585,6 @@ function release(st: State): void {
   st.plankH?.release();
   st.plankH = null;
   st.plank = 0;
-  for (const c of st.carrying) c.play.finish();
-  st.carrying = [];
   st.drawn = null;
 }
 
@@ -709,9 +594,8 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = {
       stage: ctx.stage, shape: null, paths: new Paths(), show: null, smoke: new Map(), banners: new Map(), ship: null,
-      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, keep: null, keepRoute: null, deck: [], carrying: [], crew: [], ashore: 0, plank: 0, plankH: null,
-      chain: { id: 'lights-trade', sync() {}, offer: () => null, keeps: () => true },
-      m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), carried: 0, landed: 0, carryWait: 0,
+      swell: { heave: 0, roll: 0, pitch: 0 }, yaw: NaN, lastX: 0, lastZ: 0, wake: 0, drawn: null, keep: null, keepRoute: null, deck: [], crew: [], ashore: 0, plank: 0, plankH: null,
+      m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), landed: 0, carryWait: 0,
     };
     states.set(ctx.stage, st);
     return st;
@@ -730,7 +614,6 @@ export default defineSystem<State>({
     stepSmoke(st, show, dt, signals);
     stepBanners(st, show, dt, signals);
     stepBoat(st, show, dt, signals);
-    stepLoads(st, show, dt);
     stepCrew(st, show, dt);
     stepPierLife(st.stage, show, dt, signals);
   },

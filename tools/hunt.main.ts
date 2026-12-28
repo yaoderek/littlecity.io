@@ -206,7 +206,7 @@ export async function hunt(o: { scene: string; seed: number; seconds: number; wi
     gather: [4, () => { const q = pick(e.ripe()); if (q) { const g = safe('gather', () => e.gather(q.key, 'tap')); if (g) for (let i = 0; i < g.stops.length; i++) safe('carried', () => e.carried(g.id, i)); } }],
     buy: [3, () => { ask('blocks', () => e.buyBlocks(1 + Math.floor(r() * 9))); ask('special', () => e.buySpecial(pick(SPECIAL_PIECES)!)); }],
     sellBlocks: [1, () => void ask('sell blocks', () => e.sellBlocks(1 + Math.floor(r() * 5)))],
-    deal: [2, () => { const t = e.traderHere(); if (t) { const q = safe('deal', () => e.deal(t.town, Math.floor(r() * 2))); if (q?.ok && q.gathering && r() < 0.8) for (let i = 0; i < q.gathering.stops.length; i++) e.carried(q.gathering.id, i); } }],
+    deal: [2, () => { const q = api('stall'); ask('stall buy', () => q.buy('home', Math.floor(r() * 4)).why === null); const f = pick(q.finds() as { kind: string; id: string }[]); if (f && r() < 0.3) ask('stall sell', () => q.sell('home', f) > 0); if (r() < 0.1) ask('stall rest', () => q.sellRest('home') > 0); }],
     towns: [1, () => { const t = pick(e.towns()); if (t) { safe('meet', () => e.meet(t.id)); ask('join', () => e.askToJoin(t.id)); } }],
     finds: [2, () => { const f = pick(boot.plan.finds)!; safe('found', () => e.found(f.id)); safe('salvage', () => e.salvage(f.id)); ask('relight', () => e.relight(f.id)); ask('ruin', () => api('ruins').mend(f.id, true)); }],
     place: [8, () => { const p = near(24), kind = pick(EVERY_KIND as readonly PlacedKind[])!; edit([{ type: 'placeBlock', cell: key(p.x, top(p.x, p.z), p.z), kind, rot: Math.floor(r() * 4), color: 0 } as Any]); }],

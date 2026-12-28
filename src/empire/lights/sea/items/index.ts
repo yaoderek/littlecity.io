@@ -35,10 +35,15 @@ const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object'
 export const FIRST = 0;
 /** This item goes on a ship of this kind: a treasure on any of hers, a giant's on a big one. */
 export const itemFits = (id: ItemId, kind: string): boolean => (defOf(id).map ? kind !== 'dinghy' : ITEM_KINDS.includes(kind));
+/** (Sea 54) What she sold to a trader, by its id: not hers till she buys it back (src/life/lights/towns/stall/stall.rules.ts keeps the list). */
+export function isSold(content: Content, id: string): boolean {
+  const sold = rec(content?.stall).sold;
+  return Array.isArray(sold) && sold.some((q) => rec(q).id === id);
+}
 /** It is hers: its giant beaten and the item taken, or its treasure hauled up. */
 export function hasItem(content: Content, id: ItemId): boolean {
   const d = defOf(id), list = d.map ? rec(content?.treasure).dug : rec(content?.[ITEMS_BAG]).given;
-  return Array.isArray(list) && list.includes(d.map ?? d.wonder);
+  return Array.isArray(list) && list.includes(d.map ?? d.wonder) && !isSold(content, id);
 }
 
 /** The item on this ship of hers (its id; `first`: her first boat), or null. */

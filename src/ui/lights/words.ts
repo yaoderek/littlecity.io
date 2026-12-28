@@ -5,7 +5,7 @@ import { ENTRIES, EMPIRE_ENTRIES } from '@/guide/entries';
 import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { locale, num, say, t } from '@/i18n';
 import type { ItemId } from '../pieces';
-import type { Deal, Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance } from './api';
+import type { Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance } from './api';
 import { halfGoal } from './guide/half-hour';
 
 // ── numbers ──────────────────────────────────────────────────────────────
@@ -210,20 +210,6 @@ export function goodName(g: Good): string {
     case 'honey':
       return t('honey');
   }
-}
-
-/** A deal's button: "Buy 15 blocks: 400 gold", "Sell a load of fish: 120 gold". */
-export function dealButton(d: Deal): string {
-  return d.kind === 'sell-blocks'
-    ? t('Buy {n} blocks: {gold} gold', { n: d.blocks, gold: goldText(d.price) })
-    : t('Sell a load of {good}: {gold} gold', { good: goodName(d.good), gold: goldText(d.gold) });
-}
-
-/** A deal's line: what a block costs from her, or where a load comes from ("Catch it yourself" for a hand-caught load). */
-export function dealLine(d: Deal): string {
-  if (d.kind === 'sell-blocks') return t('{gold} gold a block', { gold: goldText(d.price / Math.max(1, d.blocks)) });
-  if (d.producer === null) return t('Catch it yourself');
-  return t('From your {place}', { place: kindName(d.producer.split('@')[0] ?? '') });
 }
 
 /** When a town's trader next comes, in plain words (never a ticking number), or null when none is coming. */

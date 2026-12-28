@@ -75,6 +75,11 @@ export const RARES = ['goldnet', 'ghostlamp', 'pirateflag', 'cat', 'patched', 'o
 export type RareId = (typeof RARES)[number];
 /** (Sea 50) The patched sails, chosen among her dyes once found: the number after the last dye. */
 export const PATCHED = DYES;
+/** (Sea 54) What only the traders sell (src/life/lights/towns/stall): each once, hers for every ship, in no slot. */
+export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral'] as const;
+export type OwnId = (typeof TRADERS)[number];
+/** (Sea 54) The dragon sails, chosen among her dyes as the patched ones are. */
+export const DRAGON = PATCHED + 1;
 /** (Fighting 41) Kept in her store for every ship, never fitted, and unlocked from the start. */
 export const STOCKED: readonly GearId[] = ['firework'];
 /** (Fighting 41) Bought once and hers for good: its `unlock` is its price, and it is on no ship. */
@@ -164,6 +169,12 @@ export const GEAR_FX = {
   luckycoin: 1.5,
   wheel: 1.2,
   maiden: 300,
+  /** (Sea 54) The traders' own: her pace, her sight, her mending at sea, her reload, the hits of the ships that follow her. */
+  pennant: 1.08,
+  stormglass: 1.25,
+  carpenter: 2,
+  powder: 0.9,
+  admiral: 1.25,
 } as const;
 
 /** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4, (Sea 40) the ironclad 5 (the first boat 1, the pathfinder 2). */
@@ -179,6 +190,8 @@ export interface GearBag {
   looks: Record<string, Look>;
   /** (Sea 50) What she has found that the Shop never sells. */
   rare: RareId[];
+  /** (Sea 54) What she has of the traders' own. */
+  own: OwnId[];
 }
 export interface Look {
   dye?: number;
@@ -206,11 +219,12 @@ export function readGear(saved: unknown): GearBag {
   const looks: Record<string, Look> = {};
   for (const [k, v] of Object.entries(rec(o.looks))) {
     if (!/^(first|\d+)$/.test(k)) continue;
-    const l = rec(v), dye = typeof l.dye === 'number' && Number.isInteger(l.dye) && l.dye >= 1 && l.dye <= PATCHED ? l.dye : 0;
+    const l = rec(v), dye = typeof l.dye === 'number' && Number.isInteger(l.dye) && l.dye >= 1 && l.dye <= DRAGON ? l.dye : 0;
     if (dye || l.lanterns === true) looks[k] = { ...(dye ? { dye } : {}), ...(l.lanterns === true ? { lanterns: true as const } : {}) };
   }
   const rare = RARES.filter((id) => Array.isArray(o.rare) && o.rare.includes(id));
-  return { open, store, on, spears, looks, rare };
+  const own = TRADERS.filter((id) => Array.isArray(o.own) && o.own.includes(id));
+  return { open, store, on, spears, looks, rare, own };
 }
 
 /** (Fighting 23) Kraken spears aboard her (0 for a bag that is not one, or none). */
@@ -246,6 +260,16 @@ export const hasRare = (bag: unknown, id: RareId): boolean => {
   return Array.isArray(list) && list.includes(id);
 };
 
+/** (Sea 54) She has this one of the traders' own. `bag`: `state.content.shop`, any shape. */
+export const hasOwn = (bag: unknown, id: OwnId): boolean => {
+  const list = rec(bag).own;
+  return Array.isArray(list) && list.includes(id);
+};
+const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
+/** (Sea 54) How fast her ships mend at sea, as a share; what a hit of the ships that follow her counts, besides their own shot. */
+export const mendShare = (bag: unknown): number => ownShare(bag, 'carpenter');
+export const fleetHitShare = (bag: unknown): number => ownShare(bag, 'admiral');
+
 /** (Sea 50) `n` pieces of an item found: in her store, and opened in the Shop. */
 export function giveGear(bag: GearBag, id: GearId, n = 1): void {
   if (!openIn(bag, id)) bag.open.push(id);
@@ -256,7 +280,7 @@ export function giveGear(bag: GearBag, id: GearId, n = 1): void {
 export const hasNet = (bag: unknown, key: string | null): boolean => fitted(bag, key, 'net') || hasRare(bag, 'goldnet');
 
 /** Her lamp's reach (and her sight through the mist) as a share of her kind's: GEAR_FX.lamp with the bright lamp. */
-export const lampShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'lamp') ? GEAR_FX.lamp : 1);
+export const lampShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'lamp') ? GEAR_FX.lamp : 1) * ownShare(bag, 'stormglass');
 
 /** Columns her guns reach further: GEAR_FX.long with long guns. */
 export const reachMore = (bag: unknown, key: string | null): number => (fitted(bag, key, 'long') ? GEAR_FX.long : 0);
@@ -275,7 +299,7 @@ export const shotFxOf = (bag: unknown, key: string | null): { chain: boolean; fi
 /** Her pace as a share of her kind's: copper sheathing, topsails, iron plating (1 with none). */
 export function paceShare(bag: unknown, key: string | null): number {
   const g = gearOn(bag, key);
-  return (g.includes('copper') ? GEAR_FX.copper : 1) * (g.includes('topsails') ? GEAR_FX.topsails.pace : 1) * (g.includes('plating') ? GEAR_FX.plating.pace : 1);
+  return ownShare(bag, 'pennant') * (g.includes('copper') ? GEAR_FX.copper : 1) * (g.includes('topsails') ? GEAR_FX.topsails.pace : 1) * (g.includes('plating') ? GEAR_FX.plating.pace : 1);
 }
 
 /** Her turn as a share of her kind's: a big rudder, topsails (1 with none). */
@@ -288,7 +312,7 @@ export function turnShare(bag: unknown, key: string | null): number {
 export const hullShare = (bag: unknown, key: string | null, of: number): number => (fitted(bag, key, 'plating') ? Math.round(of * GEAR_FX.plating.hull) : of);
 
 /** Her guns' reload as a share: GEAR_FX.swivel with swivel guns. */
-export const reloadShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'swivel') ? GEAR_FX.swivel : 1);
+export const reloadShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'swivel') ? GEAR_FX.swivel : 1) * ownShare(bag, 'powder');
 
 /** How far the helm's chart reaches as a share: GEAR_FX.spyglass with a spyglass. */
 export const chartShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'spyglass') ? GEAR_FX.spyglass : 1);

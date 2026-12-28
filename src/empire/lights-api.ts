@@ -314,19 +314,9 @@ export interface TownState {
   /** Seconds of play until her trader lands on the player's shore, or null (none coming: not chapter 4 yet, or she is here). */
   visitDue: number | null;
 }
-/**
- * One of the two deals a trader brings (drawn from the town's seed and the call's number). `sell-blocks`: they
- * sell `blocks` for `price` gold (the cheapest blocks in the game). `buy-load`: they buy a load of `good` from
- * `producer` (a staffed producer of the player's that makes it), or, when `producer` is null, a load of fish the
- * player catches by hand (the next fishing job while she is here), for `gold`.
- */
-export type Deal =
-  | { kind: 'sell-blocks'; blocks: number; price: number; done: boolean }
-  | { kind: 'buy-load'; good: Good; producer: string | null; gold: number; done: boolean };
 /** A trader at the player's shore. */
 export interface TraderCall {
   town: string;
-  deals: readonly Deal[];
   /** Seconds of play until she leaves. */
   leaves: number;
 }
@@ -358,12 +348,12 @@ export interface EmpireEvents {
   mended: { id: string; what: RuinWhat; x: number; z: number; sight: number; shows: { x: number; z: number } };
   /** The player first reached a survivor town (its boat or light): +5 standing. */
   met: { town: string };
-  /** A town's trader has landed with her two deals. */
-  trader: { town: string; deals: readonly Deal[] };
+  /** A town's trader has landed (Sea 54: with her stall, src/life/lights/towns/stall). */
+  trader: { town: string };
   /** She has sailed home. */
   traderLeft: { town: string };
-  /** A deal was done (the load's gold, if any, arrives with its gathering's last crate): standing after. */
-  traded: { town: string; index: number; standing: number };
+  /** The first thing bought of or sold to a trader's call: standing after. */
+  traded: { town: string; standing: number };
   /**
    * A raid sets out: `from` the column they come from; `landsIn` seconds until the first keel touches (the bell
    * rings 60 s before it; `warned`: a friendly town, `warnedBy`, sent word 30 s before the bell). `first`: the
@@ -691,12 +681,6 @@ export interface Empire {
   meet(id: string): boolean;
   /** The trader at the player's shore now, or null. */
   traderHere(): TraderCall | null;
-  /**
-   * Do deal `index` of the trader here. Blocks: paid in gold at once (`gathering` null). A load: answers the
-   * gathering (crates from the producer to her boat; gold on the last `carried`); a hand-caught load waits for
-   * the next fishing job (`gathering` null, `fish` true). +8 standing and `traded` when done.
-   */
-  deal(town: string, index: number): { ok: true; gathering: Gathering | null; fish: boolean } | { ok: false; why: 'gone' | 'done' | 'gold' | 'nothing' };
   /** The shell reports any input (seconds of play): raids set out only in a game touched in the last 120 s. */
   touched(play: number): void;
   /** Seconds of play until the next raid sets out, or null (none planned, or one under way). */

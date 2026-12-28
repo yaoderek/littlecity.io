@@ -20,6 +20,7 @@ import { placesOf, spotOf } from '@/empire/lights/places/places.rules';
 import { PLACE_REACH } from '@/empire/lights/places/tuning';
 import { boatOf } from '@/empire/lights/sea/boats';
 import { fitGear, fitWhy, GEAR, giveGear, hasNet, hasRare, PATCHED, RARES, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
+import { isSold } from '@/empire/lights/sea/items';
 import { shipKey } from '@/empire/lights/sea/upgrades';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -168,7 +169,7 @@ export default defineRules<{ n: number }, Wrecks>({
       const nets = b && (Object.values(b.on).some((on) => on.includes('net')) || (b.store.net ?? 0) > 0 || hasRare(b, 'goldnet'));
       if (bag.n === 0 && !nets && want('net')) return { kind: 'gear', id: 'net', n: 1 };
       if ((bag.n + 1) % WRECKS.rare === 0) {
-        const left = [...HAD[ship], ...RARES].find((id) => !hasRare(b, id));
+        const left = [...HAD[ship], ...RARES].find((id) => !hasRare(b, id) && !isSold(ctx.s.content, id));
         if (left) return { kind: 'rare', id: left };
       }
       if (ship === 'explorer') {

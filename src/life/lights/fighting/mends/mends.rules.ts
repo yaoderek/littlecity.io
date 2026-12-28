@@ -14,7 +14,7 @@ import type { FoeCraft } from '@/empire/lights/fighting/foes';
 import { isHostile } from '@/empire/lights/neighbours/memory';
 import { boatOf } from '@/empire/lights/sea/boats';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
-import { pumpsEvery } from '@/empire/lights/sea/gear';
+import { mendShare, pumpsEvery } from '@/empire/lights/sea/gear';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
 import { aimedAt, hullLeft, mendShip } from '../duel/duel.rules';
@@ -103,7 +103,7 @@ export default defineRules<{ said: boolean }, Mends>({
           m.hits = n;
           const of = hullLeft(ctx, craft)?.of ?? n;
           m.how = m.quiet < MENDS.quiet ? null : at && inHarbour(ctx, at, still) ? 'port' : 'sea';
-          let rate = m.how === 'port' ? of / MENDS.port : m.how === 'sea' ? (of / MENDS.sea) * (boatOf(v.kind)?.mends ?? 1) : 0;
+          let rate = m.how === 'port' ? of / MENDS.port : m.how === 'sea' ? (of / MENDS.sea) * (boatOf(v.kind)?.mends ?? 1) * mendShare(s.content.shop) : 0;
           const pumps = pumpsEvery(s.content.shop, v.ship === 'first' ? 'first' : String(v.ship)), tree = m.how ? powerOf(s, 'mend') : null;
           if (pumps) rate += 1 / pumps;
           if (tree) rate += 1 / tree;
