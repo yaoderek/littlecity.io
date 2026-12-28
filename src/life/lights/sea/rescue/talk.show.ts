@@ -289,7 +289,7 @@ function stop(st: State, gone = false): void {
   g.free();
   g.el.remove();
   document.documentElement.classList.remove('lc-filming');
-  const show = seaOf(st.stage), empire = empireOf(st.stage), r = empire ? contentOf(empire, rescue) : null;
+  const empire = empireOf(st.stage), r = empire ? contentOf(empire, rescue) : null;
   // (She left the helm in the middle of it: what they give is hers all the same.)
   if (t.yes !== null) r?.give();
   Object.assign(t, { beat: null, t: 0, yes: t.yes === null ? null : Math.max(t.yes, 99) });

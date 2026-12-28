@@ -50,7 +50,7 @@ export const DECK = {
   far: 30,
   cone: 35,
   /** (Sea 52) What lies still is laid up to this many columns ahead, if nearer it would be seen coming into being; `step` between two tries. */
-  out: 132,
+  out: 150,
   step: 6,
   /** Columns kept from a pier or a lighthouse. */
   keep: 12,

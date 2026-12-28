@@ -9,6 +9,7 @@
 // Out of view costs nothing: nothing here is drawn when the show has no trader.
 
 import type { Mat4 } from '@/core/mat4';
+import { contentOf } from '@/empire/lights/shared/content';
 import { SEA_Y } from '@/core/grid';
 import type { InstanceHandle, LifeStage, Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
