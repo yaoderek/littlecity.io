@@ -5,7 +5,7 @@ import { boatM, ofBoat, type BoatPose } from '../../src/life/lights/opening/trai
 import { FILM } from '../../src/life/lights/opening/trailer/beats';
 import { breaking } from '../../src/life/lights/opening/trailer/breaking';
 import { Way } from '../../src/life/lights/opening/trailer/eye';
-import { laid, other, run as landing } from '../../src/life/lights/opening/trailer/landing';
+import { laid, other } from '../../src/life/lights/opening/trailer/landing';
 import { AT, limbs, tide, wall } from '../../src/life/lights/opening/trailer/way';
 import { BEACH } from './beach';
 
@@ -23,7 +23,7 @@ function within(w: Wall, p: readonly number[]): boolean {
 export function sampled(rate = 120): { at: typeof AT; film: typeof FILM; rows: Record<string, number | null>[] } {
   const rows: Record<string, number | null>[] = [];
   for (let i = 0; i <= FILM.sand * rate; i++) {
-    const t = i / rate, run = t >= AT.falls ? landing(t, way.shore, way.laid) : null, e = way.eye(t, ASPECT), b: BoatPose = way.her(t), d = [e.at[0] - e.eye[0], e.at[1] - e.eye[1], e.at[2] - e.eye[2]] as const, m = boatM(b);
+    const t = i / rate, e = way.eye(t, ASPECT), b: BoatPose = way.her(t), d = [e.at[0] - e.eye[0], e.at[1] - e.eye[1], e.at[2] - e.eye[2]] as const, m = boatM(b);
     const [x, y] = page(e, ofBoat(m, [0, 0.4, 0])), far = Math.hypot(b.at[0] - e.eye[0], b.at[1] - e.eye[1], b.at[2] - e.eye[2]);
     const row: Record<string, number | null> = { t, ex: e.eye[0], ey: e.eye[1], ez: e.eye[2], yaw: (Math.atan2(d[0], -d[2]) * 180) / Math.PI, pitch: (Math.asin(d[1] / Math.hypot(...d)) * 180) / Math.PI, fov: e.fov, roll: e.roll ?? 0, bx: b.at[0], by: b.at[1], bz: b.at[2], byaw: b.yaw, bpitch: b.pitch ?? 0, broll: b.roll ?? 0, px: x, py: y, size: 3.4 / (far * 2 * Math.tan((e.fov * Math.PI) / 360)) };
     const w = wall(t), g = tide(t), q = breaking(t);
