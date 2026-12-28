@@ -126,7 +126,7 @@ const hullOf = (s: Steel): { hull: ShipHull; mid: number } => {
 };
 
 /** A ring of plan: a rectangle about (0, z) with its corners cut. */
-const cut = (z: number, l: number, w: number, c: number): [number, number][] =>
+export const cut = (z: number, l: number, w: number, c: number): [number, number][] =>
   [[w - c, z - l], [w, z - l + c], [w, z + l - c], [w - c, z + l], [c - w, z + l], [-w, z + l - c], [-w, z - l + c], [c - w, z - l]];
 
 /** Lit windows along the front and the two sides of a house: a row of small warm panes in a dark band. */

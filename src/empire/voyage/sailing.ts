@@ -88,9 +88,12 @@ export const SKIFF_SCALE = 0.72;
 /** (Sea 40) Her ironclad is drawn this much larger than the Iron Fleet's: longer than her galleon by more than two columns, and broader: from her helm's high eye she is plainly the biggest. */
 export const IRONCLAD_SCALE = 1.42;
 
+/** (Fighting 48) Her carrier is drawn this much smaller than Look's sheet of her: a third longer than the ironclad, and her deck still wider than any plane. */
+export const CARRIER_SCALE = 0.8;
+
 /** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
 export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatHull; scale: number } {
-  if (isBoat(kind)) return { hull: kind, scale: 1 };
+  if (isBoat(kind)) return { hull: kind, scale: kind === 'carrier' ? CARRIER_SCALE : 1 };
   if (kind === 'pathfinder' || kind === 'frigate') return { hull: kind, scale: 1 };
   if (kind === 'ironclad') return { hull: kind, scale: IRONCLAD_SCALE };
   return kind === 'galleon' ? { hull: 'galleon', scale: 1 } : { hull: 'cog', scale: kind === 'skiff' ? SKIFF_SCALE : 1 };
