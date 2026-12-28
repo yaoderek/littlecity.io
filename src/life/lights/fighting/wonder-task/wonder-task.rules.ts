@@ -120,7 +120,7 @@ export default defineRules<Record<string, never>, WonderTask>({
       },
       api: {
         at(x, z) {
-          let best: WonderSlot | null = null, bd = TASK.waters;
+          let best: WonderSlot | null = null, bd: number = TASK.waters;
           for (const s of SLOTS) {
             const d = fromEdge(s, x, z);
             if (d <= bd && !isLit(s.id) && has(s.id)) [best, bd] = [s, d];
