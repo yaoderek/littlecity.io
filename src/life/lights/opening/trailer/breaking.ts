@@ -74,6 +74,6 @@ export function sands(t: number): Sands | null {
   const s = SANDS, up = say([[s - 0.9, -9], [s - 0.35, -1], [s + 0.15, 2.2], [s + 0.75, 2.8], [s + 1.1, 3], [s + 1.5, 2.8], [s + 2.3, 1.9], [s + 3.1, -0.4], [s + 3.6, -1.6]], t);
   return {
     up, back: 13 * smooth(AT.top - 0.4, AT.over + 0.5, t) * (1 - smooth(s - 0.9, s - 0.2, t)), wet: say([[s - 1, 0.6], [s - 0.35, 0.8], [s + 0.15, 2.4], [s + 0.75, 2.9], [s + 1.1, 3.1], [s + 6, 3.1]], t),
-    sheet: smooth(s - 0.8, s - 0.1, t) * (1 - smooth(LAST - 0.9, LAST - 0.1, t)), foam: smooth(s + 1, s + 1.5, t) * (1 - smooth(s + 1.8, LAST - 0.1, t)), damp: 1 - 0.0 * t, torn: smooth(s - 0.4, s + 0.6, t) * 0.8 + 0.2,
+    sheet: smooth(s - 0.8, s - 0.1, t) * (1 - smooth(LAST - 0.9, LAST - 0.1, t)), foam: smooth(s + 1, s + 1.5, t) * (1 - smooth(s + 1.8, LAST - 0.1, t)), damp: 1, torn: smooth(s - 0.4, s + 0.6, t) * 0.8 + 0.2,
   };
 }

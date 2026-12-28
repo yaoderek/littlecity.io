@@ -236,7 +236,7 @@ export class Water {
       // (As the lip comes down they are on its outer side; when it is down, in the three rolls.)
       const v = fell > 0 ? 0.01 + 0.26 * hash(i + nth, 50) : front ? 0.03 + 0.21 * (1 - k) : middle ? 0.27 + 0.4 * hash(i + nth, 52) ** 0.7 * (1 - 0.3 * k) : k < 0.3 ? 0.3 - k : 1 - (0.24 * (k - 0.3)) / 0.7, behind = fell > 0 || (!front && !middle && k < 0.3), p = skin(x, v, behind), far = Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]);
       // (Right before the eye the small ones are left out: there it is a few great ones.)
-      let r = (0.12 + high * 0.03 + (0.25 + high * 0.13) * s ** 4 + (front ? 0.34 * s * s * smooth(1.8, 2.6, age) : 0)) * there * Math.sin(Math.PI * clamp(0.1 + 0.9 * k)) ** 0.5;
+      let r = (0.12 + high * 0.03 + (0.25 + high * 0.13) * s ** 4 + (front ? 0.34 * s * s * smooth(1.8, 2.6, age) : 0)) * smooth(0.12, 0.7, w.tall) * there * Math.sin(Math.PI * clamp(0.1 + 0.9 * k)) ** 0.5;
       if (s < 0.75) r *= smooth(4, 13, far + 9 * s);
       r = Math.min(r, 0.13 * far) * smooth(0, 0.06, Math.abs(fell));
       r *= clear(p, r);

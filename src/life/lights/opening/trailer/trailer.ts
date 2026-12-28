@@ -19,7 +19,7 @@ import { World } from './world';
 /** What its first picture is drawn with. */
 const FIRST = ['page', 'sea', 'sky', 'thing', 'stroke', 'puff'] as const;
 /** Seconds of the film, one for each thing it draws and no more: the lamp waits for them all. */
-const SHOTS = [AT.pass[0], AT.pass[2], AT.sail, AT.bolt + 0.05, AT.under, AT.eye, AT.blow + 0.01, AT.blow + 0.3, AT.grip + 0.5, AT.thrown + 0.4, AT.lands + 0.4, AT.over + 0.4, AT.falls + 0.5, FILM.touch, FILM.hers + 0.3];
+const SHOTS = [AT.pass[0], AT.pass[2], AT.sail, AT.bolt + 0.05, AT.under, AT.eye, AT.blow + 0.01, AT.blow + 0.3, AT.grip + 0.5, AT.thrown + 0.4, AT.lands + 0.4, AT.over + 0.4, AT.falls + 0.5, AT.broke + 0.2, FILM.touch, FILM.hers + 0.3];
 
 export interface Props {
   boat: { hull: Thing; mast: Thing; sail: Thing; lamp: Thing; at: Boat };
