@@ -224,6 +224,81 @@ fourth or eighth, or once after the loader: 1184 to 1584, nothing. Graphics stan
 new: the game holds 100 to 118 on the card all the while, the rest is the browser's own.
 Now the highest is the moment the loader goes: some 865 + 460.
 
+## The moment the loader goes (v181, 2026-12-27, the big save at home, MB)
+Tried: the loader stays while Safari clears the scraps, on a phone only. Three runs each by turns, watched 6 s after the loader; machine load 6 to 7.
+
+| she waits | the page alone, highest | page + graphics, highest | the loader goes at |
+|---|---|---|---|
+| nowhere (v181) | 846, 850, and 762 in a slow first run | 1339, 1329, 1218 | 3.5, 3.4, 5.2 s |
+| after the first town is dressed, about 1 s | 851, 850, 863 | 1275, 1304, 1295 | 3.4 to 3.7 s |
+| and again after the first picture, 0.4 to 0.6 s | 831, 820, 813 | 1375, 1266, 1376 | 4.3 to 4.6 s |
+| and twice before the town is dressed | 943, 808, 852 | 1413, 1324, 1394 | 3.5 to 5.5 s |
+
+Not kept: no wait lowers the page beyond the noise, and page + graphics follows the graphics' own jumps (447 to 603).
+
+Smaller or reused arrays: not built. What the page was made of at its highest (four more runs, two of them with the first wait): objects 544 to 633,
+arrays 132 to 167, compiled code 49 to 62. Collected, the same four hold arrays 115 to 131 and objects 499 to 524. So the arrays that go again are
+some 35 at the most, though hundreds of MB of them are made: most of a table as large as the map is never touched.
+In the two of those runs without a wait the highest was 18 and 73 above the end of the run. What is left is what the game holds, not the opening.
+
+## At the helm (v181, 2026-12-27, the big save, MB): the highest of all now
+She opens, lies at home 8 to 12 s, takes the helm, stays or sails to two lights near by. Six runs of v181, load 7 to 11: the page goes from 715 to
+790 up to 1039 to 1277, and page + graphics to 1582 to 1785, against 1218 to 1375 at the opening. Once all scraps were cleared (2 runs) the page held
+106 and 188 more than at home, nearly all of it objects: the plans of some 60 districts, not 18, and the land tools' island being made ready.
+The rest is scraps: in Chrome 719 MB were made in the first 1.5 s, against some 140 a second at home; 196 of them by the World Tree.
+
+| 3 runs each by turns | before | after |
+|---|---|---|
+| The World Tree finds which bone each of its 422,400 places goes with without a list for each (130 of the 719): the page's highest in the first 3 s at the helm | 1096 (1067, 1096, 1106) | 1002 (870, 1002, 1030) |
+| the page's highest over the whole 12 s | 1148 (1084 to 1269) | 1101 (1086 to 1167): the runs overlap, not claimed |
+
+The same places go with the same bones (compared with the old way, four sizes of tree). What rules the peak now is a second climb some 5 to 8 s after
+she takes the helm.
+
+Then what comes in during that climb, 3 runs each by turns, a 12 s stay at the helm:
+
+| | the page's highest | 12 s after she takes the helm |
+|---|---|---|
+| as it was | 1111 (1094 to 1153) | 1002 (941 to 1028) |
+| the island not made ready for the land tools at sea | 1120 (1078 to 1154) | 948 (941 to 963) |
+| nothing past 300 columns made at sea | 1067 (1055 to 1069) | 924 (919 to 932) |
+| both: the most to win, but the wonders far off are gone | 986 (912 to 1038) | 910 (888 to 916) |
+
+Kept: both, but a wonder is still made at any distance, and all is when she flies high. 3 more runs each by turns:
+
+| | before | after |
+|---|---|---|
+| the page 12 s after she takes the helm | 1015 (989 to 1020) | 910 (899 to 935) |
+| the page's highest | 1111 (1103 to 1171) | 1074 (1013 to 1145): the runs overlap, not claimed |
+
+Pictures in Chrome at a phone's size, eight ways round from the harbour and four from each of two places out at sea: the same.
+Measured with a trial switch; the version kept was built for the sea pictures, not measured again, and the rule for flying high came after it.
+
+Then a wonder too waits past 300 columns, as the coarse shape Platform 38 gave it, and what is far and not made yet (towers, ruins, ships, a reef,
+the World Tree) is made 0.1 s apart in view and 0.5 s out of it, not 12 and 50 ms. On top of the two above, 3 runs each by turns:
+
+| | the page's highest | page + graphics, highest |
+|---|---|---|
+| before | 1085 (1038 to 1152) | 1588 (1548 to 1661) |
+| the wonders wait | 1026 (994 to 1062) | 1535 (1487 to 1555) |
+| made further apart | 1067 (1035 to 1085) | 1572 (1546 to 1589) |
+| both | 989 (964 to 1010) | 1493 (1464 to 1511) |
+| the same save with all the sea discovered: before | 1095 (1088 to 1138) | 1598 (1598 to 1653) |
+| both | 967 (940 to 985) | 1478 (1441 to 1483) |
+
+**All of it together, as committed (d37b23c8e), against v182 without it**, 3 runs each by turns:
+
+| | v182 | with it |
+|---|---|---|
+| page + graphics, highest | 1747 (1701 to 1809) | 1488 (1461 to 1533) |
+| the page, highest | 1234 (1186 to 1292) | 988 (959 to 1029) |
+| the page 12 s after she takes the helm | 1148 (1103 to 1148) | 877 (870 to 923) |
+| the opening, highest | 1287 (1256 to 1341) | 1332 (1328 to 1367): not touched here |
+
+In Chrome at a phone's size: the worst frame as she takes the helm 58 and 61 ms, was 58 and 69; sailing to six lighthouses no worse. The same pictures
+of the World Tree, the Upside-Down, the Star Fortress and the Great Lighthouse from 240 to 560 columns, sea discovered and not, and the first
+14 s at the helm. An eye raised high still has the whole world made: 7,181 pieces at the helm, 12,240 from there. The helm is still the highest, some 160 over the opening.
+
 ## Goal
 On the iPhone ruler, page + graphics together, at the PEAK: Empire under 900 first, then 600; Free under 300. Open in half
 the time. Nothing lost at a desktop: same picture there, same Free digest.

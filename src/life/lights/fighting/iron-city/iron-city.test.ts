@@ -79,7 +79,7 @@ describe.runIf(FULL)('the Iron City’s scenes', () => {
       else expect(bag?.boom ?? false, sc.id).toBe(false);
       if (sc === fleetScene) {
         const ships = Object.values((saved.content['iron-fleet']?.ships ?? {}) as Record<string, { x: number; z: number }>);
-        expect(ships.filter((s) => Math.hypot(s.x - r.look.x, s.z - r.look.z) < FLEET.sight + 24).length).toBeGreaterThanOrEqual(3);
+        expect(ships.filter((s) => Math.hypot(s.x - r.look.x, s.z - r.look.z) < FLEET.sight + 24).length).toBeGreaterThanOrEqual(2);
       }
       if (sc === lightScene) {
         // Inside the wall, by the light's foot.

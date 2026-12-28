@@ -34,7 +34,8 @@ import { wreckMesh } from '@/parts/lights/landfall';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { walksOf } from '@/resolve/walks';
 import { nodeCentre } from '../../people/walk';
-import { drawnHullOf, HELM } from '@/empire/voyage/sailing';
+import { drawnHullOf, HELM, mastheadOf } from '@/empire/voyage/sailing';
+import { flicker, useWarmLight, warmLights, type WarmLight } from '@/render/warmlight';
 import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
@@ -838,6 +839,27 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   wind(st, x, z, w, dt);
 }
 
+/** (Look 09) Her masthead lamp on her own deck by night: how dark it is when it begins to tell and when it tells all, how strong, how far past her ends. */
+const DECK = { from: 0.4, full: 0.8, strong: 0.5, past: 1.1 } as const;
+let deckLit: WarmLight | null = null;
+/**
+ * (Look 09) The craft at the helm lit by her own lamp: by night she was one black shape on the sea, under a lamp that burned.
+ * In the slot of the boat's lantern (render/warmlight.ts), which raiders' brands on her deck take before it.
+ */
+function deckLight(seconds: number, dark: number, show: SeaShow | null): void {
+  const now = warmLights()[1] ?? null;
+  if (now !== null && now !== deckLit) return;
+  const u = clamp01((dark - DECK.from) / (DECK.full - DECK.from)), v = show?.voyage;
+  if (!v || !v.helm || u <= 0 || rough() || !(show.lit ?? true)) {
+    if (deckLit) useWarmLight(1, null);
+    deckLit = null;
+    return;
+  }
+  const mast = mastheadOf(v.craft.kind), [long] = drawnHullOf(v.craft.kind);
+  deckLit = { x: v.boat.x, y: SEA_Y + (mast === null ? 1.5 : mast * 0.45), z: v.boat.z, reach: long / 2 + DECK.past, strength: DECK.strong * u * u * (3 - 2 * u) * flicker(seconds, 1) };
+  useWarmLight(1, deckLit);
+}
+
 /**
  * (Slice 05) A ship of hers at the helm: the first boat, mended and afloat, drawn where her fleet has her (in her line
  * astern, or lying at her berth): riding the swell, her sail set with her way, her lantern and pennant, her upgrades.
@@ -934,8 +956,10 @@ export default defineSystem<State>({
     if (!show.voyage.repaired) st.was = false;
     const b = show.voyage.boat;
     draw(st, dt, signals.time.seconds, signals.wind(b.x, b.z));
+    deckLight(signals.time.seconds, 1 - signals.time.light, st.show);
   },
   dispose(st) {
+    deckLight(0, 0, null);
     st.foam?.release();
     release(st);
     states.delete(st.stage);

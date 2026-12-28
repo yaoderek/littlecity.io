@@ -40,6 +40,7 @@ import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { boilMesh, FISH_LOOK, floatsMesh, haulMesh } from './fishing.meshes';
 import lines from './fishing.lines';
 import fishing, { CATCHES, type Catch } from './fishing.rules';
+import { inFight } from '@/life/lights/fighting/siege/besieging';
 import { hasNet } from './net';
 import { catchOf, SPOTS, spotsOf } from './spots';
 import { seaLayer } from '@/life/page';
@@ -313,6 +314,7 @@ export default defineSystem<State>({
     }
     st.untodo ??= addTodos(st.stage, () => {
       const craft = seaOf(st.stage)?.voyage?.craft, smack = !!boatOf(craft?.kind ?? '')?.nets;
+      if (inFight(st.stage)) return [];
       return fishingTodos(st.first, rules.caught, smack || hasNet(craft?.ship ?? null), smack);
     });
     for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id), v.boat);
@@ -338,7 +340,10 @@ export default defineSystem<State>({
     // Her net's floats: on the water beside her (starboard), at her middle.
     const sx = boat.x + Math.cos(yaw) * (beam / 2 + 0.75), sz = boat.z - Math.sin(yaw) * (beam / 2 + 0.75);
     if (inside && v.helm && !st.haul) {
-      if (!net) {
+      if (inFight(st.stage)) {
+        // (Fighting 46) No word of nets while anyone shoots; said after, if she is still in the shoal.
+        st.fill = 0;
+      } else if (!net) {
         // (Home 41) Not while a dark lighthouse is at hand, nor under a new area's name: she came for that. Said after, if she is still in the shoal.
         if (!st.told.noNet && !v.darkNear(LIGHT_FIRST) && !show?.discovering) {
           say(st, 'fishing.no-net', boat.x, boat.z);

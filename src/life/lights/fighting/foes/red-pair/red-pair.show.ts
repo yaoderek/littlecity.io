@@ -31,6 +31,7 @@ import { lookingFrom } from '../../sight';
 import { fly } from '@/life/motion/pose';
 import { ShipBody } from '@/life/ships/body';
 import lines from './red-pair.lines';
+import { whereFrom } from '../../where';
 import pairs, { BRIG, hullOfBrig, PAIR_PREFIX, type BrigView, type PairTold, type RedPairs } from './red-pair.rules';
 import { joltOf } from '@/life/lights/fighting/blast/hit';
 import { addFoeBar, type BarFoe } from '../../bar/bar';
@@ -148,6 +149,11 @@ function sayTold(st: State, rp: RedPairs): void {
     // (Only at the helm, where she sees it: a fight her fleet fights on at sea is no news in her town.)
     if (!atHelm && tl.what !== 'canvas' && tl.what !== 'beaten') continue;
     switch (tl.what) {
+      case 'coming': {
+        const b = seaOf(st.stage)?.voyage?.boat;
+        if (b) caption(st, lines.line('red-pair.coming', { where: whereFrom(b, tl) }));
+        break;
+      }
       case 'first-seen':
         caption(st, lines.line('red-pair.first'));
         break;
