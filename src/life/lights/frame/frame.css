@@ -74,6 +74,10 @@
 .lc-mission-where { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
 .lc-mission-where i { flex: none; font-weight: 700; white-space: nowrap; }
 .lc-mission-card .lc-mission-more { justify-self: start; margin-top: 2px; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 72%, transparent); }
+/* (Home 43) At the helm: the number that picks it, as the places' letters. */
+.lc-mission-key { align-self: start; justify-self: end; font: 800 10px/1.5 var(--lc-font); color: var(--lc-ink); }
+.lc-mission-more .lc-mission-key { float: right; margin: 0 0 0 9px; line-height: 1.6; }
+.lc-mission-top:has(> .lc-mission-off + .lc-mission-key) { grid-template-columns: 34px minmax(0, 1fr) 20px 8px; gap: 5px; }
 .lc-mission-more::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 2px 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; rotate: 45deg; }
 .lc-mission-more[aria-expanded='true']::after { rotate: 225deg; margin-bottom: -1px; }
 
