@@ -19,6 +19,8 @@ import { gunsFound, gunsStanding, standingGuns } from '../wonder-guns/wonder-gun
 export const TASK = {
   /** Columns past a wonder's edge that are its waters: as far as its name and its film reach (src/empire/jobs/helm.ts WONDER.reach). */
   waters: 90,
+  /** So much farther for the Great Lighthouse, seen from so far (src/life/lights/sea/first-sight TALLER). */
+  great: 70,
   /** The same of the Iron City, which says its own. */
   own: 'iron-city',
   /** Seconds from the last gun to its light: "conquered" is read first. */
@@ -122,7 +124,7 @@ export default defineRules<Record<string, never>, WonderTask>({
         at(x, z) {
           let best: WonderSlot | null = null, bd: number = TASK.waters;
           for (const s of SLOTS) {
-            const d = fromEdge(s, x, z);
+            const d = fromEdge(s, x, z) - (s.id === 'great-lighthouse' ? TASK.great : 0);
             if (d <= bd && !isLit(s.id) && has(s.id)) [best, bd] = [s, d];
           }
           return best && taskOf(best);

@@ -1,6 +1,6 @@
 // What to do at a wonder, and where, as she sees it (Wonders 02), from ./wonder-task.rules.ts. Owner: Wonders.
 //
-//   the row    the Missions' first while she is in its waters, before all else: "Destroy its 7 guns", "Light it", or what she
+//   the row    the Missions' first while she is in its waters, before all else: "Destroy its 7 guns", "Light The World Tree", or what she
 //              lacks; under it what its light gives (its power, `rewardOf`), and how
 //   the marks  one small gold arrow over each thing still to be shot, or over its light when that is what is left: all the
 //              time she is in its waters at the helm, near or far, and through what stands before it; it lifts away as
@@ -14,6 +14,7 @@ import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
+import { lighthouseName } from '@/life/lights/lighthouses/chain';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
 import { powerSvg } from '@/life/lights/lighthouses/powers.art';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
@@ -42,9 +43,10 @@ export function rewardOf(light: string): TodoLine['gives'] {
   return p && { text: powerLines.line(`power.${p}`), svg: powerSvg(p, 22) };
 }
 
-const words = (t: Task): string => {
+const words = (e: Empire, t: Task): string => {
   const done = { n: t.n, of: t.of };
-  if (t.kind === 'light') return chainLines.line('chain.light');
+  // (Named: from its far waters it is not always in the view, and other lights are listed under it.)
+  if (t.kind === 'light') return chainLines.line('chain.goal', { name: lighthouseName(e, t.light) ?? '' });
   if (t.kind === 'guns') return lines.line(t.n ? 'wonder-task.guns-left' : 'wonder-task.guns', done);
   if (t.kind === 'fight') return t.n ? lines.line('wonder-task.count', { what: t.says ?? '', ...done }) : (t.says ?? '');
   return lines.line(`wonder-task.${t.kind}`, done);
@@ -81,7 +83,7 @@ function row(stage: LifeStage): TodoLine[] {
   const n = e.lighthouses().find((l) => l.id === t.light)?.n, gives = rewardOf(t.light);
   const hint = t.kind === 'light' ? lines.line('wonder-task.light-hint') : t.kind === 'guns' ? gunLines.line('wonder-guns.hint') : t.kind === 'fight' ? t.hint : undefined;
   return [{
-    id: `wonder-task-${t.slot}`, text: words(t), picture: t.kind === 'light' || t.kind === 'asleep' ? 'lighthouse' : 'cannon', at: whereOf(t, marksOf(stage, e, t), b), first: true, lead: true,
+    id: `wonder-task-${t.slot}`, text: words(e, t), picture: t.kind === 'light' || t.kind === 'asleep' ? 'lighthouse' : 'cannon', at: whereOf(t, marksOf(stage, e, t), b), first: true, lead: true,
     instead: `next-light-${n}`, isDone: () => e.lighthouses().some((l) => l.id === t.light && l.state === 'lit'),
     ...(gives ? { gives } : {}), ...(hint ? { hint } : {}),
   }];
