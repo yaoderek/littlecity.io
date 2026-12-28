@@ -15,6 +15,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import type { FoeArms, FoeMoves } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
+import { mayBeLaid, nowAndThen, pageOpens } from '../unseen';
 
 /**
  * (Sea 18) Its hull as it is drawn (columns): the raiders' longship (src/parts/raid/longship.ts `LONGSHIP_SPEC`, 5.4 by
@@ -210,6 +211,8 @@ export default defineRules<LongshipBag, Longships>({
     return { bands, waiting };
   },
   install({ ctx, bag }) {
+    pageOpens(ctx);
+    const looks = nowAndThen(ctx);
     const byWay = new Map<string, BandWay>();
     const hitsOf = (id: string): number => byWay.get(id)?.hits ?? LONGSHIP.hits;
     // (Sea 19b) Laid only on water nothing is built in.
@@ -235,6 +238,8 @@ export default defineRules<LongshipBag, Longships>({
       if (!ctx.isWater) return false;
       const at = spots(c.x, c.z, c.n);
       if (!at.length) return false;
+      // (Fighting 48) Never before her eyes: they wait.
+      if (!at.every((p) => mayBeLaid(ctx, p.x, p.z))) return false;
       bag.bands[id] = { home: { x: c.x, z: c.z, r: Math.max(1, c.r) }, ships: at.map((p) => ({ ...p, heading: 0, taken: 0, sunk: false })) };
       delete bag.waiting[id];
       return true;
@@ -312,7 +317,7 @@ export default defineRules<LongshipBag, Longships>({
     return {
       tick() {
         let changed = false;
-        for (const [id, c] of Object.entries(bag.waiting)) if (settle(id, c)) changed = true;
+        if (looks()) for (const [id, c] of Object.entries(bag.waiting)) if (settle(id, c)) changed = true;
         return changed;
       },
       api,

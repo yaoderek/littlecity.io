@@ -356,11 +356,11 @@ export default defineSystem<State>({
     if (a) st.was = a;
     const filmed = stagedAttack(st.stage) !== null, seen = st.coming.step(a, st.stage, dt, seaOf(st.stage)?.voyage?.solid ?? null);
     tellLamps(st.stage, withAlly(st, seen));
-    // (Fighting 47) Only that of the last seen under way, and of it only what goes down or sails off: one called off is gone, and
-    // nothing is left lying there that its rules know no more.
-    const off = !a && st.after < AWAY && st.was !== null && api.last === st.was ? st.was : null;
-    st.ships.step(seen ? withAlly(st, seen) : withAlly(st, off).filter((s) => s.mode === 'sunk' || s.mode === 'leaves' || s.mode === 'runs'), st.after, dt, signals);
-    st.robbers.frame(filmed ? null : a ?? off, st.after, dt, signals);
+    // (Fighting 47) Only that of the last seen under way, and of it only what goes down: nothing is left lying there that its
+    // rules know no more. (Fighting 48) Those that sail off do so in the rules (`offs`), till she sees them no more.
+    const off = !a && (st.after < AWAY || api.offs.length > 0) && st.was !== null && api.last === st.was ? st.was : null;
+    st.ships.step(seen ? (api.offs.length ? [...withAlly(st, seen), ...api.offs] : withAlly(st, seen)) : [...withAlly(st, off).filter((s) => s.mode === 'sunk' && !api.offs.includes(s)), ...api.offs], dt, signals);
+    st.robbers.frame(filmed ? null : a ?? off, api.offs.some((s) => s.id === off?.loot?.ship) ? 0 : st.after, dt, signals);
     const from = a || st.fog.up ? lookingFrom(st.stage) : null, at = api.town;
     // (A film that shows them to her far off brings the view to their dark, and away from it.)
     const near = !!from && (!at || Math.hypot(from.x - at.x, from.z - at.z) < SEEN);

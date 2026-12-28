@@ -24,6 +24,7 @@ import { SLOTS } from '@/world/big/chart';
 import { defineRules } from '@/empire/lights/shared/content';
 import { duelTold } from '../duel/duel.rules';
 import { gunsFound, gunsLostOf } from '../wonder-guns/wonder-guns.rules';
+import { mayGo, SIGHT } from '@/empire/lights/shared/births';
 
 export const WRECK = {
   /** Seconds it floats. */
@@ -179,7 +180,9 @@ export default defineRules<WreckageBag, Wreckage>({
       const w: Wreck = { id: bag.n++, x, z, at: s.played, from, ...(worth ?? worthOf(from, kind, stageOf(s, x, z))), ...(mid ? { stays: true as const } : {}) };
       bag.afloat.push(w);
       const brief = bag.afloat.filter((q) => !q.stays);
-      if (brief.length > WRECK.most) bag.afloat.splice(bag.afloat.indexOf(brief[0]!), 1);
+      // (Fighting 48) The oldest she does not see goes; in her sight, none.
+      const old = brief.length > WRECK.most ? brief.find((q) => q !== w && mayGo(ctx, q.x, q.z, SIGHT.low)) : undefined;
+      if (old) bag.afloat.splice(bag.afloat.indexOf(old), 1);
       return w;
     };
 
@@ -252,7 +255,7 @@ export default defineRules<WreckageBag, Wreckage>({
               if (got.blocks > 0) ctx.addBlocks(got.blocks, cell, 'salvage');
               taken.push({ wreck: got, by: by.key, at: s.played });
               changed = true;
-            } else if (!w.stays && s.played - w.at >= WRECK.floats) changed = true;
+            } else if (!w.stays && s.played - w.at >= WRECK.floats && mayGo(ctx, w.x, w.z, SIGHT.low)) changed = true;
             else left.push(w);
           }
           bag.afloat = left;

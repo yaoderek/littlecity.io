@@ -54,6 +54,7 @@ import { MUSTER, moreFor, strengthOf } from '../muster';
 import { answerTowerCalls } from '../../towers/towers.rules';
 import { breaksOff, outOf, provoked, staysOut } from '../../siege/siege.rules';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
+import { mayBeLaid, pageOpens } from '../unseen';
 
 export type NavyKind = 'frigate' | 'line';
 export const NAVY_KINDS: readonly NavyKind[] = ['frigate', 'line'];
@@ -286,6 +287,7 @@ export default defineRules<NavyBag, Navy>({
     return { laid: o.laid === true, patrols, ships, mission: typeof o.mission === 'string' && patrols[o.mission] ? o.mission : null, gunnery: o.gunnery === true };
   },
   install({ ctx, bag, seed }) {
+    pageOpens(ctx);
     const s = ctx.s;
     let told: NavyTold[] = [];
     /** Not saved: each ship's way and the side it last veered to round land; each patrol's ships seen last tick. */
@@ -318,6 +320,8 @@ export default defineRules<NavyBag, Navy>({
       if (bag.laid || !helm.known()) return;
       const p0 = NAVY.patrols[0]!;
       if (!wet(p0.route[0]![0], p0.route[0]![1]) || !wet(p0.harbour[0] - 30, p0.harbour[1])) return;
+      // (Fighting 48) Never before her eyes: they wait.
+      if (NAVY.patrols.some((p) => !mayBeLaid(ctx, p.route[0]![0], p.route[0]![1], 8))) return;
       bag.laid = true;
       for (const p of NAVY.patrols) {
         if (bag.patrols[p.id]) continue;
@@ -580,7 +584,8 @@ export default defineRules<NavyBag, Navy>({
           targets.set(pid, target?.key ?? null);
           if (muster > 0 && !p.fight && NAVY.patrols.some((q) => q.id === pid && all(pid).length < q.ships.length + muster) && all(pid).every((sh) => !sh.sunk) && !near(MUSTER.off).length) {
             const slot = all(pid).length, out = openNear(p.harbour.x, p.harbour.z, 3);
-            if (out && !seen.some((o) => Math.hypot(o.x - out.x, o.z - out.z) < MUSTER.off)) {
+            // (Fighting 48: and never before her eyes.)
+            if (out && mayBeLaid(ctx, out.x, out.z, 4) && !seen.some((o) => Math.hypot(o.x - out.x, o.z - out.z) < MUSTER.off)) {
               const l = inLine[0]?.[1] ?? out;
               bag.ships[`${pid}-${slot}`] = { kind: 'frigate', patrol: pid, slot, x: out.x, z: out.z, heading: headingOf(l.x - out.x, l.z - out.z), taken: 0, sunk: false, mode: 'rejoin' };
               changed = true;

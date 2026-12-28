@@ -89,8 +89,8 @@ export class AttackShips {
     return { body, hulls: part('hull'), mains: part('main'), jibs: part('jib'), canvas: newCanvas(this.made), slot: this.made++, yaw: Math.atan2(fx, fz), way: 0, wake: 0, sink: 0, swell: { heave: 0, roll: 0, pitch: 0 }, m: new Array<number>(16).fill(0), split: false };
   }
 
-  /** Every frame: `ships` now (none: all let go); `after`: seconds since it was over. */
-  step(ships: readonly Attacker[], after: number, dt: number, signals: Signals): void {
+  /** Every frame: `ships` now (none: all let go). */
+  step(ships: readonly Attacker[], dt: number, signals: Signals): void {
     const t = signals.time.seconds;
     this.live.clear();
     for (const s of ships) {
@@ -100,7 +100,7 @@ export class AttackShips {
       if (s.mode === 'sunk' && (!d || d.sink >= 1)) continue;
       this.live.add(s.id);
       if (!d) this.drawn.set(s.id, (d = this.make(s)));
-      this.pose(s, d, after, dt, t, signals);
+      this.pose(s, d, dt, t, signals);
     }
     for (const [id, d] of this.drawn) {
       if (this.live.has(id)) continue;
@@ -109,12 +109,10 @@ export class AttackShips {
     }
   }
 
-  private pose(s: Attacker, d: Drawn, after: number, dt: number, t: number, signals: Signals): void {
+  private pose(s: Attacker, d: Drawn, dt: number, t: number, signals: Signals): void {
     const spec = SHIPS[s.kind];
     const [fx, fz] = directionOf(s.heading);
-    // (Over: the rules sail it no further; it goes on, and is lost in the haze.)
-    const on = s.mode === 'leaves' ? after * spec.pace * 1.4 : s.mode === 'runs' ? after * spec.pace : 0, x = s.x + fx * on, z = s.z + fz * on;
-    const size = s.mode === 'leaves' ? Math.max(0.02, 1 - Math.max(0, after - AWAY * 0.5) / (AWAY * 0.5)) : 1;
+    const { x, z } = s;
     const turn = Math.atan2(fx, fz) - d.yaw;
     d.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
     d.way += (Math.min(1, s.way / spec.pace) - d.way) * Math.min(1, dt * 1.8);
@@ -134,7 +132,7 @@ export class AttackShips {
     const pitch = d.swell.pitch * 0.5 - k * 0.42, roll = d.swell.roll * 0.5 + d.way * 0.05 + k * 0.5;
     if (d.body) {
       const h = hullOf(s.kind === 'great' ? 'great' : 'brig');
-      fly(x - sin * h.mid * size, y, z - cos * h.mid * size, d.yaw, pitch, roll, h.scale * size, d.m);
+      fly(x - sin * h.mid, y, z - cos * h.mid, d.yaw, pitch, roll, h.scale, d.m);
       // (Lying to fire it takes in half its canvas.)
       if (s.split && !d.split) {
         // (Fighting 37) Lightning took a mast: its yards and sails are gone from it.
@@ -143,11 +141,11 @@ export class AttackShips {
       }
       d.body.setAll(s.mode === 'sunk' ? 0 : s.mode === 'fires' || s.mode === 'waits' ? 0.55 : 1);
       d.body.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along, strength: w.strength }, 1.2);
-      d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), h.scale * size);
+      d.body.pose(d.m, Math.atan2(w.dirX, w.dirZ), h.scale);
       billowSails(d.body, d.m, 1, along, w.strength, d.way, dt, t, 147 + d.slot);
       return;
     }
-    const m = fly(x - sin * SLOOP_MIDDLE, y - 0.03, z - cos * SLOOP_MIDDLE, d.yaw, pitch, roll, SLOOP_DRAWN * size, d.m);
+    const m = fly(x - sin * SLOOP_MIDDLE, y - 0.03, z - cos * SLOOP_MIDDLE, d.yaw, pitch, roll, SLOOP_DRAWN, d.m);
     const which = Math.min(HOLES - 1, Math.floor((s.taken / s.hits) * HOLES));
     trimCanvas(d.canvas, dt, along, w.strength, d.way);
     const belly = canvasShape(d.canvas, t, SHAPE).belly;

@@ -103,7 +103,8 @@ export default defineRules<Record<string, never>, WonderTask>({
       tick(dt) {
         let changed = false;
         for (const s of SLOTS) {
-          if (s.id === 'great-lighthouse' || isLit(s.id) || !has(s.id)) continue;
+          // (The Iron City lights its own, once it stands before her: ../iron-city.)
+          if (s.id === 'great-lighthouse' || s.id === TASK.own || isLit(s.id) || !has(s.id)) continue;
           if (!beaten(s)) {
             if (!conquered(s.id) && (fightOf(ctx, s.id) ? true : gunsStanding(ctx, s.id) > 0)) held.add(s.id);
             since.delete(s.id);

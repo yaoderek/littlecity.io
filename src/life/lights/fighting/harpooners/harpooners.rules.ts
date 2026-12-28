@@ -66,6 +66,7 @@ import { dealNow, joinDeck, type Her } from '../../sea/met/deck/deck.rules';
 import { bagOf, clamp01, coin, fightNear, gunsAboard, harbour, num, TAU, toward, whole, wildWater } from '../../sea/met/kit/beast';
 import { bandFor, hitsOf, hullOfKind, KINDS, sizeFor, worthOf, type PirateKind } from './band';
 import { CALM, RAM, roundOn, rowAt, SALVO, TRIES, TURNS, type Ram, type Salvo, type Turn } from './blows';
+import { inSight, mayGo, unseenSpot } from '@/empire/lights/shared/births';
 
 export const HUNT = {
   /** Seconds of open sea sailed between hunts (by the seed); how much faster they pass in dark water, by its depth. */
@@ -79,7 +80,9 @@ export const HUNT = {
   after: 150,
   /** Columns from home, and from her as it appears. */
   home: 95,
-  from: 62,
+  from: [50, 74] as readonly [number, number],
+  /** (Fighting 48) Degrees off her bow it is looked for first: past the edge of her picture. */
+  bow: 80,
   /** It sees her this near with no land between; how long it prowls. */
   notice: 47,
   prowl: 40,
@@ -254,6 +257,8 @@ export interface Hunt {
   merchant: Merchant | null;
   /** It is about a ship of hers at its lair. */
   lair: boolean;
+  /** (Fighting 48) Begun out of her sight: it makes for her. */
+  stalks: boolean;
   /** They have her gold: none of them takes her on again. */
   paid: boolean;
   ending: 'won' | 'fled' | null;
@@ -318,6 +323,8 @@ export interface Harpooners {
   /** The drawing says whether a pirate is on her screen now (left unsaid: it is). */
   seen(id: string, on: boolean): void;
   /** A prepared scene's hunt: coming at her; she is just lanced; three on a fleet; one hit from won; a merchant run down. */
+  /** (Scripts.) The next comes now, as it comes at sea. */
+  soon(): void;
   prepare(what: Prep): void;
   /** A prepared scene: the harpoon is hers. */
   give(): void;
@@ -683,7 +690,7 @@ export default defineRules<Bag, Harpooners>({
       for (let i = 0; i < 40; i++) {
         const a = rand(seed, 'harpooners', bag.met, id, i, 'lair') * TAU, r = TAKE.lair[0] + rand(seed, 'harpooners', bag.met, id, i, 'far') * (TAKE.lair[1] - TAKE.lair[0]);
         const p = { x: Math.floor(x + Math.sin(a) * r) + 0.5, z: Math.floor(z + Math.cos(a) * r) + 0.5 };
-        if (!roomAt(p.x, p.z, 7) || (her && !wildWater(ctx, p.x, p.z, her, 70))) continue;
+        if (!roomAt(p.x, p.z, 7) || (her && !wildWater(ctx, p.x, p.z, her, 70)) || inSight(ctx, p.x, p.z)) continue;
         if (bag.prizes.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 40)) continue;
         return p;
       }
@@ -1004,6 +1011,8 @@ export default defineRules<Bag, Harpooners>({
         // Its way across her sea, or after the merchant.
         const m = h.merchant && h.merchant.state === 'flies' ? markOf(MERCHANT_KEY) : undefined;
         if (m) set(p, 'chase');
+        // (Fighting 48: come upon from out of her sight, it makes for her.)
+        else if (h.stalks) p.way = steer(p.id, p, headingOf(her.x - p.x, her.z - p.z), pace, k.turn * 0.6, dt);
         else p.way = steer(p.id, p, p.heading, pace * HUNT.prowls, k.turn * 0.4, dt);
         return;
       }
@@ -1251,7 +1260,7 @@ export default defineRules<Bag, Harpooners>({
       const from = p ?? her, d = Math.hypot(c.x - from.x, c.z - from.z);
       const want = p ? headingOf(c.x - p.x, c.z - p.z) : c.pt < 6 && c.state === 'saved' ? c.heading : headingOf(c.x - from.x, c.z - from.z);
       c.way = steer(MERCHANT_ID, c, want, CRAFT.cog.top * (p ? 0.85 : 0.8), 26, dt);
-      if (c.state !== 'flies' && d > 58) c.state = 'gone';
+      if (c.state !== 'flies' && d > 58 && mayGo(ctx, c.x, c.z)) c.state = 'gone';
     };
 
     /** What her own ship may be drawn by this step: never her hull as drawn deeper into another, or the land, than it lies. */
@@ -1513,14 +1522,14 @@ export default defineRules<Bag, Harpooners>({
       // Run off, each is gone past her sight.
       if (h.ending) {
         for (const p of afloat())
-          if (Math.hypot(p.x - her.x, p.z - her.z) > HUNT.gone) h.pirates.splice(h.pirates.indexOf(p), 1);
+          if (Math.hypot(p.x - her.x, p.z - her.z) > HUNT.gone && mayGo(ctx, p.x, p.z, 5)) h.pirates.splice(h.pirates.indexOf(p), 1);
         const waits = h.merchant && h.merchant.state !== 'gone' && h.t - h.endAt < 45;
         if (afloat().length === 0 && !waits && (h.ending === 'fled' || h.t - h.endAt > 5)) {
           end();
           return false;
         }
         // (Never for ever: held up by land, it slips away once well off.)
-        if (h.ending === 'fled' && h.t - h.endAt > 75 && near > 34) {
+        if (h.ending === 'fled' && h.t - h.endAt > 75 && near > 34 && afloat().every((p) => mayGo(ctx, p.x, p.z, 5))) {
           end();
           return false;
         }
@@ -1536,7 +1545,7 @@ export default defineRules<Bag, Harpooners>({
       bag.met++;
       measureUp();
       effect.set.x = effect.set.z = effect.turn = 0;
-      now = { n: bag.met, t: 0, cold: 0, roused: false, pirates: [], merchant: null, lair: !!lair, paid: false, ending: null, endAt: 0 };
+      now = { n: bag.met, t: 0, cold: 0, roused: false, pirates: [], merchant: null, lair: !!lair, stalks: !prep && !lair, paid: false, ending: null, endAt: 0 };
       last = her;
       look(0, her);
       const h = now;
@@ -1563,8 +1572,9 @@ export default defineRules<Bag, Harpooners>({
         Object.assign(p, { x: g.x, z: g.z, heading: g.heading, tow: { ship: lair.ship, kind: lair.kind, x: lair.x, z: lair.z, heading: lair.heading } });
         set(p, 'lair');
       } else if (prep === 'merchant' || (!prep && bag.met > 1 && rand(seed, 'harpooners', bag.met, 'merchant') < 0.3)) {
-        const [mx, mz] = directionOf(course + 90), q = helm.openNear(p.x + mx * 9, p.z + mz * 9, 3);
-        if (q) h.merchant = { kind: 'merchant', x: q.x, z: q.z, heading: wrapDeg(course + 90), taken: 0, state: 'flies', pt: 0, way: 1.5 };
+        // (Met at sea she flies toward her, the hunter astern of her.)
+        const [mx, mz] = directionOf(prep ? course + 90 : to), q = helm.openNear(p.x + mx * 11, p.z + mz * 11, 3);
+        if (q) h.merchant = { kind: 'merchant', x: q.x, z: q.z, heading: wrapDeg(prep ? course + 90 : to), taken: 0, state: 'flies', pt: 0, way: 1.5 };
       }
       if (!prep) tell('sail', p, { id: p.id });
       else if (prep === 'won') Object.assign(p, { taken: p.of - 1 });
@@ -1597,14 +1607,13 @@ export default defineRules<Bag, Harpooners>({
     };
     /** Open sea to appear on, HUNT.from columns off, by the seed. */
     const spot = (her: Readonly<Her>): { x: number; z: number } | null => {
-      for (let i = 0; i < 16; i++) {
-        const a = rand(seed, 'harpooners', bag.met, i, 'from') * TAU;
-        const x = Math.floor(her.x + Math.sin(a) * HUNT.from) + 0.5, z = Math.floor(her.z + Math.cos(a) * HUNT.from) + 0.5;
-        if (roomAt(x, z, 6) && wildWater(ctx, x, z, her, HUNT.home)) return { x, z };
-      }
-      return null;
+      // (Never in her picture: the one rule, src/empire/lights/shared/births.ts.)
+      const [fx, fz] = directionOf(her.heading), side = rand(seed, 'harpooners', bag.met, 'from') < 0.5 ? -1 : 1;
+      return unseenSpot(ctx, { x: her.x, z: her.z, near: HUNT.from[0], far: HUNT.from[1], way: Math.atan2(fz, fx) + (side * HUNT.bow * Math.PI) / 180, luck: rand(seed, 'harpooners', bag.met, 'far'), tall: 5, wide: 8, ok: (x, z) => roomAt(x, z, 6) && wildWater(ctx, x, z, her, HUNT.home) });
     };
     let tryIn = 0;
+    /** (Scripts.) The next comes now, as it comes at sea. */
+    let hurry = false;
 
     joinDeck(ctx, {
       name: 'harpooners',
@@ -1636,9 +1645,9 @@ export default defineRules<Bag, Harpooners>({
           lairAt = null;
         }
         const due = HUNT.every[0] + rand(seed, 'harpooners', bag.met, 'due') * (HUNT.every[1] - HUNT.every[0]);
-        if (bag.clock < due || s.played < HUNT.hour || !clearNow(her)) return;
+        if ((!hurry && (bag.clock < due || s.played < HUNT.hour)) || !clearNow(her)) return;
         const at = spot(her);
-        if (at) dealNow(ctx, 'harpooners', at, her, 12);
+        if (at && dealNow(ctx, 'harpooners', at, her, hurry ? 0 : 12)) hurry = false;
       },
     });
 
@@ -1673,6 +1682,9 @@ export default defineRules<Bag, Harpooners>({
       seen(id, on) {
         if (on) off.delete(id);
         else off.add(id);
+      },
+      soon() {
+        hurry = true;
       },
       prepare(what) {
         bag.prep = what;

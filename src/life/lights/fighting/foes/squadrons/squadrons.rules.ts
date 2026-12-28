@@ -38,6 +38,7 @@ import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { helmsman, type Steered } from '../helmsman';
 import { strengthOf } from '../muster';
 import { BIG, hitsOf, KINDS, partShare, squadronFor, type Fires } from './plan';
+import { mayGo, unseenSpot } from '@/empire/lights/shared/births';
 
 export const MEET = {
   /** Seconds of open sea sailed between two squadrons (by the seed), and what a save that has met none has already. */
@@ -49,7 +50,9 @@ export const MEET = {
   home: 110,
   homeBig: 170,
   /** From her as they appear; it is seen by them this near; how long they sail by. */
-  from: 60,
+  from: [38, 64] as readonly [number, number],
+  /** (Fighting 48) Off her bow, degrees, the way they are looked for first: past the edge of her picture, before her beam. */
+  bow: 75,
   notice: 46,
   passes: 45,
   /** Columns from where she last struck one of them past which they let her go; from her, at which they do at once. */
@@ -124,6 +127,8 @@ export interface Squadron {
   side: WarshipSide;
   at: { x: number; z: number };
   roused: boolean;
+  /** A prepared scene's: laid before her, they sail by. */
+  met: boolean;
   ships: War[];
   ending: 'won' | 'fled' | null;
   endAt: number;
@@ -165,6 +170,8 @@ export interface Warships {
   once(what: string): boolean;
   /** The drawing says whether a ship is on her screen now (left unsaid: it is). */
   seen(id: string, on: boolean): void;
+  /** (Scripts.) The next comes now, as it comes at sea. */
+  soon(): void;
   prepare(what: WarPrep): void;
 }
 
@@ -375,7 +382,9 @@ export default defineRules<Bag, Warships>({
     const paceNow = (p: War): number => KINDS[p.kind].pace * p.gone.reduce((k, g) => (g.startsWith('funnel') ? k * 0.72 : g.startsWith('mast') ? k * 0.82 : k), 1);
     const sail = (p: War, m: Mark | undefined, dt: number, her: Readonly<Her>): void => {
       const k = KINDS[p.kind], pace = paceNow(p);
-      if (p.phase === 'come' || !m) helm.steer(p.id, p, p.heading, pace * 0.7, k.turn, dt);
+      // (Fighting 48: come upon from out of her sight, they make for her.)
+      if (p.phase === 'come') helm.steer(p.id, p, now?.met ? p.heading : headingOf(her.x - p.x, her.z - p.z), now?.met ? pace * 0.7 : pace, k.turn, dt);
+      else if (!m) helm.steer(p.id, p, p.heading, pace * 0.7, k.turn, dt);
       else if (p.phase === 'run') helm.steer(p.id, p, headingOf(p.x - her.x, p.z - her.z), pace, k.turn, dt);
       else {
         const to = headingOf(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - p.x, m.z - p.z), swing = Math.sin((s.played * TAU) / k.beat + p.i * 2.1) * k.weaves;
@@ -533,9 +542,9 @@ export default defineRules<Bag, Warships>({
         if (KINDS[p.kind].light && !p.light && s.played >= p.lightReady) by.some((o) => lay(p, o, true));
       }
       if (h.ending) {
-        for (const p of afloat()) if (Math.hypot(p.x - her.x, p.z - her.z) > MEET.gone) h.ships.splice(h.ships.indexOf(p), 1);
+        for (const p of afloat()) if (Math.hypot(p.x - her.x, p.z - her.z) > MEET.gone && mayGo(ctx, p.x, p.z, 5)) h.ships.splice(h.ships.indexOf(p), 1);
         const over = h.t - h.endAt;
-        if ((h.ending === 'won' && over > 12) || (h.ending === 'fled' && (!afloat().length || (over > 70 && near > 34)))) {
+        if ((h.ending === 'won' && over > 12) || (h.ending === 'fled' && (!afloat().length || (over > 70 && near > 34 && afloat().every((p) => mayGo(ctx, p.x, p.z, 5)))))) {
           end();
           return false;
         }
@@ -559,11 +568,9 @@ export default defineRules<Bag, Warships>({
       return true;
     };
     const spot = (her: Readonly<Her>): { x: number; z: number } | null => {
-      for (let i = 0; i < 16; i++) {
-        const a = rand(seed, 'warships', bag.met, i, 'from') * TAU, x = Math.floor(her.x + Math.sin(a) * MEET.from) + 0.5, z = Math.floor(her.z + Math.cos(a) * MEET.from) + 0.5;
-        if (openAt(x, z, 14) && wildWater(ctx, x, z, her, MEET.home)) return { x, z };
-      }
-      return null;
+      // (Never in her picture: the one rule, src/empire/lights/shared/births.ts. Near, for the great ones are slow: seen as she turns.)
+      const [fx, fz] = directionOf(her.heading), side = rand(seed, 'warships', bag.met, 'from') < 0.5 ? -1 : 1;
+      return unseenSpot(ctx, { x: her.x, z: her.z, near: MEET.from[0], far: MEET.from[1], way: Math.atan2(fz, fx) + (side * MEET.bow * Math.PI) / 180, luck: rand(seed, 'warships', bag.met, 'far'), tall: 5, wide: 10, ok: (x, z) => openAt(x, z, 14) && wildWater(ctx, x, z, her, MEET.home) });
     };
     const begin = (at: { x: number; z: number }, her: Readonly<Her>): void => {
       const prep = bag.prep;
@@ -571,7 +578,7 @@ export default defineRules<Bag, Warships>({
       bag.met++;
       look(0, her);
       const who = prep ? { side: PREPS[prep][0], ships: PREPS[prep][1] } : (comes(her) ?? { side: 'red' as const, ships: ['dart'] as const });
-      const h: Squadron = (now = { n: bag.met, t: 0, side: who.side, at: { x: her.x, z: her.z }, roused: false, ships: [], ending: null, endAt: 0 });
+      const h: Squadron = (now = { n: bag.met, t: 0, side: who.side, at: { x: her.x, z: her.z }, roused: false, met: !!prep, ships: [], ending: null, endAt: 0 });
       const [fx, fz] = directionOf(her.heading), from = prep === 'battleship' ? 32 : prep === 'darts' ? 30 : 26;
       const place = prep ? (helm.openNear(her.x + fx * from * 0.86 - fz * from * 0.5, her.z + fz * from * 0.86 + fx * from * 0.5, 6) ?? at) : at;
       const course = headingOf(her.x - place.x, her.z - place.z) + (rand(seed, 'warships', bag.met, 'course') < 0.5 ? -1 : 1) * (prep ? 60 : 24), [cx, cz] = directionOf(course);
@@ -593,6 +600,8 @@ export default defineRules<Bag, Warships>({
       return her.kind !== 'dinghy' && gunsAboard(ctx, craft) > 0 && !fightNear(ctx, her) && !goneOf(ctx, craft);
     };
     let tryIn = 0;
+    /** (Scripts.) The next comes now, as it comes at sea. */
+    let hurry = false;
     joinDeck(ctx, {
       name: 'warships',
       fight: true,
@@ -608,9 +617,9 @@ export default defineRules<Bag, Warships>({
         if (tryIn > 0) return;
         tryIn = 2;
         const due = MEET.every[0] + rand(seed, 'warships', bag.met, 'due') * (MEET.every[1] - MEET.every[0]);
-        if (bag.clock < due || s.played < MEET.hour || !clearNow(her) || !comes(her)) return;
+        if ((!hurry && (bag.clock < due || s.played < MEET.hour)) || !clearNow(her) || !comes(her)) return;
         const at = spot(her);
-        if (at) dealNow(ctx, 'warships', at, her, 12);
+        if (at && dealNow(ctx, 'warships', at, her, hurry ? 0 : 12)) hurry = false;
       },
     });
 
@@ -632,6 +641,9 @@ export default defineRules<Bag, Warships>({
         seen(id, on) {
           if (on) off.delete(id);
           else off.add(id);
+        },
+        soon() {
+          hurry = true;
         },
         prepare(what) {
           bag.prep = what;

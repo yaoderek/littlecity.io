@@ -34,6 +34,7 @@ import { passLine } from '../../tag/passing';
 import { addTodos } from '../../todo';
 import { appView } from '../../view';
 import { lookingFrom } from '../sight';
+import { rewardOf } from '../wonder-task/wonder-task.show';
 import lines from './iron-city.lines';
 import siege, { SIEGE, type Siege, type SiegeTold } from './iron-city.rules';
 import sieges from '../siege/siege.rules';
@@ -258,7 +259,9 @@ export default defineSystem<State>({
       if (!api?.city) return [];
       const b = lookingFrom(st.stage);
       const near = !!b && Math.hypot(b.x - api.city.x, b.z - api.city.z) <= SIEGE.sight + 20;
-      return row(api, b, near, contentOf(e!, sieges)?.now?.place === 'iron-city');
+      // (Wonders 02) What its light gives, and in place of the plain row of the next light.
+      const gives = api.step() === 'take' ? undefined : rewardOf('wonder-iron-city');
+      return row(api, b, near, contentOf(e!, sieges)?.now?.place === 'iron-city').map((r) => ({ ...r, instead: 'next-light-21', ...(gives ? { gives } : {}) }));
     });
     return st;
   },
