@@ -12,7 +12,7 @@ import { place } from '@/life/motion/pose';
 import stall, { BREATH } from './stall.rules';
 
 /** Puffs of flame in a breath. */
-const PUFFS = 14;
+const PUFFS = 46;
 
 interface State {
   stage: LifeStage;
@@ -33,12 +33,13 @@ export default defineSystem<State>({
     if (api.now - b.at > BREATH.lasts) return;
     const dx = b.to.x - b.x, dz = b.to.z - b.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     for (let i = 0; i < PUFFS; i++) {
-      const n = i % 3, tone = 1 + (i % 3), side = Math.sin(i * 2.4) * 0.55;
-      st.fx.play(`shot-fire${n}${tone}`, () => fireLobeMesh(n, tone), 0.62, (t, m) => {
-        // From her stem outward, widening and rising a little as it goes.
-        const k = 1.8 + (d - 1.8) * easeOut(t), s = (0.24 + 0.62 * t) * (t > 0.7 ? (1 - t) / 0.3 : 1);
-        place(b.x + ux * k - uz * side * t, SEA_Y + 1.7 - 0.7 * t + Math.sin(i) * 0.2 * t, b.z + uz * k + ux * side * t, i, s, s * 1.15, s, m);
-      }, (i / PUFFS) * BREATH.lasts * 0.6);
+      // (The heart of it pale and narrow, red at its edges.)
+      const n = i % 3, tone = 1 + (i % 3), side = Math.sin(i * 2.4) * (0.35 + 0.3 * (i % 3));
+      st.fx.play(`shot-fire${n}${tone}`, () => fireLobeMesh(n, tone), 0.7, (t, m) => {
+        // From her jaws outward, widening as it goes, a tongue as wide as a boat at its end.
+        const k = 1.8 + (d - 1.4) * easeOut(t), s = (0.45 + 1.25 * t) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+        place(b.x + ux * k - uz * side * t * 1.5, SEA_Y + 1.6 - 0.9 * t + Math.sin(i * 1.7) * 0.35 * t, b.z + uz * k + ux * side * t * 1.5, i, s, s * 1.1, s, m);
+      }, (i / PUFFS) * BREATH.lasts * 0.75);
     }
   },
   dispose(st) {

@@ -46,3 +46,11 @@ The first raid's clock begins with the first visit: said on that first stall, on
 | Sells nothing, buys it all | 14 min | 35 min | 1.3 h | 2.7 h | 4.2 h |
 
 All finds together sell for 46,250, once. Every price asked is above the price paid for the same thing: compared for every item, none the other way.
+
+## As built
+Approved by Derek's director on 2026-12-27: the list and prices; home's trader 5 minutes in, 3 away; three traders at most; the giants' items sold only by a second click ("Sell for good?"), the fist never; what pays under 50 in one row ("Sell the rest"); "Only here" on the traders' own things. The glider is on no stall (Flight 01).
+- Stall `src/life/lights/towns/stall/`, rounds `towns/rounds/`, buildings `towns/makers/` with their meshes in `src/parts/lights/makers.ts`; the card `src/ui/lights/stall.ts`.
+- A rocket or a spear is never sold (it is to be used), so what a building makes brings no gold. Two of a kind make it twice as fast, three three times, no more.
+- At a helm only the ship menu and the stall she opened stay up (src/app/main.ts).
+- Home's trader can still be sunk (Fighting 19); the round traders cannot be hit. A fort or place within 90 columns of another port shares its trader.
+- Scenes: `trader-stall`, `trader-port`, `makers`, `dragon-breath`.

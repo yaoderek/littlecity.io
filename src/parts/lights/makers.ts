@@ -110,7 +110,7 @@ export function drawCharthouse(b: MeshBuilder): void {
     b.at(compose(translation(0, 0, yaw === Math.PI ? 0 : zm), rotationY(yaw), translation(u, y, at)), () => shuttered(b, `s${yaw}${y}${u}`, 0.16, 0.36, leaf));
   // A low hipped roof, and on it the glass room with its own little roof.
   const e = 0.12, y0 = H + 0.04, y1 = H + 0.36, r = 0.32;
-  const hip = (xa: number, za: number, zb: number, xb: number, zc: number, zd: number, ya: number, yb: number, color: ColorInput, ink: string): void => b.with({ color, pattern: PATTERN.shingles, ink }, () => {
+  const hip = (xa: number, za: number, zb: number, xb: number, zc: number, zd: number, ya: number, yb: number, color: ColorInput, ink: string): MeshBuilder => b.with({ color, pattern: PATTERN.shingles, ink }, () => {
     flat(b, [[-xa, ya, zb], [xa, ya, zb], [xb, yb, zd], [-xb, yb, zd]], [0, 1, 1]);
     flat(b, [[-xa, ya, za], [xa, ya, za], [xb, yb, zc], [-xb, yb, zc]], [0, 1, -1]);
     for (const s of [1, -1]) flat(b, [[s * xa, ya, za], [s * xa, ya, zb], [s * xb, yb, zd], [s * xb, yb, zc]], [s, 1, 0]);
