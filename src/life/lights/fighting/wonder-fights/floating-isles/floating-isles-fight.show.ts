@@ -16,7 +16,6 @@ import { wakeRing } from '@/life/lights/sea/wake.show';
 import { Fx, splashAt } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { bossAt, soundAt } from '@/life/lights/sound/hooks';
-import { addTodos } from '@/life/lights/todo';
 import { easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
 import { flameMesh, powderSmokeMesh } from '@/parts/lights/battle';
@@ -62,7 +61,6 @@ interface State {
   phase: string;
   boss: number;
   api: Api | null;
-  untodo: (() => void) | null;
   unbar: (() => void) | null;
   m: number[];
   hangs: Hangs;
@@ -328,7 +326,7 @@ export default defineSystem<State>({
     const st: State = {
       stage, fx: new Fx(stage), signs: new Signs(stage), waves: null, moved: new Isles(stage),
       wings: [new Pool(stage, () => gliderMesh(0), 4), new Pool(stage, () => gliderMesh(1), 4)], bombs: new Pool(stage, ballMesh, 8), chutes: new Pool(stage, chuteMesh, 4), shades: new Pool(stage, gliderShade, 6), surf: new Pool(stage, surfMesh, 6),
-      bank: new WeakMap(), jumped: [], shown: false, seen: new WeakSet(), lowSaid: false, phase: '', boss: -1, api: null, untodo: null, unbar: null, hangs: { down: 0, tilt: 0, way: 0 }, m: new Array<number>(16).fill(0),
+      bank: new WeakMap(), jumped: [], shown: false, seen: new WeakSet(), lowSaid: false, phase: '', boss: -1, api: null, unbar: null, hangs: { down: 0, tilt: 0, way: 0 }, m: new Array<number>(16).fill(0),
     };
     st.unbar = addFoeBar(stage, () => barOfIsles(st.api, lines.line('isles.name')));
     return st;
@@ -355,7 +353,6 @@ export default defineSystem<State>({
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.isles !== api) lc.isles = api;
     const k = api.now, sea = seaOf(st.stage), her = sea?.voyage.boat ?? null;
-    st.untodo ??= addTodos(st.stage, () => (st.api && fighting(st.api.now) ? [{ id: 'floating-isles', text: lines.line('isles.mission'), picture: 'cannon', at: { x: MIDDLE.x, z: MIDDLE.z }, hint: lines.line('isles.hint') }] : []));
     sayTold(st, api);
     if (fighting(k)) {
       const done = Math.min(1, k.chains.reduce((a, c) => a + c, 0) / ISLE_FIGHT.need);
@@ -391,7 +388,6 @@ export default defineSystem<State>({
     st.fx.release();
     if (st.boss >= 0) bossAt(st.stage, 'floating-isles', null);
     st.unbar?.();
-    st.untodo?.();
     claimFlesh(st.stage, null, null, 'floating-isles');
   },
 });

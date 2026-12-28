@@ -4,7 +4,7 @@ import { atHelmOf, carryLead } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { slotOf } from '@/world/big/chart';
 import { claimBattle } from '../mate/danger';
-import { fightOf, fightsOf, type Crest } from './fights';
+import { fightOf, fightsOf, type Crest, type Mark } from './fights';
 
 export interface WonderFights {
   /** Columns a second a fight's water carries her ship at the helm now. */
@@ -12,7 +12,7 @@ export interface WonderFights {
   /** Great waves running now. */
   readonly crests: readonly Crest[];
   /** What to shoot of the wonder fighting her now. */
-  readonly targets: readonly { id: string; x: number; y: number; z: number }[];
+  readonly targets: readonly Mark[];
   /** This wonder has a fight of its own. */
   has(slot: string): boolean;
   won(slot: string): boolean;

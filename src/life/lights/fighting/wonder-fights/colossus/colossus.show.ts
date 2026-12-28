@@ -21,7 +21,6 @@ import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { bossAt, soundAt } from '@/life/lights/sound/hooks';
-import { addTodos } from '@/life/lights/todo';
 import { easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { powderSmokeMesh } from '@/parts/lights/battle';
@@ -110,7 +109,6 @@ interface State {
   boss: number;
   blink: number;
   api: Colossus | null;
-  untodo: (() => void) | null;
   unbar: (() => void) | null;
   m: number[];
   m2: number[];
@@ -495,7 +493,7 @@ export default defineSystem<State>({
       ball: null, bands: null, posts: null,
       chains: { west: new Chain(stage, span * 1.12), east: new Chain(stage, span * 1.12), wrist: new Chain(stage, PLACE.ball.chain) },
       eyes: [], fist: [0, 0, 0], laid: false, out: PLACE.ball.chain, shake: 0,
-      shown: false, seen: new WeakSet(), ballSaid: false, phase: '', boss: -1, blink: 3, api: null, untodo: null, unbar: null,
+      shown: false, seen: new WeakSet(), ballSaid: false, phase: '', boss: -1, blink: 3, api: null, unbar: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
     st.unbar = addFoeBar(stage, () => barOfColossus(st.api, lines.line('colossus.name')));
@@ -514,10 +512,6 @@ export default defineSystem<State>({
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.colossus !== api) lc.colossus = api;
     const k = api.now, sea = seaOf(st.stage), her = filmWater()?.her ?? sea?.voyage.boat ?? null; // (Slice 06: its film seen again, from the ship in it)
-    st.untodo ??= addTodos(st.stage, () => {
-      const q = st.api?.now;
-      return q && fighting(q) ? [{ id: 'colossus', text: lines.line('colossus.mission'), picture: 'cannon', at: { x: PLACE.middle.x, z: PLACE.middle.z }, hint: lines.line(q.chains.wrist < 1 ? 'colossus.hint-ball' : 'colossus.hint-under') }] : [];
-    });
     sayTold(st, api);
     if (fighting(k)) {
       const done = CHAINS.reduce((a, c) => a + k.chains[c], 0) / 3;
@@ -580,7 +574,6 @@ export default defineSystem<State>({
     st.fx.release();
     if (st.boss >= 0) bossAt(st.stage, 'colossus', null);
     st.unbar?.();
-    st.untodo?.();
     claimFlesh(st.stage, null, null, 'colossus');
   },
 });

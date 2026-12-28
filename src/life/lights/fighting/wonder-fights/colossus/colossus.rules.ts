@@ -29,6 +29,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
+import lines from './colossus.lines';
 import { claimFight, clamp01, ease, healthFor, matches, Rest, shipsNow, slowness, strike, Told, toward, Way, wrap, type Ship } from '../fights';
 import { claimDangers, type Danger } from '../../mate/danger';
 import { CHAINS, onBody, PLACE, type ChainId } from './place';
@@ -448,7 +449,9 @@ export default defineRules<ColossusBag, Colossus>({
     const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.endsWith('wrist') ? 4.4 : 3.6, z: f.z }));
     // (Off its mouth till the ball's chain is gone: between its feet no ball falls, and none lies to be shot at.)
     const stay = () => (broken('wrist') ? { x: PLACE.basin.x, z: PLACE.basin.z, r: 5 } : { x: M.x - 5, z: M.z - 17, r: 6 });
-    claimFight(ctx, { slot: 'colossus', won: () => bag.won, awake, stay, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
+    // (Wonders 02) Marked asleep too: its two posts, and the ball where it is.
+    const marks = () => CHAINS.filter((c) => !broken(c)).map((c) => (c === 'wrist' ? { id: `${OWNER}-wrist`, x: now.ball.x, y: now.ball.y + 3.2, z: now.ball.z } : { id: `${OWNER}-${c}`, x: PLACE.posts[c].x, y: 3.6, z: PLACE.posts[c].z }));
+    claimFight(ctx, { slot: 'colossus', won: () => bag.won, marks, says: () => lines.line('colossus.mission'), hint: () => lines.line(broken('wrist') ? 'colossus.hint-under' : 'colossus.hint-ball'), count: () => ({ n: CHAINS.filter(broken).length, of: CHAINS.length }), lightsAfter: COLOSSUS.frees, awake, stay, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
 
     const sleep = (): void => {
       if (now.phase !== 'asleep') tell('sleeps', M.x, M.z);

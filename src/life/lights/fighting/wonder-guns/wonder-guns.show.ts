@@ -13,7 +13,6 @@
 import { hyp } from '@/core/hyp';
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationY, translation, type Mat4 } from '@/core/mat4';
-import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { gunsOf as cannonsOf, headingTo, type Gun } from '@/life/cannon/fire';
@@ -28,8 +27,6 @@ import duel from '../duel/duel.rules';
 import wreckage from '../wreckage/wreckage.rules';
 import wonderGuns, { isWonderGun, WGUN } from './wonder-guns.rules';
 import lines from './wonder-guns.lines';
-import chainLines from '../../lighthouses/chain.lines';
-import { lighthouseName } from '../../lighthouses/chain';
 import { addTodos, type TodoLine } from '../../todo';
 import { lookingFrom } from '../sight';
 import { SLOTS } from '@/world/big/chart';
@@ -54,24 +51,15 @@ blastsFrom((stage) => {
 // A strike on a gun: a blast on its tower.
 blastsFrom((stage) => gunsOf(stage)?.blasts ?? [], null);
 
-/** (Platform 37) The wonders held by their guns alone, with no fight of its own to say what is to be done; and how far past its edge its row is up (columns). */
-const HELD = ['sea-wall', 'star-fortress', 'babel'], ROW = 50;
-
-/** The Missions' row by such a wonder: its guns, counted; once they are down, its light (unless that is the chain's next, whose row stands already). */
+/** (Platform 37) The Missions' row by a wonder whose guns are down: its gold waits on the water, a coin turning over it: the nearest of it. (Its guns themselves: ../wonder-task.) */
+const ROW = 50;
 function row(stage: LifeStage): TodoLine[] {
-  const e = empireOf(stage) as (ReturnType<typeof empireOf> & Pick<Empire, 'lighthouses' | 'nextLighthouse'>) | null, g = gunsOf(stage), b = lookingFrom(stage);
+  const e = empireOf(stage), g = gunsOf(stage), b = lookingFrom(stage);
   if (!e || !g || !b) return [];
-  const slot = SLOTS.find((s) => HELD.includes(s.id) && hyp(s.x - b.x, s.z - b.z) <= s.across / 2 + ROW);
-  const of = slot ? g.all.filter((q) => q.wonder === slot.id).length : 0;
-  if (!slot || !of) return [];
-  // (Its gold waits on the water, a coin turning over it: the nearest of it.)
+  const slot = SLOTS.find((s) => s.guarded && s.id !== 'iron-city' && hyp(s.x - b.x, s.z - b.z) <= s.across / 2 + ROW);
+  if (!slot || !g.all.some((q) => q.wonder === slot.id) || g.standing(slot.id).length) return [];
   const gold = (contentOf(e, wreckage)?.afloat ?? []).filter((w) => w.stays && hyp(w.x - slot.x, w.z - slot.z) <= slot.across).sort((p, q) => hyp(p.x - b.x, p.z - b.z) - hyp(q.x - b.x, q.z - b.z))[0];
-  const light = e.lighthouses().find((l) => l.id === `wonder-${slot.id}`), up = g.standing(slot.id).length, name = lighthouseName(e, `wonder-${slot.id}`) ?? '';
-  const take: TodoLine[] = gold && !up ? [{ id: 'wonder-gold', text: lines.line('wonder-guns.take'), picture: 'goldblock', at: { x: gold.x, z: gold.z }, hint: lines.line('wonder-guns.gold'), lead: true }] : [];
-  if (!light || light.state === 'lit') return take;
-  if (up) return [{ id: 'wonder-guns', text: lines.line('wonder-guns.row', { name, n: of - up, of }), picture: 'cannon', at: { x: slot.x, z: slot.z }, hint: lines.line(gold ? 'wonder-guns.gold' : 'wonder-guns.hint'), lead: true }];
-  if (e.nextLighthouse()?.id === light.id) return take;
-  return [...take, { id: 'wonder-guns', text: chainLines.line('chain.goal', { name }), picture: 'lighthouse', at: { x: light.x, z: light.z }, hint: lines.line('wonder-guns.light'), lead: true }];
+  return gold ? [{ id: 'wonder-gold', text: lines.line('wonder-guns.take'), picture: 'goldblock', at: { x: gold.x, z: gold.z }, hint: lines.line('wonder-guns.gold'), lead: true }] : [];
 }
 
 /** A gun turned off its rest: its cannon, where it points now, and its lifted instance. */

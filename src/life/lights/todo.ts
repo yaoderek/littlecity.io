@@ -24,6 +24,12 @@ export interface TodoLine {
   isDone?: () => boolean;
   /** (Neighbours 09b) Always among the helm's Missions (the next lighthouse's line): it keeps the last of its three lines. */
   keep?: boolean;
+  /** (Wonders 02) The wonder whose waters she is in: before every other row, even the one she chose. */
+  first?: boolean;
+  /** (Wonders 02) What it gives, beside its small picture (inline SVG). */
+  gives?: { text: string; svg: string };
+  /** (Wonders 02) The id of a row this one says better: that one is not listed. */
+  instead?: string;
 }
 
 const sources = new WeakMap<LifeStage, Set<() => readonly TodoLine[]>>();
@@ -60,5 +66,6 @@ export function todosOf(stage: LifeStage | null = inUse): TodoLine[] {
       out.push(r);
     }
   }
-  return out;
+  const instead = new Set(out.map((r) => r.instead));
+  return instead.size > 1 || !instead.has(undefined) ? out.filter((r) => !instead.has(r.id)) : out;
 }
