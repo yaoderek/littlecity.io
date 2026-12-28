@@ -93,6 +93,7 @@ scenes `war-darts`, `war-gunboats`, `war-firstrate`, `war-cruiser`, `war-battles
   mostly within 330 columns of the Iron City, else mostly the Red Sails'. One in three comes a step lighter, so fast ones keep coming.
 - Every ball's round lies on the water first; one blow at a time on any ship of hers, on her own never one she could not sail out of.
 - 48 columns off without a shot of hers that told, or in a harbour: they turn for home.
+- A great ship's salvo waits till every turret that can bear has come round: two rounds bow on, three broadside.
 - Turrets, bridge, funnels and masts take hits of their own besides the hull's, and go.
 
 | Ship | Pace | Hits (one gun; a galleon and two frigates; a galleon and four) | Its blow |
