@@ -355,12 +355,12 @@ export class WarshipDrawing {
       t: 0, part: q, was: q.pieces.map((x) => [...(q.falls ? mulInto(mat(), invertAffine(this.base(q.foot[2])), x.w) : x.w)]), c: [c.x, c.y, c.z],
       v: [cos * out + sin * fore, up, -sin * out + cos * fore], spin: 1.5 + 2 * r('s'), turn: this.yaw + (side * Math.PI) / 2 + r('t') - 0.5, side, wet: 0,
     });
-    if (how !== 'over') this.bang(q.falls ? q.foot : q.mid, 0.35 + 0.2 * q.size, 0);
+    if (how === 'high' || how === 'alive') this.bang(q.falls ? q.foot : q.mid, 0.35 + 0.2 * q.size, 0);
   }
   /** A blast on her at a point of her frame, `big` times a mortar's; `shake`: how hard the view jolts for it close by. */
-  private bang(at: Vec3, big: number, shake: number): void {
+  private bang(at: Vec3, big: number, shake: number, clears = 1): void {
     const q = this.at(at);
-    smallBlast(this.stage, { x: q.x, y: clamp(q.y, SEA_Y + 0.3, SEA_Y + 2.9), z: q.z, big, brisk: true });
+    smallBlast(this.stage, { x: q.x, y: clamp(q.y, SEA_Y + 0.3, SEA_Y + 2.9), z: q.z, big, brisk: clears });
     if (shake > 0) shakeView(this.stage, shake);
   }
   /** What is on its way off her, a step on. */
@@ -411,7 +411,7 @@ export class WarshipDrawing {
     for (const e of DEATHS[p.kind]) {
       if (!due(e.at)) continue;
       if (e.breaks && this.halves.length === 2) this.broken = true;
-      if (e.blast) this.bang(e.blast, e.big ?? 1, (e.shake ?? 0) * near);
+      if (e.blast) this.bang(e.blast, e.big ?? 1, (e.shake ?? 0) * near, e.clears);
       if (e.off && !this.off.has(e.off)) this.goes(e.off, e.how ?? 'high', p);
       if (e.splash) {
         const q = this.at(e.splash);
@@ -420,7 +420,7 @@ export class WarshipDrawing {
     }
     // The sea boils where she goes in.
     this.boil -= to - from;
-    if (this.boil <= 0 && to > 0.8 && to < this.plan.down - 0.4) {
+    if (this.boil <= 0 && to > (this.plan.long > 8 ? 0.8 : this.plan.down * 0.6) && to < this.plan.down - 0.4) {
       const n = this.puffs++, half = this.plan.long / 2, z = (rand(n, 'bz') * 2 - 1) * half * (this.broken ? 0.55 : 0.9), s = rand(n, 'bs') < 0.5 ? 1 : -1, q = this.at([s * this.plan.beam * (0.4 + 0.25 * rand(n, 'bx')), 0, z]);
       splashAt(this.boom, this.stage, q.x, q.z, 0.35 + 0.25 * rand(n, 'bb'));
       this.boil = this.plan.long > 8 ? 0.3 : 0.45;

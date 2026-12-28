@@ -5,7 +5,7 @@
 //               half rolls over and is gone; the fore half stands up on end, taller than any ship, hangs there, and goes down
 //   cruiser     a turret thrown off, the after magazine; she lies over on her side and goes stern first, her bow the last
 //   firstrate   her masts go by the board, her powder catches; she heels over and slides under by the stern
-//   gunboat     blown in two, the halves shut like a knife
+//   gunboat     blown in two, the halves shut like a knife, stand a moment, and slip under
 //   dart        thrown out of the water head over heels
 
 import type { Vec3 } from '@/core/mat4';
@@ -28,7 +28,7 @@ export const FIRES: Record<WarshipKind, readonly Vec3[]> = {
   firstrate: [[0.6, 1.62, -0.6], [-0.6, 1.62, 2.2], [0.5, 2.3, -3], [-0.4, 2.15, 4.7]],
 };
 
-/** How a part leaves her: thrown high, thrown, or simply over. */
+/** How a part leaves her: thrown high on a blast of its own, thrown by hers, or simply over. */
 export type Off = 'high' | 'low' | 'over';
 export interface Beat {
   at: number;
@@ -36,17 +36,19 @@ export interface Beat {
   blast?: Vec3;
   big?: number;
   shake?: number;
+  /** How many times sooner than the great ships' its smoke clears: a small ship is hidden by its own. */
+  clears?: number;
   off?: string;
   how?: Off;
   breaks?: boolean;
   splash?: Vec3;
 }
 export const DEATHS: Record<WarshipKind, readonly Beat[]> = {
-  dart: [{ at: 0, blast: [0, 0.2, -0.6], big: 0.24, shake: 0.3 }, { at: 1.35, splash: [0, 0, 0], big: 0.9 }],
+  dart: [{ at: 0, blast: [0, 0.2, -0.6], big: 0.24, clears: 4, shake: 0.3 }, { at: 1.35, splash: [0, 0, 0], big: 0.9 }],
   gunboat: [
-    { at: 0, blast: [0, 0.4, -0.4], big: 0.36, shake: 0.6, breaks: true },
+    { at: 0, blast: [0, 0.4, -0.4], big: 0.3, shake: 0.6, clears: 4, breaks: true },
     { at: 0.05, off: 'gun', how: 'low' },
-    { at: 3.2, splash: [0, 0, 0.5], big: 1 },
+    { at: 4.5, splash: [0, 0, 0.2], big: 0.9 },
   ],
   cruiser: [
     { at: 0, blast: [0, 1.4, 4.15], big: 0.6, shake: 0.5 },
@@ -115,8 +117,8 @@ export function poseOf(kind: WarshipKind, t: number, side: number): End {
       return {
         ...AFLOAT,
         halves: [
-          { about: 0.9, pitch: 1.3 * ease(t, 0.1, 1.9), roll: side * 0.3 * ease(t, 0, 2), drop: 2.8 * falls(t, 1.9, 3.8) },
-          { about: -1.2, pitch: -1.15 * ease(t, 0.15, 2), roll: -side * 0.4 * ease(t, 0, 2), drop: 2.8 * falls(t, 1.7, 3.6) },
+          { about: 0.3, pitch: 1.3 * ease(t, 0.2, 2.2), roll: side * 0.3 * ease(t, 0, 2.4), drop: 3 * falls(t, 2.9, 4.9) },
+          { about: -0.9, pitch: -1.15 * ease(t, 0.3, 2.4), roll: -side * 0.4 * ease(t, 0, 2.4), drop: 3 * falls(t, 2.4, 4.4) },
         ],
       };
     case 'cruiser':
