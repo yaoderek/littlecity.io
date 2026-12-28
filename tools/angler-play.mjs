@@ -75,6 +75,7 @@ try {
   if (cdp) {
     const { profile: pr } = await cdp.send('Profiler.stop'), nodes = new Map(pr.nodes.map((n) => [n.id, n])), up = new Map();
     for (const n of pr.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+    console.log(`PROFILE ${pr.samples.length} samples, ${pr.nodes.length} nodes, ${pr.startTime}..${pr.endTime}, began ${began}`);
     const start = await page.evaluate(() => window.__log.t0);
     for (const f of log.frames.filter((q) => q[0] > 33).slice(0, 8)) {
       const to = (start + f[3] * 1000 - began) * 1000 + pr.startTime, from = to - f[0] * 1000 - 4000, sum = new Map();

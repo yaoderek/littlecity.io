@@ -207,7 +207,7 @@ export function holdStep(k: Hold, dt: number): void {
     case 'gag':
       up = -0.5 + 0.9 * Math.abs(Math.sin(k.t * 5.2)) * Math.max(0, 1 - p / 3);
       rate = 5;
-      pitch = 0.34;
+      pitch = 0.55;
       jaw = 0.75 + 0.25 * Math.sin(k.t * 7) * Math.max(0, 1 - p / 5);
       gape = 9;
       lids = p < 1.2 ? 1 : 0.3;
@@ -223,15 +223,16 @@ export function holdStep(k: Hold, dt: number): void {
     case 'rear':
       up = 0;
       rate = 2.6;
-      pitch = 0.1;
+      pitch = p > HOLD.rear - 0.9 ? 0.5 : 0.1;
       jaw = p > HOLD.rear - 0.9 ? 0.55 : 0.05;
       lids = 1;
       hang(k, dt, 3, 1);
       break;
     case 'suck': {
       const out = clamp01((HOLD.suck - p) / 0.5);
-      up = -1.8;
-      pitch = 0.1;
+      // (Thrown back, so that she looks down its throat.)
+      up = 2.4;
+      pitch = 0.2 + 0.52 * out;
       jaw = out;
       gape = 6;
       lids = 1;
