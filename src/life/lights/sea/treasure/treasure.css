@@ -64,42 +64,6 @@
   border-radius: 9px;
   box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
 }
-/* The map folded away, beside the helm's small chart: its key on it. A tap on a phone. */
-.lc-treasure-tag {
-  position: absolute;
-  left: calc(320px + env(safe-area-inset-left));
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  width: 36px;
-  height: 36px;
-  padding: 4px;
-  box-sizing: border-box;
-  appearance: none;
-  -webkit-appearance: none;
-  color: var(--lc-ink);
-  background: var(--lc-card);
-  border: 1.6px solid var(--lc-ink);
-  border-radius: 10px;
-  box-shadow: 1.5px 2.5px 0 var(--lc-shadow);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.lc-treasure-tag[hidden] { display: none; }
-.lc-treasure-tag svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.lc-treasure-tag i {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  min-width: 15px;
-  height: 15px;
-  display: grid;
-  place-items: center;
-  font: 700 10px var(--lc-font);
-  background: var(--lc-card);
-  border: 1.2px solid var(--lc-ink);
-  border-radius: 5px;
-}
-.lc-treasure-touch i { display: none; }
-.lc-treasure-tag.lc-treasure-touch { left: auto; bottom: auto; right: calc(18px + env(safe-area-inset-right)); top: calc(162px + env(safe-area-inset-top)); width: 42px; height: 42px; }
 @media (max-width: 560px) {
   .lc-treasure { scale: 0.66; }
 }

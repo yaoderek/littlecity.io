@@ -80,6 +80,8 @@ const treasure = (b: MeshBuilder): void => {
   }));
 };
 
+/** Her canvas a shade darker than the paper she stands on. */
+const CLOTH = '#e6d3a8';
 /** Her cog without her ropes: at 30 px they were all that was left of her. */
 const cog = (b: MeshBuilder): void => {
   const X = [-1.25, -0.9, -0.2, 0.55, 1.3], half = [0.3, 0.46, 0.54, 0.44, 0.04], top = [0.95, 0.72, 0.6, 0.68, 1], keel = [0.18, 0.04, 0.02, 0.05, 0.34];
@@ -92,7 +94,7 @@ const cog = (b: MeshBuilder): void => {
     }
   };
   band(0, 0.78, BLUE, 'hull', 0);
-  band(0.78, 1, PALETTE.white, 'rail', 0.02);
+  band(0.78, 1, CLOTH, 'rail', 0.02);
   b.setInk('deck').setColor(WOOD);
   for (let i = 0; i < 4; i++) b.quad([X[i]!, top[i]! - 0.12, half[i]!], [X[i + 1]!, top[i + 1]! - 0.12, half[i + 1]!], [X[i + 1]!, top[i + 1]! - 0.12, -half[i + 1]!], [X[i]!, top[i]! - 0.12, -half[i]!]);
   b.setInk('stern').setColor(BLUE).quad([-1.25, 0.18, -0.17], [-1.25, 0.18, 0.17], [-1.25, 0.95, 0.3], [-1.25, 0.95, -0.3]);
@@ -106,9 +108,9 @@ const cog = (b: MeshBuilder): void => {
         b.quad(Z(i, y0), Z(i + 1, y0), Z(i + 1, y1), Z(i, y1));
       }
     };
-    row(1, 1.32, PALETTE.white, 'low');
+    row(1, 1.32, CLOTH, 'low');
     row(1.32, 1.72, RED, 'band');
-    row(1.72, 2.4, PALETTE.white, 'high');
+    row(1.72, 2.4, CLOTH, 'high');
     b.setInk('yard').setColor(DARK).boxAt([0, 2.38, 0.1], [2.1, 0.1, 0.1]);
   }));
   b.setInk('flag').setColor(BLUE).tri([-0.05, 2.75, 0], [-0.05, 2.98, 0], [-0.75, 2.86, 0]);

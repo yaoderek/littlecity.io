@@ -1,7 +1,7 @@
 // The map in her hands (Sea 42, 45). Owner: Sea.
 //
-//   found      it unrolls large by itself, stays a moment to be looked at, then rolls up into a small tag beside the helm's chart
-//   the hunt   N, or a click on the tag, brings it out large again
+//   found      it unrolls large by itself, stays a moment to be looked at, then rolls up into its picture among the helm's places
+//   the hunt   N, or a click on the picture, brings it out large again
 //   large      N, a click, Escape or its time up puts it by
 //
 // It never stops her: she sails on under it, W and the rest go to the helm as ever. The large one is drawn once each time it opens.
@@ -10,7 +10,7 @@ import { seaLayer } from '@/life/page';
 import { askClose, unask } from '@/life/lights/ask/ask';
 import { rand } from '@/core/rand';
 import { drawParchment, PAPER, type MapPicture } from './parchment';
-import { TAG_ART } from './tag-art';
+import { setTreasure, treasureButton } from '@/life/lights/frame/helm-column';
 import lines from './treasure.lines';
 import './treasure.css';
 
@@ -35,7 +35,8 @@ const CLOSE = 0.42;
 
 export class MapCard {
   private el: HTMLElement | null = null;
-  private tag: HTMLButtonElement | null = null;
+  private has = false;
+  private wasOpen = false;
   private left = Infinity;
   private shut = 0;
   private now: CardAsk | null = null;
@@ -47,27 +48,12 @@ export class MapCard {
     return this.now !== null;
   }
 
-  /** The rolled map beside the chart, while she has one or pieces of the great one. */
-  tagShown(at: boolean): void {
-    const on = at && !this.now && this.shut <= 0;
-    if (!on) {
-      if (this.tag && !this.tag.hidden) this.tag.hidden = true;
-      return;
-    }
-    const layer = seaLayer();
-    if (!layer) return;
-    if (!this.tag) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `lc-treasure-tag${this.touch ? ' lc-treasure-touch' : ''}`;
-      b.dataset.ui = 'treasure-tag';
-      b.setAttribute('aria-label', lines.line('treasure.case'));
-      b.innerHTML = `${TAG_ART}<i>N</i>`;
-      b.addEventListener('click', () => this.toggle());
-      this.tag = b;
-    }
-    if (this.tag.parentElement !== layer) layer.appendChild(this.tag);
-    if (this.tag.hidden) this.tag.hidden = false;
+  /** The rolled map among the places at the helm (Home 42: ../../frame/helm-column.ts), while she has one or pieces of the great one. */
+  tagShown(has: boolean): void {
+    if (has === this.has && (!has || this.open === this.wasOpen)) return;
+    this.has = has;
+    this.wasOpen = this.open;
+    setTreasure(has ? { has, open: this.open, act: () => void this.toggle() } : null);
   }
 
   toggle(): boolean {
@@ -143,15 +129,10 @@ export class MapCard {
     this.host.sound(false);
   }
 
-  /** Where the tag lies on the page (laid out even while it is not drawn). */
+  /** Where its picture stands on the page (none: it rolls up where it is). */
   private tagBox(): DOMRect | null {
-    const t = this.tag;
-    if (!t?.isConnected) return null;
-    const was = t.hidden;
-    t.hidden = false;
-    const b = t.getBoundingClientRect();
-    t.hidden = was;
-    return b;
+    const b = treasureButton()?.getBoundingClientRect();
+    return b && b.width > 0 ? b : null;
   }
 
   /** A key at the helm: taken, or not hers. */
@@ -171,7 +152,7 @@ export class MapCard {
   dispose(): void {
     this.close();
     this.el?.remove();
-    this.tag?.remove();
+    setTreasure(null);
   }
 }
 

@@ -344,7 +344,7 @@ export default defineSystem<State>({
       if (ask) st.card.show({ ...ask, life: LOOK });
     }
     if (helm && !busy && !st.later && !st.card.open && !sea.fighting) sayLead(st, api);
-    st.card.tagShown(helm && !busy && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
+    st.card.tagShown(helm && !!(api.up || (api.quarters > 0 && !api.dug.includes(GREAT.id))));
     st.card.step(dt, helm);
     st.fx.step(dt);
   },

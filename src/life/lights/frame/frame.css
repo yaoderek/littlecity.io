@@ -2,7 +2,7 @@
 .lc-paint { display: block; width: 100%; height: 100%; }
 
 /* ── the places: one card, four pictures of one size, each with its name ── */
-.lc-places.lc-card { display: flex; justify-content: flex-end; box-sizing: border-box; padding: 3px 4px; pointer-events: auto; }
+.lc-places.lc-card { display: flex; justify-content: flex-end; box-sizing: border-box; padding: 3px 4.4px; pointer-events: auto; }
 .lc-places[hidden], .lc-place[hidden] { display: none; }
 .lc-place {
   appearance: none;
@@ -28,7 +28,20 @@
 .lc-place:focus-visible { outline: 2px dashed var(--lc-ink); }
 .lc-place.lc-place-on { background: var(--lc-accent-soft, #fff3c8); }
 .lc-place span { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lc-place kbd { position: absolute; top: 2px; right: 5px; font: 700 9.5px/1 var(--lc-font); color: color-mix(in srgb, var(--lc-ink) 55%, transparent); }
+.lc-place kbd { position: absolute; top: 2px; right: 5px; font: 700 9.5px/1 var(--lc-font); color: color-mix(in srgb, var(--lc-ink) 82%, transparent); }
+.lc-place[aria-disabled] { opacity: 0.45; cursor: default; }
+/* (The guide asks her to look in the book: its picture breathes in the guide's ring colours until opened.) */
+.lc-place.lc-almanac-call { animation: lc-almanac-call 2.2s ease-in-out infinite; }
+.lc-place.lc-bump .lc-paint { animation: lc-coin-bump 0.36s ease-out; }
+
+/* ── at the helm (./helm-column.ts) ── */
+.lc-helm-column { position: absolute; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-family: var(--lc-font); color: var(--lc-ink); pointer-events: none; }
+.lc-helm-column[hidden] { display: none; }
+.lc-helm-column > .lc-card { pointer-events: auto; }
+/* A phone: the chart keeps the corner, the pictures under it, alone. */
+.lc-helm-column.lc-helm-column-touch { top: calc(110px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+.lc-helm-column-touch .lc-place { width: 44px; height: 44px; padding: 6px 0; }
+.lc-helm-column-touch .lc-place span { display: none; }
 
 /* ── the Missions: the reward first ── */
 .lc-mission-card .lc-mission-choose { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--lc-ink) 58%, transparent); }

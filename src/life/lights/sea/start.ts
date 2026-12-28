@@ -174,7 +174,7 @@ import { setBringingIn } from './brought-in';
 import { mountTurnback } from './turnback';
 import { mountHelmChart } from './chart/chart';
 import { chartSource } from './chart/source';
-import { mountHelmButtons } from './chart/helm-buttons';
+import { mountHelmColumn } from '@/life/lights/frame/helm-column';
 import { homeButton } from '@/life/lights/fighting/fleet/home-acts';
 import { mountHelmHome } from '@/life/lights/fighting/fleet/helm-home';
 import { onLookAt } from './chart/goals';
@@ -278,6 +278,8 @@ export function resetKeysLine(): void {
 }
 /** (Look 09) The tags that may stand over the sea at the helm, the first the one that never gives way (E's own) (what of the page none may lie on: ../tag/keep-clear.ts). */
 const HELM_TAGS = ['sea-act', 'sea-send-home', 'sea-special', 'sea-missile', 'sea-relight', 'sea-repair', 'sea-wonder-name'] as const;
+/** What stands top right at the helm (Home 42): nothing over the water is written behind it. */
+const FRAME = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? '.lc-helm-missions' : '.lc-helm-column';
 /** The ring round a hull (order 10): water clear of its ends, how much of the act's own size is added, its points, how high a hull hides the water behind it (her own with her sail), and the least share of it worth drawing, on the water and on land (in bits on a hillside it is a stray line). */
 const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75, sail: 1.7, least: 0.3, ashore: 0.8 } as const;
 
@@ -1464,7 +1466,7 @@ export function startSea(host: SeaHost): Sea {
     host.menu.toggle();
     return true;
   };
-  const helmButtons = mountHelmButtons(layer, { touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
+  const helmColumn = mountHelmColumn(layer, { empire, touch, map: toggleMap, ship: () => void toggleMenu(), home: () => void helmHome.own() });
   /** Frames drawn; the seconds the chart has waited and whether it was up; and what was in reach when last asked. */
   let frames = 0, chartOwed = 0, chartUp = false, lastGot: ReturnType<typeof offered> | null = null;
   const chart = mountHelmChart(layer, charted, touch, toggleMap);
@@ -2177,7 +2179,7 @@ export function startSea(host: SeaHost): Sea {
     // (Look 09: whole on the page, whatever its length, and never half under the Missions' card in the corner.)
     const half = Math.max(60, sizeOf(wonderTag).w / 2 + 14), x = Math.max(half, Math.min(W0 - half, sx));
     let y = Math.max(96, Math.min(H0 - 140, sy));
-    const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+    const card = elementOf(FRAME), box = card && !card.hidden ? stillBox(card) : null;
     if (box && x + half > box.left && x - half < box.right && y - 34 < box.bottom) y = box.bottom + 44;
     wonderTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   };
@@ -2309,7 +2311,7 @@ export function startSea(host: SeaHost): Sea {
         chart.step(chartOwed, (chartUp = charting && !worldMap.open));
         chartOwed = 0;
       }
-      helmButtons.show(charting, host.menu?.ready() ?? false, helmHome.state());
+      helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open });
       if (keys !== keysUp) {
         if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
@@ -2562,7 +2564,7 @@ export function startSea(host: SeaHost): Sea {
           const half = sizeOf(wordB.el).w / 2 + 8;
           const wx = Math.max(half, Math.min(W() - half, sp[0]));
           // (Home 41: and never under the Missions: "Light it" at a lighthouse's lamp lay behind them.)
-          const card = elementOf('.lc-helm-missions'), box = card && !card.hidden ? stillBox(card) : null;
+          const card = elementOf(FRAME), box = card && !card.hidden ? stillBox(card) : null;
           const under = box && box.width > 0 && wx + half > box.left && wx - half < box.right ? box.bottom + sizeOf(wordB.el).h + 14 : 0;
           wordB.el.style.transform = `translate(${Math.round(wx)}px, ${Math.round(Math.max(96, under, sp[1]))}px)`;
         } else hide(wordB.el, true);
@@ -2715,7 +2717,7 @@ export function startSea(host: SeaHost): Sea {
       document.documentElement.classList.remove('lc-flying');
       onLookAt(null);
       worldMap.dispose();
-      helmButtons.dispose();
+      helmColumn.dispose();
       helmHome.dispose();
       chart.dispose();
       thumbs?.dispose();

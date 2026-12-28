@@ -211,10 +211,11 @@ try {
       check('a turn is never snapped to a fixed angle', end > 0.5 && end < 44.5, `ends at ${yaws.at(-1).toFixed(2)}`);
       // The compass: north up, pitch kept.
       await page.evaluate(() => window.__lc.view.setCamera({ yaw: 130, pitch: 41 }));
-      await page.click('[data-ui="nav-compass"]');
+      await page.click('.lc-corner-left [aria-haspopup], .lc-corner-left button');
+      await page.click('[data-menu="north"]');
       await rest(page);
       const c = await cam(page);
-      check('the compass turns north up and keeps the pitch', near((((c.yaw % 360) + 360) % 360) % 360, 0, 0.01) || near((((c.yaw % 360) + 360) % 360), 360, 0.01), `yaw ${c.yaw.toFixed(2)}, pitch ${c.pitch}`);
+      check('the menu turns north up and keeps the pitch', near((((c.yaw % 360) + 360) % 360) % 360, 0, 0.01) || near((((c.yaw % 360) + 360) % 360), 360, 0.01), `yaw ${c.yaw.toFixed(2)}, pitch ${c.pitch}`);
       check('… keeping the pitch', near(c.pitch, 41, 0.01));
     }
     if (wanted('home') || wanted('map')) {
@@ -567,7 +568,7 @@ try {
     await page.mouse.click(720, 445, { button: 'right' });
     await wait(500);
     check('Free build: a click places and a right click erases', n1 > n0 && (await blocks(page)) < n1, `${n0} -> ${n1} -> ${await blocks(page)}`);
-    check('Free build: no compass, no home button', (await page.locator('[data-ui="nav"]').count()) === 0);
+    check('Free build: no compass, no home button', (await page.locator('[data-ui="places"]').count()) === 0);
     check('Free build: no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.context().close();
   }

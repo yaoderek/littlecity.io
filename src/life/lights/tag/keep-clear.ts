@@ -63,7 +63,7 @@ const onThePage = (page: string): HTMLElement[] => {
 };
 
 /** What stands on the page at the helm, and nothing over the sea may lie on. */
-export const HELM_PAGE = '.lc-helm-missions, .lc-helm-chart, .lc-helm-btn, .lc-belt-item, .lc-ht-btn, .lc-treasure-corner, .lc-treasure-tag, .lc-trail-btn, .lc-sea-keys-on, .lc-pass, .lc-foe-bar, .lc-own-bar, .lc-ask';
+export const HELM_PAGE = '.lc-helm-missions, .lc-helm-column, .lc-helm-column-touch > .lc-places, .lc-helm-chart, .lc-belt-item, .lc-ht-btn, .lc-treasure-corner, .lc-trail-btn, .lc-sea-keys-on, .lc-pass, .lc-foe-bar, .lc-own-bar, .lc-ask';
 
 const standing = (page: string, c: DOMRect): Box[] => {
   const fixed: Box[] = [];

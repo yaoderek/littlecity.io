@@ -3,13 +3,12 @@
 
 /* Free build's numbers, clock, season and weather are not Empire's: the count and the empire's own day are. */
 .lc-lights .lc-stats { display: none; }
-.lc-lights .lc-corner-right > :is([data-ui='time'], [data-ui='season'], [data-ui='weather'], [data-ui='sky']) { display: none; }
 
 /* (Coins: 0.71 of their first size, Derek 2026-12-09: "slightly too big, like 1.4x".) */
 /* ── the count: where the population number is (src/ui/stats/stats.css) ── */
 .lc-lights-hud {
   position: absolute;
-  top: calc(60px + env(safe-area-inset-top));
+  top: calc(10px + env(safe-area-inset-top));
   right: calc(10px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
@@ -20,17 +19,18 @@
 .lc-lights-count {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 5px 14px;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 264px;
+  min-height: 32px;
+  padding: 0 11px;
   font-size: 14px;
   white-space: nowrap;
   pointer-events: auto;
 }
 .lc-lights-count[hidden], .lc-lights-goal[hidden] { display: none; }
-.lc-lights-count .lc-stat-glyph .lc-coin { width: 16px; height: 16px; }
-.lc-blocks-rate { display: inline-flex; align-items: center; gap: 5px; }
-.lc-blocks-rate[hidden] { display: none; }
-.lc-count-block { display: block; width: 18px; height: 18px; }
+.lc-lights-count .lc-stat-glyph { width: 19px; height: 19px; }
 .lc-gold, .lc-town, .lc-lights-goal {
   appearance: none;
   -webkit-appearance: none;
@@ -57,7 +57,7 @@
 .lc-lights-count .lc-rate { color: inherit; font-weight: inherit; align-self: baseline; }
 .lc-lights-count .lc-resting { font-style: italic; opacity: 0.75; }
 .lc-lights-count .lc-resting[hidden] { display: none; }
-.lc-gold.lc-bump .lc-coin { animation: lc-coin-bump 0.36s ease-out; }
+.lc-gold.lc-bump .lc-stat-glyph { animation: lc-coin-bump 0.36s ease-out; }
 @keyframes lc-coin-bump {
   0%, 100% { scale: 1; }
   40% { scale: 1.16; }
@@ -118,8 +118,7 @@
   100% { opacity: 0; }
 }
 @media (pointer: coarse), (max-width: 640px) {
-  .lc-lights-hud { top: calc(64px + env(safe-area-inset-top)); }
-  .lc-lights-count { gap: 11px; padding: 5px 11px; }
+  .lc-lights-count { gap: 11px; min-width: 0; padding: 5px 11px; }
   /* Clear of the compass and home buttons at the top left. */
   .lc-lights-goal.lc-card { max-width: calc(100vw - 140px); font-size: 13.5px; padding: 6px 12px; }
   .lc-town { gap: 11px; }
@@ -132,7 +131,7 @@
 /* (Empire's one world is opened as a visit is, which hides the welcome card: these are not it.) */
 .lc-ui.lc-lights .lc-welcome.lc-lights-card:not([hidden]) { display: block; }
 .lc-welcome.lc-lights-card {
-  top: calc(98px + env(safe-area-inset-top));
+  top: calc(110px + env(safe-area-inset-top));
   left: auto;
   right: calc(10px + env(safe-area-inset-right));
   z-index: 5;
@@ -221,14 +220,21 @@
   @media not all and (pointer: coarse) {
     /* (Home 20b) With few pieces the tabs are the wider: the bar is as wide as they and the length stepper beside them. */
     .lc-lights .lc-row { flex: 1 1 auto; width: calc(var(--lc-slots, 10) * (var(--lc-item) + 2px) - 2px); }
-    .lc-lights .lc-tabs { padding-right: 186px; align-self: stretch; }
+    .lc-lights .lc-tabs { padding-right: 266px; align-self: stretch; }
     .lc-lights .lc-tray-card { align-self: stretch; box-sizing: border-box; min-width: 100%; }
   }
 }
 /* (Home 31) The size box: over the tabs' row, whose empty end lay on it and took every click on − and +. */
 .lc-lights .lc-stepper { z-index: 2; }
-/* (Home 32) The turn button beside the stepper, past the bar's end: a house has both. */
-.lc-lights .lc-turner-beside { right: -40px; }
+/* (Home 42) Turn, undo and redo, one small card at the end of the tabs' line; the size box stands before it. */
+.lc-lights .lc-corner-right { display: none; }
+.lc-tray-tools { position: absolute; z-index: 2; right: 12px; top: -6px; display: flex; gap: 1px; padding: 1px 3px; border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; }
+.lc-tray-tools .lc-btn { width: 30px; height: 28px; min-width: 0; }
+.lc-tray-tools .lc-btn[hidden] { display: none; }
+.lc-tray-tools .lc-btn-icon { width: 23px; height: 23px; }
+.lc-tray-tools .lc-btn:disabled { opacity: 0.35; }
+.lc-lights:not(.lc-touch) .lc-stepper { right: 88px; }
+.lc-lights:not(.lc-touch) .lc-tray:has(.lc-tray-tools > [data-ui='turn-works']:not([hidden])) .lc-stepper { right: 119px; }
 .lc-length-word { padding: 0 3px 0 7px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 /* A special piece's price: under its picture where the name is, coin and number at the name's size, in ink.
    The name is in the button's tooltip. Short of gold: the piece dims and its price takes the refusal colour. */
@@ -329,14 +335,12 @@
 
 /* ── the flat map (art-1 fix 12): the map has its own border, compass and marks; the tray, the key hints and
    the corner links step back while it shows, and come back on zooming in ── */
-.lc-lights :is(.lc-tray, .lc-keys, .lc-tip) { transition: opacity 0.25s ease, visibility 0.25s; }
-.lc-lights.lc-lights-map :is(.lc-tray, .lc-keys, .lc-tip, .lc-job-hands) { opacity: 0; visibility: hidden; pointer-events: none; }
+.lc-lights :is(.lc-tray, .lc-tip) { transition: opacity 0.25s ease, visibility 0.25s; }
+.lc-lights.lc-lights-map :is(.lc-tray, .lc-tip, .lc-job-hands) { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* ── art-1 fix 16, the interface's part ── */
 /* Empire's screen is as quiet as the plain block game's: no tip jar or GitHub mark in the corner (they are in Empire's menu instead, src/ui/menu.ts). */
 .lc-lights .lc-tip { display: none; }
-/* The key hints keep their words at night: a faint paper strip behind them. */
-.lc-lights .lc-keys { opacity: 0.92; padding: 2px 7px; margin: -2px -7px; border-radius: 8px; background: color-mix(in srgb, var(--lc-card) 84%, transparent); }
 /* "Discovered!" readable at night (art-1 fix 14): ink on a small paper tag. */
 .lc-lights .lc-unlocks .lc-unlock {
   padding: 3px 10px 4px;
@@ -565,8 +569,6 @@
 /* (Slice 01b) One thing on screen (src/ui/lights/index.ts ONE_THING): what waits behind the one thing shown. */
 .lc-lights .lc-waits { visibility: hidden !important; }
 /* (Slice 01b) The keys' line wraps in the room left of the build bar (index.ts fitKeys), never over it. */
-.lc-lights .lc-keys { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
-.lc-lights .lc-keys .lc-key { white-space: nowrap; }
 
 /* (Home 31) A refusal's line: over every card and menu, at the cards' own type, and up long enough to be read. */
 .lc-lights .lc-puff { z-index: 70; padding: 5px 11px 6px; font-size: 13.5px; font-weight: 600; box-shadow: 1.5px 2.5px 0 var(--lc-shadow); max-width: min(340px, calc(100vw - 28px)); white-space: normal; width: max-content; animation-duration: 3s; }

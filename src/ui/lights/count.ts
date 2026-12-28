@@ -7,7 +7,7 @@
 // Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
 //   ● 1,240 +78/min   👥 23                  the gold opens the gold card; people, The town asks
-//   (Home 31: ▣ +3/min between them, once a sawpit or another works makes Blocks)
+//   (Home 42: ▣ 43 between them, the Blocks she has; what her works make a minute on hover)
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
@@ -18,7 +18,8 @@
 import { t } from '@/i18n';
 import { el } from '../dom';
 import type { Empire } from './api';
-import { blockIcon } from './block-icon';
+import { paint } from '@/life/lights/frame/places';
+import { standing, stillBox } from '@/life/lights/boxes';
 import { blocksRateText, goalWords, goldText, rateFine, rateText } from './words';
 import rest from './rest.lines';
 import './lights.css';
@@ -30,12 +31,6 @@ function setHidden(el: HTMLElement, hidden: boolean): void {
 
 /** A coin, drawn in ink like the tray's icons. */
 export const COIN = `<svg class="lc-coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="#f2c14e" stroke="currentColor" stroke-width="1.8"/><path d="M9.2 9.6c0-1.3 1.2-2 2.8-2s2.8.7 2.8 1.9M14.8 14.4c0 1.3-1.2 2-2.8 2s-2.8-.7-2.8-1.9M12 6v12" fill="none" stroke="#9a6a12" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-
-const PEOPLE =
-  `<svg class="lc-stat-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" ` +
-  `stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">` +
-  '<circle cx="17" cy="16" r="6"/><path d="M6 40c0-9 5-14 11-14s11 5 11 14"/>' +
-  '<circle cx="34" cy="19" r="5"/><path d="M30 28c6-2 12 2 12 12"/></g></svg>';
 
 /** The Empires whose gold has been seen in this sitting: once the count has come it stays. */
 const ARRIVED = new WeakSet<object>();
@@ -77,7 +72,7 @@ export interface Count {
   debug(): { gold: string; rate: string; people: string; goal: string | null };
 }
 
-export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number; /** Gold whose coins have not landed yet (Home 40): the number waits for them. */ coming?(): number }): Count {
+export function createCount(empire: () => Empire, opts: { openGold(): void; openAsks(): void; playable?(chapter: number): boolean; aboard?(): number; /** Blocks as the bar shows them. */ blocks?(): number; /** Gold whose coins have not landed yet (Home 40): the number waits for them. */ coming?(): number }): Count {
   const goldN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'gold' } });
   const peopleN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'people' } });
   const rate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'rate' } });
@@ -86,11 +81,11 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
   const gold = el(
     'button',
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
-    [el('span', { class: 'lc-stat-glyph', html: COIN }), goldN, rate, resting],
+    [el('span', { class: 'lc-stat-glyph', html: paint('coin') }), goldN, rate, resting],
   );
-  // (Home 31) Beside it, the Blocks a minute her works make: the same look, there while there are any.
-  const blocksRate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'blocks-rate' } });
-  const blocks = el('span', { class: 'lc-stat lc-blocks-rate', attrs: { hidden: '', title: t('Blocks a minute'), 'aria-label': t('Blocks a minute') } }, [el('span', { class: 'lc-stat-glyph', html: blockIcon('lc-count-block') }), blocksRate]);
+  // (Home 42) Beside it, her Blocks; what her works make a minute (Home 31) is told on hover.
+  const blocksN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'blocks-have' } });
+  const blocks = el('span', { class: 'lc-stat', attrs: { title: t('Blocks') } }, [el('span', { class: 'lc-stat-glyph', html: paint('blocks') }), el('span', { class: 'lc-stat-sr', text: `${t('Blocks')} ` }), blocksN]);
   const town = el(
     'button',
     {
@@ -103,7 +98,7 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
         },
       },
     },
-    [el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: PEOPLE }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN])],
+    [el('span', { class: 'lc-stat lc-people' }, [el('span', { class: 'lc-stat-glyph', html: paint('people') }), el('span', { class: 'lc-stat-sr', text: `${t('Residents')} ` }), peopleN])],
   );
   const numbers = el('div', { class: 'lc-card lc-lights-count', attrs: { 'data-ui': 'count' } }, [gold, blocks, town]);
   const goal = el('button', {
@@ -141,7 +136,10 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     el: root,
     coinTarget() {
       // (Gold not shown yet: the coins fly to the count itself.)
-      const r = gold.hidden ? numbers.getBoundingClientRect() : (gold.querySelector('.lc-coin')?.getBoundingClientRect() ?? gold.getBoundingClientRect());
+      let r = (gold.hidden ? numbers : (gold.firstElementChild ?? gold)).getBoundingClientRect();
+      // (At the helm the town's count is put away: they fly to the one there.)
+      const helm = r.width === 0 ? standing('[data-ui="helm-count"] .lc-stat-glyph') : null;
+      if (helm) r = stillBox(helm);
       return [r.left + r.width / 2, r.top + r.height / 2];
     },
     show() {
@@ -186,9 +184,9 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       const made = e.blocksAMinute ?? 0;
       if (made !== blocksWas) {
         blocksWas = made;
-        set(blocksRate, blocksRateText(made));
-        setHidden(blocks, !(made > 0));
+        blocks.title = made > 0 ? `${t('Blocks a minute')}: ${blocksRateText(made)}` : t('Blocks');
       }
+      set(blocksN, goldText(opts.blocks?.() ?? e.blocks));
       const goldOn = goldHere(e);
       if (gold.hidden === goldOn) {
         setHidden(gold, !goldOn);

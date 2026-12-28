@@ -103,7 +103,7 @@ export default defineSystem<State>({
     const covered = (x: number, y: number): boolean => {
       if (!cards) {
         const box = canvasBox(layer), caption = theOne('[data-ui="job-show"]');
-        const all = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"]'), ...(caption ? [caption] : [])];
+        const all = [...layer.querySelectorAll<HTMLElement>('[data-ui="foe-bar"], [data-ui="own-bar"], [data-ui="helm-missions"], [data-ui="helm-column"]'), ...(caption ? [caption] : [])];
         cards = { left: box.left, top: box.top, cards: all.filter((c) => !c.closest('[hidden]')).map(stillBox).filter((r) => r.width > 0) };
       }
       const { left, top } = cards;

@@ -21,7 +21,7 @@
 .lc-ship-bar-track { display: block; height: 4px; border-radius: 2px; background: rgba(58, 47, 42, 0.13); overflow: hidden; }
 .lc-ship-bar-fill { display: block; height: 100%; border-radius: 2px; background: #c08a48; }
 /* The body only takes the close button's margin below the title. */
-.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(650px, calc(100dvh - 190px)); }
+.lc-yard-card[data-kind='yard'] .lc-lights-card-body { margin-right: -20px; max-height: min(650px, calc(100dvh - 222px)); }
 /* Never up over the gold she pays with (the count stands down to 98 px, ./bounds.ts), also while a ship is on the slip. */
 @media (min-width: 900px) and (min-height: 600px) { .lc-yard-card[data-kind='yard'] .lc-lights-card-body { max-height: min(650px, calc(100dvh - 264px)); } }
 .lc-yard-card .lc-ship-build { display: inline-flex; align-items: baseline; gap: 4px; margin-left: auto; padding-left: 7px; padding-right: 7px; }

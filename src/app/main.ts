@@ -800,6 +800,9 @@ function newestShip(): number | 'first' | null {
 /** (Home 31) The ship menu, one button in town and at the helm: ship, shop, fleet and trade, on the tab it was last on. */
 const shipMenu = {
   ready: (): boolean => dockUi !== null && (ships?.fleetCount() ?? 0) > 0,
+  get asked(): boolean {
+    return dockUi?.asked ?? false;
+  },
   toggle(): void {
     const c = sea?.voyage.craft, aboard = !!L?.atHelm() && c ? (c.kind === 'first' || c.ship === null ? 'first' : c.ship) : null;
     if (!dockUi?.open) {

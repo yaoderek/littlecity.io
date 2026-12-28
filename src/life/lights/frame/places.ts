@@ -3,7 +3,7 @@
 // to go and things to open (this strip), then the Missions (./mission-card.ts). Owner: Home.
 //
 // The strip is one card, a small painted picture a button (public/ui, tools/ui-icons), its name always under it and its key
-// after the name. Home stands at the right end and never moves; what is new comes in at the left.
+// at its corner. Home stands at the right end and never moves; what is new comes in at the left.
 
 import './frame.css';
 
@@ -23,6 +23,10 @@ export interface Places {
   /** Those here now; `on`: open or under way. */
   show(ids: readonly PlaceId[], on?: PlaceId | null): void;
   button(id: PlaceId): HTMLButtonElement | null;
+  /** Dimmed: there, and nothing to do now. */
+  rest(id: PlaceId, on: boolean): void;
+  /** What it does has changed: on hover, and for a screen reader. */
+  say(id: PlaceId, tip: string): void;
 }
 
 /** A painted picture of the frame's family. */
@@ -34,13 +38,16 @@ export function createPlaces(all: readonly Place[], o: { touch?: boolean } = {})
   el.className = 'lc-card lc-places';
   el.dataset.ui = 'places';
   const made = new Map<PlaceId, HTMLButtonElement>();
+  const tell = (b: HTMLButtonElement, tip: string, key?: string): void => {
+    b.title = key && !o.touch ? `${tip} (${key})` : tip;
+    b.setAttribute('aria-label', tip);
+  };
   for (const p of all) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'lc-place';
     b.dataset.ui = p.ui;
-    b.title = p.key && !o.touch ? `${p.tip} (${p.key})` : p.tip;
-    b.setAttribute('aria-label', p.tip);
+    tell(b, p.tip, p.key);
     b.innerHTML = `${paint(p.id)}<span></span>`;
     b.querySelector('span')!.textContent = p.name;
     if (p.key && !o.touch) {
@@ -63,10 +70,20 @@ export function createPlaces(all: readonly Place[], o: { touch?: boolean } = {})
       for (const [id, b] of made) {
         const off = !ids.includes(id);
         if (b.hidden !== off) b.hidden = off;
-        b.classList.toggle('lc-place-on', id === on);
+        if (b.classList.contains('lc-place-on') !== (id === on)) b.classList.toggle('lc-place-on', id === on);
       }
       if (el.hidden !== (ids.length === 0)) el.hidden = ids.length === 0;
     },
     button: (id) => made.get(id) ?? null,
+    rest(id, on) {
+      const b = made.get(id);
+      if (!b || b.hasAttribute('aria-disabled') === on) return;
+      if (on) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    },
+    say(id, tip) {
+      const b = made.get(id);
+      if (b) tell(b, tip, all.find((p) => p.id === id)?.key);
+    },
   };
 }

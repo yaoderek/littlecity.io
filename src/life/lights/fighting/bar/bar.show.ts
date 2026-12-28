@@ -227,7 +227,7 @@ const boxOf = (el: Element | null | undefined): Box | null => {
 function look(st: State, layer: HTMLElement): void {
   const find = [
     theOne('[data-ui="job-leave"]'),
-    layer.querySelector<HTMLElement>('[data-ui="helm-missions"]'),
+    layer.querySelector<HTMLElement>(onTouch() ? '[data-ui="helm-missions"]' : '[data-ui="helm-column"]'),
     layer.querySelector<HTMLElement>('[data-ui="helm-chart"]'),
     st.el,
     st.own?.el ?? null,

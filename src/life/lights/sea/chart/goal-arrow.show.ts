@@ -30,7 +30,7 @@ const FOOT = { up: 90, wide: 190, high: 150 } as const;
 const GLIDE = 0.22;
 
 /** What stands on the view that the pin keeps clear of: the small chart, its buttons and the Missions. */
-const CARDS = '[data-ui="helm-chart"], .lc-helm-btn, [data-ui="helm-missions"]';
+const CARDS = '[data-ui="helm-chart"], .lc-helm-column, .lc-helm-column-touch > .lc-places, [data-ui="helm-missions"]';
 /** The pin with its distance, to any side of its tip (CSS pixels), and over how many more it makes way for a card. */
 const PIN = { wide: 34, high: 46, ramp: 80 } as const;
 

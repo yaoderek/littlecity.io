@@ -1,15 +1,10 @@
 /* The Missions at the helm (Fighting 15, ./helm-missions.show.ts): the Missions card itself (`lc-card lc-missions`,
-   its title and its lines, src/ui/lights/logbook.css), top right where it stands ashore, with only the fight's
+   its title and its lines, src/ui/lights/logbook.css), in the frame's column (../../frame/helm-column.ts), with only the fight's
    missions; a small tuck button on its title folds it to the title alone, a tap on that brings it back. */
 .lc-helm-missions {
-  position: absolute;
-  right: calc(14px + env(safe-area-inset-right));
-  top: calc(14px + env(safe-area-inset-top));
   font-family: var(--lc-font);
   color: var(--lc-ink);
   pointer-events: auto;
-  /* (Over the pins and pointers of ships behind it.) */
-  z-index: 2;
 }
 .lc-helm-missions[hidden] { display: none; }
 .lc-helm-missions.lc-helm-tucked { width: auto; min-width: 0; cursor: pointer; }
@@ -46,6 +41,8 @@
 
 /* (Look 04) A phone: one line beside the way out (the first mission's name), 44 px to a finger; a tap opens the card. */
 .lc-helm-missions.lc-helm-missions-touch {
+  position: absolute;
+  z-index: 2;
   left: calc(66px + env(safe-area-inset-left));
   right: auto;
   top: calc(12px + env(safe-area-inset-top));

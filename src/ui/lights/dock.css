@@ -2,7 +2,7 @@
    The shipyard's card's frame, fonts and buttons (shipyard.css, lights.css "Stage 3"): only what its rows add. */
 
 /* The body takes the close button's margin below the title, as the yard's does. */
-.lc-dock-card .lc-lights-card-body { margin-right: -20px; max-height: min(468px, calc(100dvh - 196px)); }
+.lc-dock-card .lc-lights-card-body { margin-right: -20px; max-height: min(468px, calc(100dvh - 228px)); }
 /* (Look 09) A list longer than the card goes into the paper at its foot: a row was cut through its words there. */
 .lc-dock-card .lc-lights-card-body, .lc-yard-card[data-kind='yard'] .lc-lights-card-body {
   box-sizing: border-box;
@@ -33,6 +33,8 @@
 /* (Home 31) Her gold and Blocks, at a helm. */
 .lc-dock-card p.lc-dock-purse { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; font-size: 12.5px; font-weight: 700; }
 .lc-dock-card p.lc-dock-purse[hidden] { display: none; }
+/* (Home 42: the count stands over it at the helm too; not on a phone.) */
+.lc-lights:not(.lc-touch) .lc-dock-card p.lc-dock-purse { display: none; }
 .lc-dock-purse > .lc-dock-ico:nth-of-type(3) { margin-left: 8px; }
 
 /* Upgrades: her hull, her name and her kind; then a row an upgrade: its word, three pips, its price on its button. */
