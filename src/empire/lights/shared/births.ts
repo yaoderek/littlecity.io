@@ -92,6 +92,8 @@ export function inSight(ctx: Ctx, x: number, z: number, tall: number = SIGHT.shi
   if (wide > 0) for (let k = 0; k < 8; k++) if (shows(s, x + Math.cos((k * Math.PI) / 4) * wide, z + Math.sin((k * Math.PI) / 4) * wide, tall)) return true;
   return false;
 }
+/** The page is open and has said what it shows. */
+export const watched = (ctx: Ctx): boolean => !!told.get(ctx)?.sight;
 export const mayGo = (ctx: Ctx, x: number, z: number, tall: number = SIGHT.ship): boolean => !inSight(ctx, x, z, tall);
 
 export interface Want {

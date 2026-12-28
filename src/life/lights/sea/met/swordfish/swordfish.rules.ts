@@ -22,7 +22,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import { hullFrom, sailOn, type Sailing } from '../../../fighting/serpent/dodge';
 import { joinDeck, type Her } from '../deck/deck.rules';
-import { bagOf, coin, fightNear, grow, gunsAboard, harbour, helmCraft, nibble, TAU, toward, wet, whole, wildWater, Way, wrap } from '../kit/beast';
+import { bagOf, coin, fightNear, grow, gunsAboard, Hail, harbour, helmCraft, nibble, TAU, toward, wet, whole, wildWater, Way, wrap } from '../kit/beast';
 
 export const SWORD = {
   /** Fish in a school (by `grow`). */
@@ -123,6 +123,7 @@ export default defineRules<{ met: number; shot: number }, Swordfish>({
   read: (saved) => ({ met: whole(bagOf(saved).met), shot: whole(bagOf(saved).shot) }),
   install({ ctx, bag, seed }) {
     const s = ctx.s, way = new Way();
+    const hail = new Hail();
     let now: School | null = null;
     let told: SwordTold[] = [];
     const hidden = new Set<number>();
@@ -187,6 +188,7 @@ export default defineRules<{ met: number; shot: number }, Swordfish>({
       if (!k) return false;
       k.t += dt;
       const craft = helmCraft(ctx, her), up = k.fish.filter(alive);
+      if (up[0] && hail.now(ctx, dt, her, up[0].x, up[0].z, 1)) tell('up', up[0], { first: bag.met === 1 });
       if (!k.leaving && (up.length === 0 || k.t > SWORD.most || Math.hypot(her.x - k.home.x, her.z - k.home.z) > SWORD.leash || harbour(ctx, her.x, her.z, her) || goneOf(ctx, craft) || fightNear(ctx, her) || up.every((f) => f.darts >= SWORD.darts && f.phase === 'ring'))) {
         k.leaving = true;
         k.lt = 0;
@@ -322,6 +324,8 @@ export default defineRules<{ met: number; shot: number }, Swordfish>({
     joinDeck(ctx, {
       name: 'swordfish',
       fight: true,
+      tall: 1,
+      wide: 3,
       may(at, her, prepared) {
         if (her.kind === 'dinghy' || gunsAboard(ctx, helmCraft(ctx, her)) < 1) return false;
         if (!wildWater(ctx, at.x, at.z, her, SWORD.least) || harbour(ctx, her.x, her.z, her) || !wet(ctx, her.x, her.z, 9)) return false;
@@ -336,20 +340,26 @@ export default defineRules<{ met: number; shot: number }, Swordfish>({
         const side = (at.x - her.x) * -fz + (at.z - her.z) * fx >= 0 ? 1 : -1, dir: 1 | -1 = side > 0 ? -1 : 1;
         const fish: Sword[] = [];
         for (let i = 0; i < n; i++) {
-          const over = side * (SWORD.from + 2 + i * 1.7), ahead = SWORD.across + 5 + (i % 2) * 1.6 + r(i);
-          let x = her.x + fx * ahead - fz * over, z = her.z + fz * ahead + fx * over;
+          // (Sea 52: where the deck laid them, out of her sight, one behind another.)
+          const over = side * i * 1.7, on = (i % 2) * 1.6 + r(i);
+          let x = at.x + fx * on - fz * over, z = at.z + fz * on + fx * over;
           if (!wet(ctx, x, z, 1)) [x, z] = [at.x + Math.sin((i / n) * TAU) * 1.5, at.z + Math.cos((i / n) * TAU) * 1.5];
-          fish.push({ i, x, z, yaw: Math.atan2(fz * side, -fx * side), v: SWORD.chase, phase: 'come', pt: 0, leap: -1, next: 0.35 + i * 0.28, darts: 0, lane: null });
+          fish.push({ i, x, z, yaw: Math.atan2(her.x - x, her.z - z), v: SWORD.chase, phase: 'come', pt: 0, leap: -1, next: 0.35 + i * 0.28, darts: 0, lane: null });
         }
         hidden.clear();
         now = { n: bag.met, t: 0, fish, home: { x: her.x, z: her.z }, dir, strong, wait: SWORD.come + SWORD.first, leaving: false, lt: 0 };
-        tell('up', fish[0]!, { first: bag.met === 1 });
+        hail.begin();
         reclaim();
       },
       step,
       cut() {
         now = null;
         reclaim();
+      },
+      off() {
+        if (!now || now.leaving) return;
+        [now.leaving, now.lt] = [true, 0];
+        for (const f of now.fish) f.lane = null;
       },
       always: (dt, her) => way.step(dt, her),
     });

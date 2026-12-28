@@ -17,6 +17,8 @@ import { clamp01, easeOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 import { BANNER_TOP, POLE_FOOT, townBannerMesh, townPoleMesh, type BannerBand } from '@/parts/lights/towns';
 import { dinghyMesh } from '../sea/meshes';
+import births from '../births/births.rules';
+import { empireOf } from '../empire';
 import { rough } from '../view';
 import { Walker } from '../walker';
 import type { TownsShow } from './show';
@@ -30,6 +32,8 @@ const PENNANT_TIME = 1.2;
 const BOAT_SCALE = 1.7;
 
 interface Fisher {
+  /** Where it fishes. */
+  at: { x: number; z: number; heading: number };
   boat: InstanceHandle;
   hand: Walker;
   swell: Swell;
@@ -41,6 +45,8 @@ interface PierLifeState {
   pole: InstanceHandle | null;
   flag: { band: BannerBand; h: InstanceHandle } | null;
   up: number;
+  /** The first frame is past. */
+  opened: boolean;
   fishers: Fisher[];
   m: Mat4;
   m2: Mat4;
@@ -51,7 +57,7 @@ const states = new WeakMap<LifeStage, PierLifeState>();
 
 function stateOf(stage: LifeStage): PierLifeState {
   let st = states.get(stage);
-  if (!st) states.set(stage, (st = { pole: null, flag: null, up: 0, fishers: [], m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0) }));
+  if (!st) states.set(stage, (st = { pole: null, flag: null, up: 0, opened: false, fishers: [], m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0) }));
   return st;
 }
 
@@ -84,14 +90,22 @@ export function stepPierLife(stage: LifeStage, show: TownsShow, dt: number, sign
   // ── her town's boats, while it is friendly ──
   const spots = show.fishers ?? [];
   const fishing = !!tr && (show.pierLife?.()?.fishers ?? false) && spots.length > 0;
-  if (!fishing) return releaseFishers(st);
-  while (st.fishers.length < spots.length) {
+  // (Sea 52) A boat takes its place, or another, only where nobody sees it do so: there from the start as the game opens.
+  const eyes = contentOf(empireOf(stage)!, births), seen = (p: { x: number; z: number }): boolean => st.opened && !!eyes?.inSight(p.x, p.z, 1.2);
+  if (!fishing) {
+    st.opened = true;
+    if (st.fishers.length && !st.fishers.some((f) => seen(f.at))) releaseFishers(st);
+  }
+  while (fishing && st.fishers.length < spots.length && !seen(spots[st.fishers.length]!)) {
     const i = st.fishers.length;
     const hand = new Walker(stage, 0x7a1f5, i + 21);
-    st.fishers.push({ boat: stage.spawnMesh(dinghyMesh(), HIDDEN), hand, swell: { heave: 0, roll: 0, pitch: 0 }, ring: 2 + i * 3.3, phase: i * 1.9 });
+    st.fishers.push({ at: spots[i]!, boat: stage.spawnMesh(dinghyMesh(), HIDDEN), hand, swell: { heave: 0, roll: 0, pitch: 0 }, ring: 2 + i * 3.3, phase: i * 1.9 });
   }
+  st.opened = true;
   st.fishers.forEach((f, i) => {
-    const p = spots[i]!;
+    const to = spots[i];
+    if (to && to !== f.at && !seen(f.at) && !seen(to)) f.at = to;
+    const p = f.at;
     const w = signals.wind(p.x, p.z);
     swellAt(signals.time.seconds + f.phase, 0.3, 1.1 * BOAT_SCALE, w.strength, f.swell);
     // Swinging slowly about her line, a little either way.
