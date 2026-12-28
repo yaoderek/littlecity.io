@@ -93,7 +93,7 @@ try {
   await page.waitForTimeout(600);
   await shot('add-her');
   if (s) await press((await page.locator('[data-ui="fleet-lesson-add"]').boundingBox().then((b) => [b.x + b.width / 2, b.y + b.height / 2])));
-  if (phone) await page.locator('[data-ui="missions-open"]').tap();
+  if (phone) await page.locator('[data-ui="missions"]').tap();
   s = await until('the row', (x) => x.lesson.state === 'wanted' && x.rows.some((r) => /lead your fleet/.test(r)), 8);
   log(`missions: ${s?.rows.join(' / ')}`);
   await page.waitForTimeout(3500);

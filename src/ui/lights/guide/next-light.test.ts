@@ -7,9 +7,9 @@ import { addLines } from '@/i18n';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
 import rockLines from '@/life/lights/lighthouses/wreckers-rock/wreckers-rock.lines';
 import lightLines from './next-light.lines';
-import { lightDone, lightTodo, litLights, nextLight } from './next-light';
+import { lightDone, lightNumbered, litLights, nextLight } from './next-light';
 import { factsAt, STEPS, type Facts } from './steps';
-import { lightStops, todoDone, todoRows } from './todo';
+import { lightStops, openStops, todoDone } from './todo';
 
 for (const l of [chainLines, rockLines, lightLines]) addLines(l.byLang);
 
@@ -43,32 +43,29 @@ function game(o: { chapter?: number; relit?: readonly string[]; snap?: Record<st
 const facts = (e: Empire, o: Partial<Facts> = {}): Facts => factsAt({ chapter: e.chapter, boat: { repaired: true, cost: 20, pier: true }, yards: 1, ships: 1, seen: new Set(['helm', 'ship-helm', 'sailed']), light: nextLight(e), lit: litLights(e), ...o });
 
 describe('the goal line', () => {
-  test('from chapter 4, or once she has lit one: "Light Firstlight", no price, in the first fold', () => {
+  test('from chapter 4, or once she has lit one: "Light Firstlight", among what may be done', () => {
     expect(nextLight(game({ chapter: 3 }))).toBeNull();
     expect(nextLight(game({ chapter: 3, relit: ['beacon'] }))?.text).toBe('Light The Fallen Tower');
     const e = game();
     expect(nextLight(e)).toMatchObject({ id: 'next-light-1', n: 1, at: { x: 100, z: 100 }, text: 'Light Firstlight', hint: lightLines.byLang.en['next-light.sail'] });
     const f = facts(e);
-    const rows = todoRows(f);
-    expect(rows.length).toBeLessThanOrEqual(3);
-    expect(rows.at(-1)).toMatchObject({ id: 'next-light-1', text: 'Light Firstlight', cost: null, picture: { icon: 'lighthouse' } });
+    expect(openStops(f).stops.find((r) => r.id === 'next-light-1')).toMatchObject({ text: 'Light Firstlight', picture: { icon: 'lighthouse' }, at: { x: 100, z: 100 } });
     // A tap on it: how, and the hand on the light, else her boat.
     const step = STEPS.find((s) => s.id === 'light')!;
     expect(step.text(f)).toContain('Firstlight');
     expect(step.point!(f)).toEqual([{ world: 'light' }, { world: 'boat' }]);
-    // At the helm the same line, its hint under it, kept among the three.
-    expect(lightTodo(e)).toMatchObject({ id: 'next-light-1', text: 'Light Firstlight', keep: true, at: { x: 100, z: 100 } });
+    // Picked, it stays hers though a nearer one comes; lit, there is no such line.
+    expect(lightNumbered(e, 1)).toMatchObject({ id: 'next-light-1', text: 'Light Firstlight' });
   });
 
   test('lit: the line is done (ticked as it leaves) and the next one comes', () => {
     const e = game();
-    const helm = lightTodo(e)!;
-    expect(helm.isDone!()).toBe(false);
     expect(e.relight('beacon')).not.toBeNull();
     const f = facts(e);
     expect(f.light).toMatchObject({ id: 'next-light-3', text: 'Light The Fallen Tower' });
-    expect(todoRows(f).some((r) => r.id === 'next-light-1')).toBe(false);
-    expect([todoDone(f, 'next-light-1'), todoDone(f, 'next-light-3'), helm.isDone!()]).toEqual([true, false, true]);
+    expect(openStops(f).stops.some((r) => r.id === 'next-light-1')).toBe(false);
+    expect(lightNumbered(e, 1)).toBeNull();
+    expect([todoDone(f, 'next-light-1'), todoDone(f, 'next-light-3')]).toEqual([true, false]);
     expect(lightDone('town-hale:hail', f.lit)).toBeNull();
   });
 

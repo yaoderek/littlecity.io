@@ -25,10 +25,13 @@ export default defineScene({
     lc.sea?.takeHelm();
     let left = 1200;
     const look = (): void => {
-      const row = document.querySelector<HTMLElement>('[data-ui="helm-missions"]:not([hidden]) [data-todo^="next-light-"]');
+      const row = document.querySelector<HTMLElement>('[data-ui="helm-missions"]:not([hidden]) .lc-mission-now[data-todo^="next-light-"] .lc-mission-go') ?? document.querySelector<HTMLElement>('[data-ui="helm-missions"]:not([hidden]) [data-todo^="next-light-"]');
       const chart = document.querySelector<HTMLElement>('[data-ui="helm-chart"]');
-      if (row && chart && !chart.hidden) row.click();
-      else if (left-- > 0) requestAnimationFrame(look);
+      if (row && chart && !chart.hidden) {
+        // (Picked, then its line: the map opens there.)
+        row.click();
+        if (!row.classList.contains('lc-mission-go') && left-- > 0) requestAnimationFrame(look);
+      } else if (left-- > 0) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   },

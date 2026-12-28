@@ -1,0 +1,14 @@
+/* The Missions at the helm (src/life/lights/frame/frame.css draws the card). A phone: one line beside the way out. */
+.lc-helm-missions { font-family: var(--lc-font); color: var(--lc-ink); pointer-events: auto; }
+.lc-helm-missions.lc-helm-missions-touch {
+  position: absolute;
+  z-index: 2;
+  left: calc(66px + env(safe-area-inset-left));
+  right: auto;
+  top: calc(12px + env(safe-area-inset-top));
+  width: max-content;
+  max-width: calc(100vw - 184px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  box-sizing: border-box;
+}
+/* (The helm's caption has the same place, while it is up.) */
+body:has(.lc-job-show:not([hidden])) .lc-helm-missions-touch { visibility: hidden; }

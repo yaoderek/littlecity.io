@@ -7,7 +7,7 @@ import { detail } from '@/render/levels';
 const STANDING: ReadonlySet<string> = new Set([
   'dusk.lamps', 'dusk.silhouettes',
   'lights.discovery', 'lights.doorlight', 'lights.finds', 'lights.firstwindow', 'lights.floating-isles', 'lights.guarded-places',
-  'lights.fighting.helm-missions', 'lights.fighting.iron-works', 'lights.fighting.mends',
+  'lights.fighting.iron-works', 'lights.fighting.mends',
   'lights.home.charter', 'lights.home.claim', 'lights.home.earners', 'lights.home.great', 'lights.home.market',
   'lights.lighthouses.fallen-tower', 'lights.lighthouses.firstlight', 'lights.lighthouses.towers', 'lights.lighthouses.wreckers-rock',
   'lights.mending', 'lights.nations', 'lights.pieces.yards', 'lights.place-stack', 'lights.reef', 'lights.ripe', 'lights.roads', 'lights.ruins',

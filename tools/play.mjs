@@ -719,7 +719,7 @@ const SESSIONS = {
         await page.keyboard.press('m');
         await wait(1500);
       };
-      await round(ms, [map, card('almanac-open'), card('missions-open'), card('gold-open'), card('asks-open'), card('blocks-open')]);
+      await round(ms, [map, card('almanac-open'), card('gold-open'), card('asks-open'), card('blocks-open')]);
     },
   },
 };

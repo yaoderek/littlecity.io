@@ -1,7 +1,7 @@
 // The Missions (Home 42), one card in town and at the helm. Derek, 2026-12-27: "have a currently selected mission… it should
 // have more directive… make it obvious what the reward of such a mission is". Every mission leads with its reward. The one
 // she has picked stands large: what to do now in one line, and where (the pin's own place); the rest fold under it. Nothing
-// picked: the list, and nothing points. It only draws: what the missions are is ./missions.ts. Owner: Home.
+// picked: the list, and nothing points. It only draws: what the missions are is src/ui/lights/missions. Owner: Home.
 
 import { paint } from './places';
 import './frame.css';
@@ -15,12 +15,15 @@ export interface MissionView {
   reward: readonly Reward[];
   /** The picked one: what to do now, where that is, how far, and which step of how many. */
   now?: string;
+  /** What to do names it already: its name is not said over it. */
+  solo?: true;
   where?: string;
   far?: string;
   step?: readonly [at: number, of: number];
 }
 export interface MissionWords {
   title: string;
+  done: string;
   /** Beside the title while none is picked. */
   choose: string;
   letGo: string;
@@ -31,12 +34,32 @@ export interface MissionWords {
   surprise: string;
   step(at: number, of: number): string;
 }
+export interface MissionsNow {
+  /** The one that stands large, and the one she has picked (under it while another is large). */
+  big: string | null;
+  picked: string | null;
+  /** Rows before "2 more". */
+  few: number;
+  danger: { name: string; how: string } | null;
+  /** At the title's end while one is picked. */
+  aside: string | null;
+}
 export interface MissionCard {
   readonly el: HTMLElement;
-  draw(rows: readonly MissionView[], picked: string | null): void;
+  draw(rows: readonly MissionView[], now: MissionsNow): void;
+  /** It is over: struck through and its reward flies to the count, or (`why`) a few words; then it is gone. */
+  leave(m: MissionView, why: string | null): void;
   rowOf(id: string): HTMLElement | null;
+  /** (A phone) The whole card, or its one line. True: it changed. */
+  open(on: boolean): boolean;
 }
 
+/** How long one that is over is still there (ms). */
+const LEAVES = 2600;
+/** The counts a reward flies to, in town and at the helm. */
+const COUNTS = '[data-ui="helm-count"], [data-ui="count"]';
+
+const PIN = '<svg viewBox="-10 -21.5 20 23" width="17" height="20" aria-hidden="true"><path d="M0 0C-1.6 -4.6 -6.4 -7.4 -6.4 -12.6A6.4 6.4 0 0 1 6.4 -12.6C6.4 -7.4 1.6 -4.6 0 0Z" fill="#f0b83c" stroke="#3a2f2a" stroke-width="1.8" stroke-linejoin="round"/><circle cx="0" cy="-12.6" r="2.3" fill="#3a2f2a"/></svg>';
 const make = (tag: string, cls: string, text?: string): HTMLElement => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -51,11 +74,27 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
   el.setAttribute('aria-label', w.title);
   const h3 = make('h3', ''), choose = make('span', 'lc-mission-choose', w.choose), list = make('div', 'lc-mission-list');
   h3.append(make('span', '', w.title), choose);
-  el.append(h3, list);
+  const over = make('div', 'lc-mission-over');
+  el.append(h3, over, list);
   for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'click', 'wheel'] as const) el.addEventListener(ev, (e) => e.stopPropagation());
   /** The rest unfolded under the picked one. */
-  let open = false, drawn = '';
-  let last: [readonly MissionView[], string | null] = [[], null];
+  let unfolded = false, drawn = '';
+  let last: [readonly MissionView[], MissionsNow] | null = null;
+  const shut = (on: boolean): boolean => {
+    const was = el.classList.contains('lc-mission-shut');
+    el.classList.toggle('lc-mission-shut', on);
+    return was !== on;
+  };
+  const touch = (): boolean => el.classList.contains('lc-mission-touch');
+  // (A phone's one line: a tap anywhere on it opens the card, and does nothing else; one on the title puts it back.)
+  el.addEventListener('click', (e) => {
+    if (!touch()) return;
+    if (el.classList.contains('lc-mission-shut')) {
+      shut(false);
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    } else if (h3.contains(e.target as Node)) shut(true);
+  }, true);
 
   const reward = (r: readonly Reward[]): HTMLElement => {
     const out = make('span', 'lc-mission-reward');
@@ -68,10 +107,11 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     }
     return out;
   };
-  const head = (m: MissionView): HTMLElement[] => {
+  const head = (m: MissionView, name = true): HTMLElement[] => {
     const pic = make('span', 'lc-mission-pic'), words = make('span', 'lc-mission-words');
     pic.innerHTML = m.picture;
-    words.append(reward(m.reward), make('span', 'lc-mission-name', m.name));
+    words.append(reward(m.reward));
+    if (name) words.append(make('span', 'lc-mission-name', m.name));
     return [pic, words];
   };
   const row = (m: MissionView): HTMLElement => {
@@ -80,59 +120,112 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     b.dataset.todo = m.id;
     b.append(...head(m));
     b.addEventListener('click', () => {
-      open = false;
+      unfolded = false;
+      shut(true);
       o.pick(m.id);
     });
     return b;
   };
-  const chosen = (m: MissionView): HTMLElement => {
+  const chosen = (m: MissionView, hers: boolean): HTMLElement => {
     const box = make('div', 'lc-mission-now');
     box.dataset.todo = m.id;
     const top = make('div', 'lc-mission-top');
-    const off = make('button', 'lc-mission-off', '×') as HTMLButtonElement;
-    off.type = 'button';
-    off.title = w.letGo;
-    off.setAttribute('aria-label', w.letGo);
-    off.addEventListener('click', () => o.pick(null));
-    top.append(...head(m), off);
+    // (Its name is said once: in what to do, where there is nothing more to say of how.)
+    top.append(...head(m, !!m.now && !m.solo));
+    if (hers) {
+      const off = make('button', 'lc-mission-off', '×') as HTMLButtonElement;
+      off.type = 'button';
+      off.title = w.letGo;
+      off.setAttribute('aria-label', w.letGo);
+      off.addEventListener('click', () => o.pick(null));
+      top.append(off);
+    }
     const go = make('button', 'lc-mission-go') as HTMLButtonElement;
     go.type = 'button';
-    go.innerHTML = '<svg viewBox="-10 -21.5 20 23" width="17" height="20" aria-hidden="true"><path d="M0 0C-1.6 -4.6 -6.4 -7.4 -6.4 -12.6A6.4 6.4 0 0 1 6.4 -12.6C6.4 -7.4 1.6 -4.6 0 0Z" fill="#f0b83c" stroke="#3a2f2a" stroke-width="1.8" stroke-linejoin="round"/><circle cx="0" cy="-12.6" r="2.3" fill="#3a2f2a"/></svg>';
-    const words = make('span', 'lc-mission-words');
-    words.append(make('b', 'lc-mission-do', m.now ?? m.name));
-    const at = [m.where, m.far].filter(Boolean).join(' · ');
-    if (at || m.step) {
-      const line = make('span', 'lc-mission-where', at);
-      if (m.step) line.append(make('i', '', w.step(m.step[0], m.step[1])));
-      words.append(line);
-    }
+    go.innerHTML = PIN;
+    const words = make('span', 'lc-mission-words'), line = make('span', 'lc-mission-where');
+    line.append(make('span', 'lc-mission-at'), make('i', '', m.step ? w.step(m.step[0], m.step[1]) : ''));
+    words.append(make('b', 'lc-mission-do'), line);
     go.append(words);
-    go.addEventListener('click', () => o.look(m.id));
+    go.addEventListener('click', () => {
+      shut(true);
+      o.look(m.id);
+    });
     box.append(top, go);
+    said(box, m);
     return box;
   };
-  const draw = (rows: readonly MissionView[], picked: string | null): void => {
-    last = [rows, picked];
-    const one = rows.find((r) => r.id === picked) ?? null, rest = rows.filter((r) => r !== one);
-    const key = JSON.stringify([rows, picked, open]);
-    if (key === drawn) return;
+  /** What changes as she sails, written in place: a click on it is never lost to a new drawing. */
+  const said = (box: HTMLElement, m: MissionView): void => {
+    const doing = box.querySelector('.lc-mission-do')!, at = box.querySelector<HTMLElement>('.lc-mission-at')!, place = [m.where, m.far].filter(Boolean).join(' · ');
+    const what = m.now ?? m.name;
+    if (doing.textContent !== what) doing.textContent = what;
+    if (at.textContent !== place) at.textContent = place;
+    at.parentElement!.hidden = !place && !m.step;
+  };
+  const draw = (rows: readonly MissionView[], now: MissionsNow): void => {
+    last = [rows, now];
+    const one = rows.find((r) => r.id === now.big) ?? null, hers = rows.find((r) => r.id === now.picked && r !== one) ?? null, rest = rows.filter((r) => r !== one && r !== hers);
+    const none = rows.length === 0 && !now.danger && !over.childElementCount;
+    if (el.hidden !== none) el.hidden = none;
+    const aside = one ? (now.aside ?? '') : w.choose;
+    if (choose.textContent !== aside) choose.textContent = aside;
+    el.classList.toggle('lc-mission-none', !one);
+    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo] : r.name]), now.big, now.picked, now.danger, unfolded]);
+    if (key === drawn) return void (one && said(list.querySelector<HTMLElement>('.lc-mission-now')!, one));
     drawn = key;
-    if (el.hidden !== (rows.length === 0)) el.hidden = rows.length === 0;
-    choose.hidden = !!one;
     const parts: HTMLElement[] = [];
-    if (one) parts.push(chosen(one));
-    if (one && rest.length) {
-      const more = make('button', 'lc-mission-more', w.more(rest.length)) as HTMLButtonElement;
+    if (now.danger) {
+      const d = make('div', 'lc-mission-danger');
+      d.append(make('b', '', now.danger.name), make('span', '', now.danger.how));
+      parts.push(d);
+    }
+    if (one) parts.push(chosen(one, one.id === now.picked));
+    if (hers) {
+      const r = row(hers);
+      r.classList.add('lc-mission-hers');
+      parts.push(r);
+    }
+    const few = one ? 0 : now.few, folded = rest.length > few + (one ? 0 : 1);
+    parts.push(...rest.slice(0, folded ? few : undefined).map(row));
+    if (folded) {
+      const more = make('button', 'lc-mission-more', w.more(rest.length - few)) as HTMLButtonElement;
       more.type = 'button';
-      more.setAttribute('aria-expanded', String(open));
+      more.setAttribute('aria-expanded', String(unfolded));
       more.addEventListener('click', () => {
-        open = !open;
-        draw(...last);
+        unfolded = !unfolded;
+        draw(...last!);
       });
+      if (unfolded) parts.push(...rest.slice(few).map(row));
       parts.push(more);
     }
-    if (!one || open) parts.push(...rest.map(row));
     list.replaceChildren(...parts);
   };
-  return { el, draw, rowOf: (id) => list.querySelector<HTMLElement>(`[data-todo="${CSS.escape(id)}"]`) };
+  const leave = (m: MissionView, why: string | null): void => {
+    if (over.querySelector(`[data-over="${CSS.escape(m.id)}"]`)) return;
+    const box = make('div', `lc-mission-row lc-mission-left${why ? '' : ' lc-mission-done'}`);
+    box.dataset.over = m.id;
+    const [pic, words] = head(m) as [HTMLElement, HTMLElement];
+    box.append(pic, words, make('span', 'lc-mission-said', why ?? w.done));
+    over.append(box);
+    el.hidden = false;
+    setTimeout(() => {
+      box.remove();
+      if (last) draw(...last);
+    }, LEAVES);
+    if (why || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Its reward flies to what she has.
+    requestAnimationFrame(() => {
+      const from = words.querySelector<HTMLElement>('.lc-mission-reward')!, to = [...document.querySelectorAll<HTMLElement>(COUNTS)].find((n) => n.getClientRects().length > 0), a = from.getBoundingClientRect(), b = to?.getBoundingClientRect();
+      if (!b || !a.width) return;
+      const fly = from.cloneNode(true) as HTMLElement;
+      fly.className += ' lc-mission-flies';
+      fly.style.cssText = `left:${a.left}px;top:${a.top}px`;
+      document.body.append(fly);
+      const away = fly.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(6px) scale(1.12)', opacity: 1, offset: 0.25 }, { transform: `translate(${b.left + 20 - a.left}px, ${b.top + 4 - a.top}px) scale(0.6)`, opacity: 0.2 }], { duration: 850, delay: 350, easing: 'ease-in', fill: 'both' });
+      away.onfinish = away.oncancel = () => fly.remove();
+    });
+  };
+  shut(true);
+  return { el, draw, leave, rowOf: (id) => list.querySelector<HTMLElement>(`[data-todo="${CSS.escape(id)}"]`), open: (on) => shut(!on) };
 }

@@ -4,7 +4,7 @@
 //
 //   ● 1,240 +78/min  ▣ 43  👥 18
 //   [Treasure N] [Fleet B] [Map M] [Home H]
-//   Missions (../fighting/helm-missions)
+//   Missions (src/ui/lights/missions)
 //
 // On a phone the chart keeps its corner and opens the map; Fleet, Home and the treasure map stand under it as pictures, there
 // is no count, and the Missions are one line beside the way out.

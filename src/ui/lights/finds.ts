@@ -450,7 +450,7 @@ export function createFindsUi(o: {
     lights = lightMarks(e, (id) => marked.has(id));
     const n = e.lightsLit();
     // (Home 41) The next lighthouse's mission stands at it with its pin, and says its name.
-    const boat = seaOf(o.stage)?.voyage.boat, pinned = !!boat && goalsOf(o.stage, boat).some((g) => g.id.startsWith(LIGHT_ID));
+    const pinned = goalsOf().some((g) => g.id.startsWith(LIGHT_ID));
     const key = `${pinned ? 'p' : ''}${lights.map((m) => `${m.id}:${m.lit ? 1 : 0}${m.goal ? 'g' : ''}`).join('|')}|${n.lit}`;
     if (key === lightsKey) return;
     lightsKey = key;

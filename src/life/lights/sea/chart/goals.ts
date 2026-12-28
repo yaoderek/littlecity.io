@@ -1,15 +1,12 @@
-// Where her missions are (Sea 47; Derek, 2026-12-25: "it would be nice having a point on the map that you can see where
-// your next destination is"). Owner: Sea.
+// Where her mission is (Sea 47, Home 42; Derek, 2026-12-25: "it would be nice having a point on the map that you can see where
+// your next destination is"; 2026-12-27: "have a currently selected mission"). Owner: Sea.
 //
-// A row of the Missions that has a place (../../todo.ts `at`) is a gold pin, the same everywhere: on the world map with its
-// name, on the small chart (held on the rim, its tip outward, while it lies beyond), on the town's map, and the one
-// chosen also at the edge of the helm's view with how far it is (./goal-arrow.show.ts). Shown through the mist: the
-// pin, never the land. The chosen one is the nearest, until she clicks one. Nothing here is saved.
+// One pin, or none: the mission that stands large in the Missions (src/ui/lights/missions), at the place of its step now, the
+// same everywhere: on the world map with its name, on the small chart (held on the rim, its tip outward, while it lies beyond),
+// on the town's map, and at the edge of the helm's view with how far it is (./goal-arrow.show.ts). Shown through the mist: the
+// pin, never the land.
 
 import { besideMark, type Box } from '@/render/maplabels';
-import type { LifeStage } from '@/life/api';
-import { todosOf } from '../../todo';
-import { townTodo } from '../../towns/town-step';
 
 export interface Goal {
   id: string;
@@ -18,24 +15,19 @@ export interface Goal {
   z: number;
   /** (Wonders 02) Its wonder's task: first of all, and marked in the world by itself (../../fighting/wonder-task). */
   first?: boolean;
-  /** It can wait: after the others, however near. */
-  waits?: boolean;
 }
 
-let picked: string | null = null;
-/** A row's own id: ashore the shows' rows carry `show-` before it (src/ui/lights/guide/todo.ts). */
-const plain = (id: string): string => id.replace(/^show-/, '');
+let pinned: Goal | null = null;
+let picker: ((id: string) => void) | null = null;
+/** The Missions say where the one pin stands now; null: none. */
+export const setPin = (g: Goal | null): void => void (pinned = g);
+/** The Missions hear a click on a pin. */
+export const onPick = (fn: typeof picker): void => void (picker = fn);
+export const pick = (id: string): void => picker?.(id);
+export const isPicked = (id: string): boolean => pinned?.id === id;
 
-export const pick = (id: string): void => void (picked = plain(id));
-export const isPicked = (id: string): boolean => picked !== null && picked === plain(id);
-
-/** The missions that are somewhere, the chosen one first, then by how far they are from `from`. */
-export function goalsOf(stage: LifeStage, from: { x: number; z: number }): Goal[] {
-  const town = townTodo(), out: Goal[] = [];
-  for (const r of town ? [...todosOf(stage), town] : todosOf(stage)) if (r.at && Number.isFinite(r.at.x) && Number.isFinite(r.at.z)) out.push({ id: r.id, text: r.text, x: r.at.x + 0.5, z: r.at.z + 0.5, ...(r.first ? { first: true } : {}), ...('waits' in r && r.waits ? { waits: true } : {}) });
-  const far = (g: Goal): number => (g.first ? -2 : isPicked(g.id) ? -1 : Math.hypot(g.x - from.x, g.z - from.z) + (g.waits ? 1e6 : 0));
-  return out.sort((a, b) => far(a) - far(b));
-}
+/** The mission's place: the one pin, or none. */
+export const goalsOf = (): Goal[] => (pinned ? [pinned] : []);
 
 /** A mission's name on a map: its words, only the first sentence of a long one. */
 export function goalName(text: string): string {

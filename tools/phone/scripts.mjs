@@ -76,7 +76,7 @@ export const SCRIPTS = {
         tries++;
       } else {
         // (A sheet is up and the hand is not in it: read, and drawn down.)
-        const top = await page.evaluate(() => [...document.querySelectorAll('.lc-sheeted :is(.lc-lights-card, .lc-recipe-sheet, .lc-missions-up)')].find((c) => c.offsetHeight > 0)?.getBoundingClientRect().top ?? null);
+        const top = await page.evaluate(() => [...document.querySelectorAll('.lc-sheeted :is(.lc-lights-card, .lc-recipe-sheet)')].find((c) => c.offsetHeight > 0)?.getBoundingClientRect().top ?? null);
         if (top !== null) {
           await shot(`sheet-${String(n).padStart(2, '0')}`);
           // (Its one big act, or the first ship she can pay for; else it is drawn down.)
@@ -150,13 +150,13 @@ export const SCRIPTS = {
     await wait(250);
     await shot('3-piece');
     await words('a piece tapped');
-    await touch.on('[data-ui="missions-open"]');
+    await touch.on('[data-ui="missions"]');
     await wait(500);
     await shot('4-missions');
-    await touch.drag(size.width / 2, size.height * 0.75, size.width / 2, size.height * 0.97, 160);
-    await wait(500);
-    const left = await page.evaluate(() => !!document.querySelector('.lc-missions-up'));
-    if (left) throw new Error('the Missions did not go with a swipe');
+    await touch.on('[data-ui="missions"] h3');
+    await wait(300);
+    const left = await page.evaluate(() => !document.querySelector('.lc-mission-shut'));
+    if (left) throw new Error('the Missions did not go back to their one line');
     if (await page.evaluate(() => !!document.querySelector('[data-ui="almanac-open"]:not([hidden])'))) {
       await touch.on('[data-ui="almanac-open"]');
       await wait(500);

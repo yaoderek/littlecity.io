@@ -69,7 +69,7 @@ export function chartSource(h: ChartHost): ChartSource {
       return out;
     },
     ships: () => herShips(view.stage, empire, voyage),
-    goals: () => goalsOf(view.stage, voyage.boat),
+    goals: () => goalsOf(),
     areas: () => areasOnMap(empire),
     // (Sea 44) In a race: the way yet to sail of this lap, and the next gate.
     hunt() {

@@ -9,7 +9,7 @@
 //   the words      the first sight of the Court's navy (the helm's caption; its hint is the helm's Missions'), a
 //                  patrol seen again, a ship limping home, a ship sunk, the Court's gunnery learnt.
 //   the Missions   her mission while it holds (the logbook's hook, ../../../todo.ts), with its hint: shown in the
-//                  Missions on the right ashore, and at the helm (../../helm-missions); (Fighting 16) the first line
+//                  Missions on the right ashore, and at the helm (src/ui/lights/missions); (Fighting 16) the first line
 //                  while its patrol is in sight (`lead`).
 //
 // Its broadsides and its balls are the duel's (../../duel/duel.show.ts); its "!" is ../../under-fire's. Nothing loops.
@@ -160,7 +160,7 @@ function sayTold(st: State, nv: Navy): void {
     const kind = tl.ship ? nv.ship(tl.ship)?.kind : undefined;
     switch (tl.what) {
       case 'first-seen':
-        // (Its hint is the Missions' at the helm, under her mission: ../../helm-missions.)
+        // (Its hint is the Missions' at the helm, under her mission: src/ui/lights/missions.)
         caption(st, lines.line('grey-navy.first'));
         break;
       case 'seen':
