@@ -4,6 +4,8 @@ open-sea | Out on the open sea | Just sailing. How the boat feels.
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+carrier-deck | NEW: the aircraft carrier | At her helm: J the glider, K the biplane, L the blimp. Fly low over the deck to land.
+carrier-building | NEW: the carrier leaves the shipyard | The last ship in the list.
 missions-town | NEW: missions, made again | Pick one. The reward comes first, then what to do and one pin.
 missions-fleet | NEW: missions at sea | Carry a cargo: fetch it, then bring it. It pays properly now.
 trader-stall | NEW: the trader's stall | Things you can only get here. Sell your finds too.

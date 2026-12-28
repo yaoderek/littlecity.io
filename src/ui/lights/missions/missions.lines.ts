@@ -6,7 +6,7 @@ export default defineLines('missions', {
     'missions.choose': 'Pick one', 'missions.let-go': 'Let it go', 'missions.more': '{n} more', 'missions.gold': '{n} gold', 'missions.rate': '+{n} gold a minute', 'missions.blocks': '{n} Blocks',
     'missions.surprise': 'A surprise', 'missions.step': '{n} of {of}', 'missions.costs': 'Costs {what}',
     'missions.fetch': 'Fetch the cargo for {to}', 'missions.merchant': 'The merchant’s boat', 'missions.waters': 'Discover new waters', 'missions.dig': 'Dig up the treasure',
-    'missions.gone': 'This one is over', 'missions.away': 'They got away', 'missions.moved': 'The merchant left',
+    'missions.gone': 'This one is over', 'missions.away': 'They got away', 'missions.moved': 'They sailed off',
     'missions.get-people': 'New people', 'missions.get-land': 'New land', 'missions.get-boat': 'Your own boat', 'missions.get-pier': 'Room for ships', 'missions.get-yard': 'Your own ships', 'missions.get-friend': 'A new friend',
     'missions.get-peace': 'Friends again', 'missions.get-safe': 'Your gold is safe', 'missions.get-fleet': 'Ships that fight with you', 'missions.get-open': 'It works again', 'missions.get-back': 'Your ship back', 'missions.get-speed': 'More speed', 'missions.get-fish': 'Fish to sell',
   },

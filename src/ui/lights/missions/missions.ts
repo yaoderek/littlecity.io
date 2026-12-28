@@ -38,6 +38,11 @@ import { seaOf } from '@/life/lights/sea/show';
 import treasure from '@/life/lights/sea/treasure/treasure.rules';
 import { stepFor, stepText } from '@/life/lights/towns/town-step';
 import { townsAtSea } from '@/life/lights/towns/hail';
+import { portName as traderPort } from '@/life/lights/towns/rounds/ports';
+import rounds from '@/life/lights/towns/rounds/rounds.rules';
+import stallLines from '@/life/lights/towns/stall/stall.lines';
+import stallRules, { HOME } from '@/life/lights/towns/stall/stall.rules';
+import { traderAt } from '@/life/lights/towns/towns.system';
 import { mapK } from '@/life/lights/view';
 import { seaLayer } from '@/life/page';
 import type { Empire } from '../api';
@@ -47,7 +52,7 @@ import start from '../guide/start.lines';
 import logLines from '../logbook.lines';
 import tellsLines from '../works/tells.lines';
 import { pictureOf } from './pictures';
-import { reachOf, rewardsOf } from './rewards';
+import { rareOf, reachOf, rewardsOf } from './rewards';
 import lines from './missions.lines';
 import './missions.css';
 
@@ -57,12 +62,14 @@ const LIST = { most: 8, few: 4 } as const;
 const FAR = { metres: 4, near: 8 } as const;
 /** Seconds a picked mission that is gone may be away before it is over: its show may not have begun yet, as a game opens. */
 const GONE = { opening: 25, later: 2.5 } as const;
+/** (Sea 54) A trader in port is told of within this many columns of her boat (in town: the one at home). */
+const TRADER = 60;
 /** Dangers: a way out, never a mission. */
 const DANGERS: readonly string[] = ['show-storm', 'show-whirlpool'];
 /** Those that may run from her. */
 const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent', 'show-harpooners'];
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
-const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', LIGHT_ID, 'show-jobs-cargo', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
+const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
 const rankOf = (s: OpenStop): number => {
   if (s.line?.lead) return -1;
   const i = ORDER.findIndex((k) => s.id.startsWith(k));
@@ -163,6 +170,7 @@ export function createMissions(o: MissionsOptions): Missions {
     const e = o.empire(), id = r.s.id;
     if (o.isDone(id) || r.s.line?.isDone?.()) return { done: true };
     if (proven(id)) return paid.has(id) && paid.get(id) !== proofOf(id) ? { done: true } : { why: word(id.startsWith('show-jobs-cargo') ? 'missions.moved' : 'missions.gone') };
+    if (id.startsWith('trader:')) return bought(id) ? { done: true } : { why: word('missions.moved') };
     if (RUNS.includes(id)) {
       const now = id === 'show-warships' ? contentOf(e, squadrons)?.now : id === 'show-kraken' ? contentOf(e, kraken)?.now : id === 'show-serpent' ? contentOf(e, serpent)?.now : contentOf(e, harpooners)?.hunt;
       return now?.ending === 'won' ? { done: true } : { why: word('missions.away') };
@@ -208,6 +216,24 @@ export function createMissions(o: MissionsOptions): Missions {
     if (best < 0) return null;
     return { id: `waters:${map.list[best]!.id}`, text: word('missions.waters'), picture: { icon: 'compass' }, steps: [], pays: null, at: map.middle(best) };
   }
+
+  /** (Sea 54) A trader lying near her with a thing sold nowhere else: `trader:<port>|<kind>-<id>`, so a thing bought is one done. */
+  function traders(picked: string | null): OpenStop[] {
+    const e = o.empire(), stall = contentOf(e, stallRules), b = helm() ? boat() : null, mine = e.traderHere() && o.stage ? traderAt(o.stage) : null;
+    if (!stall) return [];
+    const lying = [...(mine ? [{ port: HOME, x: mine.x, z: mine.z }] : []), ...(contentOf(e, rounds)?.lying() ?? [])];
+    return lying.flatMap((q): OpenStop[] => {
+      const g = stall.goods(q.port).find((w) => rareOf(w) && !w.got && stall.price(w) !== null), id = `trader:${q.port}|${g ? rareOf(g) : ''}`;
+      if (!g || (id !== picked && (b ? Math.hypot(q.x - b.x, q.z - b.z) > TRADER : q.port !== HOME))) return [];
+      const place = q.port === HOME ? jobLines.line('jobs.home') : traderPort(e, townsAtSea()?.towns ?? [], q.port);
+      return [{ id, text: stallLines.line('stall.here', { place }), picture: { icon: 'dock' }, steps: [], cost: { gold: stall.price(g)! }, pays: null, at: { x: q.x - 0.5, z: q.z - 0.5 } }];
+    });
+  }
+  /** She bought it: it lies there sold. */
+  const bought = (id: string): boolean => {
+    const [port, what] = id.slice('trader:'.length).split('|');
+    return !!contentOf(o.empire(), stallRules)?.goods(port!).some((g) => g.got && rareOf(g) === what);
+  };
 
   /** The name of the area a place lies in, once she has found it. */
   const areaAt = (at: { x: number; z: number }): string | undefined => {
@@ -269,17 +295,18 @@ export function createMissions(o: MissionsOptions): Missions {
     }
     const near = waters();
     if (near && !all.some((s) => s.id.startsWith('show-wreck-chart-'))) all.push(near);
+    all.push(...traders(picked));
     if (picked && !all.some((s) => s.id === picked)) {
       const s = still(picked);
       if (s) all.push(s);
     }
     const top = all.find((s) => s.line?.first) ?? all.find((s) => s.line?.siege) ?? all.find((s) => s.id === 'show-town-attack') ?? null;
     const b = boat(), from = b ?? home(), far = (s: OpenStop): number => (s.at && from ? Math.hypot(s.at.x - from.x, s.at.z - from.z) : Infinity);
-    // (World 25) What can wait comes among the few only as the nearest thing to do.
+    // (World 25) What can wait comes high only as the nearest thing to do; else it is under "more".
     const nearest = all.filter((s) => s.at && s !== top).sort((p, q) => far(p) - far(q))[0];
-    const place = (s: OpenStop): number => (s === top ? -3 : s.id === picked ? -2 : s.line?.waits ? (s === nearest ? ORDER.indexOf('story') + 0.5 : 99) : rankOf(s));
+    const place = (s: OpenStop): number => (s === top ? -3 : s.id === picked ? -2 : s.line?.waits ? ORDER.indexOf(s === nearest ? 'story' : 'waters:') + 0.5 : rankOf(s));
     const list = all
-      .filter((s) => s === top || s.id === picked || s.line?.lead || !s.at || waterAt(farHome(s.at)) <= most)
+      .filter((s) => s === top || s.id === picked || s.line?.lead || s.id.startsWith('trader:') || !s.at || waterAt(farHome(s.at)) <= most)
       .map((s, i) => ({ s, i, at: place(s) }))
       .sort((p, q) => p.at - q.at || p.i - q.i)
       .flatMap(({ s }): Row[] => {
