@@ -427,7 +427,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     for (const l of ls) {
       if (l.town !== undefined || l.asleep || washed.has(l.id) || !/^(beacon|fort|place|town):/.test(l.id)) continue;
       washed.add(l.id);
-      field.wash(isleWash(chart, l));
+      const about = isleWash(chart, l), camp = boot.plan.landing.fire;
+      field.wash(about);
+      // (A light that touches her own island lights all of it, Dock or none: never a line across it.)
+      if (about.includes(camp.x + camp.z * chart.size)) field.wash(isleWash(chart, camp));
     }
   };
   let standsAt: { world: World; places: number; harbour: boolean; at: Set<number> } | null = null;
