@@ -42,8 +42,8 @@ export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind } from './lights/sea/tuning';
 
 
-export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind | EarnerKind | GunPiece;
-export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar'];
+export type SpecialPiece = 'stall' | 'fountain' | 'windmill' | 'lighthouse' | 'cannon' | 'monument' | 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | 'runway' | HarbourKind | EarnerKind | GunPiece;
+export const SPECIAL_PIECES: readonly SpecialPiece[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'longgun', 'greatgun', 'mortar', 'greatmortar', 'runway'];
 
 /** What a producer is (design 7.2's table, read from the town's real buildings by src/empire/lights/gold.ts). */
 export type ProducerKind =
@@ -595,7 +595,7 @@ export interface Empire {
   /** (Home 18) How many of this kind stand in the town nearest (x, z). */
   standing?(kind: ProducerKind, at: { x: number; z: number }): number;
   /** (Home 18) The block works on her build bar now, in the order they come. */
-  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory' | HarbourKind | EarnerKind)[];
+  worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory' | 'runway' | HarbourKind | EarnerKind)[];
   /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
   growWork(key: string): boolean;
   /** (Home 18) Her settlements and their charters, her trade routes, the great works (src/empire/lights/home/realm.ts). */

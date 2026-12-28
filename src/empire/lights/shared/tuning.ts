@@ -59,6 +59,8 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   longgun: { price: 450, growth: 1, chapter: 0 },
   greatgun: { price: 2950, growth: 1, chapter: 0 },
   greatmortar: { price: 5200, growth: 1, chapter: 0 },
+  // (Fighting 48) The planes' hangar and strip, offered once a ship is launched: about ten minutes of the town then.
+  runway: { price: 900, growth: 1.5, chapter: 0 },
 };
 
 /** Round A, mend 5: a bought block's price eases back one step for each minute of play without buying. */

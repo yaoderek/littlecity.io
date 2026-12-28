@@ -88,6 +88,7 @@ export function kindName(kind: string): string {
     glassworks: t('Glassworks'),
     exchange: t('Great exchange'),
     mint: t('Mint'),
+    runway: t('Runway'),
     cannon: t('Cannon'),
     longgun: t('Long gun'),
     greatgun: t('Great gun'),

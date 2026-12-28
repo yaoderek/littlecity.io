@@ -9,9 +9,9 @@ import { DIR4, inBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey, type Dir4
 import { GUN_KINDS } from './guns';
 import { PALETTE_SIZE, type PlacedKind } from './kinds';
 
-export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | HarbourKind | EarnerKind;
+export type WholeKind = 'brickworks' | 'factory' | 'sawpit' | 'quarry' | 'boatyard' | 'runway' | HarbourKind | EarnerKind;
 /** Of those, the block works: each makes Blocks and takes a role of its name (a Boatyard builds boats: src/empire/lights/sea/boatyard.ts). */
-export type BlockWorks = Exclude<WholeKind, 'boatyard' | HarbourKind | EarnerKind>;
+export type BlockWorks = Exclude<WholeKind, 'boatyard' | 'runway' | HarbourKind | EarnerKind>;
 /** (Home 30) What her harbour is given: these make nothing by themselves (src/empire/lights/home/realm.ts says what each does). */
 export type HarbourKind = 'marketpost' | GreatKind;
 /** Of those, the ones that stand on the water. */
@@ -52,12 +52,14 @@ const SQUARES: Readonly<Record<WholeKind, readonly (readonly [along: number, sid
   mint: rows(3, 3),
   // (Sea 43) The boathouse's back pair and the paint shop's, then the front of both, at the water: it runs out to sea.
   boatyard: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
+  // (Fighting 48) The hangar's three rows, then the strip: it runs the way her planes take off (src/parts/lights/planes/runway.ts).
+  runway: rows(3, 12),
 };
 
 export const isWhole = (kind: PlacedKind | string): kind is WholeKind => kind in SQUARES;
 export const isHarbour = (kind: PlacedKind | string): kind is HarbourKind => (HARBOUR_KINDS as readonly string[]).includes(kind);
 export const isEarner = (kind: PlacedKind | string): kind is EarnerKind => (EARNER_KINDS as readonly string[]).includes(kind);
-export const isBlockWorks = (kind: PlacedKind | string): kind is BlockWorks => isWhole(kind) && !isHarbour(kind) && !isEarner(kind) && kind !== 'boatyard';
+export const isBlockWorks = (kind: PlacedKind | string): kind is BlockWorks => isWhole(kind) && !isHarbour(kind) && !isEarner(kind) && kind !== 'boatyard' && kind !== 'runway';
 export const onWater = (kind: PlacedKind | string): kind is WaterKind => kind in WATER_SIZE;
 /** (Home 30) How many values a block's `color` may take: the palette's, or one for each square of a whole that has more. */
 export const colorsOf = (kind: PlacedKind | string): number => (isWhole(kind) ? Math.max(PALETTE_SIZE, SQUARES[kind].length) : PALETTE_SIZE);

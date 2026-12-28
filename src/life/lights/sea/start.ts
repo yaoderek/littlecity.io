@@ -86,6 +86,11 @@ import gliderRules from './glider/glider.rules';
 import { createGliderPilot } from './glider/pilot';
 import { bombPips } from './glider/pips';
 import { bombedOn } from './glider/told';
+import { setFlyer } from '../sky/hook';
+import { skyHud } from '../sky/hud';
+import { createPlaneJob } from '../sky/pilot';
+import planesRules from '../sky/planes.rules';
+import skyLines from '../sky/sky.lines';
 import missileLines from './missile/missile.lines';
 import missileRules, { MISSILE } from './missile/missile.rules';
 import monuments from '../wonders/mending/monuments.rules';
@@ -768,6 +773,36 @@ export function startSea(host: SeaHost): Sea {
       cameDown = { on: landedOn };
     },
   });
+  // (Fighting 48) One of her planes, off her runway (../sky): a job of its own, with nobody at a helm.
+  const plane = createPlaneJob({
+    stage: view.stage,
+    size: plan.size,
+    height: host.height,
+    world: () => host.world(),
+    hulls: () => crowd().map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
+    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
+    ahead: (x, z, far) => void view.expectAt?.(x, z, far),
+    launch: (kind) => contentOf(empire, planesRules)?.launch(kind) ?? false,
+    back: (kind, how) => contentOf(empire, planesRules)?.back(kind, how),
+    bomb: (p) => {
+      const fall = contentOf(empire, planesRules)?.bomb(p);
+      if (fall) bombedOn(view.stage, { fall, y: p.struck === 'land' ? Math.max(p.y, fall.y ?? p.y) : p.y, dir: p.dir, struck: p.struck });
+    },
+    bullet: (p) => contentOf(empire, planesRules)?.bullet(p) ?? null,
+    freed: () => host.jobs.frame.mouse === 'freed',
+    keys: (kind) => ((contentOf(empire, planesRules)?.flown(kind) ?? 9) <= 3 ? skyLines.line(`sky.keys-${kind}`) : null),
+    get again() {
+      return skyLines.line('sky.again');
+    },
+  });
+  host.jobs.frame.register(plane as Job<never>);
+  setFlyer(view.stage, (kind, strip) => host.jobs.frame.active === null && host.jobs.frame.start('plane', { kind, strip }));
+  const planeHud = skyHud(host.jobs.frame.el, () => plane.drop(), ([x, y, z]) => {
+    const eye = view.getEyeCamera();
+    if (!eye) return null;
+    const w = W(), h = H(), p = projectEye(eye, [x, y, z], w, h);
+    return p ? { x: p[0], y: p[1], behind: false, w, h } : { x: w / 2 + (Math.sin((eye.yaw * Math.PI) / 180) * (z - eye.eye[2]) - Math.cos((eye.yaw * Math.PI) / 180) * (x - eye.eye[0])) * 40, y: h, behind: true, w, h };
+  });
   /** Where warm air rises over roofs: home, the survivor towns, and the chart's own places as large as a town. */
   const airTowns = [plan.landing.fire, ...(plan.towns ?? []), ...(plan.places ?? []).filter((p) => p.box[2] - p.box[0] >= 12).map((p) => ({ x: p.x, z: p.z }))];
   /** Her ships out of harbour, the one she steers first, as hulls. */
@@ -1448,7 +1483,7 @@ export function startSea(host: SeaHost): Sea {
   const footTaken = (): boolean => steerNow && (asking() || firstHelm);
   const holds = (key: string): boolean => footTaken() && key !== 'sea-told';
   let held = false;
-  setPassing(view.stage, (l) => ((glider.on && !l.key.startsWith('missile')) || (!glider.on && !pilot.on && holds(l.key)) ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
+  setPassing(view.stage, (l) => (((glider.on || plane.on) && !l.key.startsWith('missile')) || (!glider.on && !pilot.on && holds(l.key)) ? waitFor(l) : steerNow || host.jobs.frame.active !== null ? (tooLong(l) ? undefined : passing.say(l)) : void host.tell(l.text)));
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
   const passBottom = (): number => (touch && H() > W() ? 180 : 16);
   let frameHint: HTMLElement | null = null;
@@ -2238,17 +2273,19 @@ export function startSea(host: SeaHost): Sea {
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
       // (A film's view is the film's: the map is put away for it.)
-      const flownNow = pilot.on, flies = !!flownNow || !!glider.on;
+      const flownNow = pilot.on, flies = !!flownNow || !!glider.on || !!plane.on;
       fuse.step(flownNow);
       glider.tick(dt);
       pips.step(glider.on);
+      plane.tick(dt);
+      planeHud.step(plane.on);
       setEyeAway(empire, flies);
       if (cameDown && !glider.on) afterFlight();
       if (flies !== clearSky) {
         // (In flight nothing is on the picture but the flight: ./missile/missile.css. Only the missile's own lines pass.)
         clearSky = flies;
         document.documentElement.classList.toggle('lc-flying', clearSky);
-        hushPassing(view.stage, clearSky ? (k) => !glider.on && !k.startsWith('missile') : null, 'missile');
+        hushPassing(view.stage, clearSky ? (k) => !glider.on && !plane.on && !k.startsWith('missile') : null, 'missile');
         if (!flies) sayWaited();
       }
       if (!flies && held !== footTaken()) {
@@ -2595,7 +2632,7 @@ export function startSea(host: SeaHost): Sea {
       }
       const seen = flownNow && flownNow.phase !== 'breath' ? { x: flownNow.f.x, z: flownNow.f.z } : null;
       // (From the glider she sees half as far.)
-      const g = glider.on?.g;
+      const g = glider.on?.g ?? plane.on?.p;
       if (g) {
         setLampReach(LAMP_FULL);
         const h = (g.heading * Math.PI) / 180, x = g.x - Math.sin(h) * 22, z = g.z - Math.cos(h) * 22;
@@ -2657,6 +2694,7 @@ export function startSea(host: SeaHost): Sea {
         lit: show.lit,
         flown: pilot.on,
         glider: glider.on,
+        plane: plane.on,
         steps: steps.map((p) => ({ ...p })),
         finds: plan.finds.map((f) => ({ id: f.id, kind: f.kind, x: f.x, z: f.z })),
       };
@@ -2678,6 +2716,9 @@ export function startSea(host: SeaHost): Sea {
       window.removeEventListener('keydown', onKey);
       pilot.stop();
       glider.stop();
+      setFlyer(view.stage, null);
+      planeHud.remove();
+      if (host.jobs.frame.active === 'plane') host.jobs.frame.leave();
       if (host.jobs.frame.keyFirst === onMortarKey) host.jobs.frame.keyFirst = null;
       horizon.dispose();
       setSeaLook(null);
