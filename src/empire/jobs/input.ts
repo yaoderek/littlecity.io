@@ -132,6 +132,8 @@ export function createInputGather(): InputGather {
         target: tapped.has('KeyT'),
         boost: keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space'),
         button: clicked,
+        fire: mouseDown || mainFinger !== null,
+        push: keys.has('ShiftLeft') || keys.has('ShiftRight'),
       };
       wentDown = cameUp = clicked = false;
       tapped.clear();

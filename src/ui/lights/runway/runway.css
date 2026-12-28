@@ -1,0 +1,9 @@
+/* The runway's card (Fighting 48): the shipyard's tiles (../shipyard.css), three of them. */
+.lc-yard-card.lc-runway-card { width: min(436px, calc(100vw - 20px)); max-width: none; }
+.lc-runway-card .lc-lights-card-body { margin-right: -20px; }
+.lc-runway-card .lc-yard-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 2px; }
+.lc-runway-card p.lc-yard-slip-free { margin: 6px 0 0; }
+.lc-runway-away .lc-ship-portrait { opacity: 0.45; }
+.lc-runway-away .lc-yard-tile-role { font-weight: 700; opacity: 1; font-variant-numeric: tabular-nums; }
+.lc-runway-card .lc-yard-tile-buy.lc-text-btn { justify-content: center; }
+.lc-runway-card .lc-yard-tile-buy.lc-primary .lc-yard-tile-word { font-size: 13px; }

@@ -145,7 +145,7 @@ export function createJobFrame(host: JobFrameHost): JobFrame {
   // ── the cursor ─────────────────────────────────────────────────────────
   const free = (): boolean => running?.freePointer === true;
   /** (Fighting 10d) The sea's helm holds the cursor (its view follows the mouse); the flagship's keeps it free to aim. */
-  const holds = (): boolean => running?.id === 'helm';
+  const holds = (): boolean => running?.id === 'helm' || running?.id === 'plane';
   const lock = (): void => {
     if (touch || lent.size > 0) return;
     try {

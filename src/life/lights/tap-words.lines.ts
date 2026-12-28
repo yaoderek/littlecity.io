@@ -7,6 +7,10 @@ import { defineLines } from '@/i18n/content';
 export default defineLines('tap', {
   en: {
     'tap.wonder-task.light-hint': 'Sail up to it and tap Light',
+    'tap.sky.keys-glider': 'Left thumb: fly · tap: bomb · land low over the runway',
+    'tap.sky.keys-biplane': 'Left thumb: fly · hold: guns · tap a bomb to drop it',
+    'tap.sky.keys-blimp': 'Left thumb: fly · tap: bomb · land low over the runway',
+    'tap.sky.again': 'Push the stick to take off again',
     'tap.firecracker.keys': 'Left thumb: steer · tap: burst · tap again: the next one',
     'tap.firework.first': 'The crew saved you a firework rocket: tap it',
     'tap.firework.keys': 'Left thumb: steer · tap: burst',
@@ -45,6 +49,10 @@ export default defineLines('tap', {
   },
   zh: {
     'tap.wonder-task.light-hint': '驶到近旁，点“点亮”',
+    'tap.sky.keys-glider': '左手拇指飞行 · 轻点投弹 · 低飞过跑道即可降落',
+    'tap.sky.keys-biplane': '左手拇指飞行 · 按住开枪 · 轻点炸弹投下',
+    'tap.sky.keys-blimp': '左手拇指飞行 · 轻点投弹 · 低飞过跑道即可降落',
+    'tap.sky.again': '推动摇杆再次起飞',
     'tap.firecracker.keys': '左拇指转向 · 点一下炸开 · 再点放下一支',
     'tap.firework.first': '船员给你留了一支烟花火箭：点它',
     'tap.firework.keys': '左拇指转向 · 点一下炸开',
@@ -83,6 +91,10 @@ export default defineLines('tap', {
   },
   es: {
     'tap.wonder-task.light-hint': 'Acércate y toca Encender',
+    'tap.sky.keys-glider': 'Pulgar izquierdo: volar · toca: bomba · aterriza bajo sobre la pista',
+    'tap.sky.keys-biplane': 'Pulgar izquierdo: volar · mantén: disparar · toca una bomba para soltarla',
+    'tap.sky.keys-blimp': 'Pulgar izquierdo: volar · toca: bomba · aterriza bajo sobre la pista',
+    'tap.sky.again': 'Empuja la palanca para despegar otra vez',
     'tap.firecracker.keys': 'Pulgar izquierdo: girar · toque: estalla · otro toque: el siguiente',
     'tap.firework.first': 'La tripulación te guardó un cohete de feria: tócalo',
     'tap.firework.keys': 'Pulgar izquierdo: girar · toque: estalla',
@@ -121,6 +133,10 @@ export default defineLines('tap', {
   },
   fr: {
     'tap.wonder-task.light-hint': 'Approche-toi et touche Allumer',
+    'tap.sky.keys-glider': 'Pouce gauche : voler · touche : bombe · atterris bas sur la piste',
+    'tap.sky.keys-biplane': 'Pouce gauche : voler · maintiens : tirer · touche une bombe pour la lâcher',
+    'tap.sky.keys-blimp': 'Pouce gauche : voler · touche : bombe · atterris bas sur la piste',
+    'tap.sky.again': 'Pousse le stick pour redécoller',
     'tap.firecracker.keys': 'Pouce gauche : diriger · touche : éclate · touche encore : la suivante',
     'tap.firework.first': 'L’équipage vous a gardé une fusée d’artifice : touchez-la',
     'tap.firework.keys': 'Pouce gauche : diriger · toucher : éclate',
@@ -159,6 +175,10 @@ export default defineLines('tap', {
   },
   pt: {
     'tap.wonder-task.light-hint': 'Aproxime-se e toque em Acender',
+    'tap.sky.keys-glider': 'Polegar esquerdo: voar · toque: bomba · pouse baixo sobre a pista',
+    'tap.sky.keys-biplane': 'Polegar esquerdo: voar · segure: atirar · toque numa bomba para soltá-la',
+    'tap.sky.keys-blimp': 'Polegar esquerdo: voar · toque: bomba · pouse baixo sobre a pista',
+    'tap.sky.again': 'Empurre o direcional para decolar de novo',
     'tap.firecracker.keys': 'Polegar esquerdo: virar · toque: explode · outro toque: o próximo',
     'tap.firework.first': 'A tripulação guardou um foguete de festa para você: toque nele',
     'tap.firework.keys': 'Polegar esquerdo: virar · toque: explode',
@@ -197,6 +217,10 @@ export default defineLines('tap', {
   },
   ja: {
     'tap.wonder-task.light-hint': '近くまで行って「ともす」をタップ',
+    'tap.sky.keys-glider': '左の親指：飛行・タップ：爆弾・滑走路の上を低く飛ぶと着陸',
+    'tap.sky.keys-biplane': '左の親指：飛行・長押し：機銃・爆弾をタップして落とす',
+    'tap.sky.keys-blimp': '左の親指：飛行・タップ：爆弾・滑走路の上を低く飛ぶと着陸',
+    'tap.sky.again': 'スティックを倒してもう一度離陸',
     'tap.firecracker.keys': '左の親指：操縦・タップ：開く・もう一度：次の一発',
     'tap.firework.first': '船員が花火ロケットをとっておいてくれた：タップ',
     'tap.firework.keys': '左の親指：操縦・タップ：開く',
@@ -235,6 +259,10 @@ export default defineLines('tap', {
   },
   ko: {
     'tap.wonder-task.light-hint': '가까이 가서 불 밝히기를 누르세요',
+    'tap.sky.keys-glider': '왼손 엄지: 비행 · 탭: 폭탄 · 활주로 위를 낮게 날면 착륙',
+    'tap.sky.keys-biplane': '왼손 엄지: 비행 · 길게 누르기: 기관총 · 폭탄을 탭해 투하',
+    'tap.sky.keys-blimp': '왼손 엄지: 비행 · 탭: 폭탄 · 활주로 위를 낮게 날면 착륙',
+    'tap.sky.again': '스틱을 밀어 다시 이륙',
     'tap.firecracker.keys': '왼쪽 엄지: 조종 · 탭: 터뜨리기 · 한 번 더: 다음 로켓',
     'tap.firework.first': '선원들이 불꽃 로켓을 하나 남겨 뒀어요: 눌러 보세요',
     'tap.firework.keys': '왼손 엄지: 조종 · 탭: 터뜨리기',
@@ -273,6 +301,10 @@ export default defineLines('tap', {
   },
   de: {
     'tap.wonder-task.light-hint': 'Fahr heran und tipp auf Anzünden',
+    'tap.sky.keys-glider': 'Linker Daumen: fliegen · tippen: Bombe · tief über der Landebahn landen',
+    'tap.sky.keys-biplane': 'Linker Daumen: fliegen · halten: schießen · Bombe antippen zum Abwerfen',
+    'tap.sky.keys-blimp': 'Linker Daumen: fliegen · tippen: Bombe · tief über der Landebahn landen',
+    'tap.sky.again': 'Stick nach oben: noch einmal starten',
     'tap.firecracker.keys': 'Linker Daumen: lenken · tippen: platzen · noch mal tippen: die nächste',
     'tap.firework.first': 'Die Crew hat dir eine Feuerwerksrakete aufgehoben: antippen',
     'tap.firework.keys': 'Linker Daumen: lenken · Tippen: platzen',
@@ -311,6 +343,10 @@ export default defineLines('tap', {
   },
   tr: {
     'tap.wonder-task.light-hint': 'Yanına git ve Yak’a dokun',
+    'tap.sky.keys-glider': 'Sol başparmak: uç · dokun: bomba · pistin üstünde alçaktan in',
+    'tap.sky.keys-biplane': 'Sol başparmak: uç · basılı tut: ateş · bırakmak için bombaya dokun',
+    'tap.sky.keys-blimp': 'Sol başparmak: uç · dokun: bomba · pistin üstünde alçaktan in',
+    'tap.sky.again': 'Yeniden kalkmak için çubuğu it',
     'tap.firecracker.keys': 'Sol başparmak: yön ver · dokun: patlat · bir daha dokun: sıradaki',
     'tap.firework.first': 'Tayfa sana bir havai fişek sakladı: dokun',
     'tap.firework.keys': 'Sol başparmak: yön ver · dokun: patlat',
