@@ -90,9 +90,9 @@ export const BAIT = {
 
 export const ANGLER = {
   // ── health ──
-  one: 56,
-  more: 24,
-  most: 900,
+  one: 93,
+  more: 40,
+  most: 1500,
   /** And so much more of it for each ship with her: they aim by themselves, and never stop. */
   each: 0.3,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
@@ -108,7 +108,9 @@ export const ANGLER = {
   /** A blast it has swallowed: at least this share of all its health. */
   gulp: 0.12,
   /** A blow of its takes this share (one in so many) of a hull. */
-  blow: 3.2,
+  blow: 2.8,
+  /** And of a ship of her fleet not at her helm: they cannot dodge by her hand. */
+  others: 4.5,
   // ── the bite: half the ring across and along, its sign at least, and longer at most ──
   across: 14,
   along: 8.6,
@@ -178,6 +180,8 @@ export interface AnglerNow extends Hold {
   attack: Attack | null;
   last: Attack | null;
   struck: boolean;
+  /** This is the second of two attacks: it lies up after it. */
+  twice: boolean;
   upFor: number;
   home: { x: number; z: number };
   dir: 1 | -1;
@@ -343,8 +347,8 @@ export default defineRules<AnglerBag, Angler>({
       const n = gunsIn(all);
       return Math.round(Math.min(ANGLER.most, (ANGLER.one + ANGLER.more * Math.max(0, n - 1)) * (1 + ANGLER.each * Math.max(0, all.length - 1))));
     };
-    /** Its blow: a third of a hull. It may sink a ship of her fleet left in its way. */
-    const blow = (o: Ship, share: number = ANGLER.blow): void => {
+    /** Its blow: dear to the ship at her helm, lighter to the rest. It may sink any left in its way. */
+    const blow = (o: Ship, share: number = o.helm ? ANGLER.blow : ANGLER.others): void => {
       const of = hullLeft(ctx, o.craft)?.of ?? 4;
       if (o.helm) now!.struck = true;
       hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.round(of / share)));
@@ -498,10 +502,19 @@ export default defineRules<AnglerBag, Angler>({
       k.attack = null;
       k.ring = k.lane = null;
       if (!k.struck) tell('miss', k.x, k.z);
+      // (Not spent yet: its bite comes twice; enraged, it always has a second attack in it.)
+      if (!k.twice && (k.late || k.last === 'bite')) {
+        k.twice = true;
+        if (k.late) return go(k, 'swim');
+        asked = 'bite';
+        go(k, 'sink');
+        return tell('sink', k.x, k.z);
+      }
       go(k, 'up');
     };
     /** After it was up: under again, or (late) round her. */
     const on = (k: AnglerNow): void => {
+      k.twice = false;
       if (!k.late && k.taken * 2 >= k.of) {
         k.late = true;
         go(k, 'rage');
@@ -906,7 +919,7 @@ export default defineRules<AnglerBag, Angler>({
         const b = bait, x = b?.x ?? spot.x, z = b?.z ?? spot.z, all = ships(), yaw = Math.atan2(her.x - x, her.z - z);
         now = {
           ...lying(x, z, yaw, HOLD.ahead), n: bag.met, shape: b?.shape ?? 'light', taken: 0, of: healthFor(all), guns: gunsIn(all), hitAt: -Infinity, hitOn: 'hide', ring: null, lane: null, sure: false, found: 0,
-          attacks: 0, attack: null, last: null, struck: false, upFor: HOLD.up, home: { x: her.x, z: her.z }, dir: r('dir') < 0.5 ? 1 : -1, ending: null, endAt: 0,
+          attacks: 0, attack: null, last: null, struck: false, twice: false, upFor: HOLD.up, home: { x: her.x, z: her.z }, dir: r('dir') < 0.5 ? 1 : -1, ending: null, endAt: 0,
         };
         now.lure.yaw = b?.yaw ?? yaw;
         bait = null;

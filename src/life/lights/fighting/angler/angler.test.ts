@@ -38,7 +38,7 @@ test('it turns on her when its light is claimed; beaten, it pays its hoard once'
   const s = anglerSea();
   s.helm.throttle = 0;
   s.a.prepare('turn');
-  for (let i = 0; i < 1200 && s.a.now?.phase !== 'up'; i++) s.step();
+  for (let i = 0; i < 2400 && s.a.now?.phase !== 'up'; i++) s.step();
   expect(s.a.now?.phase).toBe('up');
   let told = 0;
   for (let i = 0; i < 4000 && s.a.won === 0; i++) {
