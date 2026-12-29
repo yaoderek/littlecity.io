@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
+import { lifted, planeAt } from './fly';
 import planesRules, { PLANE_LIST, PLANE_PRICE } from './planes.rules';
 
 type Snap = { gold: number; blocksIn: number; owned: Record<string, number>; content: Record<string, unknown> };
@@ -65,5 +66,20 @@ test('a bag gone wrong opens', () => {
   for (const bad of [null, 7, { have: 'x', ready: { glider: 1e12 }, out: 'zeppelin' }, { have: ['glider', 'ufo'], ready: { glider: 1e12 } }]) {
     const { p } = opened((s) => void (s.content.planes = bad));
     expect(p.waits('glider')).toBeLessThanOrEqual(PLANE_PRICE.glider.anew);
+  }
+});
+
+test('clouds stretch a flight, and never keep a plane up for good', () => {
+  for (const k of PLANE_LIST) {
+    const p = planeAt(k, 0, 10, 0, 0);
+    let up = 0;
+    // (A cloud every five seconds, as often as anybody could meet one.)
+    while (p.left > 0 && up < 999) {
+      p.left -= 5;
+      up += 5;
+      lifted(p);
+    }
+    expect(up).toBeGreaterThan(p.how.time);
+    expect(up).toBeLessThan(p.how.time * 1.6);
   }
 });

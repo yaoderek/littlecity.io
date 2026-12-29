@@ -37,14 +37,14 @@ export interface PlaneTune {
   clears: number;
   /** The highest she goes (world units). */
   high: number;
-  /** Seconds of her time a cloud gives back. */
+  /** Seconds of her time the first cloud of a flight gives back; each after it half as much (2026-12-28: "near infinite with the cloud boost"). */
   cloud: number;
 }
 
 export const FLYING: Readonly<Record<PlaneKind, PlaneTune>> = {
-  glider: { pace: 10, push: 10, dive: 18, slow: 6.4, gather: 0.75, turn: 80, lift: 60, answer: 0.13, up: 48, down: 62, bank: 0.95, time: 68, bombs: 3, hits: 2, guns: false, run: 1.15, off: 10, rise: 24, clears: 1.9, high: 40, cloud: 18 },
-  biplane: { pace: 15, push: 22, dive: 26, slow: 10, gather: 0.5, turn: 74, lift: 58, answer: 0.11, up: 58, down: 70, bank: 1.05, time: 112, bombs: 4, hits: 3, guns: true, run: 1.25, off: 10.4, rise: 22, clears: 1.9, high: 46, cloud: 23 },
-  blimp: { pace: 5.5, push: 5.5, dive: 6.8, slow: 4.4, gather: 1.6, turn: 30, lift: 21, answer: 0.5, up: 30, down: 30, bank: 0.2, time: 255, bombs: 12, hits: 6, guns: false, run: 1.8, off: 7.6, rise: 26, clears: 2.2, high: 34, cloud: 42 },
+  glider: { pace: 10, push: 10, dive: 18, slow: 6.4, gather: 0.75, turn: 80, lift: 60, answer: 0.13, up: 48, down: 62, bank: 0.95, time: 30, bombs: 3, hits: 2, guns: false, run: 1.15, off: 10, rise: 24, clears: 1.9, high: 40, cloud: 6 },
+  biplane: { pace: 15, push: 22, dive: 26, slow: 10, gather: 0.5, turn: 74, lift: 58, answer: 0.11, up: 58, down: 70, bank: 1.05, time: 45, bombs: 4, hits: 3, guns: true, run: 1.25, off: 10.4, rise: 22, clears: 1.9, high: 46, cloud: 8 },
+  blimp: { pace: 5.5, push: 5.5, dive: 6.8, slow: 4.4, gather: 1.6, turn: 30, lift: 21, answer: 0.5, up: 30, down: 30, bank: 0.2, time: 90, bombs: 12, hits: 6, guns: false, run: 1.8, off: 7.6, rise: 26, clears: 2.2, high: 34, cloud: 15 },
 };
 /** With no time left: her pace, and the nose she settles at (degrees), and the least she can hold it at. */
 export const DRY = { pace: 0.78, nose: -11, least: -4 } as const;
@@ -71,10 +71,11 @@ export interface Plane {
   left: number;
   age: number;
   pushing: boolean;
-  /** Seconds a cloud still carries her. */
+  /** Seconds a cloud still carries her; clouds that gave her time on this flight. */
   carried: number;
+  helped: number;
 }
-export const planeAt = (kind: PlaneKind, x: number, y: number, z: number, heading: number): Plane => ({ kind, how: FLYING[kind], x, y, z, heading, pitch: 0, bank: 0, speed: 0, turning: 0, lifting: 0, left: FLYING[kind].time, age: 0, pushing: false, carried: 0 });
+export const planeAt = (kind: PlaneKind, x: number, y: number, z: number, heading: number): Plane => ({ kind, how: FLYING[kind], x, y, z, heading, pitch: 0, bank: 0, speed: 0, turning: 0, lifting: 0, left: FLYING[kind].time, age: 0, pushing: false, carried: 0, helped: 0 });
 
 const DEG = Math.PI / 180;
 const held = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
@@ -84,7 +85,7 @@ const MOUSE = 0.1, MOUSE_MOST = 120;
 /** She has flown into a cloud that lifts: it throws her up and on, and gives her time (her engine starts again with it). The seconds given. */
 export function lifted(p: Plane): number {
   const was = p.left;
-  p.left = Math.min(p.how.time * MOST, p.left + p.how.cloud);
+  p.left = Math.min(p.how.time * MOST, p.left + Math.round(p.how.cloud * 0.5 ** p.helped++));
   p.carried = CARRY.for;
   return p.left - was;
 }

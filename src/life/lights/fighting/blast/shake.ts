@@ -26,3 +26,7 @@ export function viewShake(stage: object, dt: number): readonly [number, number] 
   const u = s.t / SHAKE.life, k = s.amp * (1 - u) ** 2;
   return [SHAKE.yaw * k * Math.sin(s.t * 47 + 0.6), -SHAKE.pitch * k * Math.sin(s.t * 38)];
 }
+
+/** (Fighting 52) How hard harm is felt: `share` of her hull lost at one blow. A graze is a tremor, half of her a hard jolt. */
+export const HARM = { least: 0.25, share: 4.5, most: 2 } as const;
+export const harmShake = (share: number): number => (share > 0 ? Math.min(HARM.most, HARM.least + HARM.share * share) : 0);

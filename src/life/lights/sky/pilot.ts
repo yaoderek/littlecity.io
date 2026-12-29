@@ -475,6 +475,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
         // (While she learns, her time stands still and her bombs do not run out.)
         if (o.lesson && o.lesson.step !== 'land') {
           p.left = Math.max(p.left, p.how.time);
+          p.helped = 0;
           if (o.bombs === 0) o.bombs = p.how.bombs;
         }
         if (o.lesson) learns(o.lesson, p, o.lifts, dt);

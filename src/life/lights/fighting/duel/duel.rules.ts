@@ -291,6 +291,8 @@ export interface DuelRing {
 export interface Duel {
   /** Her hull: hits taken, hits it takes, going down or gone (her craft at the helm, else the first boat). */
   hull(craft?: FoeCraft): { hits: number; of: number; sunk: boolean };
+  /** (Fighting 52) All the harm a ship of hers has taken since the page was opened, in hits and parts of one: it only grows. */
+  harm(craft: FoeCraft): number;
   /** (Fighting 33) The hits it takes with one more hull upgrade. */
   hullNext(craft: FoeCraft): number;
   /** A foe's ring round her now (null: it does not bear on her); `in`: seconds to its shot. */
@@ -411,6 +413,10 @@ export const hurtShip = (ctx: Ctx, craft: FoeCraft, n: number): boolean => {
   h(craft, Math.floor(n));
   return true;
 };
+
+/** (Fighting 52) A bite of less than a hit, told as it is taken (its whole hits go by `hurtShip`). */
+const partBy = new WeakMap<Ctx, (c: FoeCraft, part: number) => void>();
+export const partOfHit = (ctx: Ctx, craft: FoeCraft, part: number): void => partBy.get(ctx)?.(craft, part);
 
 /** (Sea 43, Fighting 31) Mends hits off one of her ships whatever goes on round her (a tug's crew, the living ship). False: she is whole, or going down. */
 const mendBy = new WeakMap<Ctx, (c: FoeCraft, n: number) => boolean>();
@@ -597,10 +603,14 @@ export default defineRules<DuelBag, Duel>({
       }
       return best;
     }
+    /** (Fighting 52, not saved.) */
+    const harms = new Map<string, number>();
+    const felt = (c: FoeCraft, n: number): void => void harms.set(craftKey(c), (harms.get(craftKey(c)) ?? 0) + n);
     const hurt = (c: FoeCraft, n: number, boarded = false): void => {
       const key = craftKey(c), of = ofHull(c);
       // (Slice 06: nor in the moment's grace after a film.)
       if (gone(c) || spared(ctx)) return;
+      felt(c, n);
       bag.hits[key] = Math.min(of, (bag.hits[key] ?? 0) + n);
       if (bag.hits[key]! >= of) {
         if (truces.get(ctx)?.() || outs.get(ctx)?.some((ask) => ask(c))) bag.hits[key] = of - 1;
@@ -610,6 +620,9 @@ export default defineRules<DuelBag, Duel>({
       ctx.emit('changed', null);
     };
     hurtBy.set(ctx, (c, n) => hurt(c, n));
+    partBy.set(ctx, (c, part) => {
+      if (!gone(c) && !spared(ctx)) felt(c, part);
+    });
     // (Sea 56) Taken by boarders: out of her ships with all that was fitted to it, as a ship sunk is, but afloat. Hers at the
     // helm: command passes to the nearest with her, else she is carried home.
     takeBy.set(ctx, (c) => {
@@ -1290,6 +1303,7 @@ export default defineRules<DuelBag, Duel>({
           const k = craftOf(c);
           return { hits: hitsOn(k), of: ofHull(k), sunk: gone(k) };
         },
+        harm: (c) => harms.get(craftKey(c)) ?? 0,
         hullNext: (c) => ofHull(c, 1),
         ring,
         rings: () => [...aims.keys()].sort().map(ring).filter((r): r is DuelRing => r !== null),

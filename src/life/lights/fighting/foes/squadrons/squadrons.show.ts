@@ -24,7 +24,6 @@ import { WARSHIPS } from '@/parts/actors/ships/warships/plan';
 import { bossAt, soundAt } from '../../../sound/hooks';
 import { addFoeBar } from '../../bar/bar';
 import { hitAt, ownEnd, splashAt, warmHits } from '../../blast/hit';
-import { shakeView } from '../../blast/shake';
 import { WarshipDrawing, type WarshipLook } from '../../warships/warship.draw';
 import { Signs } from '../../wonder-fights/signs';
 import { BIG, KINDS } from './plan';
@@ -98,7 +97,6 @@ function sayTold(st: State, h: Warships): void {
       case 'ball':
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z, great ? { kill: true } : {});
         soundAt(st.stage, 'hit-wood', at, { gain: great ? 1.4 : 1 });
-        if (tl.her) shakeView(st.stage, great ? 1.6 : 0.8);
         break;
       case 'splash':
         splashAt(st.fx, st.stage, at.x, at.z, tl.kind === 'battleship' ? 2.2 : great ? 1.6 : 1);

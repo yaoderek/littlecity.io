@@ -562,7 +562,6 @@ function sayTold(st: State, h: Harpooners, t: number): void {
       case 'ball':
         hitAt(st.fx, st.stage, at.x, SEA_Y + 0.6, at.z);
         soundAt(st.stage, 'hit-wood', at);
-        if (tl.her) shakeView(st.stage);
         break;
       case 'splash':
         splashAt(st.fx, st.stage, at.x, at.z, 1);
