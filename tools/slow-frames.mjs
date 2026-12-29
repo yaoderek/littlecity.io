@@ -336,6 +336,9 @@ try {
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
       const count = (ms) => slow.filter((f) => f.gap > ms).length;
       console.log(`\n### ${name} run ${run + 1}: ${seen.length} frames, over 33 ms: ${slow.length}, over 50: ${count(45)}, over 66: ${count(62)}; worst ${slow.map((f) => f.gap).sort((a, b) => b - a).slice(0, 8).map((x) => x.toFixed(0)).join(' ') || 'none'}${also > 0 ? `  !! ${also} other browser(s) ran` : ''}`);
+      // (--mid 8: the middle frame and the slow end of all, from so many seconds on.)
+      const all = seen.filter((f) => f.at >= from + Number(flags.mid ?? 0) * 1000), at = (key, q) => all.map((f) => f[key]).sort((a, b) => a - b)[Math.floor(all.length * q)]?.toFixed(1), long = all.reduce((n, f) => n + f.gap, 0) / 1000;
+      console.log(`  from ${flags.mid ?? 0} s: ${(all.length / long).toFixed(1)} a second; gap median ${at('gap', 0.5)}, p95 ${at('gap', 0.95)}, p99 ${at('gap', 0.99)}; page's work median ${at('page', 0.5)}, p95 ${at('page', 0.95)}, p99 ${at('page', 0.99)}, longest ${at('page', 0.99999)}`);
       for (const e of new Set(errors)) console.log(`  THREW ${e}`);
       console.log(`  ${said.filter(([t]) => t >= from - 1500).map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
       console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
