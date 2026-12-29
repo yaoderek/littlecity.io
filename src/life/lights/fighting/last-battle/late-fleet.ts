@@ -1,5 +1,6 @@
 // What the last battle's scenes share (Fighting 52): her full late fleet at the ring, its waters open, the wonders lit that wake
 // the Great Lighthouse (WRITTEN), and as much of the ring broken as the scene begins with.
+// eslint-disable-next-line no-restricted-imports
 import type { SceneKit } from '@/app/ready/scene';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { contentOf } from '@/empire/lights/shared/content';

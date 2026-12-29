@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global requestAnimationFrame, performance */
+/* global requestAnimationFrame, performance, setInterval */
 // (Fighting 52) The last battle in the game's own page, headless: pictures at set moments, and every frame's length.
 // `--track`: a line of script read every two seconds (`@file`: from a file; `war`, `navy`, `plan`: the fleets' and the ring's modules).
 //   tools/turn.sh gpu node tools/last-look.mjs --ready last-wall [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w@20,-w@30] [--size 844x390] [--label a]

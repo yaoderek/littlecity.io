@@ -26,6 +26,7 @@ import { reloadOf } from '@/empire/lights/fighting/tuning';
 import { PAY } from '@/empire/lights/sea/pay';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
+import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, headingOf, type HullBox } from '@/empire/voyage/sailing';
 import { WARSHIPS, type WarGun, type WarshipKind, type WarshipSide } from '@/parts/actors/ships/warships/plan';
 import { SLOTS } from '@/world/big/chart';
