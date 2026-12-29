@@ -113,6 +113,8 @@ export class Quadtree {
   wantedCount = 0;
   /** Level-0 tiles drawn this frame though not ready (a hole: only when a tile must refine and could not wait). */
   holes = 0;
+  /** (Platform 39) Those tiles: drawn though not built, for a full chunk beside them leaves no coarser one to stand in. */
+  readonly missing: number[] = [];
 
   constructor(
     levels: readonly number[],
@@ -225,6 +227,7 @@ export class Quadtree {
     this.holes = 0;
     const nx = this.countX(0), nz = this.countZ(0);
     for (let y = 0; y < nz; y++) for (let x = 0; x < nx; x++) this.visit(0, x, y);
+    this.missing.length = this.holes;
     this.src = null;
     this.view = null;
   }
@@ -354,7 +357,7 @@ export class Quadtree {
   private draw(i: number, k: number, idx: number, x: number, y: number): void {
     const src = this.src!;
     this.drawn[this.drawnCount++] = k;
-    if (i === this.levels.length - 1 && !src.ready(k, idx)) this.holes++;
+    if (i === this.levels.length - 1 && !src.ready(k, idx)) this.missing[this.holes++] = k;
     if (src.stale(k, idx)) this.ask(i, k, idx, 0, false, PRIO_STALE);
     // Prefetch: the parent of a drawn tile when zooming out by half would draw it, so that zooming out finds it built.
     if (i > 0) {

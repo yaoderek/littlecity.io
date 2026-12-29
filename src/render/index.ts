@@ -108,6 +108,7 @@ import { cragMap } from '@/terrain/steep';
 import { buildTerrainColumns, forgetTerrainChunk, terrainLayer, terrainRows, terrainRowsHash, warmTerrainChunk, type FlatLand } from '@/gen/terrain/terrain.gen';
 import { coarseTile, type Whole } from './tiles/coarse';
 import { vectorTile } from './tiles/vector';
+import { seaUnder } from './tiles/gaps';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
 import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
@@ -1373,6 +1374,21 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       dressPool(p);
     }
     return p;
+  };
+  /** (Platform 39) Plain sea under what the cut draws though it is not built yet (./tiles/gaps.ts): made when there is first any, and what it lies under now. */
+  let gaps: PoolMesh | null = null;
+  const gapsAt: number[] = [];
+  const layGaps = (missing: readonly number[]): void => {
+    if (missing.length === gapsAt.length && missing.every((k, i) => k === gapsAt[i])) return;
+    gapsAt.splice(0, gapsAt.length, ...missing);
+    if (!gaps) {
+      gaps = addPool(true);
+      allPools.push(gaps);
+      dressPool(gaps);
+    }
+    if (missing.length === 0) gaps.pool.remove('sea');
+    else gaps.pool.put('sea', 0, seaUnder(missing), 0);
+    tilesSwapped = true;
   };
   /** Chunks full (or coming in) under each page and block: such a tile is never drawn itself. */
   const fullInPage = new Int32Array(pagesX * pagesZ), fullInBlock = new Int32Array(blocksX * blocksZ), fullInVec = new Int32Array(vecsX * vecsZ);
@@ -5115,6 +5131,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       for (let p = tree.parent(k); p >= 0; p = tree.parent(p)) tiles.pin(p, tileFrame);
     }
     tileCount.holes += tree.holes;
+    layGaps(tree.missing);
     const show = (list: (PoolMesh | null)[], on: Uint8Array): void => {
       for (let i = 0; i < list.length; i++) {
         const p = list[i];

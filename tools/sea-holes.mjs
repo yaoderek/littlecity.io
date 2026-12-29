@@ -41,7 +41,7 @@ if (act === 'fly') { await wait(1500); await page.keyboard.press('j'); }
 const until = Date.now() + Number(flags.seconds ?? 25) * 1000;
 let shots = 0;
 while (Date.now() < until) {
-  if (flags.shots && shots < 3 && (await page.evaluate(() => window.__holes.now)) > 0) await page.screenshot({ path: path.join(String(flags.shots), `holes-${flags.scene ?? 'plane-fortress'}-${act}-${shots++}.png`), timeout: 60000 }).catch(() => {});
+  if (flags.shots && shots < Number(flags.most ?? 3) && (await page.evaluate(() => window.__holes.now)) > 0) await page.screenshot({ path: path.join(String(flags.shots), `holes-${flags.scene ?? 'plane-fortress'}-${act}-${shots++}.png`), timeout: 60000 }).catch(() => {});
   await wait(60);
 }
 const h = await page.evaluate(() => ({ ...window.__holes, flown: window.__lc.sea?.debug?.()?.flown?.phase ?? null }));
