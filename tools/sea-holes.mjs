@@ -2,7 +2,7 @@
 /* global performance, setTimeout, requestAnimationFrame, localStorage */
 // (Platform 39) Is a square of far sea or land ever missing? Counts, frame by frame, the far tiles drawn though not built
 // (src/render/tiles/quadtree.ts `holes`), in a BUILT game, and takes a picture of the first ones.
-//   tools/turn.sh gpu node tools/sea-holes.mjs --dist <dir> --scene plane-fortress [--do sail|fly|still] [--cpu 1] [--seconds 25] [--phone] [--shots dir]
+//   tools/turn.sh gpu node tools/sea-holes.mjs --dist <dir> --scene plane-fortress [--do sail|fly|still] [--cpu 1] [--seconds 25] [--phone] [--shots dir [--most 3] [--after ms]]
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { launchBrowser } from './lib/browser.mjs';
@@ -37,14 +37,16 @@ await page.addInitScript(() => {
 await page.goto(`http://127.0.0.1:${port}/?empire=new&seed=7&opening=0&ready=${flags.scene ?? 'plane-fortress'}`, { waitUntil: 'commit' });
 await page.waitForFunction(() => window.__holes?.open, null, { timeout: 110000, polling: 50 });
 if (act === 'sail') { await page.evaluate(() => window.__lc.sea?.takeHelm()); await page.keyboard.down('w'); await page.keyboard.down('Shift'); }
-if (act === 'fly') { await wait(1500); await page.keyboard.press('j'); }
+if (act === 'fly') { await wait(1500); await page.keyboard.press('k'); await wait(600); await page.keyboard.down('w'); await page.keyboard.down('Shift'); }
 const until = Date.now() + Number(flags.seconds ?? 25) * 1000;
-let shots = 0;
+let shots = 0, air = 0, all = 0, way = 0, last = null;
 while (Date.now() < until) {
-  if (flags.shots && shots < Number(flags.most ?? 3) && (await page.evaluate(() => window.__holes.now)) > 0) await page.screenshot({ path: path.join(String(flags.shots), `holes-${flags.scene ?? 'plane-fortress'}-${act}-${shots++}.png`), timeout: 60000 }).catch(() => {});
+  const p = await page.evaluate(() => { const p = window.__lc.sea?.debug?.()?.plane; return p ? { x: p.x ?? p.p?.x, z: p.z ?? p.p?.z } : null; });
+  all++; if (p) { air++; if (last) way += Math.hypot(p.x - last.x, p.z - last.z); last = p; }
+  if (flags.shots && shots < Number(flags.most ?? 3) && (await page.evaluate((after) => (performance.now() - window.__holes.open > after ? window.__holes.now : 0), Number(flags.after ?? 0))) > 0) await page.screenshot({ path: path.join(String(flags.shots), `holes-${flags.scene ?? 'plane-fortress'}-${act}-${shots++}.png`), timeout: 60000 }).catch(() => {});
   await wait(60);
 }
-const h = await page.evaluate(() => ({ ...window.__holes, flown: window.__lc.sea?.debug?.()?.flown?.phase ?? null }));
-console.log(`${flags.scene ?? 'plane-fortress'} ${act}${flags.cpu ? `, processor ${flags.cpu} times slower` : ''}${flags.phone ? ', phone' : ''}: ${h.frames} frames, ${h.runs.reduce((n, r) => n + r.frames, 0)} with tiles missing; flown: ${h.flown}; ends with ${h.now}`);
+const h = await page.evaluate(() => ({ ...window.__holes, }));
+console.log(`${flags.scene ?? 'plane-fortress'} ${act}${flags.cpu ? `, processor ${flags.cpu} times slower` : ''}${flags.phone ? ', phone' : ''}: ${h.frames} frames, ${h.runs.reduce((n, r) => n + r.frames, 0)} with tiles missing; ${act === 'fly' ? `in her plane ${air} of ${all} looks, ${Math.round(way)} columns flown${last ? '' : ' (NEVER)'}` : ''}; ends with ${h.now}`);
 for (const r of h.runs.slice(0, 12)) console.log(`   from ${r.from} to ${r.to} ms after the loader: up to ${r.most} tiles, ${r.frames} frames`);
 await browser.close(); server.kill(); process.exit(0);

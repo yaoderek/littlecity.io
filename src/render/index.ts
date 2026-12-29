@@ -2079,6 +2079,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   /** (Platform 36) Chunks whose silhouette the start left to the workers; where there are none after all, a few milliseconds a frame here. */
   let farLater: number[] = [];
+  /** (Platform 39) When the opening's film was last seen playing, and a silhouette last asked for after it; how long, and how far apart (ms). */
+  let filmAt = -Infinity, fineAt = -Infinity;
+  const AFTER_FILM_MS = 15_000, FINE_APART_MS = 40;
   /** Columns round the view whose silhouettes the start makes at once: past the edge of the widest view a game opens on. */
   const START_FAR = 200;
   const stepFarLater = (next: ShapePlan): void => {
@@ -2478,9 +2481,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       syncBuilders(b, next);
       for (const k of expected.keys) if (b.free() === 0 || (!postTile(b, k, next) && tileLevel(k) < VEC)) break;
     }
+    if (isFilming()) filmAt = t0;
     if (tree.wantedCount > 0 && b.free() > 0) {
       syncBuilders(b, next);
       for (let k = tree.takeBest(); k >= 0; k = b.free() > 0 ? tree.takeBest() : -1) {
+        // (Platform 39) After the opening's film a phone's hundreds of silhouettes one after another, not all in the seconds its town comes
+        // in too: that was the page's highest, 80 MB over what it is so. (One with nothing in its place waits for nothing.)
+        if (phone && alone && tileLevel(k) === 0 && t0 - filmAt < AFTER_FILM_MS && !tree.missing.includes(k)) {
+          if (t0 - fineAt < FINE_APART_MS) break;
+          fineAt = t0;
+        }
         // (A vector tile waiting for the worker that keeps its tracing does not hold the others back: the cut asks again.)
         if (!postTile(b, k, next) && tileLevel(k) < VEC) break;
       }

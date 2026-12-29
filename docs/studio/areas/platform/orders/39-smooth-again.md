@@ -86,4 +86,12 @@ What we learned about memory, so that nobody looks again:
 **The world-sized tables on the page**: closed, nothing to gain. In Safari's engine a table takes memory only where it is written (80 MB untouched: 1 MB). Really held in the late town: the
 rivers 2.2 MB of 12, occupancy under 1 MB; the districts' tables were not measured, but are written only in their own rows. A dug river still copies the rivers' whole (12 MB): seldom, left.
 
+**The seconds after the opening film on a phone** (Safari's engine, iPhone size, new Empire): the page's highest came some 2 s after the hand-over, when the workers were asked for
+some 600 silhouettes in 5 s while the town came in. For 15 s after the film they are asked for one every 40 ms. Rise over the film's own level: 183 to 260 MB (five runs) → 93, 131.
+The whole run's peak: 942 to 1006 → 833, 880 (an earlier trial of the same: 866, 875, 964). Some runs peak while loading instead, which this does not touch. The film starts when it did.
+
+**A missing square of far sea**: a player could see one, on a weak machine, in the first seconds (`plane-fortress`, processor 6 times slower: up to 6.4 s after the loader). A chunk drawn in
+full makes its neighbours be drawn fine too, built or not. Plain sea now lies under those (`src/render/tiles/gaps.ts`), only while there are any. At full speed: the first 1.2 s only.
+In a biplane at full speed, 4 times slower: once more, 10 to 12 s in, under the mist, where nothing shows. `tools/sea-holes.mjs` counts and takes the pictures.
+
 Tools: `memory-parts` (what a process is made of), `load-alloc` (who allocates while loading), `memory-long` (a long stretch, or the same round again and again), `memory-tour`, `save-cut`, `slow-frames --whole`.
