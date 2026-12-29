@@ -1,5 +1,5 @@
-// A fight that goes on without her at the helm, as the town, the map and the bars see it (Fighting 32). Owner: Fighting.
-// Read from the rules by ./away.show.ts, a few times a second; drawn by src/ui/lights/fight-mark.ts and ../bar/bar.show.ts.
+// A fight that goes on without her at the helm, as the town and the map see it (Fighting 32). Owner: Fighting.
+// Read from the rules by ./away.show.ts, a few times a second; drawn by src/ui/lights/fight-mark.ts.
 
 import type { LifeStage } from '@/life/api';
 import type { FleetShip } from '../fleet/fleet.rules';

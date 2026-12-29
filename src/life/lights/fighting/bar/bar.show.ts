@@ -25,7 +25,6 @@ import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import duel from '../duel/duel.rules';
 import { HAMMER, wholeOf } from '../mends/hull-bar';
-import { awayOf } from '../mate/away';
 import fleet from '../fleet/fleet.rules';
 import hulkLines from '../foes/hulk/hulk.lines';
 import longshipLines from '../foes/longship/longship.lines';
@@ -212,12 +211,6 @@ function aimedOf(f: BarFoe, eye: EyePose | null, w: number, h: number): string |
   return best;
 }
 
-/** (Fighting 32) A place on the water lies on the screen, in the town's view. */
-function inView(p: { x: number; z: number }): boolean {
-  const v = appView(), at = v?.worldToScreen?.([p.x, SEA_Y, p.z]), c = v?.canvas;
-  return !!at && !!c && at[0] >= 0 && at[1] >= 0 && at[0] <= c.clientWidth && at[1] <= c.clientHeight;
-}
-
 const boxOf = (el: Element | null | undefined): Box | null => {
   const r = el?.getBoundingClientRect();
   return r && r.width > 0 && r.height > 0 ? r : null;
@@ -387,15 +380,14 @@ export default defineSystem<State>({
     const e = empireOf(st.stage) as unknown as Empire | null;
     const voyage = seaOf(st.stage)?.voyage;
     const layer = layerOf();
-    // (Fighting 32) A fight that goes on without her: the foe's bar while it is in the view (her ships' hulls are on its
-    // mark, src/ui/lights/fight-mark.ts).
-    const away = voyage && !voyage.helm && !appView()?.getEyeCamera?.() ? awayOf(st.stage) : null;
-    if (!e || !voyage || !(voyage.helm || (away && inView(away))) || !layer || mapK() > 0.05) return hide(st);
+    // (Order 41) Only at a helm, a missile or plane flown from it too. A fight that goes on without her has its mark
+    // (src/ui/lights/fight-mark.ts): ashore the bar would lie over the gold.
+    if (!e || !voyage?.helm || !layer || mapK() > 0.05) return hide(st);
     if (!st.onResize) {
       st.onResize = () => (st.dirty = true);
       window.addEventListener('resize', st.onResize);
     }
-    const her = away ?? voyage.boat;
+    const her = voyage.boat;
     const g = contentOf(e, gun);
     const target = contentOf(e, fleet)?.focused ?? null;
     // Her last hit: the newest ball of hers that struck a foe.
@@ -462,8 +454,7 @@ export default defineSystem<State>({
         if (b) draw(st.thin!, b);
       }
     }
-    if (away) show(st.own?.el, false, st);
-    else drawOwn(st, e, layer, voyage.craft, first);
+    drawOwn(st, e, layer, voyage.craft, first);
     look(st, layer);
     place(st, layer);
   },
