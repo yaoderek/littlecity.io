@@ -3,6 +3,7 @@
 // (Platform 41) What one battle holds while it runs, in a BUILT game, headless Chromium: the footprints of the page and of the card's process (macOS's
 // own number) every 5 s, the sound files fetched, and what lives at the end.
 //   tools/turn.sh gpu node --import ./tools/lib/no-copies.mjs tools/memory-battle.mjs --scene last-drowned --dist <dir> [--secs 60] [--phone] [--parts] [--rest 60] [--snap file]
+// (A worker's "arrays" count the untouched 64 MB buffers of src/core/rest.ts too: they are no memory.)
 // --parts: what the page's process is made of (./lib/page-parts.mjs) as the fight ends, and again after --rest seconds with no hand on the ship.
 // --snap: a snapshot of the page's heap as the fight ends, for tools/heap-paths.mjs (it is memory of its own: not in a run whose numbers count).
 import { execFileSync, spawn } from 'node:child_process';
