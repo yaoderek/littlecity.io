@@ -54,5 +54,5 @@ this order's alone: no other agent builds or opens a browser. Memory: at the sta
 Mended worst first, each with before and after, no change in looks one would notice.
 
 ## Added on 2026-12-28, evening
-- The Sirens: one 229 ms frame at night in `sirens-last` (and one of 168 ms), not explained. Platform 37's `.context/tmp/slow2.sh` in the andorra workspace times it.
+- The Sirens: one 229 ms frame at night in `sirens-last` (and one of 168 ms), not explained. Timed alone since, from the call to the win, and the win by night and by day: it did not come back (longest 63 ms in the fight, 35 ms round the win; the page idle in both). It was seen while a game was played on the same card. The 550 to 650 ms frame at the start of those runs is most likely the profiler starting: three runs without it had none. Platform 37's `.context/tmp/slow2.sh` in the andorra workspace times it.
 - `tools/turn.sh playing` now also asks for a hand on the mouse or keys within five minutes. A game tab left open no longer holds turns back, but it still draws: time old against new by turns, and say so when a tab was open.
