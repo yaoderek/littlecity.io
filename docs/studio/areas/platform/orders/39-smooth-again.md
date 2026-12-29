@@ -56,3 +56,21 @@ Mended worst first, each with before and after, no change in looks one would not
 ## Added on 2026-12-28, evening
 - The Sirens: one 229 ms frame at night in `sirens-last` (and one of 168 ms), not explained. Timed alone since, from the call to the win, and the win by night and by day: it did not come back (longest 63 ms in the fight, 35 ms round the win; the page idle in both). It was seen while a game was played on the same card. The 550 to 650 ms frame at the start of those runs is most likely the profiler starting: three runs without it had none. Platform 37's `.context/tmp/slow2.sh` in the andorra workspace times it.
 - `tools/turn.sh playing` now also asks for a hand on the mouse or keys within five minutes. A game tab left open no longer holds turns back, but it still draws: time old against new by turns, and say so when a tab was open.
+
+## Results (2026-12-28)
+
+Out: v195 (Auto keeps room for a fight), v196 (the save written away from the page, the flight's worst frames), v197 (the map's tiles on a phone).
+
+- **Auto, fights at 2560x1440**, frames over 33 ms, three runs: the Angler 24, 25, 38 → 1, 3, 0; the pack 13, 7, 15 → 3, 1, 4. Not timed on a screen faster than 83 Hz.
+- **The save, late town**, long frames, four runs: 2, 2, 3, 2 → 0, 1, 0, 0. Cut off at each of its steps in a real browser: no town lost, block for block. Not tested: Safari, Firefox, a full disk.
+- **The star's flight**, worst frame, four runs: 67, 83, 83, 67 → 50 each time. Frames over 33 ms: no sound gain (46, 34, 34, 34 → 19, 41, 29, 30).
+- **The map's tiles on a phone**, graphics process at its peak in the pack, Safari's engine: 517, 531 → 466, 469 MB (32 MB of it the array itself).
+
+What we learned about memory, so that nobody looks again:
+
+- What is made and dropped while loading does not set the page's peak. The mesh builder's outgrown buffers were 393 of 999 MB of arrays in the first 15 s; with them used again the peak was 1033, 1015, 1047 against 982, 1030, 959. Left out.
+- A new game peaks at 789 MB (one run), the late town at 960 to 1080: most is there before the town.
+- The allocators' own lists show 64 MB buffers that were never touched (`src/core/rest.ts`): count with macOS's `footprint`, not with them. V8 also boxes decimal numbers in cold code, which Safari's engine does not: its script totals say little about an iPhone.
+- The ready scenes play a game forward as they boot, so their loading peaks are higher than a player's. For loading, use a save.
+
+Tools: `memory-parts` (what a process is made of), `load-alloc` (who allocates while loading), `memory-long` (a long stretch, or the same round again and again), `memory-tour`, `save-cut`, `slow-frames --whole`.

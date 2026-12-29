@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* global setTimeout, indexedDB, localStorage */
 // (Platform 39) A long stretch of play, from a save: does what the page holds level off? In a BUILT game, headless Chromium.
-//   tools/turn.sh gpu node tools/memory-long.mjs --dist <dir> --save <record.json> [--minutes 15] [--sail] [--phone] [--port n]
+//   tools/turn.sh gpu node tools/memory-long.mjs --dist <dir> --save <record.json> [--minutes 15] [--sail | --helm | --rounds n [--stay 9] [--away 220] [--snap file]] [--phone] [--port n]
 // Every minute the two processes' footprints (macOS's own number); every fifth, after a collection, what lives: script objects, their
-// arrays, nodes and listeners, and the card by the view's own count. --sail: she sails all the while, turning now and then.
+// arrays, nodes and listeners, and the card by the view's own count. --sail: she sails all the while, turning now and then; --helm: she lies still.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,10 +45,32 @@ try {
     const u = await cdp.send('Runtime.getHeapUsage'), m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
     return `lives: ${Math.round(u.usedSize / 1048576)} objects, ${Math.round((u.backingStorageSize ?? 0) / 1048576)} arrays, ${m.Nodes} nodes, ${m.JSEventListeners} listeners`;
   };
+  if (flags.rounds) {
+    // The same four places of open water, again and again: what lives after each round, back where it began. Places visited level off; a leak goes on.
+    await page.evaluate(() => window.__lc.sea?.takeHelm());
+    await wait(4000);
+    const places = await page.evaluate((away) => {
+      const b = window.__lc.sea.voyage.boat, h = window.__lc.game.terrain.height, n = Math.sqrt(h.length), out = [[b.x, b.z]];
+      const open = (x, z) => { if (x < 40 || z < 40 || x > n - 40 || z > n - 40) return false; for (let i = -14; i <= 14; i += 2) for (let j = -14; j <= 14; j += 2) if (h[Math.round(x + i) + Math.round(z + j) * n] > 0) return false; return true; };
+      for (let a = 0; a < 72 && out.length < 5; a++) for (const d of [away, away * 0.8, away * 1.2]) { const x = b.x + Math.cos((a * Math.PI) / 36) * d, z = b.z + Math.sin((a * Math.PI) / 36) * d; if (open(x, z) && out.every(([p, q]) => Math.hypot(p - x, q - z) > away * 0.7)) { out.push([x, z]); break; } }
+      return out;
+    }, Number(flags.away ?? 220));
+    console.log('places', JSON.stringify(places.map((q) => q.map(Math.round))));
+    for (let k = 0; k <= Number(flags.rounds); k++) {
+      if (k) for (const at of [...places.slice(1), places[0]]) { await page.evaluate(([x, z]) => { const b = window.__lc.sea.voyage.boat; b.x = x; b.z = z; }, at); await wait(Number(flags.stay ?? 9) * 1000); }
+      console.log(`round ${k}  page ${web()}  card ${footprint(gpu)}  ${await live()}  at ${JSON.stringify(await where())}`);
+      if (flags.snap && (k === 2 || k === Number(flags.rounds))) {
+        const out = fs.openSync(`${flags.snap}-${k}.heapsnapshot`, 'w'), take = ({ chunk }) => fs.writeSync(out, chunk);
+        cdp.on('HeapProfiler.addHeapSnapshotChunk', take); await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false }); cdp.off('HeapProfiler.addHeapSnapshotChunk', take); fs.closeSync(out);
+      }
+    }
+    await browser.close(); server.kill(); process.exit(0);
+  }
   const minutes = Number(flags.minutes ?? 15);
+  if (flags.helm) { await page.evaluate(() => window.__lc.sea?.takeHelm()); await wait(4000); }
   if (flags.sail) { await page.evaluate(() => window.__lc.sea?.takeHelm()); await wait(4000); await page.keyboard.down('w'); }
   for (let k = 0; k <= minutes; k++) {
-    console.log(`${String(k).padStart(3)} min  page ${web()}  card ${footprint(gpu)}  ${k % 5 === 0 || k === minutes ? await live() : ''}  ${flags.sail ? JSON.stringify(await where()) : ''}`);
+    console.log(`${String(k).padStart(3)} min  page ${web()}  card ${footprint(gpu)}  ${k % Number(flags.every ?? 5) === 0 || k === minutes ? await live() : ''}  ${flags.sail ? JSON.stringify(await where()) : ''}`);
     if (k === minutes) break;
     for (let s = 0; s < 4; s++) {
       if (flags.sail) { const turn = (k + s) % 3 ? 'd' : 'a'; await page.keyboard.down(turn); await wait(900 + 400 * (s % 3)); await page.keyboard.up(turn); }
