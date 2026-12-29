@@ -3,10 +3,9 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
-last-gate | NEW: the final battle's fortress | The real look. No fight yet.
-last-field | NEW: inside its outer wall | The drowned city and the outposts. Sail about.
-last-far | NEW: the fortress from far out | Sail up to it.
-last-wall | NEW: under its outer wall | Sail along the wall.
+last-wall | NEW: the final battle, the outer wall | Break a gate: its two towers' guns, then the gate. Or mortars, or a bomb on the wheels.
+last-drowned | NEW: the final battle, the drowned city | Ten outposts, any order. Hide from the light behind tall ruins.
+last-gate | The fortress, to look at | Sail up to the gate.
 angler-boat | NEW: a stranded boat | Help them. Then see who it was. Now big enough to see.
 angler-bait | NEW: the Angler sits lower in the water | Press E on Claim. The sea cuts it at the chin now.
 angler-late | NEW: the Angler, already angry, lower too | It bites twice and hits harder. In the dark there is one light: its lamp.
