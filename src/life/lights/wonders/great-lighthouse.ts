@@ -138,7 +138,8 @@ function theRing(b: ReturnType<typeof builder>): void {
   };
   const gun = (s: { bearing: number; r: number }, level: number): void => {
     const [x, z] = cell(s);
-    put('cannon', x, level, z);
+    // (Its colour said: left out it takes the dark stone's under it, which no gun has, and a save drops it.)
+    put('cannon', x, level, z, 0);
   };
   const work = (w: Work): void => {
     round(w, w.rad, (x, z) => column(x, z, w.top, GREY));

@@ -7,7 +7,7 @@ import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import { headingOf } from '@/empire/voyage/sailing';
 import { GENERATOR, MID, OUTPOSTS, placeOf, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
 import { domeParts, meetsDome, raiseDome } from '../blast/shield';
-import { gateFoe, holdersOf, INNER_GATES, leafOf } from './gate';
+import { gateFoe, holdersOf, INNER_GATES } from './gate';
 import { lastBox } from './last-guns';
 import lastBattle, { BATTLE, WARDS, type LastBag } from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
@@ -63,7 +63,7 @@ describe('the last shield', () => {
       s.gone(s.b.again().guns);
       const way = (b: number, r: number): FoeClaim => ({ ...placeOf({ bearing: b, r }), id: 'way', hits: 1, taken: 0 }) as unknown as FoeClaim;
       const captain = (all: readonly FoeClaim[]): FoeClaim | undefined => {
-        const her = spotOf(s.boat.x, s.boat.z), l = leafOf(WEST), off = turnTo(WEST.bearing, her.bearing);
+        const her = spotOf(s.boat.x, s.boat.z), off = turnTo(WEST.bearing, her.bearing);
         const ship = all.find((f) => f.afloat && f.id.startsWith('warships-') && Math.hypot(f.x - s.boat.x, f.z - s.boat.z) < 26);
         if (her.r > 40 && ship) return ship;
         const guns = INNER_GATES.flatMap(holdersOf), gun = all.find((f) => !f.waits && guns.some((q) => f.id.startsWith(`wgun-${lastBox(q)}-`)));

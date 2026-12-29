@@ -35,7 +35,10 @@ const watchCalls = async (page) => {
   const puts = (window.__puts = {});
   window.__put = (key, n, room) => {
     const at = Math.floor((window.performance.now() - (window.__log?.t0 ?? 0)) / 500) / 2, who = (new Error().stack ?? '').split('\n').slice(2).filter((q) => !/node_modules|render\//.test(q)).map((q) => q.trim().replace(/https?:\/\/[^/]+\/(src\/)?/, '').replace(/\?[^:]*/, '')).slice(0, 4).join(' < ') + ` room ${(room / 1e6).toFixed(1)}M`;
-    if (window.__log) ((puts[at] ??= {})[who] ??= [0, 0])[0]++, (puts[at][who][1] += n);
+    if (!window.__log) return;
+    const put = ((puts[at] ??= {})[who] ??= [0, 0]);
+    put[0]++;
+    put[1] += n;
   };
   for (const k of Object.getOwnPropertyNames(P)) {
     let f;
@@ -77,7 +80,7 @@ try {
     };
     requestAnimationFrame(tick);
   }, acts);
-  if (flags.track && flags.pilot) await page.evaluate((code) => { setTimeout(() => (0, eval)(code), 500); }, fs.readFileSync(String(flags.pilot), 'utf8'));
+  if (flags.track && flags.pilot) await page.evaluate((code) => { window.setTimeout(() => (0, eval)(code), 500); }, fs.readFileSync(String(flags.pilot), 'utf8'));
   if (flags.track) await page.evaluate(async (expr) => {
     window.war = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/squadrons/squadrons.rules.ts');
     window.navy = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/grey-navy/grey-navy.rules.ts');

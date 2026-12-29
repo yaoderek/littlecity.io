@@ -14,6 +14,7 @@ import { RUBBLE_REACH, rubbleColumns, shaftFall } from '@/world/rubble';
 import { liesOn, WHOLE_REACH } from '@/world/stands';
 import { hash, rand } from '@/core/rand';
 import type { Mat4 } from '@/core/mat4';
+import type { Structure } from '@/resolve/plan';
 import { isDarkStone } from '@/core/whole';
 import { MeshBuilder } from '@/gen/mesh';
 import { DAMAGE_COLORS, DARK_DAMAGE, rgb, RUIN } from '@/style/damage';

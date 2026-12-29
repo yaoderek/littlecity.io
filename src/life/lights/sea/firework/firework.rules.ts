@@ -14,7 +14,7 @@
 
 import { CELL_H, key, SEA_Y, SIZE_Y } from '@/core/grid';
 import { atHelmOf, blowFoe, dazeFoe, enemy, foesOf, goneOf, slowFoe, type Foe } from '@/empire/lights/fighting/foes';
-import { domeParts, onDome } from '@/life/lights/fighting/blast/shield';
+import { domeParts, onDome } from '../../fighting/blast/shield';
 import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { defineRules } from '@/empire/lights/shared/content';
