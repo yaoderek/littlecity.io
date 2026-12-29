@@ -377,7 +377,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     if (!old || !gl || !renderer) return;
     glTex = null;
     makeArray();
-    renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, glTex);
+    renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, glTex!);
     const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null, from = gl.createFramebuffer();
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
     for (const k of layers.keys()) {
