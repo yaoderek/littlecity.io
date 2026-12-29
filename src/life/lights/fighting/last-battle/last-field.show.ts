@@ -9,6 +9,7 @@ import { CELL_H, SEA_Y } from '@/core/grid';
 import { compose, rotationX, rotationY, translation, type Mat4Like } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
+import { MIST } from '@/gen/airborne';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { cannonBallMesh } from '@/life/cannon/art';
@@ -21,6 +22,7 @@ import { cached } from '@/parts/lights/art';
 import { lampGlowMesh } from '@/parts/lights/lighthouse';
 import { PALETTE } from '@/style/palette';
 import { Fx } from '../../sea/acts/gun.show';
+import { lying } from '../../sea/life/sealife.meshes';
 import { Signs } from '../../sea/met/kit/signs';
 import { loopAt, soundAt } from '../../sound/hooks';
 import { lensOf, ringTakes } from '../../wonders/great-ring/great-ring.show';
@@ -54,6 +56,13 @@ const sheetMesh = (): MeshData => cached('last-sheet', () => {
     b.tri([0, 1, 0], [0, 0, z0], [0, 0, z1], { edge: [0.1, 0.72, 0.72] });
     b.tri([0, 1, 0], [0, 0, z1], [0, 0, z0], { edge: [0.1, 0.72, 0.72] });
   }
+  return b.build();
+});
+/** The light where it lies on the water: a strip along +Z, one unit long and one across, white-hot in a band of fire. */
+const stripMesh = (hot: boolean): MeshData => cached(`last-strip-${hot}`, () => {
+  const b = new MeshBuilder({ ink: 'last-strip' });
+  b.setColor(hot ? '#fff6cf' : '#ff8a2c').setPattern(MIST).setInk('strip');
+  lying(b, [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]);
   return b.build();
 });
 const pennantMesh = (): MeshData => cached('last-pennant', () => {
@@ -104,33 +113,37 @@ function drawLight(st: State, f: Field, dt: number): void {
     st.last = null;
     return;
   }
-  if (!st.light.length) st.light = [shaftMesh(), sheetMesh(), shaftMesh(), lampGlowMesh(), lampGlowMesh()].map((m) => st.stage.spawnMesh(m, HIDDEN));
-  const [shaft, sheet, out, glow, lamp] = st.light as [InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle];
+  if (!st.light.length) st.light = [shaftMesh(), sheetMesh(), shaftMesh(), lampGlowMesh(), lampGlowMesh(), stripMesh(false), stripMesh(true)].map((m) => st.stage.spawnMesh(m, HIDDEN));
+  const [shaft, sheet, out, glow, lamp, fire, core] = st.light as [InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle];
   const lens = lensOf(q.mirror.id)?.handle ?? null, base = lens?.base, y = (q.mirror.top + 0.5) * CELL_H;
   const at = base ? [base[12]!, base[13]!, base[14]!] : [q.x, y, q.z], top = [MID.x, TOWER.lamp, MID.z];
   const flicker = 0.94 + 0.06 * Math.sin(st.time * 31), k = st.lit * flicker, sweeps = q.phase === 'sweeps' || !b;
   const a = q.a * DEG, end = [q.x + Math.cos(a) * q.far, SEA_Y, q.z + Math.sin(a) * q.far] as const;
-  shaft.setMatrix(along(top, at, 1.5));
-  shaft.setParams(0.55 * k, 0, -1);
+  shaft.setMatrix(along(top, at, 2.2));
+  shaft.setParams(1.5 * k, 0, -1);
   lamp.setMatrix(facingCamera(top[0]!, top[1]!, top[2]!, 5 + 5 * k));
   lamp.setParams(0.8 * k, 0, -2);
-  glow.setMatrix(facingCamera(at[0]!, at[1]!, at[2]!, (sweeps ? 6.5 : 2 + 5.5 * k) * flicker));
+  glow.setMatrix(facingCamera(at[0]!, at[1]!, at[2]!, (sweeps ? 10 : 2 + 7 * k) * flicker));
   glow.setParams(sweeps ? k : k * 0.9, 0, -2);
   // The lens turns to where its light goes, a little down.
   if (lens && base) lens.setMatrix(compose(translation(base[12]!, base[13]!, base[14]!), rotationY(Math.PI / 2 - a), rotationX(0.35)));
   if (!sweeps) {
     // (Still gathering: the way it will come lies faint on the water.)
-    sheet.setMatrix(HIDDEN);
+    for (const h of [sheet, fire, core]) h.setMatrix(HIDDEN);
     out.setMatrix(along(at, end, 0.5));
     out.setParams(0.16 * k, 0, -1);
   } else {
     const c = Math.cos(a), s = Math.sin(a), high = at[1]! - SEA_Y;
     sheet.setMatrix([-s, 0, c, 0, 0, high, 0, 0, c * q.far, 0, s * q.far, 0, at[0]!, SEA_Y + 0.05, at[2]!, 1]);
-    sheet.setParams(0.5 * k, 0, -1);
-    out.setMatrix(along(at, end, 2.2));
-    out.setParams(0.6 * k, 0, -1);
+    sheet.setParams(1.1 * k, 0, -1);
+    out.setMatrix(along(at, end, 2.8));
+    out.setParams(1.7 * k, 0, -1);
   }
   const n = FIELD.beam.near;
+  if (sweeps) for (const [h, wide, lift, strong] of [[fire, FIELD.beam.wide * 2.1, 0.05, 0.75], [core, FIELD.beam.wide * (1 + 0.12 * Math.sin(st.time * 23)), 0.075, 0.95]] as const) {
+    h.setMatrix(place(q.x + Math.cos(a) * n, SEA_Y + lift, q.z + Math.sin(a) * n, Math.PI / 2 - a, wide, 1, q.far - n, st.m));
+    h.setParams(strong * k);
+  }
   st.signs.lane(q.x + Math.cos(a) * n, q.z + Math.sin(a) * n, end[0], end[2], FIELD.beam.wide, sweeps ? 1 : 0.35 * st.lit, 0, Math.max(3, Math.min(16, Math.round((q.far - n) / 4))));
   const her = lookingFrom(st.stage);
   if (her) {
@@ -139,7 +152,7 @@ function drawLight(st: State, f: Field, dt: number): void {
     loopAt(st.stage, 'fire', sweeps ? Math.max(0.12, 1 - d / 45) : 0.1, 0.25, { rate: 0.7 });
   }
   if (sweeps && b && (st.steam -= dt) <= 0) {
-    st.steam = 0.09;
+    st.steam = 0.05;
     const u = n + (q.far - n) * Math.random(), x = q.x + Math.cos(a) * u, z = q.z + Math.sin(a) * u, look = Math.floor(Math.random() * 3), big = 0.8 + Math.random();
     st.fx.play(`steam${look}`, () => smokeMesh(true, look, 2), 1.6, (t, m) => {
       const g = big * easeOut(Math.min(1, t * 3)) * (1 - t) ** 0.7;
