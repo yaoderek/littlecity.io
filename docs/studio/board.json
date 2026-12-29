@@ -13,6 +13,15 @@
   ],
   "cards": [
     {
+      "id": "platform-41",
+      "title": "The final battle runs smoothly",
+      "area": "Performance",
+      "ref": "Platform 41",
+      "state": "building",
+      "what": "Find the freeze near the start of the drowned city, and get the battle as smooth as the Iron City. Also: sounds are fetched again and again in long sessions.",
+      "links": []
+    },
+    {
       "id": "last-battle-place",
       "title": "The last battle: the place",
       "area": "World & sea",
@@ -35,8 +44,8 @@
       "title": "Performance and memory pass",
       "area": "Performance",
       "ref": "Platform 39",
-      "state": "building",
-      "what": "In so far: Auto leaves room for fights, no hitch when saving, shorter freezes at the Star Fortress, a lighter map on phones. No leak at sea. Now: what the opening film leaves behind.",
+      "state": "review",
+      "what": "Big fights drop far fewer frames, no hitch when saving, 50 to 75 MB less on phones. No leak found. Not tried on a real iPhone.",
       "links": []
     },
     {

@@ -1,5 +1,38 @@
 # Platform 39: smooth again
 
+## The pass's result (2026-12-28 and 29, v195 to v199 and `fab2b8e3c`)
+
+| | Before | After |
+|---|---|---|
+| The Angler on Auto, 2560x1440: frames over 33 ms, three runs | 24, 25, 38 | 1, 3, 0 |
+| The Harpooners' pack, the same | 13, 7, 15 | 3, 1, 4 |
+| The save in a late town: long frames, four runs | 2, 2, 3, 2 | 0, 1, 0, 0 |
+| The star's flight: its worst frame, four runs | 67, 83, 83, 67 ms | 50 ms each |
+| A Harpooner's way round land: the longest in one step | 22 to 77 ms (four runs) | 3, 5 ms |
+| Phone, the graphics process at its peak in the pack | 517, 531 MB | 466, 469 MB |
+| Phone, the graphics process in the opening film, at its peak | 550, 535 MB | 471, 465 MB |
+| Phone, the same once the film is over | 441, 440 MB | 376, 377 MB |
+| Phone, the page at its peak round the opening film | mostly 942 to 1006 MB | 833, 880 MB |
+| A square of far sea missing, on a weak machine | seen, up to 6.4 s after the loader | not seen |
+
+Phone numbers are Safari's engine at an iPhone's size on this Mac.
+
+**An hour of fights in one page** (Angler, Sirens, kraken, pack, 13 rounds; Chromium; MB after each round, collected). Not mended, only measured:
+
+| | Round 1 | Rounds 4 to 8 | Rounds 9 to 13 | Highest in a fight |
+|---|---|---|---|---|
+| Desktop, the page | 1275 | 1577 to 1712 | 1565 to 1753 | 2245 |
+| Desktop, the graphics process | 1368 | 1263 to 1297 | 1280 to 1418 | 1610 |
+| Phone size, the page | 1121 | 1380 to 1523 | 1409 to 1564 | 2002 |
+| Phone size, the graphics process | 604 | 639 to 715 | 663 to 710 | 770 |
+
+What the scripts hold stands still from round 6 on both (234 to 239 MB of objects, 186 to 192 on the phone). The page's process climbs for half an hour and then nearly stops; whether it stops altogether an hour does not show:
+the last three phone rounds were its three highest (1559, 1544, 1564). No leak found in what the game holds; the rest is the browser's own free and scattered room. Not run in Safari's engine.
+
+**Open:** nothing was tried on a real iPhone. The pack's single 433 ms frame (five runs) and the Sirens' long ones at night (three fights, two wins) did not come back: not explained; the pack's may
+have been a Harpooner's way, mended since. The duel's foes still lay theirs in one go (`duel.rules.ts` `roundTo`); never seen to in four scenes and a raid. A few frames of 33 ms remain in every fight,
+no two for the same reason. Some phone runs peak while loading (to 1005 MB): not touched.
+
 Derek, 2026-12-27, playing v182 on an M5 Mac at 2560x1440 and 1x: "performance isn't looking too great now for some reason, please work on hillclimbing this".
 
 1. Is it the game? The same moments timed in v176, v178 and v182, the processor and the graphics card apart; what got dearer between which.
@@ -53,6 +86,10 @@ this order's alone: no other agent builds or opens a browser. Memory: at the sta
 (does it come back down?), the browser's and the graphics card's apart, on the desktop and at a phone's size. What the new things load is let go when they are gone.
 Mended worst first, each with before and after, no change in looks one would notice.
 
+**Looked for in that climb, and ruled out** (half an hour each, same fights): with the sound off the page holds some 100 to 200 MB less. Not from the volumes set five times a frame (`mischief/sound.system.ts`: nine tenths of the calls gone,
+the same climb), nor from a decoder made for each file (one for all: the same). Both left out. Over 100 MB of the first runs' climb was our own tool: Playwright's debugger keeps a copy of all a page fetches.
+Long runs therefore with `node --import ./tools/lib/no-copies.mjs`. Seen beside it: the sounds outgrow their budget in such a tour, and some 300 files are fetched and decoded again in half an hour.
+
 ## Added on 2026-12-28, evening
 - The Sirens: one 229 ms frame at night in `sirens-last` (and one of 168 ms), not explained. Timed alone since, from the call to the win, and the win by night and by day: it did not come back (longest 63 ms in the fight, 35 ms round the win; the page idle in both). It was seen while a game was played on the same card. The 550 to 650 ms frame at the start of those runs is most likely the profiler starting: three runs without it had none. Platform 37's `.context/tmp/slow2.sh` in the andorra workspace times it.
 - `tools/turn.sh playing` now also asks for a hand on the mouse or keys within five minutes. A game tab left open no longer holds turns back, but it still draws: time old against new by turns, and say so when a tab was open.
@@ -94,4 +131,4 @@ The whole run's peak: 942 to 1006 → 833, 880 (an earlier trial of the same: 86
 full makes its neighbours be drawn fine too, built or not. Plain sea now lies under those (`src/render/tiles/gaps.ts`), only while there are any. At full speed: the first 1.2 s only.
 In a biplane at full speed, 4 times slower: once more, 10 to 12 s in, under the mist, where nothing shows. `tools/sea-holes.mjs` counts and takes the pictures.
 
-Tools: `memory-parts` (what a process is made of), `load-alloc` (who allocates while loading), `memory-long` (a long stretch, or the same round again and again), `memory-tour`, `save-cut`, `slow-frames --whole`.
+Tools: `memory-fights` (fight after fight, never loaded again; `--parts` what the page is made of), `memory-parts` (what a process is made of), `load-alloc` (who allocates while loading), `memory-long` (a long stretch, or the same round again and again), `memory-tour`, `save-cut`, `slow-frames --whole`.
