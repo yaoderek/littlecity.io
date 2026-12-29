@@ -21,6 +21,7 @@ import type { EyePose } from '@/render/api';
 import { SLOTS, slotBox, slotOf } from '@/world/big/chart';
 import { unpackRuin } from '@/world/damage';
 import { inSolid } from '../../fighting/blast/solid';
+import { onDome, strikeDome } from '../../fighting/blast/shield';
 import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
@@ -207,6 +208,8 @@ export function airOver(host: Pick<PilotHost, 'stage' | 'size' | 'height' | 'wor
     solid(x, y, z) {
       // (Lighthouses 11) A lighthouse's drawn tower.
       if (inSolid(x, y, z)) return true;
+      // (Fighting 52) The last ring's shield.
+      if (onDome(x, y, z)) return true;
       // (Fighting 38) The Colossus, as it stands: its drawn body, not the arches inside it.
       const giant = giantOn(host.stage);
       if (giant && inGiant(giant, x, y, z)) return true;
@@ -313,6 +316,7 @@ export function createPilot(host: PilotHost): Pilot {
     const { x, y, z } = on.f, p: [number, number, number] = [x, Math.max(SEA_Y, y), z];
     Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [], struck });
     joinFrom = last;
+    if (onDome(x, y, z, 2)) strikeDome(on.f, on.kind === 'firework' ? 0.35 : 1);
     if (on.kind === 'firework') {
       const [fx, , fz] = noseOf({ heading: on.f.heading, pitch: 0 });
       return host.burst({ x: p[0], y: p[1], z: p[2], dir: [fx, fz], struck }, on);

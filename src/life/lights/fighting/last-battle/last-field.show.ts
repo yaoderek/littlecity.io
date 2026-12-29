@@ -1,7 +1,8 @@
 // The drowned field as it is seen (Fighting 52), drawn from its rules (./last-field.ts) and nothing else.
 //
 //   the light   a shaft from the tower's lamp to the mirror's lens, and out of the lens a sheet of light down on the water: its
-//               strip in the red strokes every foe's blow is told by. It ends where a ruin stops it. The lens turns with it
+//               strip in the red strokes every foe's blow is told by. It ends where a ruin stops it. The lens turns with it.
+//               In the last stand the lamp throws it itself
 //   the shells  three closing rings, and the bombs down into them from the battery
 //   the freed   the prison's three ships, out of their chains, under white canvas and gold
 
@@ -32,7 +33,7 @@ import { sloopMesh } from '../foes/sloop/sloop.show';
 import { SLOOP_DRAWN } from '../foes/sloop/sloop.rules';
 import { lookingFrom } from '../sight';
 import lastBattle from './last-battle.rules';
-import { FIELD, type Beam, type Field, type FieldTold } from './last-field';
+import { FIELD, LAMP, type Beam, type Field, type FieldTold } from './last-field';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const DEG = Math.PI / 180, PRISON = OUTPOSTS.find((o) => o.kind === 'prison');
@@ -47,12 +48,12 @@ const shaftMesh = (): MeshData => cached('last-shaft', () => {
   for (let i = 0; i < n; i++) b.quad(p(i, 0), p(i + 1, 0), p(i + 1, 1), p(i, 1), { edge: [0, 0, 0.25, 0.25] });
   return b.build();
 });
-/** The sheet of light from a lens (0, 1, 0) down to a strip along +Z (0.12 to 1), seen from both sides. */
-const sheetMesh = (): MeshData => cached('last-sheet', () => {
+/** The sheet of light from a lens (0, 1, 0) down to a strip along +Z (`from` to 1), seen from both sides. */
+const sheetMesh = (from: number): MeshData => cached(`last-sheet-${from}`, () => {
   const b = new MeshBuilder({ ink: 'last-sheet' }), n = 5;
   b.setColor(PALETTE.yellow).setPattern(PATTERN.beam).setInk('sheet');
   for (let i = 0; i < n; i++) {
-    const z0 = 0.12 + (0.88 * i) / n, z1 = 0.12 + (0.88 * (i + 1)) / n;
+    const z0 = from + ((1 - from) * i) / n, z1 = from + ((1 - from) * (i + 1)) / n;
     b.tri([0, 1, 0], [0, 0, z0], [0, 0, z1], { edge: [0.1, 0.72, 0.72] });
     b.tri([0, 1, 0], [0, 0, z1], [0, 0, z0], { edge: [0.1, 0.72, 0.72] });
   }
@@ -113,13 +114,16 @@ function drawLight(st: State, f: Field, dt: number): void {
     st.last = null;
     return;
   }
-  if (!st.light.length) st.light = [shaftMesh(), sheetMesh(), shaftMesh(), lampGlowMesh(), lampGlowMesh(), stripMesh(false), stripMesh(true)].map((m) => st.stage.spawnMesh(m, HIDDEN));
-  const [shaft, sheet, out, glow, lamp, fire, core] = st.light as [InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle];
+  if (!st.light.length) st.light = [shaftMesh(), sheetMesh(0.12), shaftMesh(), lampGlowMesh(), lampGlowMesh(), stripMesh(false), stripMesh(true), sheetMesh(0.5)].map((m) => st.stage.spawnMesh(m, HIDDEN));
+  const [shaft, fromMirror, out, glow, lamp, fire, core, fromLamp] = st.light as [InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle, InstanceHandle];
+  // (The last stand: the tower throws it itself, over the inner ring.)
+  const own = q.mirror.id === LAMP.id, sheet = own ? fromLamp : fromMirror;
+  (own ? fromMirror : fromLamp).setMatrix(HIDDEN);
   const lens = lensOf(q.mirror.id)?.handle ?? null, base = lens?.base, y = (q.mirror.top + 0.5) * CELL_H;
-  const at = base ? [base[12]!, base[13]!, base[14]!] : [q.x, y, q.z], top = [MID.x, TOWER.lamp, MID.z];
+  const top = [MID.x, TOWER.lamp, MID.z], at = own ? top : base ? [base[12]!, base[13]!, base[14]!] : [q.x, y, q.z];
   const flicker = 0.94 + 0.06 * Math.sin(st.time * 31), k = st.lit * flicker, sweeps = q.phase === 'sweeps' || !b;
   const a = q.a * DEG, end = [q.x + Math.cos(a) * q.far, SEA_Y, q.z + Math.sin(a) * q.far] as const;
-  shaft.setMatrix(along(top, at, 2.2));
+  shaft.setMatrix(own ? HIDDEN : along(top, at, 2.2));
   shaft.setParams(1.5 * k, 0, -1);
   lamp.setMatrix(facingCamera(top[0]!, top[1]!, top[2]!, 5 + 5 * k));
   lamp.setParams(0.8 * k, 0, -2);
@@ -139,7 +143,7 @@ function drawLight(st: State, f: Field, dt: number): void {
     out.setMatrix(along(at, end, 2.8));
     out.setParams(1.7 * k, 0, -1);
   }
-  const n = FIELD.beam.near;
+  const n = q.near;
   if (sweeps) for (const [h, wide, lift, strong] of [[fire, FIELD.beam.wide * 2.1, 0.05, 0.75], [core, FIELD.beam.wide * (1 + 0.12 * Math.sin(st.time * 23)), 0.075, 0.95]] as const) {
     h.setMatrix(place(q.x + Math.cos(a) * n, SEA_Y + lift, q.z + Math.sin(a) * n, Math.PI / 2 - a, wide, 1, q.far - n, st.m));
     h.setParams(strong * k);

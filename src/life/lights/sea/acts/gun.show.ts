@@ -79,6 +79,7 @@ interface Passing {
   pose: (t: number, m: number[]) => void;
   /** Its param a at that age (how strong a wash, how far a glow is on). */
   strong?: (t: number) => number;
+  kind?: number;
 }
 
 /** Plays short-lived drawn things: each a mesh posed by its age (0 to 1), its handle kept for the next of its kind. */
@@ -86,13 +87,14 @@ export class Fx {
   private live: Passing[] = [];
   private idle = new Map<string, InstanceHandle[]>();
   private m = new Array<number>(16).fill(0);
-  constructor(private stage: LifeStage) {}
+  constructor(private stage: LifeStage, private most = 96) {}
 
-  play(key: string, mesh: () => MeshData, life: number, pose: (t: number, m: number[]) => void, delay = 0, strong?: (t: number) => number): void {
-    if (this.live.length >= 96) return;
+  /** `kind`: the drawing's third param (a light seen as it is, over the mist: -1; a round glow: -2). */
+  play(key: string, mesh: () => MeshData, life: number, pose: (t: number, m: number[]) => void, delay = 0, strong?: (t: number) => number, kind?: number): void {
+    if (this.live.length >= this.most) return;
     const h = this.idle.get(key)?.pop() ?? this.stage.spawnMesh(mesh(), HIDDEN);
     if (key === 'treasure-glint') h.setParams(1, 0.01);   // (Look 11: a mark, not a lamp: it lays no light on the water.)
-    this.live.push({ h, key, age: -delay, life, pose, strong });
+    this.live.push({ h, key, age: -delay, life, pose, strong, kind });
   }
 
   /** Has one of a kind ready before it is wanted: a drawing's first use costs a long frame, better spent before the shot than at it. */
@@ -116,7 +118,10 @@ export class Fx {
       if (e.age < 0) continue;
       e.pose(e.age / e.life, this.m);
       e.h.setMatrix(this.m);
-      if (e.strong) e.h.setParams(e.strong(e.age / e.life));
+      if (e.strong) {
+        if (e.kind === undefined) e.h.setParams(e.strong(e.age / e.life));
+        else e.h.setParams(e.strong(e.age / e.life), 0, e.kind);
+      }
     }
     this.live.length = kept;
   }

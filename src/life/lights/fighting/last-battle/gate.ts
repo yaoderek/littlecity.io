@@ -11,9 +11,9 @@ export const GATE = {
   owner: OWNER,
   winch: WINCH_ID,
   /** Balls it takes, its citadels silenced. */
-  hits: 420,
+  hits: 240,
   /** Shells of a mortar (and bombs on the leaf itself) that bring it down. */
-  shells: 7,
+  shells: 6,
   /** Its foe is claimed while a ship of hers is so near (columns). */
   near: 90,
   /** Whether what bursts from above, on something `y` high (undefined: the sea), counts on this foe: a winch wants a bomb on its own roof. */
@@ -21,6 +21,9 @@ export const GATE = {
 } as const;
 /** The three gates of the outer wall. */
 export const OUTER_GATES: readonly Gate[] = GATES.filter((g) => g.ring === 'outer');
+/** The two of the inner ring, and the works whose guns hold a gate. */
+export const INNER_GATES: readonly Gate[] = GATES.filter((g) => g.ring === 'inner');
+export const holdersOf = (g: Gate): readonly string[] => (g.ring === 'outer' ? g.citadels : [`${g.id}-a`, `${g.id}-b`]);
 export const gateFoe = (g: Gate): string => `${OWNER}-${g.id}`;
 export const winchFoe = (g: Gate): string => WINCH_ID + g.id;
 

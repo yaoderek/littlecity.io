@@ -24,17 +24,11 @@ import { powderSmokeMesh } from '@/parts/lights/battle';
 import type { Mat4Like } from '@/core/mat4';
 import { blowAt } from '../../lighthouses/fall/falls';
 import { Fx } from '../acts/gun.show';
-import mortar, { MORTAR, type ShellFall } from './mortar.rules';
+import mortar, { MORTAR, shellAt, type ShellFall } from './mortar.rules';
 
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The shell: the cannon's ball this many times its size. */
 const SHELL = 3.2;
-
-/** The arc the shell flies (the reticle's): from her rail to the point, as high as 2 + a third of the way. */
-export function shellAt(from: { x: number; z: number }, to: { x: number; z: number }, u: number): [number, number, number] {
-  const d = Math.hypot(to.x - from.x, to.z - from.z), high = 2 + d * 0.32;
-  return [from.x + (to.x - from.x) * u, SEA_Y + 1 + (0.05 - 1) * u + 4 * u * (1 - u) * high, from.z + (to.z - from.z) * u];
-}
 
 /** The blasts on blocks (the Free game's blast at MORTAR.power), one per fall that came down on something standing. */
 const landed = new WeakMap<LifeStage, readonly { x: number; y: number; z: number; power: number; drawn: boolean }[]>();
@@ -133,7 +127,7 @@ export default defineSystem<State>({
       if (st.seen.has(f.n)) continue;
       st.seen.add(f.n);
       // (Fighting 38) On a drawn tower one bomb is enough: it breaks where it came down, and goes over the way it flew.
-      if (f.stone && f.y !== undefined && m.now - f.at < 1.5) blowAt(st.stage, { x: f.x, y: f.y, z: f.z, dir: st.ways.get(f.n) ?? [1, 0], near: 2, reach: 4, above: true });
+      if (f.stone && !f.shield && f.y !== undefined && m.now - f.at < 1.5) blowAt(st.stage, { x: f.x, y: f.y, z: f.z, dir: st.ways.get(f.n) ?? [1, 0], near: 2, reach: 4, above: true });
       const dir = st.ways.get(f.n);
       st.ways.delete(f.n);
       if (m.now - f.at < 1.5) smallNuke(st, { ...f, ...(dir ? { dir } : {}) }, e as Partial<Pick<Empire, 'foes'>>);

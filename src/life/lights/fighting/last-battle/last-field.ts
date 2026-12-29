@@ -8,7 +8,9 @@
 //   mortars   three rounds on a ship that lies still, wherever in the field: closing rings, then the shells. Never while the
 //             light is just about to cross her
 //   flak      each outpost's guns own the sky over their third (`sky`: ../../sky takes them for its gunners)
+//   lamp      in the last stand (./last-battle.rules.ts, act 4) the tower throws it itself, over the inner ring, right across the field
 //   foundry   another warship out of its slip each minute or so, a few at a time (../foes/squadrons `join`)
+//   each      broken, what still stands takes fewer blows (`eased`)
 //   prison    broken, its three ships are hers: they keep near her in the field and fire on whatever fires, to the end
 //
 // Nothing of it is saved but what is broken.
@@ -20,7 +22,7 @@ import { directionOf, headingOf } from '@/empire/voyage/sailing';
 import { WARSHIPS, type WarshipKind } from '@/parts/actors/ships/warships/plan';
 import { CELL_H } from '@/core/grid';
 import type { Gunner } from '../../sky/guns';
-import { FIELD as WATER, INNER, MID, OUTER, OUTPOSTS, placeOf, RUINS, spotOf, turnTo, type Outpost } from '../../wonders/great-lighthouse.plan';
+import { FIELD as WATER, INNER, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, RUINS, spotOf, turnTo, type Outpost } from '../../wonders/great-lighthouse.plan';
 import { boxOfShip, hullLeft, hurtShip } from '../duel/duel.rules';
 import { helmsman, type Steered } from '../foes/helmsman';
 import { BIG } from '../foes/squadrons/plan';
@@ -30,9 +32,10 @@ import { claimDangers, type Danger } from '../mate/danger';
 import { ease, shipsNow, type Mark, type Ship } from '../wonder-fights/fights';
 
 export const FIELD = {
-  /** Balls a mirror, and the foundry, take. */
-  mirror: 130,
-  foundry: 210,
+  /** Balls a mirror, and the foundry, take; each outpost broken before takes so great a share of it off. */
+  mirror: 140,
+  foundry: 225,
+  eased: 0.05,
   owner: 'last-field',
   beam: {
     /** Seconds the lens burns brighter before the light comes down; of the sweep; till the next mirror has it. */
@@ -52,6 +55,8 @@ export const FIELD = {
     /** Seconds between two salvos; a ship has lain still so long, within so many columns. */
     every: 8,
     still: 4,
+    /** The same in the lagoon behind the inner ring. */
+    near: 1.5,
     within: 2.6,
     /** Columns from the battery it reaches; seconds its rings close; between two shells; a ring's size; how far the others fall from the first. */
     reach: 84,
@@ -77,9 +82,9 @@ const DEG = Math.PI / 180;
 
 /** Where the light from `o` along `a` (degrees) stops: a tall ruin, either ring, or its reach. */
 const CIRCLES = RUINS.map((r) => ({ ...placeOf(r), r: r.rad }));
-export function lightTo(o: { x: number; z: number }, a: number): number {
+export function lightTo(o: { x: number; z: number }, a: number, most: number = FIELD.beam.far): number {
   const dx = Math.cos(a * DEG), dz = Math.sin(a * DEG);
-  let far: number = FIELD.beam.far;
+  let far = most;
   const meets = (x: number, z: number, r: number, inside: boolean): void => {
     const mx = x - o.x, mz = z - o.z, along = mx * dx + mz * dz, off = mx * mx + mz * mz - along * along, q = r * r - off;
     if (q <= 0) return;
@@ -93,9 +98,12 @@ export function lightTo(o: { x: number; z: number }, a: number): number {
 }
 
 export interface Beam {
+  /** What throws it: a mirror, or (the last stand) the tower's own lamp, over the inner ring. */
   mirror: Outpost;
   x: number;
   z: number;
+  /** How near it begins on the water (columns). */
+  near: number;
   phase: 'warns' | 'sweeps' | 'rests';
   t: number;
   /** Which way round it goes. */
@@ -146,13 +154,16 @@ export interface Field {
 }
 export const fieldFoe = (o: Outpost): string => `${FIELD.owner}-${o.id}`;
 export const outpostOf = (foe: string): Outpost | undefined => OUTPOSTS.find((o) => foe === fieldFoe(o));
-export const hitsOfPost = (o: Outpost): number => (o.kind === 'mirror' ? FIELD.mirror : o.kind === 'foundry' ? FIELD.foundry : 0);
+/** Blows it takes with `n` of the ten broken before (none: its guns are what is counted). */
+export const hitsOfPost = (o: Outpost, n = 0): number => Math.round((o.kind === 'mirror' ? FIELD.mirror : o.kind === 'foundry' ? FIELD.foundry : 0) * (1 - FIELD.eased * n));
 
+/** The last stand's: the tower itself, dark at its own foot. */
+export const LAMP: Outpost = { id: 'lamp', kind: 'mirror', bearing: 0, r: 0, facing: 0, island: 0, land: 0, top: 0, guns: [], gunLevel: 0, berths: [] };
 const SLOOP = { long: 3.4, beam: 1 } as const;
 /** How far the strip has swung from the middle of its sweep, `t` seconds into it (degrees). */
 const swung = (t: number): number => FIELD.beam.swing * (2 * (0.25 * ease(t / FIELD.beam.sweep) + 0.75 * Math.max(0, Math.min(1, t / FIELD.beam.sweep))) - 1);
 
-export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean; taken(id: string): number }): Field & { tick(dt: number, on: boolean): void } {
+export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean; taken(id: string): number }): Field & { tick(dt: number, on: boolean, lamp?: boolean): void } {
   const { ctx, seed, broken } = o, s = ctx.s;
   let told: FieldTold[] = [];
   const tell = (what: FieldTold['what'], at: { x: number; z: number }, more: Partial<FieldTold> = {}): void => void told.push({ what, at: s.played, x: at.x, z: at.z, ...more });
@@ -160,6 +171,7 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
     const r = spotOf(p.x, p.z).r;
     return r > WATER.in - 2 && r < WATER.out + 1;
   };
+  const inLagoon = (p: { x: number; z: number }): boolean => spotOf(p.x, p.z).r < INNER.in;
   /** Hers at the helm may be sunk by it; one of her fleet is left its last. */
   const hurt = (q: Ship, share: number, fleet: number): void => {
     const h = hullLeft(ctx, q.craft);
@@ -172,14 +184,14 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
   // ── the light ──
   let beam: Beam | null = null, turn = -1, passes = 0;
   /** The mirror whose third she is in, and the light on a ship lying at `p` (how far round the sweep she lies from its middle), if any falls there. */
-  const seenBy = (m: { x: number; z: number; mirror: Outpost }, p: { x: number; z: number; heading?: number }): { rel: number; half: number } | null => {
+  const seenBy = (m: Pick<Beam, 'x' | 'z' | 'near' | 'mirror'>, p: { x: number; z: number; heading?: number }): { rel: number; half: number } | null => {
     const d = Math.hypot(p.x - m.x, p.z - m.z), a = Math.atan2(p.z - m.z, p.x - m.x) / DEG, rel = turnTo(m.mirror.facing, a);
-    if (d < FIELD.beam.near || Math.abs(rel) > FIELD.beam.swing) return null;
+    if (d < m.near || Math.abs(rel) > FIELD.beam.swing) return null;
     const [fx, fz] = p.heading === undefined ? [0, 0] : directionOf(p.heading);
     let lit = 0;
     for (const k of [-1.3, 0, 1.3]) {
       const x = p.x + fx * k - m.x, z = p.z + fz * k - m.z;
-      if (Math.hypot(x, z) < lightTo(m, Math.atan2(z, x) / DEG)) lit++;
+      if (Math.hypot(x, z) < farOf(m, Math.atan2(z, x) / DEG)) lit++;
     }
     return lit >= 2 ? { rel, half: Math.atan((FIELD.beam.wide + 0.6) / d) / DEG } : null;
   };
@@ -192,7 +204,8 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
     for (let t = from; t <= FIELD.beam.sweep; t += 0.2) if (swung(t) >= q.rel * beam.way - q.half) return swung(from) > q.rel * beam.way + q.half ? Infinity : lead + t - from;
     return Infinity;
   };
-  const light = (dt: number, ships: readonly Ship[]): void => {
+  const farOf = (m: Pick<Beam, 'x' | 'z' | 'mirror'>, a: number): number => lightTo(m, a, m.mirror.id === LAMP.id ? OUTER.in : FIELD.beam.far);
+  const light = (dt: number, ships: readonly Ship[], lamp: boolean): void => {
     const B = FIELD.beam;
     if (beam && broken(beam.mirror.id) && beam.phase !== 'rests') [beam.phase, beam.t] = ['rests', 0];
     if (!beam || (beam.phase === 'rests' && (beam.t += dt) >= B.rest)) {
@@ -200,11 +213,12 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
       // (The first is the one over her.)
       if (turn < 0) turn = her ? MIRRORS.indexOf(MIRRORS.reduce((a, m) => (Math.abs(turnTo(m.bearing, spotOf(her.x, her.z).bearing)) < Math.abs(turnTo(a.bearing, spotOf(her.x, her.z).bearing)) ? m : a))) : 0;
       else turn = (turn + 1) % MIRRORS.length;
-      const m = MIRRORS[turn]!;
+      // (The lamp looks for her itself.)
+      const m = lamp ? { ...LAMP, facing: her ? spotOf(her.x, her.z).bearing : 0 } : MIRRORS[turn]!;
       // (A broken one's turn passes in the dark.)
       const way = passes++ % 2 ? 1 : -1;
-      beam = { mirror: m, ...placeOf(m), phase: broken(m.id) ? 'rests' : 'warns', t: broken(m.id) ? -(B.warns + B.sweep) * 0.6 : 0, way, a: m.facing + swung(0) * way, far: 0, burnt: new Set() };
-      beam.far = lightTo(beam, beam.a);
+      beam = { mirror: m, ...placeOf(m), near: lamp ? INNER.out + 1 : B.near, phase: broken(m.id) ? 'rests' : 'warns', t: broken(m.id) ? -(B.warns + B.sweep) * 0.6 : 0, way, a: m.facing + swung(0) * way, far: 0, burnt: new Set() };
+      beam.far = farOf(beam, beam.a);
       if (beam.phase === 'warns') tell('light', beam);
       return;
     }
@@ -216,7 +230,7 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
     }
     const at = swung(beam.t);
     beam.a = beam.mirror.facing + at * beam.way;
-    beam.far = lightTo(beam, beam.a);
+    beam.far = farOf(beam, beam.a);
     for (const q of ships) {
       if (beam.burnt.has(q.key) || !inside(q)) continue;
       const lit = seenBy(beam, q);
@@ -241,8 +255,10 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
       const up = BATTERIES.filter((b) => !broken(b.id));
       for (const q of ships) {
         const was = lain.get(q.key)!;
-        if (!inside(q) || s.played - was.since < M.still || goneOf(ctx, q.craft) || crosses(q) < M.sign + 1) continue;
-        const by = up.map((b) => ({ ...placeOf(b) })).filter((p) => Math.hypot(p.x - q.x, p.z - q.z) < M.reach && Math.hypot(p.x - q.x, p.z - q.z) > 11).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
+        const lagoon = inLagoon(q);
+        if (goneOf(ctx, q.craft) || (lagoon ? s.played - was.since < M.near : !inside(q) || s.played - was.since < M.still || crosses(q) < M.sign + 1)) continue;
+        // (In the lagoon the ring's own guns, that look outward, throw down at her.)
+        const by = lagoon ? INNER_BASTIONS.filter((b) => !b.guns.every((_, i) => broken(`${b.id}-${i}`))).map((b) => ({ ...placeOf(b) })).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0] : up.map((b) => ({ ...placeOf(b) })).filter((p) => Math.hypot(p.x - q.x, p.z - q.z) < M.reach && Math.hypot(p.x - q.x, p.z - q.z) > 11).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
         if (!by) continue;
         const a = rand(seed, 'shell', ++salvo) * 360;
         shells = [0, 1, 2].map((i) => ({ x: q.x + (i ? Math.cos((a + i * 150) * DEG) * M.apart : 0), z: q.z + (i ? Math.sin((a + i * 150) * DEG) * M.apart : 0), r: M.r, from: by, t: 0, at: M.sign + i * M.ripple, fired: false }));
@@ -369,13 +385,16 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
       const p = placeOf(f);
       return [{ id: `${FIELD.owner}-sky-${f.id}`, x: p.x, y: f.top * CELL_H + 1.4, z: p.z, crew: 'flak' }];
     }),
-    claims: () => OUTPOSTS.filter((p) => hitsOfPost(p) > 0 && !broken(p.id)).map((p): FoeClaim => ({ id: fieldFoe(p), ...placeOf(p), r: p.kind === 'mirror' ? 2.6 : 5, hits: hitsOfPost(p), taken: Math.floor(o.taken(p.id)), afloat: true, moves: 'drift' })),
+    claims: () => {
+      const n = OUTPOSTS.filter((p) => broken(p.id)).length;
+      return OUTPOSTS.filter((p) => hitsOfPost(p) > 0 && !broken(p.id)).map((p): FoeClaim => ({ id: fieldFoe(p), ...placeOf(p), r: p.kind === 'mirror' ? 2.6 : 5, hits: hitsOfPost(p, n), taken: Math.min(hitsOfPost(p, n) - 1, Math.floor(o.taken(p.id))), afloat: true, moves: 'drift' }));
+    },
     markOf: (p) => ({ id: fieldFoe(p), ...placeOf(p), y: p.top * CELL_H + 2 }),
-    tick(dt, on) {
+    tick(dt, on, lamp = false) {
       if (told.length && told[0]!.at < s.played - 8) told = told.filter((t) => t.at >= s.played - 8);
       const ships = on ? shipsNow(ctx) : [], her = ships[0];
       allies(dt, her);
-      if (!her || !ships.some(inside)) {
+      if (!her || (!lamp && !ships.some((q) => inside(q) || inLagoon(q)))) {
         // (She is out of it: the light goes home, and begins again over her.)
         beam = null;
         turn = -1;
@@ -383,7 +402,7 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
         due = Math.max(due, FIELD.launch.first);
         return;
       }
-      if (MIRRORS.some((m) => !broken(m.id))) light(dt, ships);
+      if (lamp || MIRRORS.some((m) => !broken(m.id))) light(dt, ships, lamp);
       else beam = null;
       mortars(dt, ships);
       launches(dt, her);

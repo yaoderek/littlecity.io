@@ -1,4 +1,4 @@
-// The drowned field (Fighting 52, act 2): each outpost's end takes away what it did, the light waits for all ten, and a middling
+// The drowned field (Fighting 52, act 2): each outpost's end takes away what it did, and a middling
 // captain with the best fleet gets through it, not quickly and not without loss.
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize, SIZE_X } from '@/core/grid';
@@ -30,7 +30,7 @@ describe('the drowned field', () => {
     }
   });
 
-  test('a mirror broken is dark, the foundry broken launches no more, the prison’s ships are hers, and only the tenth opens the light', () => {
+  test('a mirror broken is dark, the foundry broken launches no more, the prison’s ships are hers, and the tenth wakes the inner ring', () => {
     const s = lastSea(['ironclad'], begun(), placeOf({ bearing: 279, r: 80 }));
     s.run(4);
     expect(s.b.act).toBe(2);
@@ -52,10 +52,11 @@ describe('the drowned field', () => {
     s.b.down([OUTPOSTS[0]!.id]);
     expect(s.b.act).toBe(3);
     expect(s.b.field.sky()).toEqual([]);
-    expect(s.e.relightBlock(GREAT.id)).toBeNull();
+    // (The inner ring is between her and the light yet: ./last-shield.test.ts.)
+    expect(s.e.relightBlock(GREAT.id)).toBe('held');
   });
 
-  test('a middling captain with the best fleet breaks all ten in ten to thirty minutes, over more than one sortie', () => {
+  test('a middling captain with the best fleet breaks all ten in seven to eighteen minutes', () => {
     let bag = begun(), time = 0, sorties = 0;
     while (sorties < 6 && bag.act < 3) {
       sorties++;
@@ -78,15 +79,16 @@ describe('the drowned field', () => {
         return { ...placeOf({ bearing: her.bearing + Math.sign(by) * Math.min(Math.abs(by), 14), r: 83.5 }), id: 'way', hits: 1, taken: 0 } as unknown as FoeClaim;
       });
       s.run(700, s.falls, () => {
+        s.unwedge();
         if (s.lost.has(s.craft.ship)) s.next();
         return s.b.act === 3 || s.lost.size === BEST.length;
       });
       time += s.now() - 5000;
       bag = lastBattle.read(JSON.parse(JSON.stringify((s.e.snapshot() as unknown as { content: Record<string, unknown> }).content['last-battle'])));
+      if (process.env.LC_SAY) console.log('field', sorties, Math.round(s.now() - 5000), bag.broken.length, 'lost', s.lost.size);
     }
     expect(bag.act).toBe(3);
-    expect(sorties).toBeGreaterThan(1);
-    expect(time / 60).toBeGreaterThan(10);
-    expect(time / 60).toBeLessThan(30);
+    expect(time / 60).toBeGreaterThan(7);
+    expect(time / 60).toBeLessThan(18);
   }, 300_000);
 });

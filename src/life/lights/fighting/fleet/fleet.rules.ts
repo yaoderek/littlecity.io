@@ -69,6 +69,7 @@ import { Keeper, laneOf, layingWay, PointWay, withHulls, type Lane, type Laying,
 import { directionOf, headingOf, drawnHullOf as craftHull, HULL_GAP, hullGap, hullOf as seaHull, overlapOf, turnFrom, type HullBox, type Solid } from '@/empire/voyage/sailing';
 import { craftSea, depthIn, hullMay, SOLID_TOL, solidOfSea } from '@/empire/voyage/solid';
 import { upHigh } from '../blast/aim-gun';
+import { meetsDome, onDome, strikeDome } from '../blast/shield';
 import { raise, stopBall, type Stopped } from '../blast/arc';
 import { boxOfFoe, hullLeft } from '../duel/duel.rules';
 import { rackOf } from '../../sea/firecracker/rack.rules';
@@ -1313,6 +1314,9 @@ export default defineRules<FleetBag, Fleet>({
       const w = foeWas.get(foe.id), flight = FLEET_ROCKET.flight + far(foe) * FLEET_ROCKET.by;
       const a = rand(seed, 'fleet', bag.shots, 'a') * Math.PI * 2, d = Math.sqrt(rand(seed, 'fleet', bag.shots, 'r')) * FLEET_ROCKET.off;
       balls.push({ ship: key, foe: foe.id, fromX: at.x, fromZ: at.z, x: foe.x + (w?.vx ?? 0) * flight + Math.cos(a) * d, z: foe.z + (w?.vz ?? 0) * flight + Math.sin(a) * d, fired: t, lands: t + flight, rocket: works.tube() });
+      // (Fighting 52) The last ring's shield stands before it: it bursts there.
+      const ball = balls[balls.length - 1]!, met = meetsDome((u) => [at.x + (ball.x - at.x) * u, SEA_Y + FLEET_ROCKET.up, at.z + (ball.z - at.z) * u]);
+      if (met) Object.assign(ball, { x: met.x, z: met.z });
       bag.shots++;
     }
     function shoot(key: string, at: { x: number; z: number; heading: number }, foes: Foe[], order: FleetOrder | null, t: number): void {
@@ -1808,6 +1812,7 @@ export default defineRules<FleetBag, Fleet>({
             continue;
           }
           changed = true;
+          if (b.rocket !== undefined && onDome(b.x, SEA_Y + FLEET_ROCKET.up, b.z, 2)) strikeDome({ x: b.x, y: SEA_Y + FLEET_ROCKET.up, z: b.z }, 0.25);
           const did = b.rocket === undefined ? null : fireworkOf(ctx)?.burst({ x: b.x, y: SEA_Y + FLEET_ROCKET.up, z: b.z, struck: 'hull' }, 'alone');
           if (did) {
             falls.push({ ship: b.ship, foe: b.foe, x: b.x, z: b.z, at: b.lands, hit: did.foe !== null, rocket: { n: b.rocket!, did } });
