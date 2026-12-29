@@ -64,7 +64,7 @@ export const PILOT = {
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
-export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9, tower: { reach: 74, every: 0.26, near: 0.8, lead: 0.1 } } as const;
+export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9, tower: { reach: 74, every: 0.24, wide: 5.6, near: 0.85, lead: [0.2, 0.75], hangs: 0.7 } } as const;
 export interface Shot {
   x: number;
   y: number;
@@ -78,7 +78,7 @@ export interface Shot {
 }
 export interface Gun {
   id: string;
-  /** (Fighting 52) A flak tower, built against just this: it reaches farther, fires faster, and its shells burst round it. */
+  /** (Fighting 52) A flak tower, built against just this: it reaches farther, fires faster, and its shells burst ahead of it, and it is for the missile to fly round them. */
   flak?: boolean;
   x: number;
   y: number;
@@ -99,9 +99,9 @@ export interface Flown {
   /** Where it went off; and whether it struck something that stands (a wall, a tower), not the air, the sea or the ground. */
   at: [number, number, number] | null;
   wall: boolean;
-  /** The enemy's shots at it, in the air; and where flak shells have burst round it (the drawing takes them). */
+  /** The enemy's shots at it, in the air; and where flak shells have burst ahead of it, `t` seconds ago. */
   shots: Shot[];
-  burst?: { x: number; y: number; z: number }[];
+  flak?: { x: number; y: number; z: number; t: number; seen?: boolean }[];
   /** Buildings its blast brought down. */
   buildings: number;
   /** (The firework) What it ran into; null: it burst in the open air. */
@@ -253,15 +253,20 @@ export function createPilot(host: PilotHost): Pilot {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.z += s.vz * dt;
-      const near = Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z);
       if (s.bursts !== undefined && s.age >= s.bursts) {
-        (o.burst ??= []).push({ x: s.x, y: s.y, z: s.z });
-        if (near < FLAK.tower.near) hit = true;
+        (o.flak ??= []).push({ x: s.x, y: s.y, z: s.z, t: 0 });
         return false;
       }
-      if (near < FLAK.hit) hit = true;
+      if (Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z) < FLAK.hit) hit = true;
       return s.age < FLAK.life && s.y > SEA_Y;
     });
+    if (o.flak?.length) {
+      for (const b of o.flak) {
+        b.t += dt;
+        if (Math.hypot(b.x - f.x, b.y - f.y, b.z - f.z) < FLAK.tower.near) hit = true;
+      }
+      o.flak = o.flak.filter((b) => b.t < FLAK.tower.hangs);
+    }
     if (f.age < 1.2) return hit;
     for (const g of host.guns()) {
       const d = Math.hypot(g.x - f.x, g.y - f.y, g.z - f.z);
@@ -273,7 +278,7 @@ export function createPilot(host: PilotHost): Pilot {
       }
       if (clock < due) continue;
       nextShot.set(g.id, clock + (g.flak ? FLAK.tower : FLAK).every * (0.7 + 0.6 * Math.random()));
-      const t = d / (FLAK.speed + f.speed * 0.6) + (g.flak ? FLAK.tower.lead : 0), wide = () => (Math.random() + Math.random() - 1) * FLAK.wide;
+      const t = d / (FLAK.speed + f.speed * 0.6) + (g.flak ? FLAK.tower.lead[0] + Math.random() * (FLAK.tower.lead[1] - FLAK.tower.lead[0]) : 0), wide = () => (Math.random() + Math.random() - 1) * (g.flak ? FLAK.tower : FLAK).wide;
       const dx = f.x + n[0] * f.speed * t + wide() - g.x, dy = f.y + n[1] * f.speed * t + wide() * 0.7 - g.y, dz = f.z + n[2] * f.speed * t + wide() - g.z, l = Math.hypot(dx, dy, dz) / FLAK.speed;
       o.shots.push({ x: g.x, y: g.y, z: g.z, vx: dx / l, vy: dy / l, vz: dz / l, age: 0, ...(g.flak ? { bursts: l } : {}) });
     }

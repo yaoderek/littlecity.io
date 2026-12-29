@@ -330,9 +330,11 @@ export default defineSystem<State>({
         h.setMatrix(fly(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), 0, 1.5, st.m));
         h.setParams(1);
       });
-      // (Fighting 52) A flak tower's burst round it.
-      for (const b of o.burst?.splice(0) ?? []) {
-        airBurst(st.stage, b.x, b.y, b.z, 1.3);
+      // (Fighting 52) A flak tower's burst ahead of it.
+      for (const b of o.flak ?? []) {
+        if (b.seen) continue;
+        b.seen = true;
+        airBurst(st.stage, b.x, b.y, b.z, 1.1);
         soundAt(st.stage, 'blast', b, { gain: 0.6, rate: 1.5 + 0.25 * rand(b.x, 'flak') });
       }
       if (o.close > 0.3 && st.close <= 0 && f.age > 1) {
