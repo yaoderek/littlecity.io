@@ -39,7 +39,7 @@ const domeMesh = (inside: boolean): MeshData => cached(`last-dome-${inside}`, ()
     const a = (i / n) * TAU, u = (j / rows) * (Math.PI / 2);
     return [Math.cos(a) * Math.cos(u), Math.sin(u), Math.sin(a) * Math.cos(u)];
   };
-  const e = (j: number): number => 0.02 + 0.6 * (1 - Math.exp(-(j / rows) * 5));
+  const e = (j: number): number => 0.02 + 0.76 * (1 - Math.exp(-(j / rows) * 9));
   for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
     const q = [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)] as const, l = [e(j), e(j + 1), e(j + 1), e(j)] as [number, number, number, number];
     if (inside) b.quad(q[3], q[2], q[1], q[0], { edge: [l[3], l[2], l[1], l[0]] });
