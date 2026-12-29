@@ -352,7 +352,9 @@ export default defineRules<LastBag, LastBattle>({
           }
           const far = (o: Outpost): number => Math.hypot(placeOf(o).x - from.x, placeOf(o).z - from.z), left = OUTPOSTS.filter((o) => !broken.has(o.id)).sort((a, b) => far(a) - far(b));
           const guns = left[0] ? standingGuns(ctx).filter((q) => q.wonder === lastBox(left[0]!.id)).map((q) => ({ id: q.id, x: q.x, y: q.muzzle + 0.6, z: q.z })) : [];
-          return [...guns, ...left.slice(guns.length ? 1 : 0).map((o) => field.markOf(o))];
+          // (Not those behind the inner ring: an arrow on its wall points at nothing.)
+          const b = spotOf(from.x, from.z).bearing;
+          return [...guns, ...left.slice(guns.length ? 1 : 0).filter((o, i) => i === 0 || Math.abs(turnTo(b, o.bearing)) < 75).map((o) => field.markOf(o))];
         }
         const g = OUTER_GATES.filter((q) => !down(q)).reduce((a, q) => (Math.hypot(leafOf(q).x - from.x, leafOf(q).z - from.z) < Math.hypot(leafOf(a).x - from.x, leafOf(a).z - from.z) ? q : a)), l = leafOf(g);
         const left = standingGuns(ctx).filter((q) => g.citadels.some((c) => q.wonder === lastBox(c))).map((q) => ({ id: q.id, x: q.x, y: q.muzzle + 0.6, z: q.z }));

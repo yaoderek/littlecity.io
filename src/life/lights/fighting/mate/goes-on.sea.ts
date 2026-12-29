@@ -41,6 +41,8 @@ export interface GoesOnOptions {
   /** Her ships' equipment, where it is not a middling fleet's (hull 2, guns 1, sails 1). */
   up?: Partial<Record<'hull' | 'guns' | 'sails', number>>;
   more?: ContentRules[];
+  /** What stands on the water now and lets no hull through (a gate). */
+  shut?: (x: number, z: number) => boolean;
   content?: Record<string, unknown>;
 }
 
@@ -55,7 +57,7 @@ export function goesOn(o: GoesOnOptions) {
   const e = createEmpire(seed, { ...base, chapter: 3, gold: 500, boatRepaired: true, nextShip: 40, played: 5000, ships, sea: { ...(base.sea as object), up }, content: { gun: { fitted: true, shots: 0 }, kraken: { sails: 2, since: 0 }, ...o.content } }, 0, content);
   e.setFire(HOME.x, HOME.z);
   const slot = o.slot ? slotOf(o.slot)! : null, box = slot ? slotBox(slot) : null, w = o.slot ? wonderOf(o.slot)! : null;
-  const water = (x: number, z: number): boolean => !box || !w || x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || w.height[Math.floor(x) - box[0] + (Math.floor(z) - box[1]) * w.across] === 0;
+  const water = (x: number, z: number): boolean => !o.shut?.(x, z) && (!box || !w || x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || w.height[Math.floor(x) - box[0] + (Math.floor(z) - box[1]) * w.across] === 0);
   e.setWater(water);
   e.setLighthouses(slot && box ? [{ n: WONDER_N + SLOTS.filter((s) => s.id !== 'great-lighthouse').findIndex((s) => s.id === o.slot), id: `wonder-${o.slot}`, x: slot.x, z: box[1], landmass: -1, kind: 'wonder', off: { x: slot.x, z: box[1] } } as never] : []);
   const c = ctx as unknown as Ctx;

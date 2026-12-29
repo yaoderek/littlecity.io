@@ -74,7 +74,7 @@ describe('the last battle', () => {
     expect(s.b.act).toBe(1);
   }, 120_000);
 
-  test('a middling captain with a full late fleet: sunk at the wall at first, through it in the end, in ten minutes to twenty-five', () => {
+  test('a middling captain with a full late fleet: sunk at the wall at first, through it in the end, in eight minutes to twenty-five', () => {
     const KINDS = ['ironclad', 'ironclad', 'ironclad', 'galleon', 'galleon', 'frigate', 'frigate'] as const;
     let bag: LastBag | undefined, time = 0, sorties = 0;
     while (sorties < 6 && bag?.act !== 2) {
@@ -98,7 +98,7 @@ describe('the last battle', () => {
     }
     expect(bag!.act).toBe(2);
     expect(sorties).toBeGreaterThan(1);
-    expect(time / 60).toBeGreaterThan(10);
+    expect(time / 60).toBeGreaterThan(8);
     expect(time / 60).toBeLessThan(25);
   }, 240_000);
 });
