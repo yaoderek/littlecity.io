@@ -59,7 +59,7 @@ export const FIELD = {
     ripple: 0.3,
     r: 2.1,
     apart: 3.1,
-    share: 0.12,
+    share: 0.09,
     fleet: 0.04,
     /** Seconds a shell is in the air. */
     flies: 1.7,
