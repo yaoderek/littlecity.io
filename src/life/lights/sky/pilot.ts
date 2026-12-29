@@ -24,7 +24,7 @@ import { airOver, type PilotHost } from '../sea/missile/pilot';
 import { setHelps } from '@/render/air';
 import { DRIFT_CALM } from './calm';
 import { liftsOver, type Lift, type Sky } from './clouds';
-import { bombOn, flyPlane, letGo, lifted, planeAt, setsDown, turnTo, wouldLand, type Bomb, type Plane } from './fly';
+import { bombOn, flyPlane, found, letGo, lifted, planeAt, setsDown, toward, turnTo, wouldLand, type Bomb, type Plane } from './fly';
 import { Gunners, GUNNERY, type Gunner } from './guns';
 import { learns, lessonBomb, lessonFor, STEPS, type Lesson } from './lesson';
 import type { Back } from './planes.rules';
@@ -60,6 +60,8 @@ export interface Dropped {
   b: Bomb;
   t: number;
   dir: [number, number];
+  /** The gun or ship it finds. */
+  to?: string;
 }
 export interface Bullet {
   x: number;
@@ -82,8 +84,8 @@ export interface Aloft {
   bombs: number;
   /** Hits she can still take. */
   whole: number;
-  /** Where a bomb let go now would come down; null: none left, or not flying. */
-  mark: { x: number; y: number; z: number } | null;
+  /** Where a bomb let go now would come down (`to`: on this gun or ship); null: none left, or not flying. */
+  mark: { x: number; y: number; z: number; to?: string } | null;
   /** (Fighting 49) What is shot at her: the rings, the shells and the bursts. */
   flak: Gunners;
   guns: readonly Gunner[];
@@ -172,7 +174,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     o.bombs--;
     sinceDrop = 0;
     const [fx, , fz] = noseOf({ heading: o.p.heading, pitch: 0 });
-    sky.drops.push({ b: letGo(o.p), t: 0, dir: [fx, fz] });
+    sky.drops.push({ b: letGo(o.p), t: 0, dir: [fx, fz], ...(o.mark?.to ? { to: o.mark.to } : {}) });
   };
   /** (Fighting 49) The enemy's guns at her: what bursts near her costs her, throws her aside and shakes the eye. */
   const flak = (o: Aloft, dt: number): void => {
@@ -485,6 +487,8 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
         if (input.space || (click && !p.how.guns)) drop(o);
         if (p.how.guns && input.fire && !freed && !met) shoot(o);
         o.mark = o.bombs > 0 ? wouldLand(p, air) : null;
+        const it = o.mark && !o.lesson ? found(o.mark, o.guns) : null;
+        if (it) o.mark = { x: it.x, y: it.deck ? SEA_Y : it.y, z: it.z, to: it.id };
         const off = offStrip(o.strip, p.x, p.z);
         away ||= off > PILOTING.land.off || p.age > PILOTING.land.after;
         if (o.whole <= 0 && was > 0) falls(o);
@@ -521,8 +525,11 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
     tick(dt) {
       if (!sky.drops.length) return;
       air.hulls = host.hulls();
+      const guns = sky.drops.some((d) => d.to) ? host.guns() : NO_GUNS;
       sky.drops = sky.drops.filter((d) => {
         d.t += dt;
+        const it = d.to ? guns.find((g) => g.id === d.to) : null;
+        if (it) toward(d.b, it);
         const n = Math.max(1, Math.ceil(dt / 0.02));
         for (let i = 0; i < n; i++) {
           const met = bombOn(d.b, air, dt / n);

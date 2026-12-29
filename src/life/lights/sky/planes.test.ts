@@ -2,7 +2,8 @@
 import { expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
-import { lifted, planeAt } from './fly';
+import { SEA_Y } from '@/core/grid';
+import { BOMB, lifted, planeAt, toward } from './fly';
 import planesRules, { PLANE_LIST, PLANE_PRICE } from './planes.rules';
 
 type Snap = { gold: number; blocksIn: number; owned: Record<string, number>; content: Record<string, unknown> };
@@ -82,4 +83,17 @@ test('clouds stretch a flight, and never keep a plane up for good', () => {
     expect(up).toBeGreaterThan(p.how.time);
     expect(up).toBeLessThan(p.how.time * 1.6);
   }
+});
+
+test('a bomb let go near a ship finds it, sailing or not', () => {
+  const ship = { x: 40, y: SEA_Y, z: 0 }, b = { x: 36, y: SEA_Y + 9, z: 14, vx: 0, vy: 0, vz: -17 };
+  for (let i = 0; i < 400 && b.y > SEA_Y; i++) {
+    ship.x += 2.4 * 0.01;
+    toward(b, ship);
+    b.vy -= BOMB.falls * 0.01;
+    b.x += b.vx * 0.01;
+    b.y += b.vy * 0.01;
+    b.z += b.vz * 0.01;
+  }
+  expect(Math.hypot(b.x - ship.x, b.z - ship.z)).toBeLessThan(0.5);
 });

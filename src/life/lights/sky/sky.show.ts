@@ -398,8 +398,8 @@ export default defineSystem<State>({
       if ((o.phase === 'run' || (o.phase === 'land' && o.t > 1.6 && o.t < 2.4)) && tick(12)) puff(st, p.x, strip!.y + 0.15, p.z, 0.4, 0.8);
     }
     if (o.phase === 'lost') for (const h of st.hung) h.setMatrix(HIDDEN);
-    const k = o.mark, s = RING * (1 + 0.03 * Math.sin(st.clock * 6));
-    st.ring?.setMatrix(k ? place(k.x, k.y + 0.14, k.z, st.clock * 0.25, s, 1, s, st.m) : HIDDEN);
+    const k = o.mark, on = !!k?.to, s = RING * (on ? 1.45 + 0.12 * Math.sin(st.clock * 14) : 1 + 0.03 * Math.sin(st.clock * 6));
+    st.ring?.setMatrix(k ? place(k.x, k.y + 0.14, k.z, st.clock * (on ? 1.6 : 0.25), s, 1, s, st.m) : HIDDEN);
     st.tracers.forEach((h, i) => {
       const q = o.bullets[i];
       if (!q) return h.setMatrix(HIDDEN);

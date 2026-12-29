@@ -114,52 +114,52 @@ export const PAY = {
   },
   /** A monster's hoard: gold in each piece that floats up, by its water; the first ever beaten has more pieces and more in each. */
   monsters: {
-    kraken: { pieces: 3, gold: [60, 180, 500, 1300, 3000] as ByStage, blocks: 4 },
-    krakenFirst: { pieces: 4, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
-    serpent: { pieces: 3, gold: [70, 200, 600, 1500, 3500] as ByStage, blocks: 4 },
+    kraken: { pieces: 3, gold: [60, 180, 500, 1300, 3000] as ByStage, blocks: 25 },
+    krakenFirst: { pieces: 4, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 30 },
+    serpent: { pieces: 3, gold: [70, 200, 600, 1500, 3500] as ByStage, blocks: 25 },
     /** (Fighting 50) The Angler: what its bait promises ("a light nobody has claimed") is what it pays, beaten. */
-    angler: { pieces: 4, gold: [100, 300, 800, 2100, 4800] as ByStage, blocks: 6 },
-    anglerFirst: { pieces: 6, gold: [110, 330, 950, 2500, 5600] as ByStage, blocks: 8 },
+    angler: { pieces: 4, gold: [100, 300, 800, 2100, 4800] as ByStage, blocks: 25 },
+    anglerFirst: { pieces: 6, gold: [110, 330, 950, 2500, 5600] as ByStage, blocks: 30 },
     /** (Sea 55) The Sirens: out of the wrecks on their rocks. A match for the Angler, and richer the first time: three of them. */
-    sirens: { pieces: 5, gold: [90, 260, 720, 1900, 4300] as ByStage, blocks: 6 },
-    sirensFirst: { pieces: 8, gold: [100, 300, 850, 2200, 5000] as ByStage, blocks: 8 },
-    serpentFirst: { pieces: 5, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 6 },
+    sirens: { pieces: 5, gold: [90, 260, 720, 1900, 4300] as ByStage, blocks: 25 },
+    sirensFirst: { pieces: 8, gold: [100, 300, 850, 2200, 5000] as ByStage, blocks: 28 },
+    serpentFirst: { pieces: 5, gold: [80, 240, 700, 1800, 4000] as ByStage, blocks: 28 },
   },
 
   // ── Fighting ships and towers, by how hard each is to beat ──
   foes: {
     /** Pieces of wreckage, and what is in each. */
-    longship: { pieces: 1, gold: 60, blocks: 3 },
-    sloop: { pieces: 1, gold: 260, blocks: 4 },
-    brig: { pieces: 2, gold: 350, blocks: 5 },
-    frigate: { pieces: 3, gold: 500, blocks: 6 },
-    line: { pieces: 5, gold: 750, blocks: 10 },
-    turret: { pieces: 4, gold: 1000, blocks: 10 },
-    ironclad: { pieces: 5, gold: 1300, blocks: 14 },
+    longship: { pieces: 1, gold: 60, blocks: 5 },
+    sloop: { pieces: 1, gold: 260, blocks: 10 },
+    brig: { pieces: 2, gold: 350, blocks: 12 },
+    frigate: { pieces: 3, gold: 500, blocks: 14 },
+    line: { pieces: 5, gold: 750, blocks: 20 },
+    turret: { pieces: 4, gold: 1000, blocks: 22 },
+    ironclad: { pieces: 5, gold: 1300, blocks: 30 },
     /** Any other. */
-    other: { pieces: 1, gold: 60, blocks: 3 },
+    other: { pieces: 1, gold: 60, blocks: 5 },
   },
   /** (Fighting 47) The enemy's squadrons of every size (src/life/lights/fighting/foes/squadrons). */
   warships: {
-    dart: { pieces: 1, gold: 180, blocks: 2 },
-    gunboat: { pieces: 2, gold: 300, blocks: 4 },
-    firstrate: { pieces: 5, gold: 1200, blocks: 12 },
-    cruiser: { pieces: 5, gold: 1500, blocks: 12 },
-    battleship: { pieces: 8, gold: 2000, blocks: 20 },
+    dart: { pieces: 1, gold: 180, blocks: 5 },
+    gunboat: { pieces: 2, gold: 300, blocks: 10 },
+    firstrate: { pieces: 5, gold: 1200, blocks: 25 },
+    cruiser: { pieces: 5, gold: 1500, blocks: 28 },
+    battleship: { pieces: 8, gold: 2000, blocks: 40 },
   },
   /** The chest that floats up when both brigs of a pair are sunk. */
-  pairChest: { gold: 900, blocks: 12 },
+  pairChest: { gold: 900, blocks: 30 },
   /** A raider camp's stash. */
-  stash: { gold: 600, blocks: 10 },
+  stash: { gold: 600, blocks: 20 },
   /** Harpooners: gold for each hit it takes to sink one (they come weak or strong). */
   harpooner: 9,
   /** A merchant saved from them, by its water. */
   saved: [70, 150, 400, 1000, 2200] as ByStage,
   /** A raider on a trade route; ships that came for her town. */
-  routeRaider: { gold: 250, blocks: 4 },
-  attackers: { sloop: { gold: 120, blocks: 3 }, brig: { gold: 300, blocks: 3 }, great: { gold: 2000, blocks: 20 }, longship: { gold: 60, blocks: 2 } },
+  routeRaider: { gold: 250, blocks: 10 },
+  attackers: { sloop: { gold: 120, blocks: 8 }, brig: { gold: 300, blocks: 10 }, great: { gold: 2000, blocks: 60 }, longship: { gold: 60, blocks: 5 } },
   /** A lookout tower's stores: one gun near home, two guns further out, the Grey Court's. */
-  towers: { near: { gold: 200, blocks: 8 }, far: { gold: 900, blocks: 8 }, court: { gold: 1900, blocks: 8 } },
+  towers: { near: { gold: 200, blocks: 10 }, far: { gold: 900, blocks: 16 }, court: { gold: 1900, blocks: 24 } },
   /** Every third tower's pay chest: this many times the stores of the tower that fell, and its Blocks. */
   towerChest: { times: 1.5, blocks: 24 },
   /** The wreck of one gun shot down, by its water. */

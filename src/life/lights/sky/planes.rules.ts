@@ -23,9 +23,9 @@ export interface PlanePrice {
   anew: number;
 }
 export const PLANE_PRICE: Readonly<Record<PlaneKind, PlanePrice>> = {
-  glider: { gold: 2000, blocks: 60, fetched: 12, anew: 45 },
-  biplane: { gold: 18000, blocks: 400, fetched: 15, anew: 90 },
-  blimp: { gold: 50000, blocks: 1000, fetched: 20, anew: 150 },
+  glider: { gold: 1500, blocks: 50, fetched: 12, anew: 45 },
+  biplane: { gold: 12000, blocks: 300, fetched: 15, anew: 90 },
+  blimp: { gold: 30000, blocks: 600, fetched: 20, anew: 150 },
 };
 /** Of her gold price, what having her back at once costs. */
 export const HURRY = 0.05;

@@ -141,8 +141,21 @@ Derek: the submarine is "highkey op, switch its cost with the hella expensive ai
 |---|---|---|
 | Submersible (unlock + build) | 40,000 / 500 | 120,000 / 1,600 |
 | Aircraft carrier | 120,000 / 1,600 | 40,000 / 500 |
-| Glider | 600 / 12 | 2,000 / 60 |
-| Biplane | 9,000 / 180 | 18,000 / 400 |
-| Blimp | 28,000 / 520 | 50,000 / 1,000 |
+| Glider | 600 / 12 | 1,500 / 50 |
+| Biplane | 9,000 / 180 | 12,000 / 300 |
+| Blimp | 28,000 / 520 | 30,000 / 600 |
 
 None of these is in the model's stages: its times stand.
+
+## Fighting pays Blocks (2026-12-29)
+Derek: "make combat pay more blocks too". Gold stands. In all, every piece of the wreck taken:
+
+| Beaten | Was | Now |
+|---|---|---|
+| A sloop, a brig | 4, 10 | 10, 24 |
+| A frigate, a ship of the line | 18, 50 | 42, 100 |
+| An ironclad, a cruiser, a battleship | 70, 60, 160 | 150, 140, 320 |
+| A kraken or a serpent, the first of each | 12, 24 and 30 | 75, 120 and 140 |
+| The Angler, the Sirens, the first time | 48, 64 | 180, 224 |
+
+Twenty a minute of works cost about 9,500 gold in all, thirty 47,000: a battleship is a quarter of an hour of the first.

@@ -176,6 +176,27 @@ export function bombOn(b: Bomb, air: Air, dt: number): Touched | null {
   b.z += b.vz * dt;
   return b.y < SEA_Y ? 'sea' : touches(air, b.x, b.y, b.z);
 }
+/**
+ * (2026-12-29; Derek: "it's hard to hit shit") A bomb that would come down within `near` columns of an enemy's gun or ship finds it:
+ * the ring lies on it, and as it falls it leans that way, a ship sailing on or not, `most` columns a second at the hardest.
+ */
+export const FINDS = { near: 6.5, most: 30 } as const;
+export function toward(b: Bomb, to: { x: number; y: number; z: number }): void {
+  const left = (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 2 * BOMB.falls * Math.max(0, b.y - to.y)))) / BOMB.falls;
+  if (left < 0.06) return;
+  const vx = (to.x - b.x) / left, vz = (to.z - b.z) / left, k = Math.min(1, FINDS.most / Math.max(1e-6, Math.hypot(vx, vz)));
+  b.vx = vx * k;
+  b.vz = vz * k;
+}
+/** What a bomb coming down at `at` would find, or null. */
+export function found<T extends { x: number; z: number }>(at: { x: number; z: number }, all: readonly T[]): T | null {
+  let best: T | null = null, bd: number = FINDS.near;
+  for (const q of all) {
+    const d = Math.hypot(q.x - at.x, q.z - at.z);
+    if (d < bd) [best, bd] = [q, d];
+  }
+  return best;
+}
 /** Where one let go now would come down. */
 export function wouldLand(p: Plane, air: Air): { x: number; y: number; z: number } {
   const b = letGo(p);
