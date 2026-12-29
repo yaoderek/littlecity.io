@@ -4,7 +4,7 @@
 // deep water, no channel one column wide, real mountains, every named peak a summit and every pass a saddle, and
 // every place of the regions' tables on the coast its anchor says.
 import { describe, expect, test } from 'vitest';
-import { arranged, BLOCK, CHART_SIZE, EDGE, inNear, NEAR_AT, NEAR_SIZE, SLOTS, slotBox } from '../chart';
+import { arranged, BLOCK, CHART_SIZE, EDGE, inNear, NEAR_AT, NEAR_SIZE, onSlot, SLOTS, slotBox } from '../chart';
 import { ANCHORS, PASSES, PEAKS } from './chains';
 import { geography, LANE, make, WONDER_CLEAR } from './geography';
 import { RIDGE_TOP } from './ridges';
@@ -52,7 +52,7 @@ describe('the outer sea’s geography', () => {
       const [x0, z0, x1, z1] = slotBox(s);
       for (let z = z0 - WONDER_CLEAR; z < z1 + WONDER_CLEAR; z++) {
         for (let x = x0 - WONDER_CLEAR; x < x1 + WONDER_CLEAR; x++) {
-          if (at(x, z)) throw new Error(`land in ${s.id}'s water at ${x},${z}`);
+          if (at(x, z) && (!s.round || onSlot(s, x, z, WONDER_CLEAR))) throw new Error(`land in ${s.id}'s water at ${x},${z}`);
         }
       }
     }

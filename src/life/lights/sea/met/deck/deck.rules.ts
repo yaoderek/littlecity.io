@@ -36,7 +36,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { calmHome, unarmed } from '../../rescue/early';
 import { directionOf } from '@/empire/voyage/sailing';
 import { carryLead, leadOf } from '@/empire/lights/fighting/foes';
-import { claimBattle } from '../../../fighting/mate/danger';
+import { claimBattle, seaTaken } from '../../../fighting/mate/danger';
 import { fightNear } from '../kit/beast';
 
 export const DECK = {
@@ -370,7 +370,7 @@ export default defineRules<DeckBag, Deck>({
           if (rand(seed, 'deck', bag.voyages, bag.dealt, tries, 'try') < DECK.chance) {
             const due = DECK.calm[0] + rand(seed, 'deck', bag.dealt, 'calm') * (DECK.calm[1] - DECK.calm[0]);
             // (A fight she is in already, a patrol's or a raider's, is the one: nothing more is dealt till it is over.)
-            if (fightNear(ctx, her)) {
+            if (seaTaken(ctx) || fightNear(ctx, her)) {
               calm = 0;
               return;
             }

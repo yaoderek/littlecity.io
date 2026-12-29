@@ -44,7 +44,16 @@ const before = new Map(generateEmpireWorld(rec.seed, { landing: 7 }).plan.finds.
 const inBox = (id: string) => { const [x0, z0, x1, z1] = slotBox(slotOf(id)!); return (c: number): boolean => keyX(c as CellKey) >= x0 && keyX(c as CellKey) < x1 && keyZ(c as CellKey) >= z0 && keyZ(c as CellKey) < z1; };
 /** The two wonders built otherwise since (the Great Lighthouse: Lighthouses 11), and whether a cell is in neither's water. */
 const CHANGED = ['colossus', 'great-lighthouse', 'world-tree'].map((id) => ({ id, has: inBox(id) }));
-const outsideHis = (c: number): boolean => !CHANGED.some((w) => w.has(c));
+const outsideHis = (c: number): boolean => !CHANGED.some((w) => w.has(c)) && !(keyX(c as CellKey) >= 768 && keyZ(c as CellKey) >= 768);
+// (World 24) The last ring: the whole corner of the chart round the Great Lighthouse is laid anew, its islands too. The rest of the
+// land is as it was: its digests with that corner left out, taken on the game before the ring.
+const CORNER = { x: 768, z: 768 } as const;
+const REST = { height: '7ed831c18e67fe29252f171d99df3f175f4cf42d', material: '5075b81f99da7e9762c360e35bd17af0f2d5afe1', shelf: 'bd516266f42e674835af0cc88416e36856198c1e' } as const;
+const rest = (a: Uint8Array): string => {
+  const q = a.slice();
+  for (let z = CORNER.z; z < rec.size; z++) q.fill(0, z * rec.size + CORNER.x, (z + 1) * rec.size);
+  return sha(q);
+};
 const inOrder = <T extends readonly unknown[]>(list: Iterable<T>): T[] => [...list].sort((a, b) => (a[0] as number) - (b[0] as number));
 
 describe('an Empire saved before the mountains had ridges', () => {
@@ -67,12 +76,12 @@ describe('an Empire saved before the mountains had ridges', () => {
       }
       const b = boot;
       const parts = {
-        height: sha(b.terrain.height), material: sha(b.terrain.material), shelf: sha(b.terrain.shelf!),
+        height: rest(b.terrain.height), material: rest(b.terrain.material), shelf: rest(b.terrain.shelf!),
         land: sha(JSON.stringify([...b.world.terrainEdits!])), seen: sha(b.seen),
       };
       // (The plan itself is not compared: two wonders in it are built otherwise since; all of hers and the land is.)
-      const { state, plan: _p, blocks: _b, floors: _f, edges: _e, ...rest } = opened;
-      expect(parts).toEqual(rest);
+      const { state, land, seen: saw } = opened;
+      expect(parts).toEqual({ ...REST, land, seen: saw });
       const ruins = b.plan.finds.filter((f) => f.what);
       expect(ruins.length).toBeGreaterThan(0);
       const taken = new Set(rec.blocks.filter(([c]) => !b.world.blocks.has(c as CellKey) && outsideHis(c)).map(([c]) => c));

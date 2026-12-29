@@ -19,6 +19,13 @@
 .lc-sky-bombs[hidden], .lc-sky-home[hidden] { display: none; }
 .lc-sky-bombs svg { width: 21px; height: 30px; transition: transform 0.35s ease-in, opacity 0.35s ease-in; }
 .lc-sky-bombs .lc-sky-gone { transform: translateY(26px); opacity: 0; }
+/* Her hull: the ship's own bar (../fighting/bar/bar.css), at the foot of the picture; what is said there stands over it. */
+.lc-own-row.lc-sky-hull { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 0; pointer-events: none; }
+.lc-own-row.lc-sky-hull[hidden] { display: none; }
+.lc-own-row.lc-sky-hull .lc-bar-track { width: 240px; height: 14px; }
+.lc-sky-hit { animation: lc-sky-hit 0.4s ease-out; }
+@keyframes lc-sky-hit { 0% { transform: scale(1.18); filter: brightness(1.9); } 30% { transform: translateX(-7px) scale(1.1); } 60% { transform: translateX(5px); } 100% { transform: none; } }
+.lc-sky-hull-up :is(.lc-job-hint, .lc-pass, .lc-sky-lesson) { margin-bottom: 28px; }
 /* The pin home: a round of paper with the windsock on it, its point turned to the runway. */
 .lc-sky-home { position: absolute; top: 0; left: 0; width: 46px; height: 46px; pointer-events: none; }
 .lc-sky-home i { position: absolute; inset: 0; }
@@ -53,4 +60,4 @@
   .lc-sky-lesson { bottom: auto; top: calc(max(6vh, env(safe-area-inset-top)) + 70px); font-size: 15px; }
   .lc-sky-lesson button { padding: 9px 13px; }
 }
-@media (prefers-reduced-motion: reduce) { .lc-sky-goal b, .lc-sky-did { animation: none; } .lc-sky-bombs svg { transition: none; } .lc-sky-clock i.lc-sky-gave { animation-timing-function: steps(1); } }
+@media (prefers-reduced-motion: reduce) { .lc-sky-hit, .lc-sky-goal b, .lc-sky-did { animation: none; } .lc-sky-bombs svg { transition: none; } .lc-sky-clock i.lc-sky-gave { animation-timing-function: steps(1); } }

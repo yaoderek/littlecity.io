@@ -386,6 +386,17 @@ const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]
  *  water with water all round it, but within 2 of the start (a shore, a pier), and never cuts a corner of land.
  *  (Platform 16) With `goals`, it stops once the nearest goal's ring is all laid: every goal as few steps away as the
  *  nearest has its steps, as the whole field would give them; farther ones may read -1. */
+/** (Fighting 52) Water with water all round it, each column of a sea looked at once: seven ships among ruins lay a way each second. */
+const rooms = new WeakMap<object, Uint8Array>();
+function roomy(water: (x: number, z: number) => boolean, x: number, z: number): boolean {
+  const all = (): boolean => water(x, z) && N8.every(([a, b]) => water(x + a, z + b));
+  if (x < 0 || z < 0 || x >= ACROSS || z >= ACROSS) return all();
+  let known = rooms.get(water);
+  if (!known) rooms.set(water, (known = new Uint8Array(ACROSS * ACROSS)));
+  const i = x + z * ACROSS;
+  return (known[i] ||= all() ? 1 : 2) === 1;
+}
+const ACROSS = 1024;
 export function layWay(cx: number, cz: number, r: number, water: (x: number, z: number) => boolean, goals?: readonly { x: number; z: number }[]): Field {
   const x0 = cx - r, z0 = cz - r, w = 2 * r + 1, h = 2 * r + 1;
   const goal = new Set<number>();
@@ -400,7 +411,7 @@ export function layWay(cx: number, cz: number, r: number, water: (x: number, z: 
     if (x < x0 || z < z0 || x >= x0 + w || z >= z0 + h) return false;
     const i = x - x0 + (z - z0) * w;
     // (Sea 19b) A way a hull fits down: water with water all round it, but at the point itself (a shore, a pier).
-    if (!wet[i]) wet[i] = water(x, z) && (Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= 2 || N8.every(([a, b]) => water(x + a, z + b))) ? 1 : 2;
+    if (!wet[i]) wet[i] = (Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= 2 ? water(x, z) : roomy(water, x, z)) ? 1 : 2;
     return wet[i] === 1;
   };
   if (isWet(cx, cz)) {
@@ -681,7 +692,7 @@ export default defineRules<FleetBag, Fleet>({
       seaNow();
       const had = fields.get(key);
       if (had) return had;
-      const f = layWay(cx, cz, r, water, goals);
+      const f = layWay(cx, cz, r, seaNow() ?? water, goals);
       if (goals) return f;
       if (fields.size > 48) fields.clear();
       fields.set(key, f);

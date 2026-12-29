@@ -87,6 +87,7 @@ import { bombedOn } from '../sky/bombs';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
 import { setDeck, setFlyer } from '../sky/hook';
 import { skyHud } from '../sky/hud';
+import lastBattle from '../fighting/last-battle/last-battle.rules';
 import { gunnersOf } from '../sky/gunners';
 import { createPlaneJob } from '../sky/pilot';
 import planesRules, { PLANE_LIST, PLANE_PRICE } from '../sky/planes.rules';
@@ -444,8 +445,8 @@ export function startSea(host: SeaHost): Sea {
       if (!f || (c === true && !f.ships().some((s) => s.ship === 'first' && s.out))) return null;
       return f.where(ship);
     },
-    // (Fighting 27) On the Harpooners' rope, or their hooks in her, she cannot moor.
-    gripped: () => contentOf(empire, harpooners)?.holdsHer ?? false,
+    // (Fighting 27) On the Harpooners' rope, or their hooks in her, she cannot moor. (Fighting 52) Nor under the last ring's walls.
+    gripped: () => (contentOf(empire, harpooners)?.holdsHer || contentOf(empire, lastBattle)?.under) ?? false,
   });
   afloatNow = voyage;
   // (Sea 35) An older save whose first boat was left lying far from home (the voyage's craft, never at her berth): her
@@ -727,7 +728,7 @@ export function startSea(host: SeaHost): Sea {
     world: () => host.world(),
     // (What stands over the rail is masts and sails: flown between.)
     hulls: () => crowd().map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
-    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })),
+    guns: () => empire.foes().filter((f) => f.armed && f.town === undefined).map((f) => ({ id: f.id, x: f.x, y: f.muzzle ?? SEA_Y + 1, z: f.z })).concat((contentOf(empire, lastBattle)?.field.sky() ?? []).map(({ id, x, y, z }) => ({ id, x, y, z }))),
     goesOff: (p) => contentOf(empire, monuments)?.hit(p.x, p.z, 60),
     blast: (p) => {
       counted = false;
@@ -770,7 +771,7 @@ export function startSea(host: SeaHost): Sea {
     world: () => host.world(),
     // (Not the carrier she flies from: over its deck the air is hers.)
     hulls: () => crowd().filter((h) => !plane.on?.strip.deck || h.what !== `ship:${voyage.craft.ship}`).map((h) => ({ ...h, tall: Math.min(2.2, 0.5 + h.long * 0.12) })),
-    guns: () => gunnersOf(empire.foes()),
+    guns: () => [...gunnersOf(empire.foes()), ...(contentOf(empire, lastBattle)?.field.sky() ?? [])],
     ahead: (x, z, far) => void view.expectAt?.(x, z, far),
     launch: (kind) => contentOf(empire, planesRules)?.launch(kind) ?? false,
     back: (kind, how) => contentOf(empire, planesRules)?.back(kind, how),
@@ -2577,7 +2578,7 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
       if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
       drawAim(eye, helming && !flies && !!voyage.helm && weapon === 'guns', dt);
-      mortarAim.draw(eye, helming && !flies && !!voyage.helm && (!touch || !!thumbs?.aiming) && weapon === 'mortar', eye && helming ? (touch ? touchAim(eye, true) : mortarTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
+      mortarAim.draw(eye, helming && !flies && !!voyage.helm && (!touch || !!thumbs?.aiming) && weapon === 'mortar', eye && helming && weapon === 'mortar' ? (touch ? touchAim(eye, true) : mortarTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
       // (Look 04) A phone's thumbs: what they hold now.
       if (thumbs) {
         const on = helming && !flies && !!voyage.helm && !host.jobs.frame.gliding && helm.showing() === null;

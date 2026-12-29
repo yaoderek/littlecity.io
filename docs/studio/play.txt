@@ -3,12 +3,15 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+last-wall | NEW: the final battle, the outer wall | Break a gate: its two towers' guns, then the gate. Or mortars, or a bomb on the wheels.
+last-drowned | NEW: the final battle, the drowned city | Ten outposts, any order. Hide from the light behind tall ruins.
+last-gate | The fortress, to look at | Sail up to the gate.
 angler-boat | NEW: a stranded boat | Help them. Then see who it was. Now big enough to see.
-angler-bait | NEW: the Angler, its rise done again | Press E on Claim. It rises in one shot, all of it. Slower and heavier.
-angler-late | NEW: the Angler, already angry | It bites twice and hits harder. In the dark there is one light: its lamp. Shoot it or get out of the way.
+angler-bait | NEW: the Angler sits lower in the water | Press E on Claim. The sea cuts it at the chin now.
+angler-late | NEW: the Angler, already angry, lower too | It bites twice and hits harder. In the dark there is one light: its lamp.
 open-sea | NEW: a calmer sea by day | Fewer stripes. Stay for dusk and night.
 sirens-call | NEW: the Sirens, all in the picture | Sound on. Fire near them to wake them. The first fight is gentler.
-sirens | The Sirens, awake | Sail through the gaps in their song. Hit them as they spread their wings.
+sirens | NEW: hits shake your view | The more damage, the harder the shake. Their song too.
 sirens-last | The last Siren | Alone and furious.
 sirens-shell-fight | NEW: what the Sirens leave you | G calls an enemy ship out of its line.
 map-whirlpools | NEW: whirlpools on the map | The world map opens by itself. M closes it.
@@ -19,16 +22,17 @@ harpooner-taken | NEW: your ship is theirs | It fights you with your own guns.
 harpooner-back | NEW: win your ship back | One more hit.
 harpooner-pack | NEW: the skull ship, huge | With two hunters.
 whirlpool | NEW: the whirlpool, drawn again | Do not go near it. Or do.
-plane-guns | NEW: enemy fire that means it | Get out of the closing red rings. Weave to live longer.
+one-way | NEW: the build bar in four parts | Town, Blocks, Harbour, Defence.
+plane-guns | NEW: a health bar on planes, and bombs that hit | Shorter flights. Drop when the ring jumps onto a gun or a ship.
 plane-fortress | NEW: smoother at the Star Fortress | J the glider, K the biplane, L the blimp. The hardest guns.
 carrier-sinks | NEW: a carrier goes down | She breaks up over six seconds.
 boat-salvager | NEW: raising a ship costs gold | Half of what the ship costs. F raises it.
 gold-on-the-water | NEW: gold flies to your total | Sail over the coins and watch the top right.
-frigate-duel | NEW: a sunk ship pays you, seen | Gold and Blocks fly up to the count.
+frigate-duel | NEW: a sunk ship pays more Blocks | Gold and Blocks fly up to the count.
 plane-biplane | NEW: the biplane, slower, with zoom | Scroll to zoom out. Click for guns, Space for bombs, Shift for speed.
 plane-blimp | NEW: the blimp, much slower | Scroll to zoom out. Twelve bombs.
 plane-glider | NEW: the glider, slower, with zoom | It teaches you once. Golden clouds lift you and give back time.
-missions-fleet | NEW: pick missions at sea by number | The number on the row picks it. Tab shows the rest.
+missions-fleet | NEW: Tab hides the missions at sea | The one you picked stays. Press 0 to let it go, then Tab.
 carrier-deck | NEW: the aircraft carrier | At her helm: J the glider, K the biplane, L the blimp. Fly low over the deck to land.
 carrier-building | NEW: the carrier leaves the shipyard | The last ship in the list.
 missions-town | NEW: missions, made again | Pick one. The reward comes first, then what to do and one pin.

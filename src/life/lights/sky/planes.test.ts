@@ -2,6 +2,8 @@
 import { expect, test } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf } from '@/empire/lights/shared/content';
+import { SEA_Y } from '@/core/grid';
+import { BOMB, lifted, planeAt, toward } from './fly';
 import planesRules, { PLANE_LIST, PLANE_PRICE } from './planes.rules';
 
 type Snap = { gold: number; blocksIn: number; owned: Record<string, number>; content: Record<string, unknown> };
@@ -66,4 +68,32 @@ test('a bag gone wrong opens', () => {
     const { p } = opened((s) => void (s.content.planes = bad));
     expect(p.waits('glider')).toBeLessThanOrEqual(PLANE_PRICE.glider.anew);
   }
+});
+
+test('clouds stretch a flight, and never keep a plane up for good', () => {
+  for (const k of PLANE_LIST) {
+    const p = planeAt(k, 0, 10, 0, 0);
+    let up = 0;
+    // (A cloud every five seconds, as often as anybody could meet one.)
+    while (p.left > 0 && up < 999) {
+      p.left -= 5;
+      up += 5;
+      lifted(p);
+    }
+    expect(up).toBeGreaterThan(p.how.time);
+    expect(up).toBeLessThan(p.how.time * 1.6);
+  }
+});
+
+test('a bomb let go near a ship finds it, sailing or not', () => {
+  const ship = { x: 40, y: SEA_Y, z: 0 }, b = { x: 36, y: SEA_Y + 9, z: 14, vx: 0, vy: 0, vz: -17 };
+  for (let i = 0; i < 400 && b.y > SEA_Y; i++) {
+    ship.x += 2.4 * 0.01;
+    toward(b, ship);
+    b.vy -= BOMB.falls * 0.01;
+    b.x += b.vx * 0.01;
+    b.y += b.vy * 0.01;
+    b.z += b.vz * 0.01;
+  }
+  expect(Math.hypot(b.x - ship.x, b.z - ship.z)).toBeLessThan(0.5);
 });

@@ -405,6 +405,19 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
     const [x, z] = designed(s.x, s.z);
     return slotBox({ x, z, across: s.across });
   });
+  /** Columns from a slot's box, its corners round (a round slot: from its circle). */
+  const fromSlot = (i: number, x: number, z: number): number => {
+    const [x0, z0, x1, z1] = boxes[i]!;
+    const q = SLOTS[i]!;
+    if (q.round) {
+      // (The mouth's middle on the design, as the box's is.)
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, m = q.mouth;
+      return Math.min(Math.hypot(x + 0.5 - mx, z + 0.5 - mz) - (x1 - x0) / 2, m ? Math.hypot(x + 0.5 - mx - m.x + q.x, z + 0.5 - mz - m.z + q.z) - m.r : Infinity);
+    }
+    const ox = Math.max(x0 - x, x - (x1 - 1), 0),
+      oz = Math.max(z0 - z, z - (z1 - 1), 0);
+    return Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);
+  };
   const towers = TOWERS.map((t) => {
     const [x, z] = designed(t.x, t.z);
     return { x, z };
@@ -454,10 +467,8 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
       };
       let drop = fall(Math.min(lx, lz), LANE, 3 + 1.1 * wobble);
       drop = Math.max(drop, fall(edge, EDGE, 5 + 0.9 * wobble));
-      for (const [x0, z0, x1, z1] of boxes) {
-        const ox = Math.max(x0 - x, x - (x1 - 1), 0),
-          oz = Math.max(z0 - z, z - (z1 - 1), 0);
-        const d = Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);
+      for (let i = 0; i < boxes.length; i++) {
+        const d = fromSlot(i, x, z);
         if (d < 40) drop = Math.max(drop, fall(d, WONDER_CLEAR, 6 + wobble * 1.1));
       }
       was = drop > 0 ? drowned(e - drop) : e;
@@ -471,11 +482,8 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
     const bays = 4.5 * (1 + fbm(x / 19, z / 19, 81, 2)) + 2 * (1 + noise(x / 7, z / 7, 82));
     let t = fall(Math.min(lx, lz) - bays, LANE, 3 + 0.3 * (wobble + far));
     t = Math.max(t, fall(edge, EDGE, 5 + 0.5 * wobble));
-    for (const [x0, z0, x1, z1] of boxes) {
-      // Rounded: the distance from the box, its corners round.
-      const ox = Math.max(x0 - x, x - (x1 - 1), 0),
-        oz = Math.max(z0 - z, z - (z1 - 1), 0);
-      const d = Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);
+    for (let i = 0; i < boxes.length; i++) {
+      const d = fromSlot(i, x, z);
       if (d < 40) t = Math.max(t, fall(d, WONDER_CLEAR, 6 + wobble * 0.6));
     }
     // Land drowned for a lane or a wonder: its water deeper where the land was higher, so the depths follow the
@@ -489,7 +497,10 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
     const lx = Math.min(x % BLOCK, BLOCK - 1 - (x % BLOCK)),
       lz = Math.min(z % BLOCK, BLOCK - 1 - (z % BLOCK));
     if (Math.min(lx, lz) < LANE || edgeOf(x, z) < EDGE) return true;
-    for (const [x0, z0, x1, z1] of boxes) if (x >= x0 - WONDER_CLEAR && x < x1 + WONDER_CLEAR && z >= z0 - WONDER_CLEAR && z < z1 + WONDER_CLEAR) return true;
+    for (let i = 0; i < boxes.length; i++) {
+      const [x0, z0, x1, z1] = boxes[i]!;
+      if (SLOTS[i]!.round ? fromSlot(i, x, z) < WONDER_CLEAR : x >= x0 - WONDER_CLEAR && x < x1 + WONDER_CLEAR && z >= z0 - WONDER_CLEAR && z < z1 + WONDER_CLEAR) return true;
+    }
     return false;
   };
   // The places' coasts (see the header): what a column's elevation becomes near one, or itself.

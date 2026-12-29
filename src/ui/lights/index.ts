@@ -9,6 +9,7 @@
 import { isWhole } from '@/core/whole';
 import type { Game } from '@/app/game';
 import { track } from '@/app/analytics';
+import { createMilestones } from './milestones';
 // Voyage (Stage 2, marked): the finds' pills and names placed through the helm's eye while it draws.
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import type { LifeStage } from '@/life/api';
@@ -63,7 +64,7 @@ import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, goldComing, onBlockCards, onCoinsLanded, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
-import { isMischiefTool, type ItemId } from '../pieces';
+import { drawerOf, isMischiefTool, type ItemId } from '../pieces';
 import { addTapTargets, hitSphere, tapTargetAt, type TapTarget } from '@/life/lights/taps';
 import { createGuide, type Guide, type GuideSource } from './guide';
 // Home 42: the Missions (./missions), and a Discovery as Free build's unlock moment (../unlock.ts).
@@ -893,6 +894,7 @@ export function createLightsUi(o: {
   // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
   /** The building of hers the pointer is on (its tag is up). */
   let gunPointed: CellKey | null = null;
+  const milestones = createMilestones(empire);
   const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: (price) => (count.bump(false), pointer && o.say(shortText(empire(), price), pointer.x, pointer.y)), track }) : null;
   const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ offer: (c) => guns?.offer(c) ?? null, pointed: (c) => ((gunPointed = c), guns?.pointed(c)), empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
   const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on:not(.lc-asks)') === null;
@@ -1080,7 +1082,7 @@ export function createLightsUi(o: {
     tray?.el.style.setProperty('--lc-slots', String(lightsTray.slots()));
     hadBuildings ??= new Set(lightsTray.buildings());
   };
-  /** A new building arrived: its button is scrolled to if out of sight (a phone), or, on another tab, the Buildings tab bumps. */
+  /** A new building arrived: its button is scrolled to if out of sight (a phone), or, on another tab, its tab bumps. */
   const showSpecials = (): void => {
     const now = lightsTray.buildings(), had = hadBuildings;
     hadBuildings = new Set(now);
@@ -1088,7 +1090,7 @@ export function createLightsUi(o: {
     if (!tray || !came.length) return;
     const button = tray.el.querySelector<HTMLElement>(`.lc-item[data-item="${came[0]}"]`);
     if (button) return void button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-    const tab = tray.el.querySelector<HTMLElement>('[role="tab"][data-drawer="buildings"]');
+    const tab = tray.el.querySelector<HTMLElement>(`[role="tab"][data-drawer="${drawerOf(came[0]!, true)}"]`);
     if (!tab) return;
     tab.classList.remove('lc-bump');
     void tab.offsetWidth;
@@ -1528,6 +1530,7 @@ export function createLightsUi(o: {
       // The open card follows the Empire a few times a second.
       if (++refreshIn >= 15) {
         refreshIn = 0;
+        milestones.look();
         gold.refresh();
         missions.refresh();
         almanac.refresh();

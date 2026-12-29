@@ -39,23 +39,15 @@
 //   forum_unreachable {where: top | new | mine | more | retry | post | link}: no answer from the server (once per opening)
 //   forum_nudge       {action: shown | post | later}: "Nice town! Share it with Global Village?" after ten pieces by hand (once a town)
 //   forum_away        {visits, likes, copies, comments}: "While you were away" shown on opening the game
-// Little Empire (design section 12; src/ui/empire unless said; only ever sent while an empire is played):
-//   empire_started      {from: menu | start-card, back}: Start an empire (or Back to your empire) chosen in Free build
-//   empire_left         {rank}: Free build chosen in Empire's menu
-//   empire_rank         {rank, play_minutes}: a rank reached (1 Hamlet … 5 Capital)
-//   empire_collected    {coins, rank}: coins from purses, the taps within 1.5 s of each other as one
-//   empire_bought       {stock, n, coins, rank}: pieces bought on a price tag
-//   empire_request_done {kind: lesson | build | job | collect, n, rank}: a done request's reward taken
-//   empire_refused      {why: stock | channel | unsettled | no-ship | foreign | keep | rank, stock?}: the gate refused an edit
-//   empire_power        {power, coins}: a power used and paid for
-//   empire_keel         {kind: cog | galleon, coins}: a keel laid on a slip
-//   empire_returned     {hours, waiting}: back after 15 minutes or more away (the away line shown)
-//   empire_saved_file, empire_file_opened, empire_copied (Copy this island to Free build)
-//   empire_job_played   {job, seconds, coins}: a job left (src/empire/jobs)
-//   empire_raid         {how: repelled | looted | cut, coins_lost}: a raid over (src/ui/empire: a sunk ship that took nothing is repelled)
-//   empire_sailed       {how: helm | course, bounty?}: the helm taken, or Sail there set (src/ui/empire/sea)
-//   empire_island_found {bounty}: an island inked by sailing or a bottle at sea (src/ui/empire/sea)
-//   empire_settled      {bounty, home}: a Flag founded a settlement (src/ui/empire)
+// Little Empire (2026-12-29: a million events a month is all there is, so an hour of it is some twenty events):
+//   empire_started      {from: menu | start-card, back}, empire_left
+//   empire_milestone    {what, minutes, count}: the first time in a game (src/ui/lights/milestones.ts): lit:<lighthouse>,
+//                       won:<wonder or place>, ship:<kind> launched, boss:<name> beaten; and sunk, each tenth ship lost.
+//                       minutes: of play in this game
+//   empire_ship_unlocked, empire_plane_built {kind}: once a kind
+//   playtime            every 5 minutes there, with how far she has come (minutes, gold, blocks, lights, won, ships, best,
+//                       sunk), and what is frequent counted into it: n_<event> for every other empire_* event the code tells
+//                       (n_bought, n_refused, n_gear_fitted, n_dock_card …). No $autocapture clicks.
 // While an empire is played every event also carries mode: empire (playMode); Free build's events are as they were.
 // Every event carries build, lang (the language the game is shown in, src/i18n), touch, and (for telling slow devices apart) gpu, cores and memory.
 // PostHog adds its own: $pageview, $pageleave, $web_vitals, clicks on the interface (autocapture), and session
@@ -76,6 +68,10 @@ const BUILD = (import.meta.env.VITE_BUILD as string | undefined) ?? 'dev';
 
 /** Seconds of play per playtime event. */
 const PING = 30;
+/** (2026-12-29) The same in an empire, which is played for hours: five minutes. */
+const EMPIRE_PING = 300;
+/** Of an empire's own events, those worth one each; every other is counted into the next playtime event (`n_<event>`). */
+const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built']);
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
 const IDLE = 180;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000];
@@ -109,6 +105,7 @@ function remember(key: string, value: string): void {
 /** Sends an event (or queues it until PostHog has loaded). Does nothing when analytics is off. */
 export function track(event: string, props?: Props): void {
   if (!on) return;
+  if (event.startsWith('empire_') && !EMPIRE_OWN.has(event)) return tally(`n_${event.slice(7)}`);
   if (ph) ph.capture(event, props);
   else queue.push([event, props]);
 }
@@ -249,6 +246,8 @@ function cut(v: unknown): unknown {
 /** Every URL in an event without a share link's town (exported for the test). */
 export function scrub(r: CaptureResult | null): CaptureResult | null {
   if (!r) return r;
+  // (An empire is hours of clicks: PostHog's own event for each is left out of it.)
+  if (mode === 'empire' && (r.event === '$autocapture' || r.event === '$rageclick' || r.event === '$dead_click')) return null;
   for (const bag of [r.properties, r.$set, r.$set_once]) {
     if (!bag) continue;
     for (const k of Object.keys(bag)) bag[k] = cut(bag[k]);
@@ -276,7 +275,7 @@ function startClock(): void {
     lastTick = now;
     if (step > 15 || document.visibilityState !== 'visible' || now - lastInput > IDLE * 1000) return;
     played += step;
-    if (played >= PING) ping(false);
+    if (played >= (mode === 'empire' ? EMPIRE_PING : PING)) ping(false);
   }, 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') ping(true);
@@ -285,10 +284,18 @@ function startClock(): void {
   window.addEventListener('pagehide', () => ping(true));
 }
 
+/** (2026-12-29) How far her empire has come, on each of its playtime events: where players stop is read off the last. */
+let standing: (() => Props) | null = null;
+export function empireStands(read: () => Props): void {
+  standing = read;
+}
+
 function ping(leaving: boolean): void {
   const seconds = Math.round(played);
+  // (In an empire a glance at another tab is no event of its own: what was played waits for the next.)
+  if (leaving && mode === 'empire' && seconds < 20) return;
   if (seconds === 0 && tallies.size === 0) return;
-  const props: Props = { seconds, ...running(), ...Object.fromEntries(tallies) };
+  const props: Props = { seconds, ...running(), ...Object.fromEntries(tallies), ...(mode === 'empire' ? standing?.() : {}) };
   played = 0;
   tallies.clear();
   // Leaving: a beacon, which the browser still sends after the page has gone.

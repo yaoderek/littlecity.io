@@ -108,14 +108,15 @@ export function installLighthouses(ctx: Ctx): void {
     if (!l) return false;
     if (lighthouseLit(l.id)) return true;
     if (l.kind === 'fort') return false;
-    if (stepOf(l) === 'great') return lightsLit().awake;
+    // (Fighting 52) The Great one: awake, and its own battle won (src/life/lights/fighting/last-battle claims it).
+    if (stepOf(l) === 'great') return lightsLit().awake && (claimed.get(l.n)?.won?.() ?? true);
     return claimed.get(l.n)?.won?.() ?? true;
   }
   /** Why a light cannot be lit now, or null: the Great one asleep, or its place still held. */
   function relightBlock(id: string): RelightBlock | null {
     const l = placeOf(id);
     if (!l || placeWon(l.id)) return null;
-    return stepOf(l) === 'great' ? 'asleep' : 'held';
+    return stepOf(l) === 'great' && !lightsLit().awake ? 'asleep' : 'held';
   }
   /** A lit light's great light and lit water: the Great one's clear the whole map, a wonder's the whole wonder. Asked at boot, before the lights are handed over: the id says enough. */
   function lighthouseReach(id: string): { light: number; water: number } | null {

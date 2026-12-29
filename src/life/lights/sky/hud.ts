@@ -23,9 +23,16 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
     layer.appendChild(e);
     return e;
   };
-  const clock = make('lc-fuse lc-sky-clock'), bombs = make('lc-sky-bombs'), home = make('lc-sky-home');
+  const clock = make('lc-fuse lc-sky-clock'), bombs = make('lc-sky-bombs'), home = make('lc-sky-home'), hull = make('lc-own-row lc-sky-hull');
   const whole = document.createElement('b'), bar = document.createElement('s'), gave = document.createElement('i');
   clock.append(whole, bar, gave);
+  // Her hull (2026-12-28: "should have an hp bar on planes"): the ship's own bar, where the ship's is; a piece for each hit she stands.
+  const track = document.createElement('span');
+  track.className = 'lc-bar-track';
+  hull.append(track);
+  hull.dataset.ui = 'sky-hull';
+  hull.setAttribute('aria-hidden', 'true');
+  let hulled = -1, pieces = 0;
   if (does.touch) for (const e of [clock, bombs]) e.classList.add('lc-sky-touch');
   clock.setAttribute('aria-hidden', 'true');
   bombs.dataset.ui = 'sky-bombs';
@@ -87,6 +94,8 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       const up = !!on && on.phase === 'flight', here = up || (!!on && on.phase === 'run');
       hide(clock, !here);
       hide(bombs, !here);
+      hide(hull, !here);
+      document.documentElement.classList.toggle('lc-sky-hull-up', here);
       if (!here) hide(home, true);
       const l = on?.lesson ?? null;
       hide(learn, !l || !on || on.phase === 'stand' || on.phase === 'fall' || on.phase === 'lost' || on.phase === 'down');
@@ -106,6 +115,18 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
         said = s;
         whole.textContent = String(s);
         clock.classList.toggle('lc-fuse-last', s <= LAST);
+      }
+      if (on.whole !== hulled || pieces !== on.p.how.hits) {
+        const hurt = on.whole < hulled && pieces === on.p.how.hits;
+        if (pieces !== on.p.how.hits) track.innerHTML = '<span class="lc-bar-seg"><i class="lc-bar-fill"></i></span>'.repeat((pieces = on.p.how.hits));
+        hulled = on.whole;
+        [...track.children].forEach((e, i) => ((e.firstElementChild as HTMLElement).style.transform = `scaleX(${Math.max(0, Math.min(1, hulled - i)).toFixed(3)})`));
+        hull.classList.toggle('lc-own-low', hulled <= Math.max(1, pieces / 3));
+        if (hurt) {
+          hull.classList.remove('lc-sky-hit');
+          void hull.offsetWidth;
+          hull.classList.add('lc-sky-hit');
+        }
       }
       bar.style.transform = `scaleX(${Math.min(1, on.p.left / FLYING[on.kind].time).toFixed(3)})`;
       // (A cloud's seconds, beside the clock as they come.)
@@ -153,6 +174,9 @@ export function skyHud(layer: HTMLElement, does: { drop(): void; skip(): void; t
       home.style.transform = `translate(${(Math.min(across, most) - 23).toFixed(0)}px, ${(cy + dy * k - (k < 1 ? 23 : 56)).toFixed(0)}px)`;
       points.style.transform = `rotate(${(k < 1 ? (Math.atan2(dy, dx) * 180) / Math.PI - 90 : 0).toFixed(0)}deg)`;
     },
-    remove: () => [clock, bombs, home, learn, ...fears].forEach((e) => e.remove()),
+    remove: () => {
+      document.documentElement.classList.remove('lc-sky-hull-up');
+      [clock, bombs, home, hull, learn, ...fears].forEach((e) => e.remove());
+    },
   };
 }

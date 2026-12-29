@@ -20,7 +20,7 @@ afterAll(() => {
 // (A real save, from before the Cathedral, the Colossus, the Great Lighthouse and the tree were made anew.)
 const saved = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/before-cathedral-2.json.gz', import.meta.url))).toString());
 
-test.each([['as it was', null], ['with only the tree old', { 'world-tree': 1 }]] as const)('a save %s opens with the living tree, and hers on its island', async (_, was) => {
+test.each([['as it was', null], ['with only the tree old', { 'great-lighthouse': 2, 'world-tree': 1 }]] as const)('a save %s opens with the living tree, and hers on its island', async (_, was) => {
   const save = structuredClone(saved);
   setMapSize(save.size);
   if (was) save.state.outer = outerHash(7, was);

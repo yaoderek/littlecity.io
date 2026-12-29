@@ -13,7 +13,8 @@ import { SEA_Y } from '@/core/grid';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
 import type { Plane } from './fly';
 
-export type Crew = 'small' | 'big' | 'fort';
+/** (Fighting 52) `flak`: a tower built for nothing else (the last ring's three): it owns its sky. */
+export type Crew = 'small' | 'big' | 'fort' | 'flak';
 export interface Gunner {
   id: string;
   x: number;
@@ -25,9 +26,9 @@ export interface Gunner {
 }
 export const GUNNERY = {
   /** How far off they open (columns), seconds between one gun's own salvos and from one gun's to the next with one gun about. */
-  reach: { small: 32, big: 36, fort: 40 },
-  reload: { small: 2.8, big: 2.4, fort: 3.4 },
-  every: { small: 2.8, big: 3, fort: 2.6 },
+  reach: { small: 32, big: 36, fort: 40, flak: 60 },
+  reload: { small: 2.8, big: 2.4, fort: 3.4, flak: 1.5 },
+  every: { small: 2.8, big: 3, fort: 2.6, flak: 1.5 },
   /** Between any two salvos at the least, however many guns. */
   least: 0.85,
   /** A shell's speed; seconds from the ring to the shot, and from the ring to the burst, at the least. */
@@ -35,8 +36,8 @@ export const GUNNERY = {
   lay: 0.45,
   warns: 1.2,
   /** How far off they lay it (columns, about); how much of her turn they allow for; the first salvo's own error. */
-  wide: { small: 1.5, big: 0.75, fort: 0.6 },
-  leads: { small: 0.25, big: 0.5, fort: 0.6 },
+  wide: { small: 1.5, big: 0.75, fort: 0.6, flak: 0.35 },
+  leads: { small: 0.25, big: 0.5, fort: 0.6, flak: 0.75 },
   first: 3.6,
   /** So far over a gun (columns) its aim begins to loosen, and by how much of itself for each column more: high up is where a blimp does its work. */
   high: [24, 0.13],
@@ -44,8 +45,8 @@ export const GUNNERY = {
   reads: [4, 12],
   knows: 0.7,
   /** Shells of a salvo, how far the others burst from the first (columns), and seconds between them. */
-  shells: { small: 1, big: 3, fort: 5 },
-  spread: { small: 0, big: 3.6, fort: 4.6 },
+  shells: { small: 1, big: 3, fort: 5, flak: 5 },
+  spread: { small: 0, big: 3.6, fort: 4.6, flak: 3.2 },
   ripple: 0.15,
   /** A burst: a whole hit this near her (columns from her hide), nothing past this; and how far it is felt. */
   hits: 0.5,
@@ -53,9 +54,9 @@ export const GUNNERY = {
   much: 0.55,
   /** Of her pieces, what a salvo's nearest burst can take, by the plane and who fires: a gas bag lets much of it out the other side. */
   takes: {
-    glider: { small: 0.75, big: 0.55, fort: 0.45 },
-    biplane: { small: 0.75, big: 0.55, fort: 0.4 },
-    blimp: { small: 0.4, big: 0.36, fort: 0.21 },
+    glider: { small: 0.75, big: 0.55, fort: 0.45, flak: 0.7 },
+    biplane: { small: 0.75, big: 0.55, fort: 0.4, flak: 0.6 },
+    blimp: { small: 0.4, big: 0.36, fort: 0.21, flak: 0.4 },
   },
   /** How much the rhythm quickens with more guns about (0: not at all, 0.5: by their root). */
   crowd: 0.55,

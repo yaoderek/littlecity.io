@@ -572,6 +572,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Fighting 25) Seeing into a walled water from the helm (SEA_DEPTH's and SEA_FLOAT's PERSP only)
     uInto: { value: new THREE.Vector4() },
     uIntoBy: { value: new THREE.Vector4() },
+    uIntoRing: { value: new THREE.Vector4() },
+    uIntoHer: { value: new THREE.Vector4() },
     // (Home 14) The opening's storm sea (SEA_DEPTH only; ./sea-storm.ts, shaders/storm.ts)
     uStorm: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     uSlab: { value: TERRAIN.slabRadius },
@@ -3300,6 +3302,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (Fighting 25) Seeing into a walled water from the helm.
     seeInto(v) {
       if (!v) return void surfaceUniforms.uIntoBy.value.setZ(0);
+      if (v.ring) surfaceUniforms.uIntoRing.value.set(v.ring.x, v.ring.z, v.ring.in, v.ring.out);
+      else surfaceUniforms.uIntoRing.value.setW(0);
+      if (v.ring) surfaceUniforms.uIntoHer.value.set(v.ring.herX, v.ring.herZ, v.ring.ahead, 0);
       surfaceUniforms.uInto.value.set(v.x0, v.z0, v.x1, v.z1);
       surfaceUniforms.uIntoBy.value.set(v.around, v.stub, v.much, v.moving);
     },

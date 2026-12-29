@@ -54,7 +54,7 @@ export interface MissionCard {
   /** It is over: struck through and its reward flies to the count, or (`why`) a few words; then it is gone. */
   leave(m: MissionView, why: string | null): void;
   rowOf(id: string): HTMLElement | null;
-  /** (Home 43) A key at the helm: a row's number picks it (the picked one's own, or 0, lets it go), Tab opens the folded rows. */
+  /** (Home 43) A key at the helm: a row's number picks it (the picked one's own, or 0, lets it go), Tab puts the list away and brings it back whole; one that stands large stays, and Tab opens the rest under it. */
   key(code: string): boolean;
   /** (A phone) The whole card, or its one line. True: it changed. */
   open(on: boolean): boolean;
@@ -82,11 +82,15 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
   el.setAttribute('aria-label', w.title);
   const h3 = make('h3', ''), choose = make('span', 'lc-mission-choose', w.choose), list = make('div', 'lc-mission-list');
   h3.append(make('span', '', w.title), choose);
+  const tab = make('kbd', 'lc-mission-key', 'Tab');
+  h3.append(tab);
   const over = make('div', 'lc-mission-over');
   el.append(h3, over, list);
   for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'click', 'wheel'] as const) el.addEventListener(ev, (e) => e.stopPropagation());
   /** The rest unfolded under the picked one. */
   let unfolded = false, drawn = '';
+  /** (Home 44) Put away at the helm (Tab): its title alone, while none stands large. */
+  let away = false;
   let last: [readonly MissionView[], MissionsNow] | null = null;
   /** The rows by their numbers, as they stand and as they stood before the last change; the order while the list is open. */
   let slots: string[] = [], stood: string[] = [], since = -Infinity, held: string[] | null = null;
@@ -182,14 +186,15 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
   const draw = (rows: readonly MissionView[], now: MissionsNow): void => {
     last = [rows, now];
     const one = rows.find((r) => r.id === now.big) ?? null, hers = rows.find((r) => r.id === now.picked && r !== one) ?? null, rest = rows.filter((r) => r !== one && r !== hers);
-    // (Open, the rows keep their order: what is new comes last.)
-    if (held) {
+    const put = away && now.first !== null && !one && !hers;
+    // (Open under the picked one, the rows keep their order: what is new comes last.)
+    if (held && one) {
       const at = (r: MissionView): number => (held!.indexOf(r.id) + 1 || 99);
       rest.sort((p, q) => at(p) - at(q));
     }
-    const few = one ? 0 : now.few, folded = rest.length > few + (one ? 0 : 1);
-    if (!folded) unfold(false);
-    const seen = [...(one ? [one] : []), ...(hers ? [hers] : []), ...(folded && !unfolded ? rest.slice(0, few) : rest)], next: string[] = [];
+    const few = one ? 0 : now.few, folded = !put && rest.length > few + (one ? 0 : 1);
+    if (!folded && !put) unfold(false);
+    const seen = put ? [] : [...(one ? [one] : []), ...(hers ? [hers] : []), ...(folded && !unfolded ? rest.slice(0, few) : rest)], next: string[] = [];
     if (now.first !== null) for (const [i, r] of seen.entries()) if (now.first + i <= 9) next[now.first + i] = r.id;
     if (String(next) !== String(slots)) {
       if (performance.now() - since > STOOD) stood = slots;
@@ -197,10 +202,11 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     }
     const none = rows.length === 0 && !now.danger && !over.childElementCount;
     if (el.hidden !== none) el.hidden = none;
-    const aside = one ? (now.aside ?? '') : now.first !== null && slots.length ? w.chooseKeys(now.first, slots.length - 1) : w.choose;
+    tab.hidden = now.first === null || !!one || !!hers;
+    const aside = put ? '' : one ? (now.aside ?? '') : now.first !== null && slots.length ? w.chooseKeys(now.first, slots.length - 1) : w.choose;
     if (choose.textContent !== aside) choose.textContent = aside;
     el.classList.toggle('lc-mission-none', !one);
-    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo] : r.name]), now.big, now.picked, now.danger, unfolded, slots]);
+    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo] : r.name]), now.big, now.picked, now.danger, unfolded, put, slots]);
     if (key === drawn) return void (one && said(list.querySelector<HTMLElement>('.lc-mission-now')!, one));
     drawn = key;
     const parts: HTMLElement[] = [];
@@ -215,7 +221,7 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       r.classList.add('lc-mission-hers');
       parts.push(r);
     }
-    parts.push(...rest.slice(0, folded ? few : undefined).map(row));
+    if (!put) parts.push(...rest.slice(0, folded ? few : undefined).map(row));
     if (folded) {
       const more = make('button', 'lc-mission-more', unfolded ? '' : w.more(rest.length - few)) as HTMLButtonElement;
       more.type = 'button';
@@ -226,7 +232,7 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
         draw(...last!);
       });
       if (unfolded) parts.push(...rest.slice(few).map(row));
-      if (now.first !== null) more.append(cap('Tab'));
+      if (now.first !== null && tab.hidden) more.append(cap('Tab'));
       parts.push(more);
     }
     // (Each row's number stands on it, as the places' letters do.)
@@ -267,10 +273,10 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     if (!last || last[1].first === null) return false;
     const [rows, now] = last;
     if (code === 'Tab') {
-      if (list.querySelector('.lc-mission-more')) {
-        unfold(!unfolded);
-        draw(...last);
-      }
+      // (None stands large: away, or back with every row.)
+      if (!tab.hidden) unfold(!(away = !away));
+      else if (list.querySelector('.lc-mission-more')) unfold(!unfolded);
+      draw(...last);
       return true;
     }
     const n = Number(/^(?:Digit|Numpad)(\d)$/.exec(code)?.[1] ?? NaN);

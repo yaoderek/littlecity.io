@@ -74,7 +74,7 @@ describe('the lookout towers on the chart', () => {
       for (const b of TOWERS.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.id} ${b.id}`).toBeGreaterThanOrEqual(40);
       for (const s of SLOTS) {
         const [x0, z0, x1, z1] = slotBox(s);
-        expect(Math.max(x0 - a.x, a.x - x1, z0 - a.z, a.z - z1), `${a.id} ${s.id}`).toBeGreaterThanOrEqual(20);
+        expect(s.round ? Math.hypot(a.x - s.x, a.z - s.z) - s.across / 2 : Math.max(x0 - a.x, a.x - x1, z0 - a.z, a.z - z1), `${a.id} ${s.id}`).toBeGreaterThanOrEqual(20);
       }
       for (const r of REGIONS) for (const p of r.places) expect(Math.hypot(p.x - a.x, p.z - a.z), `${a.id} ${p.id}`).toBeGreaterThanOrEqual(22);
       expect(inNear(a.x, a.z), a.id).toBe(false);

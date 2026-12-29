@@ -43,6 +43,10 @@ export interface Battle {
   /** Water there the foe does not come into (a shore's, a harbour's): he keeps out of it. */
   shuns?(x: number, z: number): boolean;
 }
+const taken = new WeakMap<Ctx, () => boolean>();
+/** (Fighting 52) While `on`, the sea she sails is a great battle's: the deck deals nothing beside it, no fight, no sight, no weather. */
+export const claimSea = (ctx: Ctx, on: () => boolean): void => void taken.set(ctx, on);
+export const seaTaken = (ctx: Ctx): boolean => taken.get(ctx)?.() ?? false;
 const battles = new WeakMap<Ctx, Map<string, () => Battle | null>>();
 export function claimBattle(ctx: Ctx, name: string, on: () => Battle | null): void {
   let m = battles.get(ctx);

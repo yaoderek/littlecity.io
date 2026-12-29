@@ -96,7 +96,7 @@ export const HOLD = {
   shade: -27,
   teeth: -9,
   shut: -5,
-  tall: 12.5,
+  tall: 3.8,
   /** The mouth turned straight up: shut, and as wide as it goes. */
   nose: 1.47,
   wide: 0.75,

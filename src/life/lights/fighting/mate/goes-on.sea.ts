@@ -1,7 +1,7 @@
 // A sea for the fights that go on (Fighting 32): the game's own deck, duel, fleet, gun and foes, her ship sailed by the game's
 // own sailing while a hand has her (`hand`), and let go of when it is not. Tests only.
 import { createEmpire } from '@/empire/lights/empire';
-import { atHelmOf, foesOf, tellHer, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { atHelmOf, foesOf, tellHer, type FoeClaim, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
 import { contentOf, type ContentRules } from '@/empire/lights/shared/content';
@@ -38,7 +38,11 @@ export interface GoesOnOptions {
   deal?: 'serpent' | 'kraken';
   /** The wonder's own land in its slot. */
   slot?: string;
+  /** Her ships' equipment, where it is not a middling fleet's (hull 2, guns 1, sails 1). */
+  up?: Partial<Record<'hull' | 'guns' | 'sails', number>>;
   more?: ContentRules[];
+  /** What stands on the water now and lets no hull through (a gate). */
+  shut?: (x: number, z: number) => boolean;
   content?: Record<string, unknown>;
 }
 
@@ -49,11 +53,11 @@ export function goesOn(o: GoesOnOptions) {
   const content = [deck, duel, fleet, spy, serpent, kraken, wreckage, conquest, ...(o.slot ? [wonderGuns, wonderFights, colossus, cathedral, isles] : [wonderFights]), ...(o.more ?? [])] as ContentRules[];
   const base = createEmpire(seed, null, 0, content).snapshot() as Record<string, unknown>;
   const ships = o.kinds.map((kind, i) => ({ id: 9 + i, kind, state: 'idle', startedAt: 0, yard: 'y', route: null }));
-  const up = Object.fromEntries(ships.map((s) => [craftUpKey({ kind: s.kind, ship: s.id })!, { hull: 2, guns: 1, sails: 1 }]));
+  const up = Object.fromEntries(ships.map((s) => [craftUpKey({ kind: s.kind, ship: s.id })!, { hull: 2, guns: 1, sails: 1, ...o.up }]));
   const e = createEmpire(seed, { ...base, chapter: 3, gold: 500, boatRepaired: true, nextShip: 40, played: 5000, ships, sea: { ...(base.sea as object), up }, content: { gun: { fitted: true, shots: 0 }, kraken: { sails: 2, since: 0 }, ...o.content } }, 0, content);
   e.setFire(HOME.x, HOME.z);
   const slot = o.slot ? slotOf(o.slot)! : null, box = slot ? slotBox(slot) : null, w = o.slot ? wonderOf(o.slot)! : null;
-  const water = (x: number, z: number): boolean => !box || !w || x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || w.height[Math.floor(x) - box[0] + (Math.floor(z) - box[1]) * w.across] === 0;
+  const water = (x: number, z: number): boolean => !o.shut?.(x, z) && (!box || !w || x < box[0] || z < box[1] || x >= box[2] || z >= box[3] || w.height[Math.floor(x) - box[0] + (Math.floor(z) - box[1]) * w.across] === 0);
   e.setWater(water);
   e.setLighthouses(slot && box ? [{ n: WONDER_N + SLOTS.filter((s) => s.id !== 'great-lighthouse').findIndex((s) => s.id === o.slot), id: `wonder-${o.slot}`, x: slot.x, z: box[1], landmass: -1, kind: 'wonder', off: { x: slot.x, z: box[1] } } as never] : []);
   const c = ctx as unknown as Ctx;
@@ -93,10 +97,11 @@ export function goesOn(o: GoesOnOptions) {
     d.step(DT, her);
   };
   /** A middling player at the helm: the mate's own eye for a sign, and her hand at the gun, a ball in four wide. */
-  let pilot = new Mate(0, 0.8), shot = 0;
+  let pilot = new Mate(0, 0.8), shot = 0, pick: ((all: readonly FoeClaim[]) => FoeClaim | undefined) | undefined;
   const play1 = (): void => {
     if (!hand) return;
-    const mark = foesOf(c).filter((f) => f.afloat && f.taken < f.hits).map((f) => ({ f, d: Math.hypot(f.x - boat.x, f.z - boat.z) })).sort((a, b) => a.d - b.d)[0];
+    const near = foesOf(c).filter((f) => (f.afloat || pick) && f.taken < f.hits).map((f) => ({ f, d: Math.hypot(f.x - boat.x, f.z - boat.z) })).sort((a, b) => a.d - b.d);
+    const want = pick?.(near.map((q) => q.f)), mark = pick ? want && { f: want } : near[0];
     const s = { x: boat.x, z: boat.z, heading: boat.heading }, p = wf.push, set = d.effect.set;
     const hulls = foesOf(c).filter((f) => f.afloat && !f.passes).map((f) => boxOfFoe(f)), hull = drawnHullOf(craft.kind);
     const box = (q: { x: number; z: number; heading: number }) => ({ x: q.x, z: q.z, heading: q.heading, long: hull[0], beam: hull[1] });
@@ -107,10 +112,13 @@ export function goesOn(o: GoesOnOptions) {
     const a = g.aim(mark.f);
     if (a && a.gun && a.loaded <= 0 && Math.hypot(a.x - mark.f.x, a.z - mark.f.z) < 1.5) g.fireAt(shot++ % 4 === 3 ? { x: mark.f.x + 3, z: mark.f.z + 3 } : { x: mark.f.x, z: mark.f.z });
   };
+  /** Ships of hers that have sunk since it began (one sunk is laid up at home, and whole again in time). */
+  const lost = new Set<number>();
   const run = (seconds: number, each?: () => void, stop?: () => boolean): boolean => {
     for (let i = 0; i < Math.round(seconds / DT); i++) {
       each?.();
       step();
+      for (const q of ships) if (hullOf(q).sunk) lost.add(q.id);
       if (stop?.()) return true;
     }
     return false;
@@ -119,9 +127,10 @@ export function goesOn(o: GoesOnOptions) {
   return {
     e, d, fl, g, du, c, craft, boat, helm, run, water, ships,
     now: () => play,
-    /** From now on a middling player has the helm. */
-    player(): void {
+    /** From now on a middling player has the helm; `at`: which foe she is after, of all, the nearest first (left out: the nearest afloat). */
+    player(at?: (all: readonly FoeClaim[]) => FoeClaim | undefined): void {
       byHand = true;
+      pick = at;
       pilot = new Mate(boat.speed, 0.8);
     },
     /** Moored at a pier where she lies. */
@@ -135,6 +144,16 @@ export function goesOn(o: GoesOnOptions) {
       hand = false;
       fl.lies(9, boat.x, boat.z, boat.heading);
     },
+    /** Her ship is sunk: at the helm of the next of her fleet. False: none is left. */
+    next(): boolean {
+      const to = ships.find((q) => !lost.has(q.id) && fl.where(q.id));
+      if (!to) return false;
+      Object.assign(craft, { kind: to.kind, ship: to.id });
+      Object.assign(boat, fl.where(to.id), { speed: 0 });
+      pilot = new Mate(0, 0.8);
+      tell();
+      return true;
+    },
     take(): void {
       const at = fl.where(9);
       if (at) Object.assign(boat, at, { speed: 0 });
@@ -142,6 +161,7 @@ export function goesOn(o: GoesOnOptions) {
       tell();
     },
     atHelm: () => atHelmOf(c) !== null,
+    lost,
     left: () => ships.filter((s) => fl.ships().some((q) => q.ship === s.id) && !hullOf(s).sunk).length,
     hits: () => ships.map((s) => (fl.ships().some((q) => q.ship === s.id) ? hullOf(s).hits : hullOf(s).of)),
     of: () => ships.map((s) => hullOf(s).of),

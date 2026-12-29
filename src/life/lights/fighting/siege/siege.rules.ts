@@ -19,11 +19,13 @@
 // `told`: what is left standing as she leaves, for ./siege.show.ts.
 
 import { holdFoes, shipsSeen, foesOf, type FoeClaim } from '@/empire/lights/fighting/foes';
+import { lightOfSlot } from '@/empire/lights/lighthouses/around';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SLOTS } from '@/world/big/chart';
 import { fightOf } from '../wonder-fights/fights';
-import { gunsFound, gunsStanding, isWonderGun, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
+import { isLastBox, LAST, gunQuiet } from '../last-battle/last-guns';
+import { gunsAll, gunsFound, gunsStanding, isWonderGun, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 
 export const SIEGE_WATER = { on: 34, off: 62, gone: 6, clear: 75 } as const;
 
@@ -56,6 +58,9 @@ export interface Sieges {
 }
 
 const byCtx = new WeakMap<Ctx, () => SiegeNow | null>();
+/** (Fighting 52) Ships sent out by the place itself, by their foe ids: they are of the siege, not kept out of it. */
+const joined = new WeakMap<Ctx, ReadonlySet<string>>();
+export const joinSiege = (ctx: Ctx, ids: readonly string[]): void => void joined.set(ctx, new Set(ids));
 const strays = new WeakMap<SiegeNow, Map<string, number>>();
 /** She struck a ship of this company, which sails at (x, z) and keeps out of the siege: whether it has had enough of it. */
 export function provoked(ctx: Ctx, company: string, x: number, z: number): boolean {
@@ -76,8 +81,8 @@ export function staysOut(ctx: Ctx, x: number, z: number): boolean {
 
 const SQUADRONS: ReadonlySet<string> = new Set(['red-pair', 'grey-navy', 'iron-fleet']);
 /** A ship that takes no part in the siege going on now: her fleet's gunners leave it alone too, unless she picks it. */
-export const keptOut = (ctx: Ctx, f: { owner: string; armed?: unknown; x: number; z: number }): boolean =>
-  !f.armed && (LONE.has(f.owner) || SQUADRONS.has(f.owner)) && staysOut(ctx, f.x, f.z);
+export const keptOut = (ctx: Ctx, f: { owner: string; id?: string; armed?: unknown; x: number; z: number }): boolean =>
+  !f.armed && !(f.id !== undefined && joined.get(ctx)?.has(f.id)) && (LONE.has(f.owner) || SQUADRONS.has(f.owner)) && staysOut(ctx, f.x, f.z);
 
 /** The siege has just begun, and these ships of a squadron that has seen her are not at her yet: they let her be. */
 export function breaksOff(ctx: Ctx, ships: readonly { x: number; z: number }[], reach: number): boolean {
@@ -108,12 +113,12 @@ export default defineRules<Record<string, never>, Sieges>({
     const inside = (f: FoeClaim): boolean => !!now && Math.hypot(f.x - now.x, f.z - now.z) <= now.r + SIEGE_WATER.clear;
     holdFoes(ctx, (owner, f) => {
       if (!now) return false;
-      if (isWonderGun(f.id)) return quiet.has(placeOf(f.id));
-      if (!LONE.has(owner) || !inside(f)) return false;
+      if (isWonderGun(f.id)) return quiet.has(placeOf(f.id)) || gunQuiet(ctx, f.id);
+      if (!LONE.has(owner) || !inside(f) || joined.get(ctx)?.has(f.id)) return false;
       const was = since.get(f.id);
       return was !== -1 && f.taken < (was ?? 0) + STRAY;
     });
-    const dark = (id: string): boolean => !ctx.lighthouseLit(`wonder-${id}`) && (gunsFound(ctx, id) > 0 || !!fightOf(ctx, id));
+    const dark = (id: string): boolean => !ctx.lighthouseLit(lightOfSlot(id)) && (gunsFound(ctx, id) > 0 || (id === LAST && gunsAll(ctx).some((g) => isLastBox(g.wonder))) || !!fightOf(ctx, id));
     /** The batteries of other places in its water hold their fire, but one she comes close to or has broken a gun of. */
     const hush = (ships: readonly { x: number; z: number }[]): void => {
       hushed = s.played;

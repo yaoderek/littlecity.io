@@ -37,7 +37,8 @@ const GRID = 0.5;
 /** The tower, as the file holds it. */
 export function bake(): { bytes: Uint8Array; corners: number; was: number } {
   const high = HIGH;
-  const w = makeGreatLighthouse(), half = w.across / 2, foot = PLATEAU * CELL_H;
+  // (The film shows the island alone, not the last ring round it.)
+  const w = makeGreatLighthouse(false), half = w.across / 2, foot = PLATEAU * CELL_H;
   const tower = transformMesh(pharosMesh('lit'), translation(half, foot, half));
   // (Packed a drawing at a time: all of them at once were a quarter of a gigabyte, at the start of the page.)
   const c = Math.cos(TOWER.turn), s = Math.sin(TOWER.turn), eyes: number[][] = [];

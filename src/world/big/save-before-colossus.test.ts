@@ -39,6 +39,11 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
   const spots = [...[0, 0.2, 0.4, 0.6, 0.8, 0.99].map((k) => bare[Math.floor(k * bare.length)]!), [at.x, at.z] as [number, number]];
   save.blocks = save.blocks.filter((b: number[]) => !(keyX(b[0] as CellKey) === at.x && keyZ(b[0] as CellKey) === at.z));
   const hers = spots.map(([x, z]) => [key(x, terrain.height[column(x, z)]!, z), 'auto', 2, 0, save.nextSeq++, 0, 0]);
+  // (World 24) Two on islands that the last ring has taken the place of, as they stood: one where its wall runs, one in its field.
+  const gone = [[at.x - 95, at.z, 2], [at.x - 75, at.z, 4]] as const;
+  save.ground = [...(save.ground ?? []), ...gone.map(([x, z, h]) => [column(x, z), h, 2])];
+  save.blocks = save.blocks.filter((b: number[]) => !gone.some(([x, z]) => keyX(b[0] as CellKey) === x && keyZ(b[0] as CellKey) === z));
+  for (const [x, z, h] of gone) hers.push([key(x, h, z), 'auto', 2, 0, save.nextSeq++, 0, 0]);
   save.blocks.push(...hers);
   save.state.outer = outerHash(7, { 'great-lighthouse': 1, 'world-tree': 1 });
   const seen = new Uint8Array(save.size * save.size);
@@ -50,7 +55,7 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
   for (const [c, kind, color, rot, seq] of hers) {
     expect(boot.world.blocks.get(c as CellKey)).toMatchObject({ kind, color, rot, seq });
     const i = column(keyX(c as CellKey), keyZ(c as CellKey));
-    expect(boot.terrain.height[i]).toBe(terrain.height[i]);
+    expect(boot.terrain.height[i]).toBe(keyY(c as CellKey));
   }
 }, 60_000);
 

@@ -6,6 +6,8 @@
 //   stood    the world as a save is to have it: those blocks as they stood. So a town saved while a monument is down
 //            opens with it standing, and the save says nothing of it
 //
+// (Fighting 52) What is broken of the last ring stays broken: only the island in its middle is mended.
+//
 // Nothing is kept in the save. What is hers, and what the fights had broken before, is left as it is; a gun of blocks that is
 // broken is beaten, and stays so (../../fighting/wonder-guns).
 
@@ -15,6 +17,8 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { isWorlds } from '@/empire/lights/shared/own';
 import { damagedCells } from '@/resolve/ruins';
 import { SLOTS, slotBox } from '@/world/big/chart';
+import { LAST } from '../../fighting/last-battle/last-guns';
+import { LAGOON } from '../great-lighthouse.plan';
 
 /** Seconds of play after the last blast on it a monument begins to go up again. */
 export const MONUMENT = { after: 180 } as const;
@@ -53,6 +57,7 @@ export default defineRules<Record<string, never>, Monuments>({
     const at = (c: CellKey): Down | undefined => [...down.values()].find((d) => keyX(c) >= d.box[0] && keyX(c) < d.box[2] && keyZ(c) >= d.box[1] && keyZ(c) < d.box[3]);
     const of = (w: World, d: Down): CellKey[] => damagedCells(w).filter((c) => {
       const x = keyX(c), z = keyZ(c);
+      if (d.id === LAST && Math.hypot(x + 0.5 - (d.box[0] + d.box[2]) / 2, z + 0.5 - (d.box[1] + d.box[3]) / 2) > LAGOON.in) return false;
       if (x < d.box[0] || x >= d.box[2] || z < d.box[1] || z >= d.box[3]) return false;
       const b = w.blocks.get(c)!, was = d.before.blocks.get(c);
       return !!was && b.kind !== 'cannon' && was.seq === b.seq && (was.ruin ?? 0) !== (b.ruin ?? 0) && isWorlds(b.seq, ctx.s);
@@ -100,6 +105,7 @@ export default defineRules<Record<string, never>, Monuments>({
       },
       due(cell) {
         const d = at(cell);
+        if (d?.id === LAST && !!ctx.world && Math.hypot(keyX(cell) + 0.5 - (d.box[0] + d.box[2]) / 2, keyZ(cell) + 0.5 - (d.box[1] + d.box[3]) / 2) > LAGOON.in) return false;
         return !d || (ctx.s.played - d.at >= MONUMENT.after && !!ctx.world && of(ctx.world, d).every((c) => held.has(c)));
       },
       was: (cell) => at(cell)?.before.blocks.get(cell)?.ruin ?? (at(cell) ? 0 : null),

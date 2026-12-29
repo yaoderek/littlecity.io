@@ -23,9 +23,9 @@ export interface PlanePrice {
   anew: number;
 }
 export const PLANE_PRICE: Readonly<Record<PlaneKind, PlanePrice>> = {
-  glider: { gold: 600, blocks: 12, fetched: 12, anew: 45 },
-  biplane: { gold: 9000, blocks: 180, fetched: 15, anew: 90 },
-  blimp: { gold: 28000, blocks: 520, fetched: 20, anew: 150 },
+  glider: { gold: 1500, blocks: 50, fetched: 12, anew: 45 },
+  biplane: { gold: 12000, blocks: 300, fetched: 15, anew: 90 },
+  blimp: { gold: 30000, blocks: 600, fetched: 20, anew: 150 },
 };
 /** Of her gold price, what having her back at once costs. */
 export const HURRY = 0.05;
@@ -170,7 +170,7 @@ export default defineRules<PlanesBag, Planes>({
         changed();
       },
       bomb(p) {
-        const f = shellBursts(ctx, { n: n++, x: p.x, z: p.z, lands: s.played });
+        const f = shellBursts(ctx, { n: n++, x: p.x, z: p.z, lands: s.played, bomb: true });
         changed();
         return f;
       },

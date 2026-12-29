@@ -56,8 +56,8 @@ export default defineFilm({
         till: END,
         into: STANDS - HEAD - 1,
         move: 'rest',
-        from: { eye: [-9.4, 4.2, -half - 22], at: [0, 17.4, d + 4], fov: 56 },
-        to: { eye: [-9.7, 4.2, -half - 23], at: [0, 17.6, d + 4], fov: 56 },
+        from: { eye: [-9, 4.2, -half - 18], at: [0, 11.2, d + 4], fov: 54 },
+        to: { eye: [-9.3, 4.2, -half - 19], at: [0, 11.4, d + 4], fov: 54 },
       },
     ];
   },

@@ -17,7 +17,7 @@
 //
 // Its bag (`state.content.mortar`): when each ship's mortar is loaded again (seconds of play), and shells fired.
 
-import { CELL_H, key, SEA_Y } from '@/core/grid';
+import { CELL_H, key, SEA_Y, SIZE_Y } from '@/core/grid';
 import { atHelmOf, blowFoe, foesOf, goneOf, shipsSeen, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { fitted } from '@/empire/lights/sea/gear';
@@ -27,6 +27,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { solidTop } from '../../fighting/blast/solid';
 import { hurtShip } from '../../fighting/duel/duel.rules';
+import { GATE } from '../../fighting/last-battle/gate';
 
 export const MORTAR = {
   /** Seconds of play to load it again. (Fighting 23: Derek, 2026-12-19, "the mortar reload is too long": 75 to 30.) */
@@ -127,7 +128,7 @@ export function shellHurts(hits: number, off: number, boss = false): number {
 }
 
 /** (Fighting 41) What a shell does where it comes down: the mortar's, and the glider's bombs (../glider). */
-export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>): ShellFall {
+export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'> & { bomb?: true }): ShellFall {
   /** Columns from a point to a hull: to its rectangle where it has one, else to its radius. */
   const away = (f: { x: number; z: number; r: number; heading?: number | null; long?: number; beam?: number }, c: { x: number; z: number }): number => {
     const dx = c.x - f.x, dz = c.z - f.z;
@@ -145,7 +146,7 @@ export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>
     const cx = Math.floor(x), cz = Math.floor(z);
     const land = ctx.ground?.(cx, cz) ?? 0;
     const w = ctx.world;
-    if (w) for (let cy = 40; cy >= Math.max(0, land); cy--) if (w.blocks.has(key(cx, cy, cz))) return (cy + 1) * CELL_H;
+    if (w) for (let cy = SIZE_Y - 1; cy >= Math.max(0, land); cy--) if (w.blocks.has(key(cx, cy, cz))) return (cy + 1) * CELL_H;
     return land > 0 ? land * CELL_H : undefined;
   };
   const c = { x: sh.x, z: sh.z, r: MORTAR.radius };
@@ -162,6 +163,13 @@ export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>
     if (f.owner === 'serpent' || f.owner === 'angler') {
       if (once.has(f.owner)) continue;
       once.add(f.owner);
+    }
+    // (Fighting 52) A gate of the last ring takes so many shells, whatever fires them; what lets it down is for a bomb laid on its crown.
+    if (f.owner === GATE.owner) {
+      if (!GATE.takes(f.id, y, sh.bomb === true)) continue;
+      blowFoe(ctx, f.id, sh.bomb && f.id.startsWith(GATE.winch) ? f.hits : Math.ceil(f.hits / GATE.shells));
+      hurt.push(f.id);
+      continue;
     }
     const n = f.owner === 'wonder-guns' ? MORTAR.gun : shellHurts(f.hits, d / c.r, bossy(f));
     blowFoe(ctx, f.id, n);

@@ -23,6 +23,7 @@ import { raiderSunk } from '@/empire/lights/neighbours/memory';
 import { SLOTS } from '@/world/big/chart';
 import { defineRules } from '@/empire/lights/shared/content';
 import { duelTold } from '../duel/duel.rules';
+import { isLastBox, LAST } from '../last-battle/last-guns';
 import { gunsFound, gunsLostOf } from '../wonder-guns/wonder-guns.rules';
 import { mayGo, SIGHT } from '@/empire/lights/shared/births';
 
@@ -49,7 +50,7 @@ export const WRECK = {
 
 /** Owners whose foes leave no wreckage here (they have their own, or are not ships: the kraken's arms leave its hoard, ../kraken; the Grey Court's
  * warships their own, more: ../foes/grey-navy). */
-const NOT = new Set(['town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'angler', 'sirens', 'harpooners', 'warships', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
+const NOT = new Set(['last-battle', 'town-guns', 'hulk', 'wonder-guns', 'kraken', 'serpent', 'angler', 'sirens', 'harpooners', 'warships', 'grey-navy', 'red-pair', 'iron-fleet', 'fight-colossus', 'fight-floating-isles', 'fight-cathedral']);
 
 export type WreckFrom = 'foe' | 'ship' | 'gun';
 /** (Sea 50) What sort of ship a wreck was: it tells what is in her (src/life/lights/sea/wrecks). */
@@ -242,7 +243,7 @@ export default defineRules<WreckageBag, Wreckage>({
           done.add(l);
           // (Home 33) A wonder held by guns alone pays as they fall, each its share of the wonder's gold.
           const all = PAY.gunWonders[l.wonder], n = gunsFound(ctx, l.wonder);
-          leave(l.x, l.z, 'gun', undefined, all && n ? { gold: Math.round(all / n), blocks: PAY.gun.blocks } : undefined, SLOTS.find((q) => q.id === l.wonder) ?? null);
+          leave(l.x, l.z, 'gun', undefined, all && n ? { gold: Math.round(all / n), blocks: PAY.gun.blocks } : undefined, SLOTS.find((q) => q.id === (isLastBox(l.wonder) ? LAST : l.wonder)) ?? null);
           changed = true;
         }
         // Her ships sail through it: taken at once.

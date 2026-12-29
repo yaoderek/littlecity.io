@@ -15,7 +15,7 @@ import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
 import { inSight, watched } from '@/empire/lights/shared/births';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { craftSea } from '@/empire/voyage/solid';
-import { hurtShip } from '../../../fighting/duel/duel.rules';
+import { hurtShip, partOfHit } from '../../../fighting/duel/duel.rules';
 import { fightsOf } from '../../../fighting/wonder-fights/fights';
 import { unarmed } from '../../rescue/early';
 import { FAIR, fleetStrength, safeWater, shipsOwned } from '../../../fighting/kraken/fair';
@@ -97,6 +97,7 @@ export function nibble(ctx: Ctx, craft: FoeCraft, part: number): boolean {
   if (!m) bitten.set(ctx, (m = new Map()));
   const k = craftKey(craft), all = (m.get(k) ?? 0) + part, hits = Math.floor(all + 1e-9);
   m.set(k, all - hits);
+  partOfHit(ctx, craft, part - hits); // (the whole ones are told by the hull)
   return hits > 0 && hurtShip(ctx, craft, hits);
 }
 
