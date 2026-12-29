@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* global requestAnimationFrame, performance, setInterval */
 // (Fighting 52) The last battle in the game's own page, headless: pictures at set moments, and every frame's length.
+// `--from`: the frames are counted from so many seconds on (what a scene draws as it opens left out).
 // `--track`: a line of script read every two seconds (`@file`: from a file; `war`, `navy`, `plan`: the fleets' and the ring's modules). `--profile`: frames.cpuprofile beside the pictures (tools/profile-frames.mjs).
 //   tools/turn.sh gpu node tools/last-look.mjs --ready last-wall [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w@20,-w@30] [--size 844x390] [--label a]
 // `--do`: a line of script so many seconds in (`foes` is the foes' list module, `ctx` the Empire's context).
@@ -57,14 +58,14 @@ try {
     if (shots.includes(s)) await page.screenshot({ path: path.join(OUT, `${String(s).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 88 });
   }
   if (cdp) fs.writeFileSync(path.join(OUT, 'frames.cpuprofile'), JSON.stringify((await cdp.send('Profiler.stop')).profile));
-  const r = await page.evaluate(() => {
-    const f = window.__log.frames.slice(5), l = f.map((x) => x[0]).sort((a, b) => a - b), at = (q) => +l[Math.floor(l.length * q)].toFixed(1), b = window.__lc.lastBattle, g = window.__lc.wonderGuns;
+  const r = await page.evaluate((from) => {
+    const f = window.__log.frames.slice(5).filter((x) => x[1] >= from), l = f.map((x) => x[0]).sort((a, b) => a - b), at = (q) => +l[Math.floor(l.length * q)].toFixed(1), b = window.__lc.lastBattle, g = window.__lc.wonderGuns;
     return {
       bad: window.__log.bad, median: at(0.5), p95: at(0.95), p99: at(0.99), longest: f.sort((a, c) => c[0] - a[0]).slice(0, 8).map((x) => `${x[0].toFixed(0)}ms@${x[1].toFixed(1)}`),
       there: b?.there, on: b?.on, act: b?.act, waves: b?.waves, gates: b?.gates().map((q) => [q.gate.id, q.taken, q.open, q.down]), told: b?.told.map((t) => [t.what, t.id, +t.at.toFixed(1)]), guns: g?.standing().filter((q) => q.wonder.startsWith('great-')).length,
       row: [...document.querySelectorAll('.lc-missions, .lc-mission')].slice(0, 1).map((e) => e.innerText), heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6),
     };
-  });
+  }, Number(flags.from ?? 0));
   for (const x of (await page.evaluate(() => window.__log.track ?? []))) console.log(JSON.stringify(x));
   console.log(JSON.stringify(r, null, 1), 'errors', errors, 'at', await now());
 } finally {
