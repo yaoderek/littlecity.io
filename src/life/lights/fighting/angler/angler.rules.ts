@@ -90,9 +90,9 @@ export const BAIT = {
 
 export const ANGLER = {
   // ── health ──
-  one: 112,
-  more: 48,
-  most: 1800,
+  one: 84,
+  more: 36,
+  most: 1350,
   /** And so much more of it for each ship with her: they aim by themselves, and never stop. */
   each: 0.3,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
@@ -178,6 +178,8 @@ export interface AnglerNow extends Hold {
   attack: Attack | null;
   last: Attack | null;
   struck: boolean;
+  /** This is the second of two attacks: it lies up after it. */
+  twice: boolean;
   upFor: number;
   home: { x: number; z: number };
   dir: 1 | -1;
@@ -498,10 +500,19 @@ export default defineRules<AnglerBag, Angler>({
       k.attack = null;
       k.ring = k.lane = null;
       if (!k.struck) tell('miss', k.x, k.z);
+      // (Not spent yet: a bite that caught nothing comes once more; enraged, it always has a second attack in it.)
+      if (!k.twice && (k.late || (k.last === 'bite' && !k.struck))) {
+        k.twice = true;
+        if (k.late) return go(k, 'swim');
+        asked = 'bite';
+        go(k, 'sink');
+        return tell('sink', k.x, k.z);
+      }
       go(k, 'up');
     };
     /** After it was up: under again, or (late) round her. */
     const on = (k: AnglerNow): void => {
+      k.twice = false;
       if (!k.late && k.taken * 2 >= k.of) {
         k.late = true;
         go(k, 'rage');
@@ -906,7 +917,7 @@ export default defineRules<AnglerBag, Angler>({
         const b = bait, x = b?.x ?? spot.x, z = b?.z ?? spot.z, all = ships(), yaw = Math.atan2(her.x - x, her.z - z);
         now = {
           ...lying(x, z, yaw, HOLD.ahead), n: bag.met, shape: b?.shape ?? 'light', taken: 0, of: healthFor(all), guns: gunsIn(all), hitAt: -Infinity, hitOn: 'hide', ring: null, lane: null, sure: false, found: 0,
-          attacks: 0, attack: null, last: null, struck: false, upFor: HOLD.up, home: { x: her.x, z: her.z }, dir: r('dir') < 0.5 ? 1 : -1, ending: null, endAt: 0,
+          attacks: 0, attack: null, last: null, struck: false, twice: false, upFor: HOLD.up, home: { x: her.x, z: her.z }, dir: r('dir') < 0.5 ? 1 : -1, ending: null, endAt: 0,
         };
         now.lure.yaw = b?.yaw ?? yaw;
         bait = null;
