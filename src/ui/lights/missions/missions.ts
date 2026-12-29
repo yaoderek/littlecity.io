@@ -178,6 +178,8 @@ export function createMissions(o: MissionsOptions): Missions {
     const e = o.empire(), id = r.s.id;
     if (r.s.line?.ends) return { why: r.s.line.ends(), told: true };
     if (o.isDone(id) || r.s.line?.isDone?.()) return { done: true };
+    // (Fighting 53: its own word is that it is not done. She left a wonder's waters, or her fleet was sunk there: it simply goes.)
+    if (r.s.line?.isDone) return { why: null };
     if (proven(id)) return paid.has(id) && paid.get(id) !== proofOf(id) ? { done: true } : { why: word(id.startsWith('show-jobs-cargo') ? 'missions.moved' : 'missions.gone') };
     if (id.startsWith('trader:')) return bought(id) ? { done: true } : { why: word('missions.moved') };
     if (RUNS.includes(id)) {
