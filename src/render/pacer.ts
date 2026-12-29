@@ -49,6 +49,8 @@ export const PACER = {
   lull: 12,
   even: 0.015,
   room: 0.86,
+  /** (Platform 39) From a level that looks as good as the sharpest, only with this much to spare: a fight takes the card about 1.9 times what calm sailing does (`roomFor`). */
+  spare: 0.6,
   /**
    * A sharper level is new pictures on the card (177 MB of them for a 2560 x 1440 page at its sharpest): the frame they are
    * made in is 40 to 75 ms late whatever is drawn. It waits for a moment nothing moves, up to this many windows.
@@ -122,6 +124,18 @@ export function refreshOf(gaps: readonly number[]): number {
 export function drawCost(q: Quality, width: number, height: number): number {
   const page = (width * height * q.pixelRatio * q.pixelRatio) / 1e6;
   return 1.5 + 0.29 * page * q.superSample * q.superSample + (q.halfInk ? 0.6 : 0.75) * page;
+}
+
+/**
+ * (Platform 39) The share of a frame the drawing may take, in quiet play, at a sharper level gone up to: 7.8 ms of sailing is
+ * 14.4 in the Angler's fight (M5, 2560 x 1440, 1.5 samples a side; 9.9 and more than there is at 2). `above`: above the level
+ * such a screen starts at; `back`: back to that one. Up is for good, then: no fight takes it down again.
+ */
+export const ROOM = { above: 0.5, back: 0.6 } as const;
+/** Whether there is that much room at the level `to` (`start`: the one it starts at) for a card that takes `card` ms now. Where the card's time is not told, never above the start. */
+export function roomFor(levels: readonly Quality[], from: number, to: number, start: number, card: number, due: number, width: number, height: number): boolean {
+  if (!(card > 0)) return to >= start;
+  return (card * drawCost(levels[to]!, width, height)) / drawCost(levels[from]!, width, height) <= (to < start ? ROOM.above : ROOM.back) * due;
 }
 
 /**
@@ -432,7 +446,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         return change({ level: every > most(PACER.slowest) ? level : Math.max(level, lean, quick.every < every ? quick.level : 0), every: every - 1 }, took);
       }
       // (And a sharper level, one at a time: not on the way to a faster pace that would only take it back.)
-      const to = best(took, PACER.room, every);
+      const to = best(took, keenLevel(levels[level]) && every >= most(PACER.slowest) ? PACER.spare : PACER.room, every);
       if (to.level >= level || to.every > every || (may && quick.every < every)) {
         better = 0;
         return null;

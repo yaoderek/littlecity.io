@@ -63,6 +63,21 @@ function run(costOf: (level: number) => number, seconds: number, opts: { levels?
 }
 
 describe('the governor', () => {
+  test('(Empire) above a level that is not rough it goes only after half a minute with room for it all the while', () => {
+    const upAt = (card: (t: number) => number, rough = false): number => {
+      const g = createGovernor(5, 1, () => rough, { spare: (_from, _to, ms) => ms > 0 && ms < 6 });
+      for (let t = 0; t < 180_000; t += 16.7) if (g.frame(16.7, true, false, 0, false, card(t)) === 0) return t / 1000;
+      return Infinity;
+    };
+    expect(upAt(() => 8)).toBe(Infinity);
+    expect(upAt(() => 0)).toBe(Infinity);
+    expect(upAt(() => 5)).toBeGreaterThan(30);
+    expect(upAt(() => 5)).toBeLessThan(40);
+    // A lull shorter than that is not enough; and from a rough level nothing is asked.
+    expect(upAt((t) => (t % 30_000 < 20_000 ? 5 : 9))).toBe(Infinity);
+    expect(upAt(() => 8, true)).toBeLessThan(15);
+  });
+
   test('a fast device stays at the sharpest level', () => {
     expect(run(() => 9, 120).changes).toEqual([]);
   });

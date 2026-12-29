@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPacer, drawCost, refreshOf, type Pacer } from './pacer';
+import { createPacer, drawCost, refreshOf, roomFor, type Pacer } from './pacer';
 import { qualityLevels } from './quality';
 
 /**
@@ -444,5 +444,18 @@ describe('an even beat on a fast screen', () => {
     expect([p.every, p.level]).toEqual([2, 0]);
     // (Not at it all the time either: five minutes, a handful of tries.)
     expect(log.filter((q) => q.every === 1).length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('room for a fight (Platform 39)', () => {
+  const levels = qualityLevels(1, true), room = (from: number, to: number, card: number): boolean => roomFor(levels, from, to, 1, card, 1000 / 60, 2560, 1440);
+  it('is not there above the level a big screen starts at on a card that sails it in 7.8 ms, and is on one twice as fast', () => {
+    expect(room(1, 0, 7.8)).toBe(false);
+    expect(room(1, 0, 3.9)).toBe(true);
+  });
+  it('is there to go back to that level, and never above it where the card does not tell', () => {
+    expect(room(2, 1, 7.4)).toBe(true);
+    expect(room(2, 1, 0)).toBe(true);
+    expect(room(1, 0, 0)).toBe(false);
   });
 });

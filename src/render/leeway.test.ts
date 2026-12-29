@@ -34,6 +34,19 @@ describe('a step of sharpness for a few late frames', () => {
   it('goes on from the level that is drawn, not from the sharpest it may draw', () => {
     expect(play(at(), 10, () => 45, { level: 1 })).toEqual([2]);
   });
+  it('gives one within three seconds where the card is full, and waits as ever where it is not', () => {
+    const after = (card: number): number => {
+      const l = at();
+      for (let i = 1, ms = 0; ; i++) {
+        const gap = i % 20 ? DUE : 2 * DUE;
+        ms += gap;
+        if (l.frame(gap, DUE, 6, 0, true, card)) return ms / 1000;
+      }
+    };
+    expect(after(16)).toBeLessThan(3.2);
+    expect(after(9)).toBeGreaterThan(8);
+    expect(after(0)).toBeGreaterThan(8);
+  });
   it('gives a second where the first did not do it, and takes both back where neither did', () => {
     const l = at();
     expect(play(l, 30, (level) => (level < 2 ? 45 : 0))).toEqual([1, 2]);

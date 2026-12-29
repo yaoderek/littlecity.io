@@ -192,6 +192,8 @@ export const GOVERNOR = {
   /** Windows in a row: slow to step down, fast to try a level up. */
   slowWindows: 2,
   fastWindows: 5,
+  /** (Platform 39) And to try one above a level that is not rough, with time to spare in each (GovernorOptions.spare): half a minute. */
+  spareWindows: 15,
   /** After a level up proved slow: no new try for this long, doubling each time. */
   backoff: 30_000,
   /** A change waits for the picture to be moving (it then does not show as a pop), at most this long. */
@@ -253,6 +255,12 @@ export interface GovernorOptions {
    * the frame its larger pictures are made in is 40 to 75 ms late. Not given: for the picture to move, as a level down.
    */
   calmUp?: number;
+  /**
+   * (Platform 39) Whether the card has time to spare at a sharper level (`card`: what it takes for a frame now, ms; 0: not
+   * told). Asked at a level that is not rough, in every one of GOVERNOR.spareWindows windows in a row before it goes up: a
+   * calm sea has frames on time at any sharpness, and the first fight after it does not.
+   */
+  spare?: (from: number, to: number, card: number) => boolean;
 }
 
 export function createGovernor(levels: number, start = 0, rough: (level: number) => boolean = () => false, opts: GovernorOptions = {}): Governor {
@@ -423,8 +431,13 @@ export function createGovernor(levels: number, start = 0, rough: (level: number)
       // (Platform 14d) On a rough level, frames that are no longer slow are enough to try the way back up.
       const climb = opts.climbFromRough === true && rough(level) && verdict === 'ok';
       if (verdict === 'fast' || climb) {
+        const asks = opts.spare !== undefined && !rough(level) && level > top;
+        if (asks && !opts.spare!(level, before !== null && before < level ? before : level - 1, card)) {
+          fastRun = 0;
+          return null;
+        }
         fastRun++;
-        const want = rough(level) && opts.climbWindows !== undefined ? opts.climbWindows : GOVERNOR.fastWindows;
+        const want = asks ? GOVERNOR.spareWindows : rough(level) && opts.climbWindows !== undefined ? opts.climbWindows : GOVERNOR.fastWindows;
         if (fastRun >= want && level > top && clock >= noUpUntil) {
           // After a stall: back to where it was, in one step. (Too much after all: the trial says so.)
           pending = { to: before !== null && before < level ? before : level - 1, since: clock, up: true };

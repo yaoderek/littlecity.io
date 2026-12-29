@@ -53,7 +53,7 @@ import { keepSize } from './canvas-size';
 import { createLeeway, type Leeway } from '@/render/leeway';
 import { createAuto, detailOf, firstPage, keepFound, mostPage, readFound, towards, type Auto, type Machine } from '@/render/auto';
 import { detail, detailFor, GRAPHICS, levelOfSharpness, setDetail, sharpnessOf, LEVELS, type Detail, type Graphics, type GraphicsChoice } from '@/render/levels';
-import { createPacer, type Pacer } from '@/render/pacer';
+import { createPacer, roomFor, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
@@ -1524,9 +1524,14 @@ if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
 /** Whether the machine finds its own sharpness: not at a level she chose, which is kept to. */
 const finds = (): boolean => governed && graphicsChoice === 'auto';
+/** (Platform 39) Empire: whether the card has the room for a fight at a sharper level (src/render/pacer.ts ROOM). */
+const hasRoom = (from: number, to: number, card: number): boolean => {
+  const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
+  return roomFor(qualities, from, to, startLevel(qualities, w, h), card, 1000 / 60, w, h);
+};
 const governorAt = (at: number): Governor =>
   lightsBoot
-    ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest: leeway?.sharpest ?? sharpest })
+    ? createGovernor(levelCount, at, (i) => softLevel(qualities[i]), { ...EMPIRE_GOVERNOR, sharpest: leeway?.sharpest ?? sharpest, spare: hasRoom })
     : createGovernor(levelCount, at, (i) => qualities[i]?.rough === true);
 /** (Platform 33) Empire, not on a phone: how sharp the picture may be at most while a few frames come late (src/render/leeway.ts). */
 const leewayAt = (sharpest: number): Leeway | null => finds() && lightsBoot && !phoneEmpire ? createLeeway(levelCount, sharpest, (i) => keenLevel(qualities[i])) : null;
@@ -1816,7 +1821,7 @@ function frame(now: number): void {
   }
   if (leeway && pacer && governor) {
     const drawn = paced ? pacer.level : governor.level, tried = leeway.trying;
-    if (leeway.frame(now - last, pacer.refresh * (paced ? pacer.every : 1), pageWork, drawn, settled && !isFilming())) {
+    if (leeway.frame(now - last, pacer.refresh * (paced ? pacer.every : 1), pageWork, drawn, settled && !isFilming(), pacer.cardTime)) {
       const to = Math.max(leeway.sharpest, drawn);
       pacer.limit(leeway.sharpest);
       governor = governorAt(to);

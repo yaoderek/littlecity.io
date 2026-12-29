@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-/* global WebGL2RenderingContext, performance, setTimeout, requestAnimationFrame, KeyboardEvent, PointerEvent */
+/* global WebGL2RenderingContext, performance, setTimeout, requestAnimationFrame, KeyboardEvent, PointerEvent, indexedDB */
 // (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
 //   npx vite build --sourcemap --outDir <dir>
 //   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3]
+//        [--auto [high|ultra]: as a player has it, with what the line at ?fps says each second] [--calm s: left alone so long before]
 //        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json]
 // (`alone`: a timing means something only while no other browser runs, and any other one seen is told of. `gpu` does to find a cause.)
 // --bare: no profiler (it costs a little itself): only the frames' times. A frame of 33 ms is one missed refresh, 50 two.
@@ -84,6 +85,19 @@ const follow = (page) => page.evaluate(() => {
   };
   step();
 });
+/** At the helm: she sails on, turning now and then, and fires at the middle of the view. */
+const fight = async (page) => {
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(width / 2, height / 2);
+  await page.keyboard.down('w');
+  for (let t = 0, n = 0; t < Number(flags.secs ?? 30); t += 0.5, n++) {
+    if (n % 8 === 0) await page.keyboard.down(n % 16 ? 'a' : 'd');
+    if (n % 8 === 2) await page.keyboard.up(n % 16 > 8 ? 'a' : 'd');
+    await page.mouse.click(width / 2 + ((n * 97) % 300) - 150, height * 0.42);
+    await wait(500);
+  }
+  await page.keyboard.up('w');
+};
 /** Each moment: `q` the address, `settle` seconds up before it is watched, `run` what is done. */
 const MOMENTS = {
   open: { q: 'empire=new&seed=7', settle: 0, async run(p) { await wait(3000); await p.keyboard.press('Escape'); await say(p, 'film skipped'); await wait(27000); } },
@@ -110,6 +124,17 @@ const MOMENTS = {
   ashore: { q: 'ready=ashore-chest', settle: 0, async run(p) { await p.keyboard.down('w'); await wait(14000); await p.keyboard.up('w'); await p.keyboard.press('e'); await say(p, 'E'); await wait(6000); } },
   storm: { q: 'ready=film-storm', settle: 0, run: () => wait(16000) },
   menus: { q: 'ready=helm-chart', helm: 1, settle: 5, async run(p) { for (const k of ['m', 'm', 'b', 'b', 'm', 'm', 'b', 'b']) { await say(p, `key ${k}`); await p.keyboard.press(k); await wait(2500); } } },
+  // (Platform 39) The sea's great fights, a flight at the Star Fortress, the whirlpool: she sails and fires at what is before her.
+  angler: { q: 'ready=angler', settle: 4, run: (p) => fight(p) },
+  anglerlate: { q: 'ready=angler-late', settle: 4, run: (p) => fight(p) },
+  sirens: { q: 'ready=sirens', settle: 4, run: (p) => fight(p) },
+  sirenslast: { q: 'ready=sirens-last', settle: 4, run: (p) => fight(p) },
+  pack: { q: 'ready=harpooner-pack', settle: 4, run: (p) => fight(p) },
+  whirl: { q: 'ready=whirlpool', settle: 4, run: (p) => fight(p) },
+  hard: { q: 'ready=hard-fight', settle: 4, run: (p) => fight(p) },
+  starflight: { q: 'ready=missile-flight', settle: 2, async run(p) { await fly(p, { up: 8 }); await wait(24000); } },
+  // (A late save of hers, --save: her town, the map open and shut, then out to sea with her ships.)
+  late: { save: 1, q: 'empire=1', settle: 5, async run(p) { await wait(8000); for (let i = 0; i < 4; i++) { await say(p, 'key m'); await p.keyboard.press('m'); await wait(2500); } await say(p, 'the helm'); await p.evaluate(() => window.__lc.sea?.takeHelm()); await p.keyboard.down('w'); await wait(16000); await p.keyboard.up('w'); } },
   raid: { q: 'ready=raid-steals', settle: 1, run: () => wait(45000) },
 };
 
@@ -246,6 +271,11 @@ try {
         let last = 0;
         window.__said = [];
         window.__say = (what) => window.__said.push([performance.now(), what]);
+        window.__lines = [];
+        setInterval(() => {
+          const l = [...document.body?.children ?? []].find((e) => / fps · late /.test(e.textContent) && !e.children.length)?.textContent;
+          if (l) window.__lines.push([performance.now(), l]);
+        }, 1000);
         window.requestAnimationFrame = (f) => raf((t) => {
           const a = performance.now();
           if (t !== last) { fr.push({ at: a, gap: fr.length ? t - last : 0, page: 0, film: window.__lcOpening?.over === false ? window.__lcOpening.t : null }); last = t; }
@@ -259,6 +289,15 @@ try {
           fr[fr.length - 1].page += performance.now() - a;
         });
       });
+      if (m.save) {
+        await page.route('**/__save', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+        await page.goto(`http://127.0.0.1:${port}/__save`);
+        await page.evaluate((json) => {
+          const rec = JSON.parse(json, (_k, v) => (v?.__t ? new globalThis[v.__t](Uint8Array.from(v.b, (c) => c.charCodeAt(0)).buffer) : v?.__m ? new Map(v.__m) : v?.__s ? new Set(v.__s) : v));
+          rec.saved = Date.now();
+          return new Promise((ok, no) => { const o = indexedDB.open('little-city-lights', 1); o.onupgradeneeded = () => o.result.createObjectStore('empires', { keyPath: 'id' }); o.onsuccess = () => { const t = o.result.transaction('empires', 'readwrite'); t.objectStore('empires').put(rec); t.oncomplete = () => (o.result.close(), ok()); t.onerror = () => no(t.error); }; });
+        }, fs.readFileSync(String(flags.save), 'utf8'));
+      }
       const q = m.q.includes('empire=') ? m.q : `empire=new&seed=7&${m.q}`;
       if (flags.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
       if (!flags.bare && !m.settle) {
@@ -267,10 +306,10 @@ try {
         await cdp.send('Profiler.start');
       }
       const opened = performance.now();
-      await page.goto(`http://127.0.0.1:${port}/?${q}${q.includes('quality') ? '' : `&graphics=${flags.quality ?? 'high'}`}`, { waitUntil: 'commit' });
+      await page.goto(`http://127.0.0.1:${port}/?${q}${q.includes('quality') ? '' : flags.auto ? `&quality=auto&fps=1${flags.auto === true ? '' : `&graphics=${flags.auto}`}` : `&graphics=${flags.quality ?? 'high'}`}`, { waitUntil: 'commit' });
       await page.waitForFunction(() => performance.getEntriesByName('lc:loader').length > 0 && window.__lc?.lights, null, { timeout: 90000, polling: 50 });
       if (m.helm) await page.evaluate(() => window.__lc.sea?.takeHelm());
-      if (m.settle) await wait(m.settle * 1000);
+      if (m.settle || flags.calm) await wait((m.settle + Number(flags.calm ?? 0)) * 1000);
       if (!flags.bare && m.settle) {
         await cdp.send('Profiler.enable');
         await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
@@ -287,6 +326,7 @@ try {
       // (The profile's clock is the machine's, the page's is laid on it by a call seen on both.)
       const mark = await page.evaluate(function slowFramesMark() { const a = performance.now(); while (performance.now() - a < 12); return a; });
       const { fr, said, towns } = await page.evaluate(() => ({ fr: window.__fr, said: [...window.__said, ...performance.getEntriesByType('mark').filter((m) => m.name.startsWith('lc:first:')).map((m) => [m.startTime, `drew ${m.name.slice(9)}`])].sort((a, b) => a[0] - b[0]), towns: window.__towns ?? [] }));
+      const lines = (await page.evaluate(() => window.__lines)).map(([t, l]) => [(t - from) / 1000, ...(/(\d+) fps · late (\d+) · page ([\d.]+) ms · card ([\d.?]+)(?: ms)? · (.*?) · ([\d.]+)x/.exec(l) ?? []).slice(1)]);
       const profile = flags.bare ? null : (await cdp.send('Profiler.stop')).profile;
       if (flags.shots) { fs.mkdirSync(String(flags.shots), { recursive: true }); await page.screenshot({ path: path.join(String(flags.shots), `${name}-${flags.label ?? 'end'}.png`) }); }
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
@@ -295,7 +335,8 @@ try {
       for (const e of new Set(errors)) console.log(`  THREW ${e}`);
       console.log(`  ${said.filter(([t]) => t >= from - 1500).map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
       console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
-      kept.push({ name, run, also, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
+      if (lines.length) console.log(`  each second (fps/late/page/card/sharp): ${lines.map(([t, ...x]) => `${t.toFixed(0)}: ${x[0]}/${x[1]}/${x[2]}/${x[3]}/${x[5]}x ${x[4]}`).join(' | ')}`);
+      kept.push({ name, run, also, lines, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
       console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}${f.film ? ` (film ${f.film.toFixed(2)})` : ''}`).join(', ')}`);
       if (profile) {
         const shift = shiftOf(profile, mark);

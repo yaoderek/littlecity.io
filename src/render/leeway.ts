@@ -18,6 +18,10 @@ export const LEEWAY = {
   /** Milliseconds of frames judged together, and those left out after a change (its pictures are made). */
   window: 8000,
   settle: 1000,
+  /** (Platform 39) Or judged after this long, where so many are late and the card needs this share of a frame or more: a fight too much for it is not waited out. */
+  soon: 2000,
+  many: 0.04,
+  full: 0.9,
   /** A gap this many times what a frame is due in is a late frame; one over `pause` (ms) is a pause, not a frame. */
   late: 1.4,
   pause: 250,
@@ -42,9 +46,9 @@ export interface Leeway {
   readonly trying: boolean;
   /**
    * One frame: `gap` milliseconds after the last, due in `due` (0: not known), of which the page's own work took `work`,
-   * drawn at `level`; `judge`: false while the start's load is still coming in. Returns whether `sharpest` changed.
+   * drawn at `level`; `card`: what the card takes for one (ms; 0: not told); `judge`: false while the start's load is still coming in. Returns whether `sharpest` changed.
    */
-  frame(gap: number, due: number, work: number, level: number, judge: boolean): boolean;
+  frame(gap: number, due: number, work: number, level: number, judge: boolean, card?: number): boolean;
 }
 
 /** `sharpest`: the sharpest level there may ever be. `sharp`: whether a level is still a sharp picture (it goes no further). */
@@ -74,7 +78,7 @@ export function createLeeway(levels: number, sharpest: number, sharp: (level: nu
     get trying() {
       return trying !== null;
     },
-    frame(gap, due, work, level, judge) {
+    frame(gap, due, work, level, judge, card = 0) {
       if (!judge || due < LEEWAY.due) {
         again();
         return false;
@@ -90,7 +94,7 @@ export function createLeeway(levels: number, sharpest: number, sharp: (level: nu
       time += gap;
       frames++;
       if (gap > LEEWAY.late * due && work < due) late++;
-      if (time < LEEWAY.window) return false;
+      if (time < LEEWAY.window && !(time >= LEEWAY.soon && card >= LEEWAY.full * due && late >= LEEWAY.many * frames)) return false;
       const share = late / frames, passed = time;
       again();
       if (trying) {
