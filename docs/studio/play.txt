@@ -3,6 +3,8 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+last-far | FIRST LOOK: the final battle's fortress | Grey blocks, no fight yet. Sail up to it.
+last-wall | FIRST LOOK: under its outer wall | Sail along the wall.
 angler-boat | NEW: a stranded boat | Help them. Then see who it was. Now big enough to see.
 angler-bait | NEW: the Angler sits lower in the water | Press E on Claim. The sea cuts it at the chin now.
 angler-late | NEW: the Angler, already angry, lower too | It bites twice and hits harder. In the dark there is one light: its lamp.
