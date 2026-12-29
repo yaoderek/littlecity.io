@@ -206,8 +206,8 @@ export function ringLand(x: number, z: number): number {
     if (s.r > w.in - 6 && s.r < w.out + 6 && Math.abs(alongOf(s, g.bearing)) <= g.half) return 0;
   }
   for (const b of [...CITADELS, ...BASTIONS, ...INNER_BASTIONS]) if (near(b, b.rad)) return WORK_LAND;
-  // (The wall's drawn faces stand a column out from the land within them.)
-  for (const w of [OUTER, INNER]) if (s.r > w.in + 1 && s.r < w.out - 1) {
+  // (The wall's drawn faces lean in over the land: it keeps well within them.)
+  for (const w of [OUTER, INNER]) if (s.r > w.in + 2.4 && s.r < w.out - 2.8) {
     const f = w === OUTER ? FALLEN.find((q) => Math.abs(turnTo(q.bearing, s.bearing)) < q.half) : undefined;
     return f ? 2 + Math.round((f.top - 4) * (0.5 + 0.5 * Math.sin(s.bearing * 1.9) * Math.sin(s.r * 0.7 + s.bearing))) : w.land;
   }

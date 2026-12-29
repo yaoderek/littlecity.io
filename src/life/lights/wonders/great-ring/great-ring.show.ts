@@ -37,7 +37,7 @@ function hersOn(shape: ShapePlan): Set<string> | null {
   const open = new Set<string>();
   let same = 0, all = 0;
   RINGS.forEach((w, k) => {
-    for (let b = 0; b < 360; b += SLICE / 4) for (let r = w.in + 2; r < w.out - 1.5; r += 1) {
+    for (let b = 0; b < 360; b += SLICE / 4) for (let r = w.in + 3; r < w.out - 3; r += 1) {
       const p = placeOf({ bearing: b, r }), want = ringLand(Math.floor(p.x) + 0.5, Math.floor(p.z) + 0.5);
       all++;
       if (land(p.x, p.z) === want) same++;

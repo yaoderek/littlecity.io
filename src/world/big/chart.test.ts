@@ -56,8 +56,10 @@ describe('the chart', () => {
       expect(a, s.id).not.toEqual(nearBlock);
       expect(x0 - SLOT_MARGIN, s.id).toBeGreaterThanOrEqual(EDGE);
       expect(z0 - SLOT_MARGIN, s.id).toBeGreaterThanOrEqual(EDGE);
-      expect(x1 + SLOT_MARGIN, s.id).toBeLessThanOrEqual(CHART_SIZE - EDGE);
-      expect(z1 + SLOT_MARGIN, s.id).toBeLessThanOrEqual(CHART_SIZE - EDGE);
+      // (World 24: the Great Lighthouse's ring lies as near the far edge as may be; its margin is the way round it.)
+      const margin = s.ring === 'great' ? 0 : SLOT_MARGIN;
+      expect(x1 + margin, s.id).toBeLessThanOrEqual(CHART_SIZE - EDGE);
+      expect(z1 + margin, s.id).toBeLessThanOrEqual(CHART_SIZE - EDGE);
       blocks.add(a.join());
       // Its ring is how many blocks out from the near sea it lies; the Great's is its own, and the farthest.
       const ring = Math.max(Math.abs(a[0] - nearBlock[0]), Math.abs(a[1] - nearBlock[1]));

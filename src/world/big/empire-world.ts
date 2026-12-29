@@ -40,7 +40,7 @@ import { greenLands } from './greens';
 import { landOfLaid, reserveTowns, settleTowns, type ReserveInput, type WorldTown } from './towns';
 import { settleNations, type WorldNation } from './nations';
 import { placeLighthouses, wonderLights, type WorldLighthouse } from './lighthouses';
-import { CHART_SIZE, NEAR_SIZE, nearAt } from './chart';
+import { CHART_SIZE, NEAR_SIZE, nearAt, onSlot, SLOTS } from './chart';
 import { stampWonders, type WorldWonder } from './wonders';
 import { stampPlaces, type WorldPlace } from './places';
 import { stampTowers } from './towers';
@@ -512,11 +512,11 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
   // islands' own ground only, never inside a wonder's or a place's box.
   let seq = placed.nextSeq;
   if (geo) {
-    const boxes = [...stamped.wonders.map((w) => w.box), ...placed.places.map((p) => p.box)];
+    const boxes = [...stamped.wonders.filter((w) => !ROUND.some((q) => q.id === w.id)).map((w) => w.box), ...placed.places.map((p) => p.box)];
     for (const k of geo.trees) {
       const x = k % size, z = (k - x) / size, h = height[k]!;
       if (h !== geo.height[k] || material[k] !== geo.material[k]) continue;
-      if (boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1)) continue;
+      if (boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1) || ROUND.some((q) => onSlot(q, x, z, 1))) continue;
       const c = key(x, h, z);
       if (!blocks.has(c)) blocks.set(c, { kind: 'tree', color: 0, rot: 0, seq: seq++, ...(land >= 6 ? { style: farTree(x, z, h) } : {}) });
     }
@@ -524,8 +524,8 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
   // (World 23) What stands on the ordinary islands out there, clear of the wonders and the places.
   const isles: NonNullable<WorldPlan['isles']> = plan.lands.filter((l) => l.isle).map((l) => ({ kind: l.isle!, x: l.x, z: l.z, ...(l.stop ? { stop: l.stop } : {}) }));
   if (geo?.isles) {
-    const boxes = [...stamped.wonders.map((w) => w.box), ...placed.places.map((p) => p.box)];
-    const free = (x: number, z: number): boolean => !boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1);
+    const boxes = [...stamped.wonders.filter((w) => !ROUND.some((q) => q.id === w.id)).map((w) => w.box), ...placed.places.map((p) => p.box)];
+    const free = (x: number, z: number): boolean => !boxes.some(([x0, z0, x1, z1]) => x >= x0 - 1 && x <= x1 && z >= z0 - 1 && z <= z1) && !ROUND.some((q) => onSlot(q, x, z, 1));
     for (const i of geo.isles) {
       seq = layIsle(i, { size, height, blocks, floors, edges, nextSeq: seq }, free);
       isles.push({ kind: i.kind, x: i.x + (i.w >> 1), z: i.z + (i.w >> 1), ...(i.stop && free(i.stop.x, i.stop.z) ? { stop: i.stop } : {}) });
@@ -548,6 +548,9 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
     },
   };
 }
+
+/** (World 24) The wonders whose ground is a circle: islands may lie in the corners of their boxes. */
+const ROUND = SLOTS.filter((s) => s.round);
 
 /** A landing said on the near sea's own map (`generateLanding`'s), as the chart says it with the near sea laid at
  * `at` (./chart.ts `nearAt`; a new Empire's, LANDING's, if not said): its points moved there, its stream (column indices) the same columns on the wider map. */

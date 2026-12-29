@@ -3,7 +3,7 @@ import { defineScene } from '@/app/ready/scene';
 import { helmLookingOut } from '../sea/missile/scenes/missile.scene';
 import { offWonder } from './world-tree.scene';
 
-const OFF = 260;
+const OFF = 330;
 
 export default defineScene({
   id: 'last-far',
@@ -14,5 +14,5 @@ export default defineScene({
     kit.state.seaWondersSeen = (kit.st.g.plan.wonders ?? []).map((w) => w.id);
     return offWonder(kit, 'great-lighthouse', Number(new URLSearchParams(globalThis.location?.search ?? '').get('off')) || OFF) ?? kit.look;
   },
-  up: (lc) => helmLookingOut(lc, 18),
+  up: (lc) => helmLookingOut(lc, 32),
 });
