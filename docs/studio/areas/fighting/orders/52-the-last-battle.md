@@ -58,6 +58,8 @@ Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field`
 
 **The long frame** at 17 s: as the town's detail arrives, every chimney's puffs (2,700), garrisons and dogs of the whole chart were made in one frame, and the card's buffer grew ten times over. They are made as they are first near.
 
+**Frames after piece 3** (Auto, headless, `turn.sh alone`, one run each at 81bac5526; the longest-running work goes on in Platform 41): median 16.8 ms in the field and the city at both sizes. The slowest twentieth of the field 25 ms and over, against the city's 19 to 20; its longest frames 59 ms (phone 101) against 37 (33). So the field is still the slower. Held after a collection the two are level (field 563 MB, city 555); `usedJSHeapSize` shows what is not yet collected. A hill burnt long ago began to grow back as its district came in, and had the town written again for a minute and a half: mended (`director.ts`).
+
 Scene: `last-shield` (`&broken=inner-west,generator`: the last stand). `&fleet=` works in all three scenes. Tool: `tools/last-reload.mjs` (a real save, reloaded).
 
 **Numbers** (the test captain, middling, equipment at 3, one run each): the wall 9 minutes in two sorties, the field 15 in two, the ring and the last stand 12 in three: 36 in all. A whole fleet is lost in four of the seven.
