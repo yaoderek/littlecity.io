@@ -24,6 +24,7 @@ import { craneMesh, stackMesh } from '../../fighting/iron-city/iron-works.meshes
 import { seaOf } from '../../sea/show';
 import { empireOf } from '@/life/lights/empire';
 import { lookingFrom } from '../../fighting/sight';
+import { filmShown } from '../../films/hold';
 import { eyeAway } from '../../sea/missile/eye-away';
 import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost, type Ruin } from '../great-lighthouse.plan';
 import { casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
@@ -102,6 +103,8 @@ export function ruinsBefore(her: { x: number; z: number }, eye: readonly [number
   return on.sort((a, b) => b.t - a.t).slice(0, 3).map((q) => q.u);
 }
 
+type Cut = NonNullable<Parameters<NonNullable<LifeStage['seeInto']>>[0]>;
+
 interface State {
   stage: LifeStage;
   /** Slices (by ring and bearing) her own pieces stand in; null: this world has no ring. */
@@ -117,6 +120,8 @@ interface State {
   cut: boolean;
   /** The ruins that are seen through for her, and how much, 0 to 1. */
   thin: Map<Ruin, number>;
+  /** What was cut for her last, whole: let go by degrees as a film takes the eye from the helm. */
+  last: Cut | null;
 }
 
 const slice = (ring: number, bearing: number): string => `${ring}:${Math.floor((((bearing % 360) + 360) % 360) / SLICE)}`;
@@ -299,7 +304,7 @@ const drop = (p: Part): void => {
 export default defineSystem<State>({
   id: 'lights.wonders.great-ring',
   order: 45,
-  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false, thin: new Map() }),
+  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false, thin: new Map(), last: null }),
   sync(st, next) {
     st.world = next.shape.world;
     st.look = 0;
@@ -330,14 +335,17 @@ export default defineSystem<State>({
       if (now > 0) st.thin.set(u, now);
       else st.thin.delete(u);
     }
-    const through = cut || st.thin.size > 0;
-    if (through) {
+    const film = filmShown();
+    if (cut || st.thin.size > 0) {
       const her = voyage!.boat, w = BANDS[cut?.ring ?? 'outer'];
       // (Three at a time: those before her now first.)
       const posts = [...st.thin].sort((a, b) => Number(before.includes(b[0])) - Number(before.includes(a[0]))).slice(0, 3).map(([u, much]) => ({ ...placeOf(u), r: u.rad + 1.5, much }));
-      st.stage.seeInto?.({ x0: her.x, z0: her.z, x1: her.x, z1: her.z, around: 0, stub: EYE.stub, moving: EYE.stub, much: cut?.much ?? 0, ring: { ...MID, in: w.in, out: w.out, herX: her.x, herZ: her.z, ahead: EYE.ahead }, posts });
-    } else if (st.cut) st.stage.seeInto?.(null);
-    st.cut = through;
+      st.last = { x0: her.x, z0: her.z, x1: her.x, z1: her.z, around: 0, stub: EYE.stub, moving: EYE.stub, much: cut?.much ?? 0, ring: { ...MID, in: w.in, out: w.out, herX: her.x, herZ: her.z, ahead: EYE.ahead }, posts };
+    } else if (film <= 0 || film >= 1) st.last = null;
+    const v = st.last;
+    if (v) st.stage.seeInto?.(film > 0 ? { ...v, much: v.much * (1 - film), posts: v.posts!.map((q) => ({ ...q, much: q.much * (1 - film) })) } : v);
+    else if (st.cut) st.stage.seeInto?.(null);
+    st.cut = !!v;
     if ((st.look -= dt) > 0) return;
     st.look = LOOK;
     const from = lookingFrom(st.stage), far = (p: { x: number; z: number }): number => (from ? Math.hypot(from.x - p.x, from.z - p.z) : Infinity);
