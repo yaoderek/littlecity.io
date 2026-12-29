@@ -37,6 +37,14 @@ const KEEP_SELDOM = 45;
  * them is not counted.
  */
 const BUDGET = 19.5e6;
+/**
+ * (Platform 41) A battle at a wall sounds with some 30 MB of them by turns: each was let go a second after it was heard, fetched and decoded again,
+ * and what was asked for meanwhile was not heard. So what was heard within IN_USE seconds stays, up to this much in all.
+ */
+const BUDGET_MOST = 34e6, BUDGET_MOST_PHONE = 27e6;
+const IN_USE = 20;
+/** (Platform 41) Smaller than this makes no room worth having (the coins, 70 KB, were fetched anew at every prize). */
+const SMALL = 0.6e6;
 const BEFORE: ReadonlySet<string> = new Set(['piano', 'town', 'ship', 'sky', 'beasts', 'dread', 'loop-sea', 'loop-rough', 'loop-wind', 'loop-bow', 'loop-rain', 'loop-harbour']);
 /** (Platform 35) A phone lets a group go sooner: at the helm the bank came to some 50 MB. */
 const KEEP_PHONE = 60;
@@ -210,11 +218,12 @@ export function createDesk(): Desk {
   /** Room for what has just come: the longest unused makes way. */
   const thrift = (keep: string): void => {
     const mine = [...held].filter(([k, h]) => h.buffer && !BEFORE.has(k)), size = (b: AudioBuffer): number => b.length * b.numberOfChannels * 4;
+    const most = (detail()?.spare ?? phoneSized()) ? BUDGET_MOST_PHONE : BUDGET_MOST;
     let all = mine.reduce((n, [, h]) => n + size(h.buffer!), 0);
     for (const [k, h] of mine.sort((a, b) => a[1].used - b[1].used)) {
       if (all <= BUDGET) return;
       // (What is in use this moment stays: let go, it would only be fetched again.)
-      if (k === keep || ac.currentTime - h.used < 0.8) continue;
+      if (k === keep || size(h.buffer!) < SMALL || ac.currentTime - h.used < (all <= most ? IN_USE : 0.8)) continue;
       held.delete(k);
       all -= size(h.buffer!);
     }
