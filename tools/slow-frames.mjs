@@ -2,7 +2,7 @@
 /* global WebGL2RenderingContext, performance, setTimeout, setInterval, requestAnimationFrame, KeyboardEvent, PointerEvent, indexedDB */
 // (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
 //   npx vite build --sourcemap --outDir <dir>
-//   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3]
+//   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3] [--whole 0.2: what every frame does, from so many ms up]
 //        [--auto [high|ultra]: as a player has it, with what the line at ?fps says each second] [--calm s: left alone so long before]
 //        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json]
 // (`alone`: a timing means something only while no other browser runs, and any other one seen is told of. `gpu` does to find a cause.)
@@ -163,7 +163,7 @@ const nameOf = ({ url, functionName, lineNumber, columnNumber }) => {
   return s;
 };
 /** What had the page between two moments (µs of the profile's clock): the tree of it, what is under MIN ms left out. */
-function treeOf(profile, a, b) {
+function treeOf(profile, a, b, per = 1, min = MIN) {
   const node = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
   for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
   const root = { t: 0, own: 0, kids: new Map() };
@@ -171,7 +171,7 @@ function treeOf(profile, a, b) {
   profile.samples.forEach((id, i) => {
     // (A sample holds from its own time to the next one's.)
     clock += profile.timeDeltas[i];
-    const end = clock + (profile.timeDeltas[i + 1] ?? 0), dt = (Math.min(end, b) - Math.max(clock, a)) / 1000;
+    const end = clock + (profile.timeDeltas[i + 1] ?? 0), dt = (Math.min(end, b) - Math.max(clock, a)) / 1000 / per;
     if (dt <= 0) return;
     const way = [];
     for (let k = id; k !== undefined; k = up.get(k)) way.push(node.get(k).callFrame);
@@ -188,16 +188,16 @@ function treeOf(profile, a, b) {
   const out = [];
   const tell = (x, d) => {
     for (let [n, k] of [...x.kids].sort((p, q) => q[1].t - p[1].t)) {
-      if (k.t < MIN || d > DEEP) continue;
+      if (k.t < min || d > DEEP) continue;
       // (One that only hands on to another is not told, but for the last two of such a row.)
       for (const row = [n]; ; ) {
         const [m, j] = [...k.kids].sort((p, q) => q[1].t - p[1].t)[0] ?? [];
-        if (!j || j.t < k.t * 0.9 || j.t < MIN) break;
+        if (!j || j.t < k.t * 0.9 || j.t < min) break;
         row.push(m);
         k = j;
         n = row.slice(-3).join(' > ');
       }
-      out.push(`${'  '.repeat(d)}${k.t.toFixed(0)} ${n}${k.own > MIN && k.kids.size ? ` (own ${k.own.toFixed(0)})` : ''}`);
+      out.push(`${'  '.repeat(d)}${k.t.toFixed(per > 1 ? 2 : 0)} ${n}${k.own > min && k.kids.size ? ` (own ${k.own.toFixed(per > 1 ? 2 : 0)})` : ''}`);
       tell(k, d + 1);
     }
   };
@@ -344,6 +344,7 @@ try {
         const parts = new Map();
         for (const f of slow) for (const [n, t] of partsOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000)) parts.set(n, (parts.get(n) ?? 0) + t / slow.length);
         console.log(`  ms a slow frame, by part: ${[...parts].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, t]) => `${t.toFixed(1)} ${n}`).join(', ')}`);
+        if (flags.whole) console.log(`  -- ms a frame, all ${seen.length} of them\n${treeOf(profile, (from + shift) * 1000, (mark + shift) * 1000, seen.length, Number(flags.whole === true ? 0.2 : flags.whole)).map((l) => `     ${l}`).join('\n')}`);
         for (const f of [...slow].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.top ?? 6))) {
           const i = seen.indexOf(f), before = seen[i - 1];
           console.log(`  -- ${f.gap.toFixed(0)} ms at ${((f.at - from) / 1000).toFixed(2)} s (the frame before it worked ${before?.page.toFixed(0) ?? '?'} ms)`);
