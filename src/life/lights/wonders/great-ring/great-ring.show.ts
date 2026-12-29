@@ -88,18 +88,18 @@ export function cutFor(her: { x: number; z: number }, eye: { x: number; z: numbe
   return much > 0 ? { ring: o < i ? 'outer' : 'inner', much } : null;
 }
 
-/** (Fighting 52) The tall ruin that stands between the helm's eye and her (its wreath of rock left out), the nearest to her if there are two; null: she is seen. */
-export function ruinBefore(her: { x: number; z: number }, eye: readonly [number, number, number]): Ruin | null {
+/** (Fighting 52) The tall ruins that stand between the helm's eye and her (their wreaths of rock left out), the nearest to her first, three at most; none: she is seen. */
+export function ruinsBefore(her: { x: number; z: number }, eye: readonly [number, number, number]): readonly Ruin[] {
   const dx = her.x - eye[0], dz = her.z - eye[2], l = Math.hypot(dx, dz);
-  if (l < 1 || l > EYE.far) return null;
-  let best: Ruin | null = null, on = 0;
+  if (l < 1 || l > EYE.far) return [];
+  const on: { u: Ruin; t: number }[] = [];
   for (const u of RUINS) {
     const p = placeOf(u), t = ((p.x - eye[0]) * dx + (p.z - eye[2]) * dz) / l, off = Math.abs((p.x - eye[0]) * dz - (p.z - eye[2]) * dx) / l;
-    // (The ways to her bow and her stern count too: a little wider than the stone.)
-    if (t < -u.rad || t > l || off > u.rad + 1.6 || eye[1] * (1 - Math.max(0, t) / l) > u.top * CELL_H) continue;
-    if (!best || t > on) [best, on] = [u, t];
+    // (The ways to her bow and her stern count too: as wide as she lies there, narrower toward the eye.)
+    if (t < -u.rad || t > l || off > u.rad + 0.6 + (4 * Math.max(0, t)) / l || eye[1] * (1 - Math.max(0, t) / l) > u.top * CELL_H) continue;
+    on.push({ u, t });
   }
-  return best;
+  return on.sort((a, b) => b.t - a.t).slice(0, 3).map((q) => q.u);
 }
 
 interface State {
@@ -115,9 +115,8 @@ interface State {
   look: number;
   /** The wall is cut for her eye now. */
   cut: boolean;
-  /** The ruin that is seen through for her, and how much, 0 to 1. */
-  ruin: Ruin | null;
-  thin: number;
+  /** The ruins that are seen through for her, and how much, 0 to 1. */
+  thin: Map<Ruin, number>;
 }
 
 const slice = (ring: number, bearing: number): string => `${ring}:${Math.floor((((bearing % 360) + 360) % 360) / SLICE)}`;
@@ -300,7 +299,7 @@ const drop = (p: Part): void => {
 export default defineSystem<State>({
   id: 'lights.wonders.great-ring',
   order: 45,
-  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false, ruin: null, thin: 0 }),
+  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false, thin: new Map() }),
   sync(st, next) {
     st.world = next.shape.world;
     st.look = 0;
@@ -322,21 +321,23 @@ export default defineSystem<State>({
     // (Not while the eye is with a missile or a plane she flies: that wall must stand to be hit.)
     const empire = empireOf(st.stage), voyage = seaOf(st.stage)?.voyage, eye = voyage?.helm && !(empire && eyeAway(empire)) ? (appView()?.getEyeCamera?.() as EyePose | null | undefined) : null;
     const cut = voyage && eye ? cutFor(voyage.boat, { x: eye.eye[0], z: eye.eye[2] }) : null;
-    if (cut) {
-      const her = voyage!.boat, w = BANDS[cut.ring];
-      st.stage.seeInto?.({ x0: her.x, z0: her.z, x1: her.x, z1: her.z, around: 0, stub: EYE.stub, moving: EYE.stub, much: cut.much, ring: { ...MID, in: w.in, out: w.out, herX: her.x, herZ: her.z, ahead: EYE.ahead } });
+    // (A ruin she hides behind hides her from the light, not from the player: beside the wall's cut, for her eye hangs over the wall in half the field.)
+    const before = voyage && eye ? ruinsBefore(voyage.boat, eye.eye) : [];
+    if (!eye) st.thin.clear();
+    for (const u of before) if (!st.thin.has(u)) st.thin.set(u, 0);
+    for (const [u, much] of st.thin) {
+      const now = Math.max(0, Math.min(1, much + (before.includes(u) ? dt : -dt) / 0.3));
+      if (now > 0) st.thin.set(u, now);
+      else st.thin.delete(u);
     }
-    // (A ruin she hides behind hides her from the light, not from the player.)
-    const ruin = !cut && voyage && eye ? ruinBefore(voyage.boat, eye.eye) : null;
-    if (ruin && (st.ruin === ruin || st.thin <= 0)) [st.ruin, st.thin] = [ruin, Math.min(1, st.thin + dt / 0.3)];
-    else st.thin = cut || !eye ? 0 : Math.max(0, st.thin - dt / 0.3);
-    const through = st.thin > 0 && st.ruin;
+    const through = cut || st.thin.size > 0;
     if (through) {
-      const her = voyage!.boat, p = placeOf(through);
-      st.stage.seeInto?.({ x0: her.x, z0: her.z, x1: her.x, z1: her.z, around: 0, stub: EYE.stub, moving: EYE.stub, much: st.thin, ring: { ...p, in: 0, out: through.rad + 1.5, herX: her.x, herZ: her.z, ahead: 0 } });
-    }
-    if (!cut && !through && st.cut) st.stage.seeInto?.(null);
-    st.cut = !!cut || !!through;
+      const her = voyage!.boat, w = BANDS[cut?.ring ?? 'outer'];
+      // (Three at a time: those before her now first.)
+      const posts = [...st.thin].sort((a, b) => Number(before.includes(b[0])) - Number(before.includes(a[0]))).slice(0, 3).map(([u, much]) => ({ ...placeOf(u), r: u.rad + 1.5, much }));
+      st.stage.seeInto?.({ x0: her.x, z0: her.z, x1: her.x, z1: her.z, around: 0, stub: EYE.stub, moving: EYE.stub, much: cut?.much ?? 0, ring: { ...MID, in: w.in, out: w.out, herX: her.x, herZ: her.z, ahead: EYE.ahead }, posts });
+    } else if (st.cut) st.stage.seeInto?.(null);
+    st.cut = through;
     if ((st.look -= dt) > 0) return;
     st.look = LOOK;
     const from = lookingFrom(st.stage), far = (p: { x: number; z: number }): number => (from ? Math.hypot(from.x - p.x, from.z - p.z) : Infinity);

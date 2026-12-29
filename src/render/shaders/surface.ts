@@ -438,8 +438,18 @@ uniform vec4 uIntoBy;
 // (World 24) Or a round wall instead of a box's front: uIntoRing: its middle and two radii (0: a box); uIntoHer: her place, how far past her.
 uniform vec4 uIntoRing;
 uniform vec4 uIntoHer;
+// (Fighting 53) And posts between the eye and her, with either or alone: each one's middle, its radius, how much (0: none).
+uniform vec4 uIntoPosts[3];
 bool between(vec3 p, float least){
   if (p.y < least) return false;
+  for (int i = 0; i < 3; i++) {
+    vec4 q = uIntoPosts[i];
+    if (q.w <= 0.0 || length(p.xz - q.xy) > q.z) continue;
+    vec2 her = uIntoHer.xy - uZOrigin.xz;
+    if (dot(p.xz - uZOrigin.xz, her) > dot(her, her)) continue;
+    if (q.w >= 1.0 || fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403))) < q.w) return true;
+  }
+  if (uIntoBy.z <= 0.0) return false;
   if (uIntoRing.w > 0.0) {
     float r = length(p.xz - uIntoRing.xy);
     if (r < uIntoRing.z || r > uIntoRing.w) return false;
@@ -464,7 +474,7 @@ bool between(vec3 p, float least){
 void main(){
 ${WHIRL_HOLE}
 #if defined(PERSP) && (defined(SEA_DEPTH) || defined(SEA_FLOAT))
-  if (uIntoBy.z > 0.0) {
+  if (uIntoBy.z > 0.0 || uIntoPosts[0].w > 0.0) {
 #ifdef SEA
     vec3 at = vW + uOffset.xyz;
 #else
