@@ -64,3 +64,14 @@ The Missions carry one line at a time, first in the list: "Break a gate", "Drown
 2. Fighting: acts 1 to 3 on the grey blocks.
 3. Look: the sky, the horns, the shield, act 0 and act 4.
 4. Weapons of the last tier, one from each great wonder: an order of its own.
+
+## Result: the place (World 24)
+
+- **Plan** (`src/life/lights/wonders/great-lighthouse.plan.ts`): as ordered, but the outer wall's crest is 28 levels, not 40: over the lower wall the inner ring and the farther citadels show from her deck. Citadels keep their peaks (62 to 74), gates their tops (58). The recipe is version 4.
+- **The wall**: dark warm stone, nearly black at the water, one heavy edge; everything small (lit windows, gun ports, quay, sheds, cranes, lighters) is as big as people and low down. Six citadels: a broken hoop, a hammer, two horns, a dome, a stair, a spear. Two hooded watchers at each outer gate. Drawn by distance (`great-ring/`): near within 210 columns (120 on a phone), else its outline.
+- **What breaks is blocks**: gates, citadel batteries, bastions, outposts, the generator. What is drawn on them (iron plates, wheels, dark skins, lenses, barrels, stacks, hoops) falls with them through `dropsOf`.
+- **For the battle**: `lensOf('mirror-1')` gives a lens as it hangs, its `handle` to turn; `ringTakes('ships:prison-1')` takes the chained ships over.
+- **The helm's eye** comes in when a drawn wall, or one of the ring's towers, stands behind her (`clearShare`, `HelmTarget.wall`). The phone's fight view (`fight-view.ts`) does not do so yet.
+- **Loose finds** keep out of the ring's water and 18 columns round it.
+- **Old saves**: a town that stood where the wall runs stays, and the wall stands open round it.
+- **Scenes**: `last-far` (`&met=0`: before she has met it), `last-gate`, `last-wall`, `last-field` (`&b=`, `&r=`, `&to=`, `&up=`).
