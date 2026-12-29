@@ -23,7 +23,7 @@ export function wonderLightId(id: string): string {
 }
 
 /** (Lighthouses 11) Columns more for one so tall that from the others' reach no view at the helm takes in its top. */
-const TALLER: Readonly<Record<string, number>> = { 'great-lighthouse': 70 };
+const TALLER: Readonly<Record<string, number>> = { 'great-lighthouse': 40 };
 
 /** How far from its middle a wonder this wide is first in sight at the helm (columns). */
 export function sightOf(across: number, id = ''): number {

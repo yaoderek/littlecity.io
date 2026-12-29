@@ -17,7 +17,21 @@ export interface Solid {
   outline: Outline;
   /** Hollow within so many columns of its middle (a palisade's ring). */
   hollow?: number;
+  /** (World 24) Hollow within this wide at each height, from the foot up: a sea wall whose inner face leans. */
+  inner?: Outline;
+  /** (World 24) Only a stretch of it stands: so many degrees either side of a bearing (0 east, 90 south). */
+  arc?: { readonly bearing: number; readonly half: number };
 }
+
+/** An outline's radius at a height over its foot (above its top: its top's). */
+function radiusAt(o: Outline, h: number): number {
+  for (let i = 1; i < o.length; i++) {
+    const [r1, h1] = o[i]!, [r0, h0] = o[i - 1]!;
+    if (h <= h1) return h1 > h0 ? r0 + ((r1 - r0) * Math.max(0, h - h0)) / (h1 - h0) : Math.max(r0, r1);
+  }
+  return o[o.length - 1]![0];
+}
+const offArc = (s: Solid, x: number, z: number): boolean => !!s.arc && Math.abs((((Math.atan2(z - s.z, x - s.x) * 180) / Math.PI - s.arc.bearing + 900) % 360) - 180) > s.arc.half;
 
 const solids = new Map<string, Solid & { widest: number; top: number }>();
 
@@ -42,7 +56,11 @@ export interface Face {
 export function inSolid(x: number, y: number, z: number): Face | null {
   for (const s of solids.values()) {
     const d = Math.hypot(x - s.x, z - s.z), h = y - s.foot;
-    if (d > s.widest || d < (s.hollow ?? 0) || h > s.top || h < s.outline[0]![1]) continue;
+    if (d > s.widest || d < (s.hollow ?? 0) || h > s.top || h < s.outline[0]![1] || offArc(s, x, z)) continue;
+    const within = s.inner ? radiusAt(s.inner, h) : 0;
+    if (d < within) continue;
+    // (Nearer its inner face: that is the one struck.)
+    if (s.inner && d <= radiusAt(s.outline, h) && d - within < radiusAt(s.outline, h) - d) return { nx: (s.x - x) / d, nz: (s.z - z) / d, r: d };
     for (let i = 1; i < s.outline.length; i++) {
       const [r1, h1] = s.outline[i]!;
       if (h > h1) continue;
@@ -59,7 +77,7 @@ export function solidTop(x: number, z: number): number | null {
   let top: number | null = null;
   for (const s of solids.values()) {
     const d = Math.hypot(x - s.x, z - s.z);
-    if (d > s.widest || d < (s.hollow ?? 0)) continue;
+    if (d > s.widest || d < (s.hollow ?? 0) || offArc(s, x, z) || (s.inner && d < s.inner[0]![0])) continue;
     for (const [r, h] of s.outline) if (r >= d) top = Math.max(top ?? -Infinity, s.foot + h);
   }
   return top;

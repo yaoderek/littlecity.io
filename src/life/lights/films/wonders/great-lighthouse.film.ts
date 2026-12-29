@@ -23,9 +23,9 @@ export default defineWonder({
   shots: (s) => [
     { till: 4, from: { eye: [4, 2.8, s.off + 7], at: [0, s.top * 0.46, 0], fov: 32 }, to: { eye: [3.4, 3.4, s.off + 2], at: [0, s.top * 0.48, 0], fov: 32 } },
     // Up its drums to the dead lamp.
-    { till: 7.9, from: s.round(20, s.r * 0.98, s.top * 0.34, s.top * 0.5, 50), to: s.round(12, s.r * 0.86, s.top * 0.7, s.top * 0.93, 46) },
-    // Off its shore, all of it, over its own lit streets.
-    { till: 12, move: 'rest', from: s.round(-24, s.r * 2.1, 5, s.top * 0.44, 50), to: s.round(-18, s.r * 2.3, 7, s.top * 0.45, 50) },
+    { till: 7.9, from: s.round(20, 66, s.top * 0.58, s.top * 0.55, 50), to: s.round(12, 54, s.top * 0.74, s.top * 0.93, 46) },
+    // Off its wall, all of it: the ring, and the tower over it.
+    { till: 12, move: 'rest', from: s.round(-24, s.r * 2.1, 26, s.top * 0.4, 50), to: s.round(-18, s.r * 2.3, 32, s.top * 0.4, 50) },
   ],
   plays(k, s) {
     const lamp = { x: s.x, y: PLATEAU * CELL_H + PHAROS.lamp, z: s.z }, core = new Many(k.stage, glow('#fff6da'), 1), rays = new Many(k.stage, glow('#ffe3a6'), 4);

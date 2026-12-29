@@ -17,3 +17,10 @@ test('every ball stops on the face of a drawn tower, at its drawn width', () => 
   // Past it, beside it: on to the water.
   expect(shotOf(null, 38, 58, 62, 58, undefined, FALL_Y)).toBeNull();
 });
+
+test('a stretch of a round wall stops a ball on either face, and lets one through where it is open', () => {
+  standSolid('light', { x: 50, z: 50, foot: 0, outline: [[30, 0], [28, 20]], inner: [[20, 0], [22, 20]], arc: { bearing: 0, half: 40 } });
+  expect(shotOf(null, 95, 50, 72, 50)!.face!.nx).toBeCloseTo(1);
+  expect(shotOf(null, 55, 50, 78, 50)!.face!.nx).toBeCloseTo(-1);
+  expect(shotOf(null, 5, 50, 28, 50, undefined, FALL_Y)).toBeNull();
+});

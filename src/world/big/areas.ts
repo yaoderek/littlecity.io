@@ -22,6 +22,8 @@ const N = CHART_SIZE / AREA_CELL;
 /** Areas of the near sea at most, and how far (columns) an island lies from every other middle to have one of its own. */
 const NEAR = { most: 8, apart: 58, land: 150, wide: 92 } as const;
 const NONE = 255;
+/** (World 24) The Great Lighthouse's waters reach out past its ring (columns, squared: as if every column there lay so much nearer its middle). */
+const GREAT_WIDE = 10000;
 
 /** Plain names for the areas with no town and no fort (proper names, as the towns' are: not translated). */
 const AREA_NAMES: readonly string[] = ['Selwick', 'Ormsay', 'Skarrow', 'Fenholm', 'Gannet Holm', 'Tarnsea', 'Wexholm', 'Corsay', 'Dunnet', 'Larkholm', 'Merrow', 'Staveley'];
@@ -49,7 +51,7 @@ const FAR: readonly (readonly [id: string, x: number, z: number, name?: string])
   ['wreckwatch', 76, 860, 'Wreckwatch'], ['sundermere', 194, 900, 'Sundermere'],
   ['colossus', 398, 884], ['westquay', 300, 926, 'Westquay'], ['eastquay', 486, 950, 'Eastquay'],
   ['needle', 660, 832, 'Needlemouth'], ['skerrywatch', 672, 952, 'Skerrywatch'],
-  ['great', 896, 890], ['lastland', 818, 964, 'Lastland'],
+  ['great', 896, 890], ['lastland', 730, 1012, 'Lastland'],
 ];
 
 export interface Area {
@@ -105,7 +107,7 @@ export function areasOf(plan: Plan): AreaMap {
   const nearest = (x: number, z: number): number => {
     let best = 0, d = Infinity;
     for (let i = 0; i < list.length; i++) {
-      const e = (list[i]!.x - x) ** 2 + (list[i]!.z - z) ** 2;
+      const e = (list[i]!.x - x) ** 2 + (list[i]!.z - z) ** 2 - (list[i]!.id === 'great' ? GREAT_WIDE : 0);
       if (e < d) [best, d] = [i, e];
     }
     return best;

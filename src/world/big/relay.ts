@@ -28,7 +28,7 @@ import { hash } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { packRuin } from '@/world/damage';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
-import { CHART_SIZE, inNear, NEAR_AT, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
+import { BLOCK, CHART_SIZE, inNear, NEAR_AT, NEAR_SIZE, SLOTS, SLOTS_4, slotBox } from './chart';
 import { worldsSeq } from './save';
 import { wonderOf, wonderVersion } from './wonders';
 import { placeVersions } from './places';
@@ -42,19 +42,35 @@ export type Ground = [number, number, number];
 
 /**
  * (Fighting 25) Recipe versions as they were on today's very chart and land: a save on one of these had only what is
- * named here built otherwise. No land moved, so only the changed wonder's own water is laid anew.
+ * named here built otherwise. No other land moved, so only the changed wonder's own water is laid anew.
  */
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  // (World 24: the last ring round the Great Lighthouse, its slot widened: SMALLER.)
+  { 'great-lighthouse': 2 },
   // (World 20: the World Tree alive; its land is as it was. Every save from before it has the old one, whatever else it has.)
-  { 'world-tree': 1 },
+  { 'great-lighthouse': 2, 'world-tree': 1 },
   // (Lighthouses 11: the Great Lighthouse's tower drawn, its city moved off its foot; its land is as it was.)
   { 'great-lighthouse': 1, 'world-tree': 1 },
   { cathedral: 1, colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 },
   { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 },
-  { cathedral: 1, colossus: 1, 'world-tree': 1 },
+  { cathedral: 1, colossus: 1, 'great-lighthouse': 2, 'world-tree': 1 },
   // (World 18: the Colossus sculpted; its land is as it was.)
-  { colossus: 1, 'world-tree': 1 },
+  { colossus: 1, 'great-lighthouse': 2, 'world-tree': 1 },
 ];
+
+/**
+ * (World 24) A slot that was narrower up to a version of its recipe, and what of the chart its widening laid anew: its
+ * whole block, for the geography keeps its islands off every slot (./geography `keepOut`), and those that were there are gone.
+ */
+const SMALLER: Readonly<Record<string, { upTo: number; across: number }>> = { 'great-lighthouse': { upTo: 2, across: 80 } };
+const wasSmaller = (id: string, version: number): boolean => version <= (SMALLER[id]?.upTo ?? -1);
+/** The box laid anew where this wonder was built otherwise. */
+function anew(id: string): readonly [number, number, number, number] {
+  const s = SLOTS.find((q) => q.id === id)!;
+  if (!SMALLER[id]) return slotBox(s);
+  const x = Math.floor(s.x / BLOCK) * BLOCK, z = Math.floor(s.z / BLOCK) * BLOCK;
+  return [x, z, x + BLOCK, z + BLOCK];
+}
 
 /** The wonders built otherwise in a save of this outer sea, all else being as today; null: more has changed than that. */
 export function onlyRecipes(outer: unknown, landing: number): readonly string[] | null {
@@ -69,7 +85,10 @@ export function onlyRecipes(outer: unknown, landing: number): readonly string[] 
  */
 export function outerHash(landing: number, was: Readonly<Record<string, number>> = {}): number {
   let h = hash(CHART_SIZE, 'outer', SLOTS.length);
-  for (const s of SLOTS) h = hash(h, s.id, s.x, s.z, s.across, s.guarded ? 1 : 0, was[s.id] ?? wonderVersion(s.id));
+  for (const s of SLOTS) {
+    const v = was[s.id] ?? wonderVersion(s.id);
+    h = hash(h, s.id, s.x, s.z, wasSmaller(s.id, v) ? SMALLER[s.id]!.across : s.across, s.guarded ? 1 : 0, v);
+  }
   // (World 07) The regions' tables and every place recipe's version: a new or moved place lays the outer sea anew.
   // (With no region and no recipe the number is World 06's: a save of then was laid on what that number said.)
   const kinds = placeVersions();
@@ -159,7 +178,7 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const recipes = onlyRecipes(state.outer, shape);
   // What stays as saved: the near sea; and when only a wonder's recipe changed, all but that wonder's own water, her
   // digging and the wreckage out there too (no land moved, so there is nothing to lay anew).
-  const changed = recipes?.map((id) => slotBox(SLOTS.find((q) => q.id === id)!));
+  const changed = recipes?.map(anew);
   const stays = (x: number, z: number): boolean => near(x, z) || (!!changed && !changed.some(([x0, z0, x1, z1]) => x >= x0 && z >= z0 && x < x1 && z < z1));
   const keptCell = (c: CellKey): boolean => stays(keyX(c), keyZ(c));
 
