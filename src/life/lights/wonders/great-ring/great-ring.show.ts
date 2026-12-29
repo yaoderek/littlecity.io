@@ -73,7 +73,7 @@ export const lensOf = (id: string): Stood | null => LENSES.get(id) ?? null;
  * wall between is cut down to its quay, on the eye's side of her and a little past her (`LifeStage.seeInto`). `much`: 0 to 1, whole a
  * little before the eye is in the stone. Null: her eye is with her.
  */
-const EYE = { near: 3.4, whole: 1.2, far: 46, ahead: 2.5, stub: 1.9 } as const;
+const EYE = { near: 3.4, whole: 1.2, far: 90, ahead: 2.5, stub: 1.9 } as const;
 /** Each wall with what stands out of it, by radii. */
 const BANDS = { outer: { in: OUTER.in - 2.6, out: OUTER.out + 5 }, inner: { in: INNER.in - 2, out: INNER.out + 3.4 } } as const;
 export function cutFor(her: { x: number; z: number }, eye: { x: number; z: number }): { ring: keyof typeof BANDS; much: number } | null {

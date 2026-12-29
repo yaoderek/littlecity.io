@@ -151,6 +151,7 @@ export default defineSystem<State>({
     if (!api?.there || !st.shape) return;
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.lastBattle !== api) lc.lastBattle = api;
+    if (lc) lc.lastFall = st.coming;
     const at = lookingFrom(st.stage);
     for (const t of api.told) {
       if (st.told.has(t)) continue;
