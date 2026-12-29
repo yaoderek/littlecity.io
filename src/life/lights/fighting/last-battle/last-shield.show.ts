@@ -105,14 +105,14 @@ function ripple(st: State, q: DomeStruck): void {
   const wide = 7 + 17 * q.power;
   for (let i = 0; i < 3; i++) st.fx.play('ripple', rippleMesh, 1.5 + 0.5 * q.power, (t, m) => onSkin(q.x, q.y, q.z, wide * (0.08 + 0.92 * easeOut(t)) * (1 - 0.12 * i), m), i * 0.17, (t) => 1.5 * (1 - t) ** 1.6, -1);
   st.fx.play('spark', lampGlowMesh, 0.6, (t, m) => void facingCamera(q.x, q.y, q.z, (3 + 7 * q.power) * (0.4 + easeOut(t)), m), 0, (t) => 0.95 * (1 - t) ** 1.5, -2);
-  soundAt(st.stage, 'armour-ring', q, { gain: 0.7 + 0.8 * q.power, rate: 0.42, exact: true });
+  soundAt(st.stage, 'bell', q, { gain: 0.7 + 0.8 * q.power, rate: 0.42, exact: true });
 }
 
 function breaks(st: State): void {
   const g = placeOf(GENERATOR), ga = Math.atan2(g.z - MID.z, g.x - MID.x);
   st.up = 0;
   soundAt(st.stage, 'blast-great', g, { gain: 1.6, rate: 0.6 });
-  soundAt(st.stage, 'armour-ring', { ...g, y: 40 }, { gain: 1.8, rate: 0.3, exact: true });
+  soundAt(st.stage, 'bell', { ...g, y: 40 }, { gain: 1.8, rate: 0.3, exact: true });
   st.fx.play('spark', lampGlowMesh, 1.6, (t, m) => void facingCamera(g.x, 16, g.z, 60 * easeOut(Math.min(1, t * 2)), m), 0, (t) => (1 - t) ** 1.4, -2);
   for (let j = 0; j < PANES.rows; j++) {
     const u = ((j + 0.5) / PANES.rows) * (Math.PI / 2), n = Math.max(5, Math.round(PANES.round * Math.cos(u)));
