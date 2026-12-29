@@ -129,6 +129,7 @@ const MOMENTS = {
   anglerlate: { q: 'ready=angler-late', settle: 4, run: (p) => fight(p) },
   sirens: { q: 'ready=sirens', settle: 4, run: (p) => fight(p) },
   sirenslast: { q: 'ready=sirens-last', settle: 4, run: (p) => fight(p) },
+  sirensnight: { q: 'ready=sirens-last&at=night', settle: 4, async run(p) { await p.evaluate(() => { const q = window.__lc.sirens.now.sirens[1]; q.taken = q.of - 1; }); await say(p, 'the last near down'); await fight(p); await say(p, `the sirens: ${await p.evaluate(() => window.__lc.sirens?.now?.phase ?? 'over')}`); } },
   pack: { q: 'ready=harpooner-pack', settle: 4, run: (p) => fight(p) },
   whirl: { q: 'ready=whirlpool', settle: 4, run: (p) => fight(p) },
   hard: { q: 'ready=hard-fight', settle: 4, run: (p) => fight(p) },

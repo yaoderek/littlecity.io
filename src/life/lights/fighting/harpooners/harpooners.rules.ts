@@ -52,7 +52,7 @@ import { reloadOf } from '@/empire/lights/fighting/tuning';
 import { CRAFT, type CraftKind } from '@/empire/lights/sea/tuning';
 import { craftUpKey, levelsOf, paceWith, type Levels } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
-import { aimAlong, wayRound } from '@/empire/voyage/keepoff';
+import { aimAlong, layingWay, type Laying, type RoundWay } from '@/empire/voyage/keepoff';
 import { directionOf, drawnHullOf, headingOf, hullGap, HULL_GAP, overlapOf, turnFrom, type HullBox } from '@/empire/voyage/sailing';
 import { craftSea, hullMay, solidOfSea } from '@/empire/voyage/solid';
 import { FALL_Y } from '../blast/arc';
@@ -73,6 +73,9 @@ import { CLOSE, claimClose, handStrikes } from './close';
 import { FIRST, ITEMS_BAG, itemOf, type ItemId } from '@/empire/lights/sea/items';
 import { spared } from '@/empire/lights/shared/spared';
 import { inSight, mayGo, unseenSpot } from '@/empire/lights/shared/births';
+
+/** (Platform 39) Bits of a way laid in one tick (keepoff.ts `layingWay`). */
+const LAY_BITS = 4;
 
 export const HUNT = {
   /** Seconds of open sea sailed between hunts (by the seed); how much faster they pass in dark water, by its depth. */
@@ -475,6 +478,9 @@ export default defineRules<Bag, Harpooners>({
     const off = new Set<string>();
     const way = new Way();
     const ways = new Map<string, { x: number; z: number; vx: number; vz: number }>();
+    /** (Platform 39) Ways being laid, LAY_BITS of them a tick for all together: near land one took 30 to 77 ms in one frame, every other second. */
+    const laying = new Map<string, { at: number; to: { x: number; z: number }; by: Laying<RoundWay> }>();
+    let bits = { t: NaN, left: 0 };
     const routes = new Map<string, { at: number; i: number; points: { x: number; z: number }[]; to: { x: number; z: number } }>();
     const effect = { set: { x: 0, z: 0 }, turn: 0 };
 
@@ -833,14 +839,32 @@ export default defineRules<Bag, Harpooners>({
       const r = routes.get(id);
       const land = solid();
       if (land && landBetween(p, to)) {
-        if (!r || s.played - r.at > 1.6 || Math.hypot(r.to.x - to.x, r.to.z - to.z) > 6) {
-          const w = wayRound(p, to, land, dims.long + 0.6, dims.beam + 0.6, undefined, true);
-          routes.set(id, { at: s.played, i: Math.min(1, w.points.length - 1), points: w.points, to: { ...to } });
+        let job = laying.get(id);
+        // (Left lying while it did something else: begun again from where it is.)
+        if (job && s.played - job.at > 1.6) job = undefined;
+        if (!job && (!r || s.played - r.at > 1.6 || Math.hypot(r.to.x - to.x, r.to.z - to.z) > 6))
+          laying.set(id, (job = { at: s.played, to: { ...to }, by: layingWay({ x: p.x, z: p.z, heading: p.heading }, { ...to }, land, dims.long + 0.6, dims.beam + 0.6, undefined, true) }));
+        if (job) {
+          if (bits.t !== s.played) bits = { t: s.played, left: LAY_BITS };
+          for (; bits.left > 0; bits.left--) {
+            const got = job.by.next();
+            if (!got.done) continue;
+            const points = got.value.points;
+            routes.set(id, { at: job.at, i: Math.min(1, points.length - 1), points, to: job.to });
+            laying.delete(id);
+            break;
+          }
         }
-        const q = routes.get(id)!;
-        q.i = aimAlong(q.points, q.i, p, land, dims.long, dims.beam, 1.6);
-        aim = q.points[q.i] ?? to;
-      } else if (r) routes.delete(id);
+        // (The first not laid yet: straight on for these few ticks.)
+        const q = routes.get(id);
+        if (q) {
+          q.i = aimAlong(q.points, q.i, p, land, dims.long, dims.beam, 1.6);
+          aim = q.points[q.i] ?? to;
+        }
+      } else {
+        routes.delete(id);
+        laying.delete(id);
+      }
       const want = headingOf(aim.x - p.x, aim.z - p.z);
       // (Its bow far off its way, it slackens to come round.)
       const slack = Math.abs(turnFrom(p.heading, want)) > 70 ? 0.55 : 1;
@@ -1584,6 +1608,7 @@ export default defineRules<Bag, Harpooners>({
       thrown.clear();
       freeAt = -99;
       routes.clear();
+      laying.clear();
       off.clear();
       effect.set.x = effect.set.z = effect.turn = 0;
       bag.clock = 0;
