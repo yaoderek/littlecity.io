@@ -848,7 +848,7 @@ let mischiefCost = 0;
  * the building breaks a few frames later, or at AHEAD_MOST whatever is left to do. (Platform 35) From AHEAD_SOON on a
  * frame gives it twice the time, and later three times (what a missile struck, at once): at 80 ms a wonder's district, which takes 40 to 100, was always done in one frame at last.
  * (Platform 41) And at AHEAD_MOST no more all that is left at once: an eighth to a third of a second when a hit fell on a frame-starved
- * minute, and the building broke no sooner for it. AHEAD_LAST ms a frame until it is done; whole only at AHEAD_GREAT and half again.
+ * minute, and the building broke no sooner for it. AHEAD_LAST ms a frame until it is done, twice that from AHEAD_GREAT on; whole only after two seconds.
  */
 const AHEAD_LAST = 20;
 let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
@@ -876,8 +876,8 @@ function workedAhead(edits: readonly Edit[]): boolean {
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
   const waited = from - aheadSince, hurry = mischief.striking || waited > 3 * AHEAD_SOON ? 3 : waited > AHEAD_SOON ? 2 : 1, late = mischief.unhurried && waited > AHEAD_GREAT;
   // (Platform 38: no longer than the frame has left, or its turn; a great wave's never all in one, however long it has waited.)
-  const until = !mischief.unhurried && waited > AHEAD_MOST ? from + slice(AHEAD_LAST) : late ? from + slice(3 * DRESS_SLICE_MS) : workTill('ahead', hurry * DRESS_SLICE_MS, 2 + hurry, from);
-  let done = !mischief.unhurried && waited > 1.5 * AHEAD_GREAT;
+  const until = !mischief.unhurried && waited > AHEAD_MOST ? from + slice(waited > AHEAD_GREAT ? 2 * AHEAD_LAST : AHEAD_LAST) : late ? from + slice(3 * DRESS_SLICE_MS) : workTill('ahead', hurry * DRESS_SLICE_MS, 2 + hurry, from);
+  let done = !mischief.unhurried && waited > 2000;
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
   if (done) {
