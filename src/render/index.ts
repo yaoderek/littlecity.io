@@ -3194,7 +3194,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * (Platform 14c) A dressing that only adds districts' dressings to the one shown and lets others go (a big map
    * dressed as she sails): the items of those come and go, the rest stand as they were, where life put them.
    */
-  const changeDressing = (next: DressingPlan, delta: DressingChange): void => {
+  const changeDressing = (next: DressingPlan, delta: DressingChange, spread = false): void => {
     const added = new Set<string>();
     const props: Prop[] = [], actors: Actor[] = [];
     for (const d of delta.added) {
@@ -3220,7 +3220,22 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         partOutputs.delete(it.out);
       }
     }
-    syncDressing(next, false, { props, actors });
+    if (!spread) return syncDressing(next, false, { props, actors });
+    // (Platform 41) What is there already now, what is new a few at a time (dressMore): a town's district was 45 ms of it in one frame.
+    const here = <T extends Prop | Actor>(list: T[]): T[] => list.filter((i) => items.has(i.id)), isNew = (i: Prop | Actor): boolean => !items.has(i.id);
+    toDress = { props: props.filter(isNew), actors: actors.filter(isNew) };
+    syncDressing(next, false, { props: here(props), actors: here(actors) });
+  };
+  /** (Platform 41) New things of the dressing shown that have no place in the view yet. */
+  let toDress: { props: Prop[]; actors: Actor[] } | null = null;
+  const DRESSED_AT_ONCE = 32;
+  /** Some of them (or all, `whole`); false: none is left. */
+  const dressMore = (whole = false): boolean => {
+    if (!toDress || !dressing) return false;
+    const of = toDress, props = of.props.splice(0, whole ? Infinity : DRESSED_AT_ONCE), actors = of.actors.splice(0, whole ? Infinity : DRESSED_AT_ONCE - props.length);
+    if (of.props.length + of.actors.length === 0) toDress = null;
+    syncDressing(dressing, false, { props, actors });
+    return toDress !== null;
   };
 
   // ── the stage: how life moves things ─────────────────────────────────────
@@ -3643,6 +3658,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // A frame that already rebuilt (mending in life.update, then the flush) spends no second budget.
       const first = !busy;
       busy = true;
+      dressMore(true);
       const t0 = beginRebuild();
       groundMotion.changed(shape, nextShape, lastSeconds ?? 0);
       shape = nextShape;
@@ -3653,13 +3669,15 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (nextDressing) syncDressing(nextDressing);
       endRebuild(t0);
     },
-    setDressing(nextDressing) {
+    dressMore,
+    setDressing(nextDressing, spread) {
       if (!shape) throw new Error('setDressing before setTown');
       busy = true;
+      dressMore(true);
       if (firstBuild === 'waiting') firstBuild = SIZE_X > MAP_DEFAULT && !shownYet ? 'building' : 'done';
       const t0 = beginRebuild();
       const change = SIZE_X > MAP_DEFAULT && dressing ? dressingChange(dressing, nextDressing) : null;
-      if (change) changeDressing(nextDressing, change);
+      if (change) changeDressing(nextDressing, change, spread);
       else {
         dressing = nextDressing;
         rebuildLayout();

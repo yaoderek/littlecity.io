@@ -346,13 +346,17 @@ try {
       kept.push({ name, run, also, lines, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
       console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}${f.film ? ` (film ${f.film.toFixed(2)})` : ''}`).join(', ')}`);
       if (profile) {
-        const shift = shiftOf(profile, mark);
+        const shift = shiftOf(profile, mark), busy = flags.mid ? all.filter((f) => f.page > Number(flags.over ?? 18)) : slow;
+        // (With --mid: the frames from then on whose own work was over 18 ms, or --over.)
+        if (flags.mid) console.log(`  from ${flags.mid} s, ${busy.length} frames worked over ${flags.over ?? 18} ms`);
         // Over all the slow ones together: which parts of the frame had the page, a slow frame.
         const parts = new Map();
-        for (const f of slow) for (const [n, t] of partsOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000)) parts.set(n, (parts.get(n) ?? 0) + t / slow.length);
+        for (const f of busy) for (const [n, t] of partsOf(profile, (f.at - (flags.mid ? 0 : f.gap + 2) + shift) * 1000, (f.at + (flags.mid ? f.page : 0) + shift) * 1000)) parts.set(n, (parts.get(n) ?? 0) + t / busy.length);
         console.log(`  ms a slow frame, by part: ${[...parts].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, t]) => `${t.toFixed(1)} ${n}`).join(', ')}`);
         if (flags.whole) console.log(`  -- ms a frame, all ${seen.length} of them\n${treeOf(profile, (from + shift) * 1000, (mark + shift) * 1000, seen.length, Number(flags.whole === true ? 0.2 : flags.whole)).map((l) => `     ${l}`).join('\n')}`);
-        for (const f of [...slow].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.top ?? 6))) {
+        if (flags.mid) for (const f of [...busy].sort((a, b) => b.page - a.page).slice(0, Number(flags.top ?? 6))) {
+          console.log(`  -- worked ${f.page.toFixed(0)} ms at ${((f.at - from) / 1000).toFixed(2)} s\n${treeOf(profile, (f.at + shift) * 1000, (f.at + f.page + shift) * 1000).map((l) => `     ${l}`).join('\n')}`);
+        } else for (const f of [...slow].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.top ?? 6))) {
           const i = seen.indexOf(f), before = seen[i - 1];
           console.log(`  -- ${f.gap.toFixed(0)} ms at ${((f.at - from) / 1000).toFixed(2)} s (the frame before it worked ${before?.page.toFixed(0) ?? '?'} ms)`);
           console.log(treeOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000).map((l) => `     ${l}`).join('\n'));

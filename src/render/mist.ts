@@ -126,6 +126,8 @@ export const EDGE_SOFT = 2.5;
 /** How much light the world's edge lets through at (x, z) (column middles): 0 at the edge, 1 well inside. */
 export function edgeOpen(size: number, x: number, z: number): number {
   const d = Math.min(x, z, size - x, size - z);
+  // (Platform 41: further in than the bank ever wanders it is 1: no wobble is worked out for the whole sea.)
+  if (d >= EDGE_MIST + EDGE_SOFT + 1.2) return 1;
   // (The band forced under cloud is the last five columns or so: sailing near the edge still opens water.)
   const w = (wobble(x * 0.11, z * 0.11) - 0.5) * 1.6 + (wobble(x * 0.31 + 17, z * 0.31) - 0.5) * 0.8;
   const t = Math.min(1, Math.max(0, (d + w - EDGE_MIST) / EDGE_SOFT));

@@ -49,16 +49,15 @@ export function findCastles(plan: ShapePlan, nav: NavGraph | null): Castle[] {
     return r;
   };
   for (const s of members) group.set(s.id, s.id);
-  for (const s of members) {
-    for (const c of s.cells) {
-      const x = keyX(c), z = keyZ(c);
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          if (!inColumnBounds(x + dx, z + dz)) continue;
-          for (const o of byColumn.get(columnIndex(x + dx, z + dz)) ?? []) {
-            const ra = find(s.id), rb = find(o);
-            if (ra !== rb) group.set(Math.max(ra, rb), Math.min(ra, rb));
-          }
+  // (Platform 41: a column at a time, not each of the blocks piled on it. The lowest id is a group's name in any order.)
+  for (const [k, ids] of byColumn) {
+    const x = k % SIZE_X, z = Math.floor(k / SIZE_X);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        if (!inColumnBounds(x + dx, z + dz)) continue;
+        for (const o of byColumn.get(columnIndex(x + dx, z + dz)) ?? []) {
+          const ra = find(ids[0]!), rb = find(o);
+          if (ra !== rb) group.set(Math.max(ra, rb), Math.min(ra, rb));
         }
       }
     }
@@ -189,23 +188,33 @@ function gateOf(plan: ShapePlan, nav: NavGraph, c: Castle): Castle['gate'] {
   }
   // No gate and no door (a keep on its own): the troop halts at the foot of the side that faces the nearest
   // street, or else the most open side.
-  const streets: number[] = [];
-  for (let i = 0; i < nav.nodes.length; i++) if (nav.nodes[i]!.surface === 'path' || nav.nodes[i]!.surface === 'plaza') streets.push(i);
+  // (Platform 41) Only the nodes beside the castle, and the streets when the first of those is met, by their part: the same foot in the same order.
+  let streets: Map<number, number[]> | null = null;
+  const streetsOf = (part: number): number[] => {
+    if (!streets) {
+      streets = new Map();
+      for (let i = 0; i < nav.nodes.length; i++) {
+        const n = nav.nodes[i]!;
+        if (n.surface !== 'path' && n.surface !== 'plaza') continue;
+        const list = streets.get(nav.part[i]!) ?? streets.set(nav.part[i]!, []).get(nav.part[i]!)!;
+        list.push(keyX(n.cell), keyZ(n.cell));
+      }
+    }
+    return streets.get(part) ?? [];
+  };
   let best: Castle['gate'] = null;
   let bestScore = -Infinity;
   for (let i = 0; i < nav.nodes.length; i++) {
     const n = nav.nodes[i]!;
     if (n.rot !== undefined || n.passage !== undefined) continue;
     const x = keyX(n.cell), z = keyZ(n.cell);
-    if (c.columns.has(columnIndex(x, z))) continue;
+    if (x < x0 - 1 || x > x1 + 1 || z < z0 - 1 || z > z1 + 1 || c.columns.has(columnIndex(x, z))) continue;
     for (const [dx, dz] of DIR4) {
       // Right at the foot of the castle: the castle is one step behind it.
       if (!inColumnBounds(x - dx, z - dz) || !c.columns.has(columnIndex(x - dx, z - dz))) continue;
       let street = Infinity;
-      for (const s of streets) {
-        if (nav.part[s] !== nav.part[i]) continue;
-        street = Math.min(street, Math.abs(keyX(nav.nodes[s]!.cell) - x) + Math.abs(keyZ(nav.nodes[s]!.cell) - z));
-      }
+      const near = streetsOf(nav.part[i]!);
+      for (let s = 0; s < near.length; s += 2) street = Math.min(street, Math.abs(near[s]! - x) + Math.abs(near[s + 1]! - z));
       let open = 0;
       for (let ox = -2; ox <= 2; ox++) for (let oz = -2; oz <= 2; oz++) if (inColumnBounds(x + ox, z + oz) && nav.nodeAt.has(key(x + ox, keyY(n.cell), z + oz))) open++;
       const score = (Number.isFinite(street) ? 100 - street : 0) * 30 + open;

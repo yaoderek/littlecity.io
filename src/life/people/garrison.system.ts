@@ -18,7 +18,8 @@
 // where they are in their round (not stepped) and are drawn where `out` says instead; when it is cleared they
 // carry on from there. The raid walks them back to those places first.
 
-import { asleepAt } from '../focus';
+import { asleepAt, lifeSleeps } from '../focus';
+import { workTill } from '@/render/frame-work';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
 import { clothColors } from '@/parts/props/kit';
@@ -110,6 +111,8 @@ interface Garrison {
 }
 
 interface State {
+  /** (Platform 41) Empire: the garrisons of the newest town, under way. */
+  making: Generator<void, Garrison[]> | null;
   list: Garrison[];
   tick: number;
   fresh: boolean;
@@ -211,19 +214,25 @@ function newFigure(stage: LifeStage, look: Look, ink: string): Figure {
 /** (Platform 33) A district's castles, their gates as its own graph numbers them. */
 const castlesOf = new WeakMap<NavGraph, Castle[]>();
 /** The town's castles, each district's found once for as long as it stays as it is. */
-function castlesIn(shape: ShapePlan, dressing: DressingPlan): Castle[] {
-  return dressingParts(dressing, shape).flatMap((p, d) => {
+function* castlesIn(shape: ShapePlan, dressing: DressingPlan): Generator<void, Castle[]> {
+  const out: Castle[] = [];
+  for (const [d, p] of dressingParts(dressing, shape).entries()) {
     let own = castlesOf.get(p.dressing.nav);
-    if (!own) castlesOf.set(p.dressing.nav, (own = findCastles(p.shape, p.dressing.nav)));
-    return own.map((c) => (c.gate && d > 0 ? { ...c, gate: { ...c.gate, node: (d << PLACE_BITS) | c.gate.node } } : c));
-  });
+    if (!own) {
+      castlesOf.set(p.dressing.nav, (own = findCastles(p.shape, p.dressing.nav)));
+      yield;
+    }
+    for (const c of own) out.push(c.gate && d > 0 ? { ...c, gate: { ...c.gate, node: (d << PLACE_BITS) | c.gate.node } } : c);
+  }
+  return out;
 }
 
-function build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Parameters<typeof createTroop>[3]): Garrison[] {
+/** The garrisons of a town, a castle a step. */
+function* build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Parameters<typeof createTroop>[3]): Generator<void, Garrison[]> {
   const nav = walksOf(dressing);
   // (Platform 23) No garrison and no rider: no castles to find (the whole plan's castles, each dressing).
   if (!dressing.actors.some((a) => a.type === 'garrison' || a.type === 'rider')) return [];
-  const castles = castlesIn(shape, dressing);
+  const castles = yield* castlesIn(shape, dressing);
   // (Platform 14b) The router and the squares only when a rider rides (each costs the whole world's graph).
   let router: ReturnType<typeof createRouter> | null = null;
   let squares: number[] | null = null;
@@ -248,6 +257,7 @@ function build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Par
         const look = soldierLook(seed * 31 + castle.id * 7 + s.index, colour);
         return { look, rig: rigOf(look), fig: null };
       });
+      yield;
     } else {
       router ??= createRouter(nav);
       squares ??= dressing.sockets.filter((s) => s.type === 'haunt-square').map((s) => nav.nodeAt.get(s.cell)).filter((n): n is number => n !== undefined);
@@ -312,11 +322,26 @@ function reinsMatrix(hand: [number, number, number], l: [number, number, number]
 
 const RIDE_POSE: Pose = { legL: 0.4, legR: 0.4, armL: 0.75, armR: 0.3, outL: 0.05, outR: 0.12, lean: 0.04, lift: 0, twist: 0 };
 
+/** The town changed: each castle whose beat is the same keeps its troop and rider where they are. */
+function settle(state: State, made: Garrison[]): void {
+  const kept = new Set<Garrison>();
+  const before = state.list;
+  state.list = made.map((g) => {
+    const old = before.find((o) => !kept.has(o) && sameGarrison(o, g));
+    if (!old) return g;
+    kept.add(old);
+    old.castle = g.castle;
+    return old;
+  });
+  for (const o of before) if (!kept.has(o)) release(o);
+  state.fresh = true;
+}
+
 export default defineSystem<State>({
   id: 'garrison',
   order: 21,
   create(ctx) {
-    const state: State = { list: [], tick: -1, fresh: true, obstacles: [] };
+    const state: State = { making: null, list: [], tick: -1, fresh: true, obstacles: [] };
     setObstacles(ctx.stage, () => state.obstacles);
     // The debug handle for watching (like window.__lcPeople).
     (globalThis as { __lcGarrison?: State }).__lcGarrison = state;
@@ -327,22 +352,24 @@ export default defineSystem<State>({
     if (!next.dressing) return;
     // Keep a troop that is still there (same castle and same actors) going across unrelated edits.
     const keep = prev?.dressing && walksOf(next.dressing) === walksOf(prev.dressing);
-    if (keep && state.list.length > 0) return;
-    // The town changed: each castle whose beat is the same keeps its troop and rider where they are.
-    const made = build(next.shape, next.dressing, ctx.seed, ctx.signals.time);
-    const kept = new Set<Garrison>();
-    const before = state.list;
-    state.list = made.map((g) => {
-      const old = before.find((o) => !kept.has(o) && sameGarrison(o, g));
-      if (!old) return g;
-      kept.add(old);
-      old.castle = g.castle;
-      return old;
-    });
-    for (const o of before) if (!kept.has(o)) release(o);
-    state.fresh = true;
+    if (keep && (state.list.length > 0 || state.making)) return;
+    const steps = build(next.shape, next.dressing, ctx.seed, ctx.signals.time);
+    // (Platform 41) Empire: a castle or two a frame (./update); those who were here walk on meanwhile. All in one it was 25 to 45 ms.
+    if (lifeSleeps()) return void (state.making = steps);
+    let r = steps.next();
+    while (!r.done) r = steps.next();
+    settle(state, r.value);
   },
   update(state, dt, signals, ctx) {
+    if (state.making) {
+      const till = workTill('garrison', 3, 2);
+      while (state.making && performance.now() < till) {
+        const r = state.making.next();
+        if (!r.done) continue;
+        state.making = null;
+        settle(state, r.value);
+      }
+    }
     const crowd = crowdOf(ctx.stage);
     const crowded = (x: number, z: number, dx: number, dz: number): boolean => {
       if (!crowd) return false;
@@ -374,6 +401,8 @@ export default defineSystem<State>({
     if (tick === state.tick && !state.fresh && !state.list.some((g) => g.troop?.soldiers.some((_, i) => crittersOf(ctx.stage).get(`${g.key}-soldier${i}`)?.body) || crittersOf(ctx.stage).get(`${g.key}-horse`)?.body || crittersOf(ctx.stage).get(`${g.key}-rider`)?.body)) return;
     state.tick = tick;
     state.fresh = false;
+    // (Platform 41) Empire: a few figures made a frame; the others the next (a troop all at once was 10 to 20 ms).
+    let making = lifeSleeps() ? 2 : Infinity;
     for (const g of state.list) {
       // (Fighting 52) Too far from the view to be awake: neither made nor posed till it comes near (never so in Free).
       const at = g.out ? null : (g.troop?.soldiers[0] ?? g.ride);
@@ -381,6 +410,7 @@ export default defineSystem<State>({
       if (g.troop) {
         g.troop.soldiers.forEach((s0, i) => {
           const d = g.soldiers[i]!;
+          if (!d.fig && making-- <= 0) return void (state.fresh = true);
           d.fig ??= newFigure(ctx.stage, d.look, `${g.key}-soldier${i}`);
           // Out on a sally: drawn where the raid has them (hidden while in a brawl's dust cloud).
           const o = g.out?.soldiers[i];

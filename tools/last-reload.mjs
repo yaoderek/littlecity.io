@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global performance */
+/* global performance, setTimeout */
 // (Fighting 52) A real save of the last battle, headless: the scene kept as a played Empire is, things of the ring broken by her guns' own
 // strikes, the page left, and the game opened again from what the shelf holds.
 //   tools/turn.sh gpu node tools/last-reload.mjs [--ready last-drowned] [--break mirror-1,flak-1] [--gates inner-west] [--label reload]

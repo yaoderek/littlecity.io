@@ -151,6 +151,9 @@ const NO_INSTANCE: InstanceHandle = {
  */
 const randOf = (seed: number): LifeContext['rand'] => (...p) => rand(seed, ...p);
 
+/** Items life is told of in one step (LifeRuntime.syncSteps). */
+const ITEMS_AT_ONCE = 24;
+
 /** The key a behaviour's state lives under: its socket if it has one, else the item's own id. */
 export function stateKey(category: 'prop' | 'actor', item: Prop | Actor): string {
   const at = item.at;
@@ -207,10 +210,15 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     if (any) active = [...running.values()];
   };
 
-  const syncItems = (next: Town): void => {
+  /**
+   * (Platform 41) Told of the town some at a time: a town's district coming in is a thousand of them (its birds each read it),
+   * 55 ms in one frame. Between two steps the ones already made wait for the last: all go into `active` together.
+   */
+  function* syncItems(next: Town): Generator<number, void> {
     const dressing = next.dressing;
     if (!dressing) return; // keep everything alive until the new dressing arrives
     const seen = new Set<string>();
+    let ended = false;
     const visit = (category: 'prop' | 'actor', item: Prop | Actor): void => {
       const behaviour = behaviours.get(`${category}:${item.type}`);
       if (!behaviour || stage.detached?.(item)) return;
@@ -234,11 +242,16 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
           } catch (error) {
             report(`${category} '${item.type}' (changed)`, error);
             running.delete(k);
+            ended = true;
           }
         }
         return;
       }
-      if (old) dispose(old);
+      if (old) {
+        dispose(old);
+        running.delete(k);
+        ended = true;
+      }
       const seed = hash(next.shape.world.seed, item.id);
       const ctx: LifeContext = {
         item,
@@ -257,15 +270,24 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
         report(`${category} '${item.type}' (create)`, error);
       }
     };
-    for (const p of dressing.props) visit('prop', p);
-    for (const a of dressing.actors) visit('actor', a);
+    let n = 0;
+    for (const [category, list] of [['prop', dressing.props], ['actor', dressing.actors]] as const) {
+      for (const item of list) {
+        visit(category, item);
+        if (++n % ITEMS_AT_ONCE !== 0) continue;
+        // (One that has just been let go is not stepped again meanwhile.)
+        if (ended) active = active.filter((r) => running.get(stateKey(r.behaviour.category, r.ctx.item)) === r || running.get(`${r.behaviour.category}:${r.itemId}`) === r);
+        ended = false;
+        yield 0;
+      }
+    }
     for (const [k, r] of running) {
       if (seen.has(k)) continue;
       dispose(r);
       running.delete(k);
     }
     active = [...running.values()];
-  };
+  }
 
   /** (Platform 36) Frames gone by, and the seconds each system that takes turns has waited (./standing.ts). */
   let round = 0;
@@ -352,7 +374,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       yield owed;
       owed = 0;
     }
-    syncItems(next);
+    yield* syncItems(next);
   }
   return {
     get counts() {

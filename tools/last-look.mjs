@@ -34,7 +34,10 @@ const watchCalls = async (page) => {
   const puts = (window.__puts = {});
   window.__put = (key, n, room) => {
     const at = Math.floor((window.performance.now() - (window.__log?.t0 ?? 0)) / 500) / 2, who = (new Error().stack ?? '').split('\n').slice(2).filter((q) => !/node_modules|render\//.test(q)).map((q) => q.trim().replace(/https?:\/\/[^/]+\/(src\/)?/, '').replace(/\?[^:]*/, '')).slice(0, 4).join(' < ') + ` room ${(room / 1e6).toFixed(1)}M`;
-    if (window.__log) ((puts[at] ??= {})[who] ??= [0, 0])[0]++, (puts[at][who][1] += n);
+    if (!window.__log) return;
+    const one = ((puts[at] ??= {})[who] ??= [0, 0]);
+    one[0]++;
+    one[1] += n;
   };
   for (const k of Object.getOwnPropertyNames(P)) {
     let f;

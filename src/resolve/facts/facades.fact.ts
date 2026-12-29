@@ -79,22 +79,32 @@ const ROOF = 6;
  * garden), 4 the sea, 5 the terrain top, 6 the top of a solid block. The
  * levels down to it go in `drop`.
  */
-function surfaceUnder(occ: Look, cell: CellKey, out: { drop: number }): number {
+function surfaceUnder(occ: Look, cell: CellKey, out: { drop: number }, known: Map<CellKey, number>): number {
   const y = keyY(cell);
+  // (Platform 41: `known`: what was found under a cell, drop × 8 + code. A tall wall's every storey looked all the way down again.)
+  const found = (code: number): number => {
+    known.set(cell, out.drop * 8 + code);
+    return code;
+  };
   for (let c = cell; ; c -= 1 << 12) {
+    const had = known.get(c);
+    if (had !== undefined) {
+      out.drop = y - keyY(c) + (had >> 3);
+      return c === cell ? had & 7 : found(had & 7);
+    }
     const fl = occ.floor(c);
     if (fl) {
       out.drop = y - keyY(c);
-      return fl;
+      return found(fl);
     }
     if (keyY(c) === 0) {
       out.drop = y;
-      return 4; // at sea level and not in the ground: the sea
+      return found(4); // at sea level and not in the ground: the sea
     }
     const below = occ.flags(c - (1 << 12));
     if (below & SOLID) {
       out.drop = y - keyY(c);
-      return below & TERRAIN ? 5 : ROOF;
+      return found(below & TERRAIN ? 5 : ROOF);
     }
   }
 }
@@ -274,14 +284,16 @@ function inAlley(look: Look, c: CellKey, box: { x0: number; z0: number; x1: numb
 interface Env {
   occ: Look;
   sun: ReturnType<typeof sunnySide>;
+  /** What lies under each cell asked for (surfaceUnder). */
+  known: Map<CellKey, number>;
 }
 
 function envOf(f: Facts, look: Look): Env {
-  return { occ: look, sun: sunnySide(f) };
+  return { occ: look, sun: sunnySide(f), known: new Map() };
 }
 
 function facadesOf(f: Facts, id: StructureId, env: Env): Facade[] {
-  const { occ, sun } = env;
+  const { occ, sun, known } = env;
   const reach = FACTS.facadeReach;
   const under = { drop: 0 };
   const s = f.structures.get(id)!;
@@ -343,7 +355,7 @@ function facadesOf(f: Facts, id: StructureId, env: Env): Facade[] {
           }
           break;
         }
-        const what = surfaceUnder(occ, c, under);
+        const what = surfaceUnder(occ, c, under, known);
         if (k === 1) fc.drop = under.drop;
         if (what === ROOF) continue;
         const name = SURFACE[what]!;
