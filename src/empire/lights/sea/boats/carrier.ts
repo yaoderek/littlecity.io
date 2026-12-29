@@ -1,11 +1,11 @@
-// (Fighting 48) The aircraft carrier: the biggest ship she can build, and the last. Her planes fly from her deck wherever the fleet is.
+// (Fighting 48) The aircraft carrier: the biggest ship she can build. Her planes fly from her deck wherever the fleet is.
 // She has two guns only and turns like a town, so she wants the fleet about her; it takes a great deal to sink her.
 import type { BoatDef } from './define';
 
 export const carrier: BoatDef = {
-  unlock: 90000,
-  build: 30000,
-  blocks: 1600,
+  unlock: 30000,
+  build: 10000,
+  blocks: 500,
   minutes: 2.5,
   top: 2.1,
   turn: 20,

@@ -14,18 +14,27 @@ const icon = (art: (b: MeshBuilder) => void, o: { turn?: number; rise?: number; 
   return paint([{ mesh: b.build(), m: identity() as Mat4Like, on: true }], { w: SIZE, h: SIZE, flip: true, turn: 62, rise: 24, ink: 5, ...o });
 };
 
-/** A cottage: her town. */
+/** Her town: a cottage seen by its gable, broad eaves, a lit window over a blue door, on its bit of green. */
 const house = (b: MeshBuilder): void => {
-  b.setInk('wall').setColor(WALL).boxAt([0, 0, 0], [1.5, 1, 1.15]);
-  b.setInk('roof').setColor(RED);
-  const w = 0.95, d = 0.76, y0 = 0.95, y1 = 1.75, t = 0.02;
-  b.quad([-w, y0, d], [w, y0, d], [w, y1, t], [-w, y1, t]);
-  b.quad([w, y0, -d], [-w, y0, -d], [-w, y1, -t], [w, y1, -t]);
-  b.setInk('gable').setColor(WALL);
-  for (const x of [-0.75, 0.75]) b.tri([x, 1, 0.575], [x, 1, -0.575], [x, 1.62, 0]);
-  b.setInk('chimney').setColor(LEATHER).boxAt([-0.4, 1.2, 0.1], [0.28, 0.85, 0.28]);
-  b.setInk('door').setColor(BLUE).boxAt([-0.28, 0, 0.6], [0.42, 0.68, 0.06]);
-  b.setInk('window').setColor(PALETTE.glass).boxAt([0.36, 0.36, 0.6], [0.4, 0.36, 0.06]);
+  b.setInk('green').setColor(PALETTE.grass).lathe([[1.3, 0], [1.24, 0.16]], { segments: 26, capTop: true });
+  const y = 0.16, w = 0.74, d = 0.7, eave = 0.84, top = 1.72, out = 1.02, over = 0.92, thick = 0.17, low = eave - 0.24;
+  b.setInk('wall').setColor(PAPER).boxAt([0, y, 0], [w * 2, eave - y + 0.1, d * 2]);
+  b.setInk('wall');
+  for (const s of [1, -1]) b.tri([-w * s, eave, d * s], [w * s, eave, d * s], [0, top - 0.1, d * s]);
+  for (const s of [1, -1]) {
+    b.setInk(`roof${s}`).setColor(RED);
+    const P = (x: number, h: number, z: number): [number, number, number] => [s * x, h, s * z];
+    b.quad(P(out, low + thick, over), P(out, low + thick, -over), P(0, top + thick, -over), P(0, top + thick, over));
+    b.quad(P(out, low, over), P(out, low, -over), P(out, low + thick, -over), P(out, low + thick, over));
+    // (Its edge toward the eye, and away.)
+    for (const e of [1, -1]) {
+      const q: [number, number, number][] = [P(out, low, e * over), P(out, low + thick, e * over), P(0, top + thick, e * over), P(0, top, e * over)];
+      b.quad(...((e > 0 ? q : q.reverse()) as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]));
+    }
+  }
+  b.setInk('chimney').setColor(LEATHER).boxAt([0.52, 1.1, -0.25], [0.28, 0.86, 0.28]);
+  b.setInk('door').setColor(BLUE).boxAt([0, y, d + 0.02], [0.5, 0.62, 0.07]);
+  b.setInk('window').setColor(GOLD).boxAt([0, 1.02, d + 0.02], [0.36, 0.34, 0.07]);
 };
 
 /** The chart: a sheet in four folds, an island on the sea, the gold pin in it. */
@@ -202,7 +211,7 @@ const arrow = (from: number, to: number, flip: number, color: string) => (b: Mes
 };
 
 export const ICONS: Record<string, () => { w: number; h: number; colour: Uint8Array }> = {
-  home: () => icon(house),
+  home: () => icon(house, { turn: 74, rise: 14 }),
   map: () => icon(map, { rise: 42, turn: 74 }),
   book: () => icon(book, { rise: 48, turn: 66 }),
   treasure: () => icon(treasure, { rise: 50, turn: 72 }),

@@ -9,6 +9,7 @@
 import { isWhole } from '@/core/whole';
 import type { Game } from '@/app/game';
 import { track } from '@/app/analytics';
+import { createMilestones } from './milestones';
 // Voyage (Stage 2, marked): the finds' pills and names placed through the helm's eye while it draws.
 import { seenOnScreen } from '@/life/lights/sea/eye';
 import type { LifeStage } from '@/life/api';
@@ -893,6 +894,7 @@ export function createLightsUi(o: {
   // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
   /** The building of hers the pointer is on (its tag is up). */
   let gunPointed: CellKey | null = null;
+  const milestones = createMilestones(empire);
   const guns: GunOffers | null = view ? createGunOffers({ empire, stage: view.stage, game: o.game, short: (price) => (count.bump(false), pointer && o.say(shortText(empire(), price), pointer.x, pointer.y)), track }) : null;
   const tells: TellsUi | null = view?.screenToRay ? createTellsUi({ offer: (c) => guns?.offer(c) ?? null, pointed: (c) => ((gunPointed = c), guns?.pointed(c)), empire, plans: () => o.game, worldToScreen: (p) => view.worldToScreen(p), screenToRay: (x, y) => view.screenToRay!(x, y) }) : null;
   const noOtherTag = (): boolean => document.querySelector('.lc-yard-tag:not([hidden]):not(.lc-tells), .lc-ship-glow-on:not(.lc-asks)') === null;
@@ -1528,6 +1530,7 @@ export function createLightsUi(o: {
       // The open card follows the Empire a few times a second.
       if (++refreshIn >= 15) {
         refreshIn = 0;
+        milestones.look();
         gold.refresh();
         missions.refresh();
         almanac.refresh();

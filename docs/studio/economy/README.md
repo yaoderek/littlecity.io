@@ -133,3 +133,16 @@ Derek, of 220 gold to the Iron City: "really terrible". A cargo now pays for its
 | the fifth, by a fort | 650 | 5.9 | 2,000 | 8,890 | 15 |
 
 What a town earns a minute: 27, 120, 190, 267 as seen in played towns, 600 a guess. The campaign with a cargo on every trip out and home (`model.py`, last lines): the last voyage at 3.9 h, where the old pay gave 4.1; half her trips, 4.1.
+
+## The submarine dear, planes dearer (2026-12-29)
+Derek: the submarine is "highkey op, switch its cost with the hella expensive aircraft carrier"; planes are "hella cheap. they should cost blocks too".
+
+| | Was: gold / Blocks | Now |
+|---|---|---|
+| Submersible (unlock + build) | 40,000 / 500 | 120,000 / 1,600 |
+| Aircraft carrier | 120,000 / 1,600 | 40,000 / 500 |
+| Glider | 600 / 12 | 2,000 / 60 |
+| Biplane | 9,000 / 180 | 18,000 / 400 |
+| Blimp | 28,000 / 520 | 50,000 / 1,000 |
+
+None of these is in the model's stages: its times stand.
