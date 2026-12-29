@@ -576,7 +576,10 @@ export class Director {
    * mending a short while after it was last hurt (staggered by the building, so a bombed street does not
    * tick in unison) and goes on a step at a time, faster with a crew on it. No undo step of its own.
    */
+  /** Seconds the mending has gone on: the beat the Empire's woods share (below). */
+  private mendBeat = 0;
   private mendTick(dt: number): void {
+    this.mendBeat = (this.mendBeat + dt) % MEND.step;
     const shape = this.shape;
     if (!this.rebuild || !shape) return;
     const burning = new Set<StructureId | undefined>(this.engine.burning().map((b) => b.structure));
@@ -639,7 +642,10 @@ export class Director {
       this.mendFrom = u.sid;
       if (owed === undefined || !u.cells.every((c) => (shape.world.blocks.get(c)!.ruin! & 8) !== 0)) {
         for (const c of u.cells) any = this.engine.repair(c, 1) || any;
-        this.mendOwed.set(u.sid, rand(u.sid, 'mend-phase') * MEND.step);
+        // (Fighting 52: in Empire a relit beacon's trees grow on one beat. Each on its own, sixty of them had the whole town
+        // written again every half second for a minute and a half.)
+        const wood = this.paidMending && shape.structures.get(u.sid)?.kind === 'tree';
+        this.mendOwed.set(u.sid, wood ? this.mendBeat : rand(u.sid, 'mend-phase') * MEND.step);
         continue;
       }
       let left = owed + dt * u.rate;

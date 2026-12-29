@@ -1158,7 +1158,11 @@ export function startSea(host: SeaHost): Sea {
     const hl = hullOnRay(o, d, k);
     const near = fl && hl ? (fl.t <= hl.t ? fl : hl) : (fl ?? hl);
     const flesh = near && hyp(near.x - b.x, near.z - b.z) <= reach && hyp(near.x - b.x, near.z - b.z) >= 2 ? { x: near.x, z: near.z, y: near.y, t: near.t } : null;
-    for (let t = 0; t < k; t += step) {
+    // (Fighting 52: walked only over the ground within her reach; the eye hangs well back, and most of the ray lies outside it.)
+    const across = d[0]! * d[0]! + d[2]! * d[2]!, mid = across > 1e-12 ? ((b.x - o[0]!) * d[0]! + (b.z - o[2]!) * d[2]!) / across : 0;
+    const past = hyp(o[0]! + d[0]! * mid - b.x, o[2]! + d[2]! * mid - b.z), half = across > 1e-12 ? Math.sqrt(Math.max(0, reach * reach - past * past) / across) : past <= reach ? Infinity : 0;
+    const from = Math.max(0, mid - half - step), till = Math.min(k, mid + half + step);
+    for (let t = from; t < till; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
       if (hyp(x - b.x, z - b.z) > reach) continue;
