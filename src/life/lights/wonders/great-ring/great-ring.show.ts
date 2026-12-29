@@ -21,7 +21,7 @@ import { sloopMesh } from '../../fighting/foes/sloop/sloop.show';
 import { craneMesh, stackMesh } from '../../fighting/iron-city/iron-works.meshes';
 import { lookingFrom } from '../../fighting/sight';
 import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
-import { BROKEN, casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
+import { casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
 import { apron, dockMesh, flakMesh, forkMesh, grilleMesh, headMesh, hoopMesh, LENS_OUT, lensMesh, pitMesh, potMesh, rockApron, shacklesMesh, SLIP } from './outposts.meshes';
 
 /** Columns from the eye to the ring's middle within which its outline is drawn; to a stretch's own middle within which it is drawn whole (on a phone, or a low level, less); how much farther each is let go. */
@@ -167,7 +167,7 @@ function partsOf(st: State): Part[] {
 
 /** The iron on the gates: their leaves' plates, two across and as many up as they are tall, front and back, and the winch's two wheels. */
 function trimsOf(): Trim[] {
-  const out: Trim[] = [];
+  const out: Omit<Trim, 'stood'>[] = [];
   const cell = (bearing: number, r: number, along: number, level: number): CellKey => {
     const p = placeOf({ bearing: bearing + (along / r) * DEG, r });
     return key(Math.floor(p.x), level, Math.floor(p.z));
@@ -182,7 +182,7 @@ function trimsOf(): Trim[] {
     if (outer) for (const side of [-1, 1]) out.push({ at: frameAt(g.bearing, r + 1.6, side * 2.2, g.top * CELL_H - 1.4), mesh: () => cached('gate-wheel', wheelMesh), on: [cell(g.bearing, r, -side * 2, g.top)], x: placeOf({ bearing: g.bearing, r }).x, z: placeOf({ bearing: g.bearing, r }).z, lengths: 0 });
   }
   // The works' skins of dark stone, each hung on blocks all round it: broken anywhere, it comes down.
-  const skin = (t: Omit<Trim, 'stood' | 'lengths'> & { lengths?: number }): void => void out.push({ lengths: 2.4, skin: true, ...t, stood: null } as Trim);
+  const skin = (t: Omit<Trim, 'stood' | 'lengths'> & { lengths?: number }): void => void out.push({ lengths: 2.4, skin: true, ...t });
   const round = (p: { x: number; z: number }, rad: number, levels: readonly number[], ok = (_x: number, _z: number): boolean => true): CellKey[] => {
     const on: CellKey[] = [];
     for (let q = 0; q < 8; q++) {

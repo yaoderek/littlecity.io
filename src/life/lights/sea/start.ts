@@ -274,8 +274,8 @@ const KEYS = { seconds: 10, way: 0.3, fade: 0.9 } as const;
 const TRAVEL = { near: 14, home: 45, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
 const TOUCH_WORDS = 5;
-/** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
 const LAST_RING = slotOf('great-lighthouse')!;
+/** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
 const keysSaid = { seen: false, under: 0, done: false };
 /** (Tests) A new session. */
 export function resetKeysLine(): void {
@@ -906,8 +906,8 @@ export function startSea(host: SeaHost): Sea {
     // Sea Wall beside the Iron City) never cuts a first look round short.)
     wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
     drawn: () => !onPage('lc-loading'),
-    // (Sea 55) The Sirens on their rocks: heads and wings and all in the picture.
     wall: (ex: number, y: number, ez: number, x: number, z: number) => clearShare(x, z, ex, y, ez, onSlot(LAST_RING, x, z) ? blockAt : undefined),
+    // (Sea 55) The Sirens on their rocks: heads and wings and all in the picture.
     tall: (x: number, z: number) => contentOf(empire, sirensRules)?.tall(x, z) ?? 0,
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {
