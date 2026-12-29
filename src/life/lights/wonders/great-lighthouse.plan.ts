@@ -207,7 +207,7 @@ export function ringLand(x: number, z: number): number {
     const along = Math.abs(alongOf(s, g.bearing));
     if (along <= g.half + JAMB) return 0;
     // (Its gatehouses stand out of the wall either side: no hull goes into them.)
-    if (along < g.half + HOUSE[g.ring] - 0.7 && s.r > w.in - 0.8 && s.r < w.out + 0.8 && (s.r < w.in + 2.4 || s.r > w.out - 2.8 || along < g.half + 1.6)) return FOOT;
+    if (along < g.half + HOUSE[g.ring] - 1.1 && s.r > w.in - 0.4 && s.r < w.out + 0.4 && (s.r < w.in + 2.4 || s.r > w.out - 2.8 || along < g.half + 1.6)) return FOOT;
   }
   for (const b of [...CITADELS, ...BASTIONS, ...INNER_BASTIONS]) if (near(b, b.rad)) return WORK_LAND;
   // (The wall's drawn faces lean in over the land: it keeps well within them, but for a low foot that stops a hull.)
@@ -215,7 +215,7 @@ export function ringLand(x: number, z: number): number {
     const f = w === OUTER ? FALLEN.find((q) => Math.abs(turnTo(q.bearing, s.bearing)) < q.half) : undefined;
     return f ? 2 + Math.round((f.top - 4) * (0.5 + 0.5 * Math.sin(s.bearing * 1.9) * Math.sin(s.r * 0.7 + s.bearing))) : w.land;
   }
-  for (const w of [OUTER, INNER]) if (s.r > w.in + 0.7 && s.r < w.out - 0.7) return FOOT;
+  for (const w of [OUTER, INNER]) if (s.r > w.in + 1.1 && s.r < w.out - 1.1) return FOOT;
   for (const o of OUTPOSTS) {
     if (!near(o, o.island)) continue;
     if (basin(o, x, z)) return 0;
