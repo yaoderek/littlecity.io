@@ -49,6 +49,8 @@ const BEFORE: readonly Readonly<Record<string, number>>[] = [
   { 'great-lighthouse': 2 },
   // (The ring as first tried on the preview, its wall higher.)
   { 'great-lighthouse': 3 },
+  // (The ring on the preview from v204 to v206, its blocks pale.)
+  { 'great-lighthouse': 4 },
   // (World 20: the World Tree alive; its land is as it was. Every save from before it has the old one, whatever else it has.)
   { 'great-lighthouse': 2, 'world-tree': 1 },
   // (Lighthouses 11: the Great Lighthouse's tower drawn, its city moved off its foot; its land is as it was.)

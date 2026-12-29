@@ -13,6 +13,7 @@ import { setBuildGate } from '@/world/world';
 import { slotBox, slotOf } from './chart';
 import { generateEmpireWorld } from './empire-world';
 import { onlyRecipes, outerHash } from './relay';
+import { wonderVersion } from './wonders';
 
 afterAll(() => {
   setMapSize(48);
@@ -23,6 +24,8 @@ const saved = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/before-cath
 
 test('a save from before the new Colossus is known as one with only that wonder changed', () => {
   expect(onlyRecipes(outerHash(7, { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 }), 7)).toEqual(['colossus', 'great-lighthouse', 'world-tree']);
+  // Every version of the last ring a preview kept: only its own water is laid anew.
+  for (let v = 2; v < wonderVersion('great-lighthouse'); v++) expect(onlyRecipes(outerHash(7, { 'great-lighthouse': v }), 7)).toEqual(['great-lighthouse']);
 });
 
 // (Lighthouses 11) The Great Lighthouse's water is laid anew for its drawn tower: what a player built on that island stays.
