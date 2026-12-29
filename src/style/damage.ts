@@ -164,6 +164,9 @@ export const BLAST = defineStyle(
 );
 
 /** '#rrggbb' → [r, g, b] 0–255. */
+/** (Fighting 52) The same of the last ring's dark stone: broken, it is a little paler than its face, and never white. */
+export const DARK_DAMAGE = defineStyle('dark-damage', { dust: '#8d7c70', rubble: '#6d5d59', broken: '#7d6a62', inside: '#352e38' });
+
 export function rgb(hex: string): [number, number, number] {
   const v = parseInt(hex.slice(1), 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];

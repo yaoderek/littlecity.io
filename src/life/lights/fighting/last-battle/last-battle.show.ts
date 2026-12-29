@@ -10,6 +10,7 @@
 import { below, NO_CELL, type CellKey } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import { rand } from '@/core/rand';
+import { DARK_DAMAGE } from '@/style/damage';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { mischiefOf } from '@/life/mischief/director';
@@ -96,7 +97,7 @@ function cut(st: State, g: Thing): Coming | null {
   const dir = [-g.out[0], -g.out[1]] as const;
   const foot = { x: g.x, y: 0, z: g.z, yaw: 0 }, tall = g.foot + g.tall, step = 7;
   const stages = Array.from({ length: Math.ceil(tall / step) }, (_, i) => ({ name: `${i}`, y0: i * step, y1: (i + 1) * step, rings: 0, round: 0, r: 8, wall: 1 }));
-  const mass: Mass = { stones: [], ids, cells: own };
+  const mass: Mass = { stones: [], ids, cells: own, inside: DARK_DAMAGE.broken };
   const fall = new Falling(st.stage, lumpsOf(shape, [mass], [foot.x, 0, foot.z], g.bearing), { stages, scale: 1 }, foot, landFrom(shape, foot), g.bearing, () => {});
   const c: Coming = { of: g, fall, mass, cells, foot, dir, phase: 'ready', t: 0, gone: 0 };
   st.coming.push(c);

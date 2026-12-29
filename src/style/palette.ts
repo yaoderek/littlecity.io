@@ -3,6 +3,7 @@
 
 import { defineStyle } from '@/core/style';
 import type { StructureKind } from '@/core/kinds';
+import { DARK_STONE } from '@/core/whole';
 
 export const PALETTE = defineStyle('palette', {
   ink: '#3a2f2a',
@@ -90,8 +91,12 @@ const RAMP_OF: Partial<Record<StructureKind, 'wall' | 'stone' | 'wood'>> = {
   dock: 'wood',
 };
 
+/** (Fighting 52) The last ring's dark stone: its face, its bands, its paving. */
+export const RING_STONE = defineStyle('ring-stone', { face: '#5b4e52', shade: '#473d45', paving: '#665855' });
+
 /** The base colour of a structure kind for a palette index. */
 export function rampColor(kind: StructureKind, index: number): string {
+  if (kind === 'marble' && index === DARK_STONE) return RING_STONE.face;
   const ramp = RAMP_OF[kind];
   if (ramp) {
     const colors = RAMPS[ramp];
