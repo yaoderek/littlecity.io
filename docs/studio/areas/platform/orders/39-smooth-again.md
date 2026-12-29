@@ -52,3 +52,7 @@ Starts when these are merged: the Angler, the Sirens, the Harpooners' boarding, 
 this order's alone: no other agent builds or opens a browser. Memory: at the start, in a late town, at sea, in and after each of the new fights and a flight, after an hour
 (does it come back down?), the browser's and the graphics card's apart, on the desktop and at a phone's size. What the new things load is let go when they are gone.
 Mended worst first, each with before and after, no change in looks one would notice.
+
+## Added on 2026-12-28, evening
+- The Sirens: one 229 ms frame at night in `sirens-last` (and one of 168 ms), not explained. Platform 37's `.context/tmp/slow2.sh` in the andorra workspace times it.
+- `tools/turn.sh playing` now also asks for a hand on the mouse or keys within five minutes. A game tab left open no longer holds turns back, but it still draws: time old against new by turns, and say so when a tab was open.

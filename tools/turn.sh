@@ -17,7 +17,10 @@ set -u
 pool="${1:?pool: gpu, heavy or alone}"; shift
 # The sign of play: in a browser of theirs (an app, never an agent's headless one) a page and the browser's graphics process are both
 # busy, as only something drawn all the time makes them. Playing: 50 and 18 (macOS counts over the last minute); reading: under 5 each.
+# And a hand on the mouse or the keys within five minutes: a game left open in a tab, with nobody there, held every turn back for two hours.
 playing() {
+  idle="$(ioreg -n IOHIDSystem 2>/dev/null | awk '/"HIDIdleTime"/ { printf "%d", $NF / 1e9; exit }')"
+  [ "${idle:-0}" -lt 300 ] || return 1
   ps -axo pcpu=,args= | awk '
     /headless|awk/ { next }
     /\/Applications\/(Comet|Google Chrome|Brave Browser|Microsoft Edge|Arc)[^\/]*\.app\/.*--type=renderer/ { if ($1 > page) page = $1 }
