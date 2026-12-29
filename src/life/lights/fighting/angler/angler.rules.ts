@@ -109,6 +109,8 @@ export const ANGLER = {
   gulp: 0.12,
   /** A blow of its takes this share (one in so many) of a hull. */
   blow: 2.5,
+  /** And of a ship of her fleet not at her helm: they cannot dodge by her hand. */
+  others: 4.5,
   // ── the bite: half the ring across and along, its sign at least, and longer at most ──
   across: 14,
   along: 8.6,
@@ -345,8 +347,8 @@ export default defineRules<AnglerBag, Angler>({
       const n = gunsIn(all);
       return Math.round(Math.min(ANGLER.most, (ANGLER.one + ANGLER.more * Math.max(0, n - 1)) * (1 + ANGLER.each * Math.max(0, all.length - 1))));
     };
-    /** Its blow: a third of a hull. It may sink a ship of her fleet left in its way. */
-    const blow = (o: Ship, share: number = ANGLER.blow): void => {
+    /** Its blow: dear to the ship at her helm, lighter to the rest. It may sink any left in its way. */
+    const blow = (o: Ship, share: number = o.helm ? ANGLER.blow : ANGLER.others): void => {
       const of = hullLeft(ctx, o.craft)?.of ?? 4;
       if (o.helm) now!.struck = true;
       hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.round(of / share)));
@@ -500,8 +502,8 @@ export default defineRules<AnglerBag, Angler>({
       k.attack = null;
       k.ring = k.lane = null;
       if (!k.struck) tell('miss', k.x, k.z);
-      // (Not spent yet: a bite that caught nothing comes once more; enraged, it always has a second attack in it.)
-      if (!k.twice && (k.late || (k.last === 'bite' && !k.struck))) {
+      // (Not spent yet: its bite comes twice; enraged, it always has a second attack in it.)
+      if (!k.twice && (k.late || k.last === 'bite')) {
         k.twice = true;
         if (k.late) return go(k, 'swim');
         asked = 'bite';
