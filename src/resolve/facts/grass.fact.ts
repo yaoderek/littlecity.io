@@ -1,7 +1,8 @@
 // Wild grass (catalogue part U): bare grass with nothing on it.
 
-import { columnIndex, key, keyX, keyY, keyZ, NO_CELL, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
+import { columnIndex, key, keyX, keyY, keyZ, NO_CELL, type CellKey, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, SIZE_X } from '@/core/grid';
 import { MAT } from '@/core/world';
+import { OwnLand } from '../own-land';
 import { defineFact, type Facts } from './api';
 
 export interface WildGrass {
@@ -23,11 +24,16 @@ export interface WildGrass {
  */
 function bareTops(f: Facts): Uint8Array {
   const X0 = SCAN_X0, Z0 = SCAN_Z0, X1 = SCAN_X1, Z1 = SCAN_Z1, wide = Math.max(0, X1 - X0);
-  const { height, material } = f.terrain;
-  const tops = new Uint8Array(wide * Math.max(0, Z1 - Z0));
-  for (let z = Z0, j = 0; z < Z1; z++) for (let x = X0; x < X1; x++, j++) {
+  const tops = new Uint8Array(wide * Math.max(0, Z1 - Z0)), land = f.terrain;
+  // (Platform 41) A district's own columns as it holds them: its tables of the whole map were laid out for this alone, 2 MB each time.
+  if (land instanceof OwnLand && !land.laidOut)
+    for (let k = 0; k < land.own.length; k++) {
+      const c = land.own[k]!, x = c % SIZE_X, z = (c - x) / SIZE_X;
+      if (land.grounds[k] === MAT.grass && x >= X0 && x < X1 && z >= Z0 && z < Z1) tops[x - X0 + (z - Z0) * wide] = land.heights[k]!;
+    }
+  else for (let z = Z0, j = 0; z < Z1; z++) for (let x = X0; x < X1; x++, j++) {
     const i = columnIndex(x, z);
-    if (material[i] === MAT.grass) tops[j] = height[i]!;
+    if (land.material[i] === MAT.grass) tops[j] = land.height[i]!;
   }
   const off = (_: unknown, c: CellKey): void => {
     const x = keyX(c), z = keyZ(c), j = x - X0 + (z - Z0) * wide;

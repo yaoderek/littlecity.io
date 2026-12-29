@@ -14,6 +14,7 @@
 
 import { columnIndex, SIZE_X, SIZE_Z, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { markColumns } from '@/resolve/layers';
+import { OwnLand } from '@/resolve/own-land';
 import type { DockBase } from '../roles/dock-shape';
 
 export type Pt = readonly [number, number];
@@ -31,7 +32,7 @@ export function waterMask(f: DockBase): Uint8Array {
   // (Perf, Lights: the sea of the terrain in the scan box, kept per terrain, less every column with something
   // at sea level or one storey up: the same bytes as asking freeWater of every column, without a look-up in the
   // kinds for each of a 256 world's 65,536.)
-  const m = seaOf(f.terrain).slice();
+  const sea = seaOf(f.terrain), m = f.terrain instanceof OwnLand ? sea : sea.slice();
   markColumns(f.kinds, m, 0, 1);
   if (shutHere) for (const c of shutHere) m[c] = 0;
   masks.set(f, { m, kinds: f.kinds.size, terrain: f.terrain });
@@ -59,6 +60,12 @@ function seaOf(t: DockBase['terrain']): Uint8Array {
   const kept = seas.get(t);
   if (kept && kept.box === box) return kept.m;
   const m = new Uint8Array(SIZE_X * SIZE_Z);
+  // (Platform 41) A district's: all sea but its own columns, and not kept (a megabyte for each of a big chart's towns, asked for once a mask).
+  if (t instanceof OwnLand) {
+    for (let z = SCAN_Z0; z < SCAN_Z1; z++) m.fill(1, columnIndex(SCAN_X0, z), columnIndex(SCAN_X0, z) + Math.max(0, SCAN_X1 - SCAN_X0));
+    for (let k = 0; k < t.own.length; k++) if (t.heights[k] !== 0) m[t.own[k]!] = 0;
+    return m;
+  }
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (t.height[columnIndex(x, z)] === 0) m[columnIndex(x, z)] = 1;
   seas.set(t, { box, m });
   return m;

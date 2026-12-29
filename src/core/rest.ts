@@ -7,6 +7,14 @@
 // another until an old object nobody holds is seen to be gone, and then they are given back. (Each is held till then:
 // Chrome counts only what has lasted, and one dropped at once was gone again before it counted.)
 
+/**
+ * (Platform 41) A large array that is done with, given back now where the browser can (else when it next looks): in a battle a page made half a
+ * gigabyte of them in half a minute, and Chrome looked for the first after twenty-five seconds. Only for whoever made it and gave it to nobody.
+ */
+export function doneWith(b: ArrayBufferLike): void {
+  if (b.byteLength > 0) (b as { transfer?(n: number): ArrayBuffer }).transfer?.(0);
+}
+
 const ASKED = 64 * 1024 * 1024;
 const AGAIN_MS = 1500, ASK_MOST = 6;
 /** A burst in the middle of play is worth it from so many frames of work, and so long after the last (ms). */
@@ -60,7 +68,7 @@ export class Rest {
       this.held = {};
       this.seen = null;
       // (Given back now, where the browser can; else when it next looks.)
-      for (const b of this.taken) (b as { transfer?(n: number): ArrayBuffer } | null)?.transfer?.(0);
+      for (const b of this.taken) if (b) doneWith(b);
       this.taken.length = 0;
       return false;
     }

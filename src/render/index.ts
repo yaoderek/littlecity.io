@@ -30,6 +30,7 @@ import { allChunks, CELL_H, CHUNK, CHUNKS_X, CHUNKS_Z, chunkOf, columnIndex, key
 import { identity, type Mat4Like, type Vec3 } from '@/core/mat4';
 import { allStyles, styleVersion } from '@/core/style';
 import { hashCombine } from '@/core/rand';
+import { doneWith } from '@/core/rest';
 import type { Terrain } from '@/core/world';
 import type { GenOutput, PartOutput } from '@/gen/api';
 import { createLayout, type Layout } from '@/gen/layout';
@@ -74,6 +75,7 @@ import { paperOf, seasonFrame, seasonGrade } from './season';
 import { slice } from '@/core/slices';
 import { FrameShare, workTill } from './frame-work';
 import { PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
+import { forgetBroken } from '@/gen/damage/damage';
 import { ballAt, sidesOf } from './cull';
 import { firstCorner } from './first-corner';
 import { GroundPatch, texelsOf } from './ground-patch';
@@ -871,7 +873,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       s.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
       s.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
       s.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], gl.RGBA, gl.UNSIGNED_BYTE, isOld ? mist.oldOf(rect) : (mistEase?.shownOf(rect) ?? mist.nowOf(rect)));
+      const texels = isOld ? mist.oldOf(rect) : (mistEase?.shownOf(rect) ?? mist.nowOf(rect));
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], gl.RGBA, gl.UNSIGNED_BYTE, texels);
+      // (Made for this alone, and the card has it.)
+      doneWith(texels.buffer);
     }
     mistDue.clear();
   };
@@ -1713,6 +1718,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     items.clear();
     unseen.clear();
+    farThings?.clear();
     anchorFrames.clear();
     layout = lastLayout = null;
   };
@@ -2257,7 +2263,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const startBuilders = (): TileWorkers | null => {
     if (!builders && !buildersTried && canWork && shownYet) {
       buildersTried = true;
-      builders = TileWorkers.create();
+      // (Platform 41) A phone has one, as an iPhone always had (it owns to few cores): an Android's four held and left behind 50 to 100 MB each.
+      builders = phone && alone ? TileWorkers.create(1) : TileWorkers.create();
     }
     return builders;
   };
@@ -3117,13 +3124,74 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const k = outputKey(item, category, span), out = alone ? partOutputs.get(k) : undefined;
     if (out) partOutputs.set(k, { ...out, mesh: SPENT });
   };
+  /**
+   * (Platform 41) On a phone the things of a town far off are not drawn at all, nor held: her own land stays dressed wherever she is (the rules
+   * read it), and in a grown Empire that was twelve thousand tufts, flower boxes and doorsteps, 120 MB, most of them on the other side of the world.
+   * Past FAR_OFF columns from where she looks a thing is put away, to be drawn again (as one never seen) from FAR_BACK on.
+   */
+  const FAR_OFF = 128, FAR_BACK = 104, FAR_LOOK = 500;
+  const farThings = phone && alone && streaming ? new Map<string, { item: Prop | Actor; span: number }>() : null;
+  const farBall = { x: 0, y: 0, z: 0, r: 0, slot: 0 }, farAt = new Float64Array(4);
+  /** How much further, as the eye stands higher or the view shows more. */
+  const farMore = (): number => (eyePose ? 2 * Math.max(0, focusLift()) : Math.hypot(width, height) / pixelsPerUnit(shown, height));
+  /** How far a thing is from where she looks (or is about to). */
+  const farFrom = (it: DrawnItem, x: number, z: number): number => {
+    farBall.slot = it.slot;
+    if (!ballAt(farBall, slots.data, farAt)) {
+      farAt[0] = it.base[12]!;
+      farAt[2] = it.base[14]!;
+    }
+    const d = Math.hypot(farAt[0]! - x, farAt[2]! - z);
+    return ahead ? Math.min(d, Math.hypot(farAt[0]! - ahead.x, farAt[2]! - ahead.z) - ahead.reach) : d;
+  };
+  let brokenIn = 0;
+  let farWalk: Iterator<[string, { item: Prop | Actor; span: number }]> | null = null, farIn = 0, farX = 0, farZ = 0;
+  const stepFar = (): void => {
+    if (!farThings || chartingNow()) return;
+    const [x, z] = streamCentre(), more = farMore();
+    // (Set down somewhere else: all of them are looked at now.)
+    const jumped = Math.hypot(x - farX, z - farZ) > JUMP;
+    farX = x;
+    farZ = z;
+    if (jumped) farWalk = null;
+    farWalk ??= farThings.entries();
+    for (let n = jumped ? farThings.size : FAR_LOOK; n > 0; n--) {
+      const next = farWalk.next();
+      if (next.done) {
+        farWalk = null;
+        break;
+      }
+      const [id, what] = next.value, it = items.get(id);
+      if (it && farFrom(it, x, z) > FAR_BACK + more) continue;
+      farThings.delete(id);
+      if (it) unseen.set(id, what);
+    }
+    // (And of what is drawn, a few at a time: who may go.)
+    if (!dressing) return;
+    const props = dressing.props, actors = dressing.actors, all = props.length + actors.length;
+    for (let n = Math.min(FAR_LOOK, all); n > 0; n--) {
+      if (farIn >= all) farIn = 0;
+      const item = farIn < props.length ? props[farIn]! : actors[farIn - props.length]!, it = items.get(item.id);
+      farIn++;
+      if (!it?.drawn || farFrom(it, x, z) <= FAR_OFF + more) continue;
+      removeItem(item.id, it);
+      it.drawn = false;
+      farThings.set(item.id, { item, span: it.span });
+    }
+  };
   /** Draws what has come to be seen since it was planned (a big map's first dressing: some of it, see firstBuild). */
   const drawSeen = (): void => {
     if (unseen.size === 0 && firstBuild !== 'building') return;
     const until = firstBuild === 'building' ? performance.now() + FIRST_BUILD_MS : SIZE_X > MAP_DEFAULT ? performance.now() + seenShare.budget() : Infinity;
-    for (const [id, { item, span }] of unseen) {
-      const it = items.get(id);
+    const [x, z] = farThings ? streamCentre() : [0, 0], far = farThings && !chartingNow() ? FAR_OFF + farMore() : Infinity;
+    for (const [id, what] of unseen) {
+      const { item, span } = what, it = items.get(id);
       if (it && !slots.isVisible(it.slot)) continue;
+      if (it && farThings && farFrom(it, x, z) > far) {
+        unseen.delete(id);
+        farThings.set(id, what);
+        continue;
+      }
       if (performance.now() > until) return;
       unseen.delete(id);
       if (it) drawItem(it, item, span);
@@ -3168,7 +3236,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (it.hash !== hash) {
         it.hash = hash;
         if (it.drawn) drawItem(it, item, span);
-        else unseen.set(item.id, { item, span });
+        else {
+          farThings?.delete(item.id);
+          unseen.set(item.id, { item, span });
+        }
       }
       it.base = base;
       if (onlyMoved && same) return;
@@ -3187,6 +3258,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       slots.release(it.slot);
       items.delete(id);
       unseen.delete(id);
+      farThings?.delete(id);
     }
     for (const k of partOutputs.keys()) if (!live.has(k)) partOutputs.delete(k);
   };
@@ -3217,6 +3289,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         slots.release(it.slot);
         items.delete(item.id);
         unseen.delete(item.id);
+        farThings?.delete(item.id);
         partOutputs.delete(it.out);
       }
     }
@@ -3355,6 +3428,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       slots.release(it.slot);
       items.delete(item.id);
       unseen.delete(item.id);
+      farThings?.delete(item.id);
       return mesh ? { mesh, at } : null;
     },
     detached: (item) => detached.has(item),
@@ -4470,6 +4544,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         inkUniforms.uPR.value = pixelRatio / 2;
       }
 
+      stepFar();
+      // (Platform 41) What broke is kept while it falls and is laid down, no longer.
+      if (streaming && ++brokenIn % 900 === 0) forgetBroken();
       drawSeen();
       updateWind(signals);
       if (slots.generation !== slotGeneration) {

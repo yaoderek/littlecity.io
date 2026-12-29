@@ -99,6 +99,8 @@ export interface DressFocus {
    * dresses only what it keeps (0): the rules read only the player's own districts' dressing.
    */
   dressNear?: number;
+  /** (Platform 41) A dressed district this far off lets its dressing go (columns; DRESS_DROP when not given). */
+  dressDrop?: number;
   /** (Platform 14e) With lazyShapes: worked out at once within this of the focus (columns; SHAPE_NEAR when not given). */
   shapeNear?: number;
   /**
@@ -762,8 +764,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
   const commit = (world: World, next: Part[]): ShapePlan => {
     // A structure unchanged keeps its object (./staged.ts keepUnchanged), so the renderer and life skip it.
     const prev = shape;
+    // (Platform 41) One built on, broken or gone lets its tables go too: older worlds are held for a while yet, and three walls that fell held 75 MB so.
+    const was = focusOf() ? order.filter((p) => p.full && p !== working?.p) : [];
     order = next;
     parts = new Map(next.map((p) => [p.key, p]));
+    for (const p of was) if (parts.get(p.key) !== p) letFactsGo(p.shape);
     for (const p of next) {
       if (p.stand) continue;
       const own = p.shape.structures;
@@ -972,7 +977,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       for (const p of order) {
         const d = focus ? boxDistance(p.spec.box, focus.x, focus.z) : 0;
         if (p.dressing) {
-          if (!hold && d > DRESS_DROP && !holding && !kept(p)) {
+          if (!hold && d > (df?.dressDrop ?? DRESS_DROP) && !holding && !kept(p)) {
             p.dressing = null;
             changed = true;
           }

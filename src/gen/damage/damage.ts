@@ -409,8 +409,14 @@ const apiece = (prof: Profile): boolean => prof.s.kind !== 'dock' && prof.s.kind
  * The pieces of a broken building, worked out once: they fly (the ruin `settling`) and then are baked where they lie
  * (the same ruin, settled), a few seconds apart. Kept for the last few buildings that fell.
  */
-const lately = new Map<number, { sig: number; chunks: readonly Chunk[] }>();
+const lately = new Map<number, { sig: number; chunks: readonly Chunk[]; used: number }>();
 const LATELY = 24;
+let turn = 0;
+/** (Platform 41) Called now and then: those not asked for since the call before last are let go (24 of a wall's towers were 29 MB, long after they lay). */
+export function forgetBroken(): void {
+  turn++;
+  for (const [id, e] of lately) if (e.used < turn - 1) lately.delete(id);
+}
 function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, look: () => Generator<void, Look>): Generator<void, Chunk[]> {
   const { s, plan } = prof;
   if ([...prof.columns.values()].some((c) => c.mending)) return debrisOf(debrisPart(removed, prof), prof, yield* look());
@@ -427,11 +433,12 @@ function* chunkSteps(intact: MeshData, removed: readonly Poly[], prof: Profile, 
       part.push(...debrisPart(removed.slice(i, i + FACES_STEP), prof));
       yield;
     }
-    e = { sig, chunks: yield* debrisSteps(part, prof, yield* look()) };
+    e = { sig, chunks: yield* debrisSteps(part, prof, yield* look()), used: turn };
     lately.delete(s.id);
     lately.set(s.id, e);
     if (lately.size > LATELY) lately.delete(lately.keys().next().value!);
   }
+  e.used = turn;
   // (Copies: a flight may send a piece another way.)
   return e.chunks.map((c) => ({ ...c }));
 }

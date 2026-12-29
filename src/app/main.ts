@@ -1215,7 +1215,7 @@ if (lightsBoot && mineNow) {
       warm: () => !view.getEyeCamera(),
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
-    ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
+    ...(phoneEmpire ? { shapeNear: PHONE_NEAR, dressDrop: 2 * PHONE_NEAR } : {}),
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { get ms() { return dressMs; }, now: () => performance.now() },
     at: () => {

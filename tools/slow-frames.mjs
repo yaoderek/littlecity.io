@@ -136,6 +136,9 @@ const MOMENTS = {
   falls: { q: `ready=last-drowned&at=${flags.bearing ?? 262}&off=${flags.off ?? 72}`, settle: 8, async run(p) { await wait(2000); await say(p, `struck ${await p.evaluate((k) => window.__down(k), String(flags.kind ?? 'mirror'))}`); await wait(14000); } },
   // (Her ship close under the ring's wall, the wall between her and the eye cut down: last-look.mjs has the place.)
   cut: { q: 'ready=last-drowned&at=262&off=83', settle: 6, run: () => wait(Number(flags.secs ?? 12) * 1000) },
+  // (Fighting 52: the inner ring, and the last stand with its gates down.)
+  ring: { q: 'ready=last-shield&at=165&off=84', settle: 0, run: (p) => fight(p) },
+  stand: { q: 'ready=last-shield&at=165&off=84&broken=inner-west,inner-west-a,inner-west-b,generator', settle: 0, run: (p) => fight(p) },
   iron: { q: 'ready=iron-city', settle: 0, run: (p) => fight(p) },
   pack: { q: 'ready=harpooner-pack', settle: 4, run: (p) => fight(p) },
   whirl: { q: 'ready=whirlpool', settle: 4, run: (p) => fight(p) },

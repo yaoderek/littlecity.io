@@ -44,6 +44,7 @@
 import { CELL_H, columnIndex, key, keyY, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import type { Mat4, Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
+import { doneWith } from '@/core/rest';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { BOAT_HULLS, type BoatHull } from '@/parts/actors/ships/boats';
@@ -1277,6 +1278,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
         const sea = planningMask(nextShape.facts, null);
         const berthKey = berths.map((b) => `${b.key}/${b.cells}/${b.level}/${b.port ?? ''}`).join(';');
         seaSame = lastSea !== null && berthKey === lastBerths && sameBytes(lastSea, sea);
+        if (lastSea) doneWith(lastSea.buffer);
         lastSea = sea;
         lastBerths = berthKey;
         if (!seaSame) fields.clear();

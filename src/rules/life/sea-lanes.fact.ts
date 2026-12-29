@@ -203,10 +203,8 @@ interface Shore {
   readonly cx: number;
   readonly cz: number;
   readonly land: number;
-  /** The land in the lane's window (the scan box and the columns round it). */
+  /** The land in the lane's window (the scan box and the columns round it). (Platform 41) Not on the whole map too: a megabyte for each of a big chart's towns. */
   readonly window: Uint8Array;
-  /** The land in the scan box, on the whole map. */
-  readonly obstacle: Uint8Array;
   /** Its squares of BLOCK columns with land in them. */
   readonly blocks: Uint8Array;
   /** The field's rows and points of the land alone (lazyField), as they are asked for. */
@@ -220,7 +218,7 @@ function* shoreOf(terrain: Terrain, keep: boolean): Generator<void, Shore> {
   const box = `${SIZE_X},${SIZE_Z}|${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
   const had = keep ? shores.get(terrain) : undefined;
   if (had?.box === box) return had;
-  const { height } = terrain, obstacle = new Uint8Array(SIZE_X * SIZE_Z);
+  const { height } = terrain;
   const bw = Math.max(0, Math.ceil((SCAN_X1 - SCAN_X0) / BLOCK)), blocks = new Uint8Array(bw * Math.max(0, Math.ceil((SCAN_Z1 - SCAN_Z0) / BLOCK)));
   let cx = 0, cz = 0, land = 0;
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) {
@@ -230,7 +228,6 @@ function* shoreOf(terrain: Terrain, keep: boolean): Generator<void, Shore> {
       cx += x + 0.5;
       cz += z + 0.5;
       land++;
-      obstacle[columnIndex(x, z)] = 1;
       blocks[row + Math.floor((x - SCAN_X0) / BLOCK)] = 1;
     }
     if (z % 128 === 127) yield;
@@ -238,7 +235,7 @@ function* shoreOf(terrain: Terrain, keep: boolean): Generator<void, Shore> {
   const [wx0, wz0, wx1, wz1] = windowBox(), ww = Math.max(0, wx1 - wx0);
   const window = new Uint8Array(ww * Math.max(0, wz1 - wz0));
   for (let z = wz0; z < wz1; z++) for (let x = wx0; x < wx1; x++) if (height[columnIndex(x, z)]! > 0) window[x - wx0 + (z - wz0) * ww] = 1;
-  const made: Shore = { box, cx, cz, land, window, obstacle, blocks, rows: [], squares: [], over: [] };
+  const made: Shore = { box, cx, cz, land, window, blocks, rows: [], squares: [], over: [] };
   if (keep) shores.set(terrain, made);
   return made;
 }
@@ -398,7 +395,8 @@ export function* laneSteps(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, 
   const window = shore.window.slice(), over: number[] = [];
   eachColumn(kinds, (i) => {
     const x = i % SIZE_X, z = (i - x) / SIZE_X;
-    if (shore.obstacle[i] !== 1) over.push(i);
+    const land = x >= SCAN_X0 && x < SCAN_X1 && z >= SCAN_Z0 && z < SCAN_Z1 && shore.window[x - wx0 + (z - wz0) * ww] === 1;
+    if (!land) over.push(i);
     if (x >= wx0 && x < wx1 && z >= wz0 && z < wz1) window[x - wx0 + (z - wz0) * ww] = 1;
   });
   yield;
@@ -412,7 +410,8 @@ export function* laneSteps(terrain: Terrain, kinds: ReadonlyMap<CellKey, Kind>, 
     return l!.lane;
   }
   yield;
-  const obstacle = shore.obstacle.slice();
+  const obstacle = new Uint8Array(SIZE_X * SIZE_Z);
+  for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (shore.window[x - wx0 + (z - wz0) * ww] === 1) obstacle[columnIndex(x, z)] = 1;
   for (const i of over) obstacle[i] = 1;
   shore.over = over;
   const lane = yield* laneOf(obstacle, cx, cz, reverse, shore);
