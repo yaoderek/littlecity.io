@@ -10,7 +10,7 @@
 import { SEA_Y } from '@/core/grid';
 import { rotationZ, type Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
-import { airBurst } from '@/life/lights/fighting/blast/small/small.show';
+import { airBurst, readySmall } from '@/life/lights/fighting/blast/small/small.show';
 import { soundAt } from '@/life/lights/sound/hooks';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
@@ -322,6 +322,7 @@ export default defineSystem<State>({
         }
       }
       // The enemy's shots at it: hot streaks past its nose.
+      if (o.shots.length && !st.tracers.length) readySmall(st.stage);
       while (st.tracers.length < o.shots.length) st.tracers.push(spawn(tracerMesh));
       st.tracers.forEach((h, i) => {
         const s = o.shots[i];
