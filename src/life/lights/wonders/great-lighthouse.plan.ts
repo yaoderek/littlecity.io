@@ -49,8 +49,8 @@ export interface Wall {
   readonly land: number;
   readonly crest: number;
 }
-export const OUTER: Wall = { in: 88, out: 102, lean: 3, land: 16, crest: 28 };
-export const INNER: Wall = { in: 38, out: 47, lean: 1.5, land: 16, crest: 52 };
+export const OUTER: Wall = { in: 88, out: 102, lean: 3, land: 1, crest: 28 };
+export const INNER: Wall = { in: 38, out: 47, lean: 1.5, land: 1, crest: 52 };
 /** Open water between the lagoon's two shores, and of the drowned field. */
 export const FIELD = { in: 47, out: 88 } as const;
 export const LAGOON = { in: 31, out: 38 } as const;

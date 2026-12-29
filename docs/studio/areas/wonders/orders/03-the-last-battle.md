@@ -71,7 +71,7 @@ The Missions carry one line at a time, first in the list: "Break a gate", "Drown
 - **The wall**: dark warm stone, nearly black at the water, one heavy edge; everything small (lit windows, gun ports, quay, sheds, cranes, lighters) is as big as people and low down. Six citadels: a broken hoop, a hammer, two horns, a dome, a stair, a spear. Two hooded watchers at each outer gate. Drawn by distance (`great-ring/`): near within 210 columns (120 on a phone), else its outline.
 - **What breaks is blocks**: gates, citadel batteries, bastions, outposts, the generator. What is drawn on them (iron plates, wheels, dark skins, lenses, barrels, stacks, hoops) falls with them through `dropsOf`.
 - **For the battle**: `lensOf('mirror-1')` gives a lens as it hangs, its `handle` to turn; `ringTakes('ships:prison-1')` takes the chained ships over.
-- **The helm's eye** comes in when a drawn wall, or one of the ring's towers, stands behind her (`clearShare`, `HelmTarget.wall`). The phone's fight view (`fight-view.ts`) does not do so yet.
+- **The eye behind the wall**: the helm's eye never moves for it. Where it is not over the same water as her ship, what stands between is cut down to the quay (`cutFor`, the cathedral's `seeInto`).
 - **Loose finds** keep out of the ring's water and 18 columns round it.
 - **Old saves**: a town that stood where the wall runs stays, and the wall stands open round it.
 - **Scenes**: `last-far` (`&met=0`: before she has met it), `last-gate`, `last-wall`, `last-field` (`&b=`, `&r=`, `&to=`, `&up=`).

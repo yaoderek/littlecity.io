@@ -94,8 +94,6 @@ export interface HelmTarget {
   chase?(): number | null;
   /** (Sea 44) In a race: how low the eye must keep to pass under what spans the water between it (`ex`, `ez`) and her, and how much so (0 to 1), and the share of its way off it may stand and be clear of rock; null: open sky. */
   roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number; near: number } | null;
-  /** (World 24) The share of the eye's way off her, at height `y`, that is clear of a drawn wall (1: all of it): it comes in so far. */
-  wall?(ex: number, y: number, ez: number, x: number, z: number): number;
   /** (Sea 55) Something tall stands near her: how many degrees lower the eye stands for it, looking so much higher (its `TALL` ease is the helm's); 0: nothing. */
   tall?(x: number, z: number): number;
   /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
@@ -588,26 +586,21 @@ export function helmJob(): HelmJob {
       // (Sea 44) Under an arch with her, never over it.
       const roof = racing ? target.roof?.(ex, ez, boat.x, boat.z) ?? null : null;
       if (roof) under = roof.y;
-      const share = Math.min(1, roof?.near ?? 1, target.wall?.(ex, base + lift, ez, boat.x, boat.z) ?? 1);
-      nigh += (share - nigh) * Math.min(1, dt * (share < nigh ? 12 : 2));
+      nigh += (Math.min(1, roof?.near ?? 1) - nigh) * Math.min(1, dt * ((roof?.near ?? 1) < nigh ? 12 : 2));
       ex = boat.x + (ex - boat.x) * nigh;
       ez = boat.z + (ez - boat.z) * nigh;
       duck += ((roof?.k ?? 0) - duck) * Math.min(1, dt * 7);
-      // (World 24: as near as a wall keeps it, lower too, or it looked straight down on her.)
-      const lower = racing ? 0 : (base - SEA_Y) * 0.5 * (1 - nigh);
-      const open = base + lift + bob - lower, ey = open + Math.min(0, under - open) * duck;
+      const open = base + lift + bob, ey = open + Math.min(0, under - open) * duck;
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;
       // (Sea 22c: past her own bow, the chase eye's scaled with her.) (Sea 27) With a mouse: as far out as puts her middle
       // FRAME.low under the picture's middle, never nearer her bow than FRAME.clear.
       const fov = CHASE.fov + pull * 4 + RUSH_FOV * (target.rush?.() ?? 0) + RACE_EYE.wide * quick;
-      const high = base + lift - lower - SEA_Y;
-      // (World 24: from as near as a wall behind it leaves it.)
-      const off = hd * (racing ? 1 : nigh);
-      const below = Math.atan2(high, off) - Math.atan(FRAME.low * Math.tan((fov * Math.PI) / 360));
+      const high = base + lift - SEA_Y;
+      const below = Math.atan2(high, hd) - Math.atan(FRAME.low * Math.tan((fov * Math.PI) / 360));
       const plain = half + CHASE.ahead * size;
-      const ahead = mouse ? Math.max(half + FRAME.clear, below > 0.02 ? high / Math.tan(below) - off : 0) * (1 - race) + (plain + RACE_EYE.ahead) * race : plain + RACE_EYE.ahead * race;
+      const ahead = mouse ? Math.max(half + FRAME.clear, below > 0.02 ? high / Math.tan(below) - hd : 0) * (1 - race) + (plain + RACE_EYE.ahead) * race : plain + RACE_EYE.ahead * race;
       let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y;
       if (lamp) {
         tx += (((boat.x + lamp.x) / 2) - tx) * nearA;

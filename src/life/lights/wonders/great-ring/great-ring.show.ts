@@ -10,8 +10,10 @@ import type { World } from '@/core/world';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { fewer } from '@/life/quality';
+import { appView } from '@/life/lights/view';
 import { dropsOf, type Stood } from '@/life/mischief/drops';
 import { cached } from '@/parts/lights/art';
+import type { EyePose } from '@/render/api';
 import type { ShapePlan } from '@/resolve/plan';
 import { CHART_SIZE } from '@/world/big/chart';
 import { ruinStage } from '@/world/damage';
@@ -19,8 +21,9 @@ import { standSolid } from '../../fighting/blast/solid';
 import { hulkMesh } from '../../fighting/foes/hulk/hulk.show';
 import { sloopMesh } from '../../fighting/foes/sloop/sloop.show';
 import { craneMesh, stackMesh } from '../../fighting/iron-city/iron-works.meshes';
+import { seaOf } from '../../sea/show';
 import { lookingFrom } from '../../fighting/sight';
-import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
+import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
 import { casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
 import { apron, dockMesh, flakMesh, forkMesh, grilleMesh, headMesh, hoopMesh, LENS_OUT, lensMesh, pitMesh, potMesh, rockApron, shacklesMesh, SLIP } from './outposts.meshes';
 
@@ -65,6 +68,24 @@ const LENSES = new Map<string, Stood>();
 /** A mirror's lens as it hangs, by its outpost's id: its `handle` is the battle's to turn (its middle is its origin, it faces +Z), null once it has fallen. Null: too far off to be drawn. */
 export const lensOf = (id: string): Stood | null => LENSES.get(id) ?? null;
 
+/**
+ * What of the ring gives way when the helm's eye, behind her, is not over the same water as she (the eye never moves for a wall): the
+ * wall between is cut down to its quay, on the eye's side of her and a little past her (`LifeStage.seeInto`). `much`: 0 to 1, whole a
+ * little before the eye is in the stone. Null: her eye is with her.
+ */
+const EYE = { near: 3.4, whole: 1.2, far: 46, ahead: 2.5, stub: 1.9 } as const;
+/** Each wall with what stands out of it, by radii. */
+const BANDS = { outer: { in: OUTER.in - 2.6, out: OUTER.out + 5 }, inner: { in: INNER.in - 2, out: INNER.out + 3.4 } } as const;
+export function cutFor(her: { x: number; z: number }, eye: { x: number; z: number }): { ring: keyof typeof BANDS; much: number } | null {
+  const h = spotOf(her.x, her.z).r, e = spotOf(eye.x, eye.z).r;
+  // (Not with what she sent flying: that is not her own eye.)
+  if (h > OUTER.out + EYE.far || Math.hypot(eye.x - her.x, eye.z - her.z) > EYE.far) return null;
+  // How far the eye is from each wall's stone, on her side of it (below 0: in it, or beyond); in a gate's opening it is in it.
+  const off = (w: typeof OUTER): number => (h >= w.out ? e - w.out : h <= w.in ? w.in - e : 0);
+  const o = off(OUTER), i = off(INNER), near = Math.min(o, i), much = Math.max(0, Math.min(1, (EYE.near - near) / (EYE.near - EYE.whole)));
+  return much > 0 ? { ring: o < i ? 'outer' : 'inner', much } : null;
+}
+
 interface State {
   stage: LifeStage;
   /** Slices (by ring and bearing) her own pieces stand in; null: this world has no ring. */
@@ -76,6 +97,8 @@ interface State {
   world: World | null;
   solids: string[];
   look: number;
+  /** The wall is cut for her eye now. */
+  cut: boolean;
 }
 
 const slice = (ring: number, bearing: number): string => `${ring}:${Math.floor((((bearing % 360) + 360) % 360) / SLICE)}`;
@@ -258,7 +281,7 @@ const drop = (p: Part): void => {
 export default defineSystem<State>({
   id: 'lights.wonders.great-ring',
   order: 45,
-  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0 }),
+  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false }),
   sync(st, next) {
     st.world = next.shape.world;
     st.look = 0;
@@ -276,7 +299,16 @@ export default defineSystem<State>({
     }
   },
   update(st, dt) {
-    if (!st.hers || (st.look -= dt) > 0) return;
+    if (!st.hers) return;
+    const voyage = seaOf(st.stage)?.voyage, eye = voyage?.helm ? (appView()?.getEyeCamera?.() as EyePose | null | undefined) : null;
+    const cut = voyage && eye ? cutFor(voyage.boat, { x: eye.eye[0], z: eye.eye[2] }) : null;
+    if (cut) {
+      const her = voyage!.boat, w = BANDS[cut.ring];
+      st.stage.seeInto?.({ x0: her.x, z0: her.z, x1: her.x, z1: her.z, around: 0, stub: EYE.stub, moving: EYE.stub, much: cut.much, ring: { ...MID, in: w.in, out: w.out, herX: her.x, herZ: her.z, ahead: EYE.ahead } });
+    }
+    else if (st.cut) st.stage.seeInto?.(null);
+    st.cut = !!cut;
+    if ((st.look -= dt) > 0) return;
     st.look = LOOK;
     const from = lookingFrom(st.stage), far = (p: { x: number; z: number }): number => (from ? Math.hypot(from.x - p.x, from.z - p.z) : Infinity);
     const d = far(MID), whole = fewer() ? WHOLE.few : WHOLE.many, skins = fewer() ? SKINS.few : SKINS.many;
@@ -324,6 +356,7 @@ export default defineSystem<State>({
     for (const p of st.parts) drop(p);
     for (const t of st.trims) t.stood?.release();
     LENSES.clear();
+    if (st.cut) st.stage.seeInto?.(null);
     for (const id of st.solids.splice(0)) standSolid(id, null);
   },
 });

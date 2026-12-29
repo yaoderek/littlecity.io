@@ -72,19 +72,6 @@ export function inSolid(x: number, y: number, z: number): Face | null {
   return null;
 }
 
-/** (World 24) How much of the way from (x, z) out to an eye at (ex, ez), `y` high, is clear of what stands drawn (0.3 to 1): the eye comes in so far, and a wall is never between it and her. `block`: whether a block stands at a point, where those count too. */
-export function clearShare(x: number, z: number, ex: number, y: number, ez: number, block?: (x: number, y: number, z: number) => boolean): number {
-  const far = Math.hypot(ex - x, ez - z);
-  if (!solids.size || far < 0.5) return 1;
-  // (Past the eye too: it stands a little off the face.)
-  for (let d = 1; d <= far + 1.5; d += 0.3) {
-    const px = x + ((ex - x) * d) / far, pz = z + ((ez - z) * d) / far;
-    if (d <= far + 0.6 && inSolid(px, y, pz)) return Math.max(0.3, Math.min(1, (d - 0.6) / far));
-    if (block?.(px, y, pz)) return Math.max(0.3, Math.min(1, (d - 1.5) / far));
-  }
-  return 1;
-}
-
 /** The top (world units) of what stands drawn over a column's point, or null: nothing. */
 export function solidTop(x: number, z: number): number | null {
   let top: number | null = null;

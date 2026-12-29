@@ -18,7 +18,7 @@ import { CELL_H, columnIndex } from '@/core/grid';
 import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
-import { ACROSS, BASTIONS, CITADELS, GATES, GENERATOR, INNER_BASTIONS, JAMB, ORIGIN, OUTER, OUTPOSTS, alongOf, basin, placeOf, ringLand, spotOf, WINCH, type Outpost, type Work } from './great-lighthouse.plan';
+import { ACROSS, BASTIONS, CITADELS, GATES, GENERATOR, INNER_BASTIONS, INNER, JAMB, ORIGIN, OUTER, OUTPOSTS, alongOf, basin, placeOf, ringLand, spotOf, WINCH, type Outpost, type Work } from './great-lighthouse.plan';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
 export { ACROSS };
@@ -64,8 +64,9 @@ export function makeGreatLighthouse(ring = true): Wonder {
 
 function build(ring: boolean): Wonder {
   const roll = dice(8048);
-  // (Rock drawn as cliffs only where the wall fell in: anywhere else its blocks stood out of what is drawn over it.)
-  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z) : 0), (x, z, h) => dist(x, z) > SHORE + 2 ? h < OUTER.land && dist(x, z) > OUTER.in : h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
+  // (Bare rock under the walls and where one fell in; low under them, so nothing shows where a wall is cut for her eye. An outpost's island
+  // is no rock: its cliffs stood out of what is drawn over it.)
+  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z) : 0), (x, z, h) => dist(x, z) > SHORE + 2 ? dist(x, z) > OUTER.in || (dist(x, z) > INNER.in && dist(x, z) < INNER.out) : h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
   const b = builder(terrain, 'great-lighthouse');
   const taken = (x: number, y: number, z: number): boolean => b.world.blocks.has(b.cell(x, y, z));
 

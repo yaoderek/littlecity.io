@@ -125,6 +125,12 @@ function chain(b: MeshBuilder, x: number, y0: number, y1: number, z0: number, z1
     }
   });
 }
+/**
+ * The floor every wall, gatehouse and bastion has inside it, a little under where it is cut for her eye (`cutFor`, `EYE.stub`): what is
+ * left then is a low flat quay of dark stone and not an empty shell. `k`: a hair higher for what stands on something else.
+ */
+const floorAt = (k: number): number => 1.77 + k * 0.03;
+const flat = (b: MeshBuilder, paint: Paint, k: number, z: number, w: number, d: number): void => by(b, paint, () => b.quad([-w / 2, floorAt(k), z + d / 2], [w / 2, floorAt(k), z + d / 2], [w / 2, floorAt(k), z - d / 2], [-w / 2, floorAt(k), z - d / 2]));
 const H = OUTER.crest * CELL_H, HI = INNER.crest * CELL_H;
 
 /** The quay at its foot, all the way round: its level (world units). */
@@ -145,6 +151,7 @@ function outerSlice(b: MeshBuilder, a0: number, a1: number, k: number, ends: rea
   const edge: (readonly [number, number])[] = [[faceAt(FACE.top), FACE.top], [102.6, H - 2.2], [101.6, H + 0.6], [91, H - 1.4], [88.4, H - 3.4], [90, H - 5.4], [88.7, 5], [88, -2]];
   const outer: (readonly [number, number])[] = near ? [[102.1, -2], [101.95, 0.7], [101.9, QUAY], [FACE.foot, QUAY], [faceAt(4.4), 4.4], [faceAt(8.6), 8.6], ...edge] : [[101.9, -2], [101, 4.4], ...edge];
   sweep(b, a0, a1, outer, near ? [TIDE, WET, LOW, WET, LOW, STONE, SHADE, TRIM, SHADE, TRIM, SHADE, STONE, WET] : [WET, STONE, SHADE, TRIM, SHADE, TRIM, SHADE, STONE, WET], ends);
+  if (near) sweep(b, a0, a1, [[FACE.foot, floorAt(0)], [88.1, floorAt(0)]], [LOW], [false, false]);
 }
 /** A buttress of the wall: one plain leaning slab, every twelve degrees. */
 const buttress = (b: MeshBuilder, a: number): void => at(b, a, 0, () => {
@@ -184,6 +191,7 @@ function quay(b: MeshBuilder, a: number, k: number): void {
 function innerSlice(b: MeshBuilder, a0: number, a1: number, ends: readonly [boolean, boolean], near: boolean): void {
   const s: (readonly [number, number])[] = [[47, -2], [46.4, 5], [45.4, HI - 4], [45.9, HI - 1.2], [44.8, HI], [40.2, HI], [39.2, HI - 1.2], [39.6, HI - 4], [38, -2]];
   sweep(b, a0, a1, near ? s : [s[0]!, s[2]!, s[4]!, s[5]!, s[8]!], near ? [BLACKER, BLACK, BLACKER, BLACKER, BLACKER, BLACKER, BLACKER, BLACK] : [BLACK, BLACKER, BLACKER, BLACK], ends);
+  if (near) sweep(b, a0, a1, [[46.7, floorAt(0)], [38.1, floorAt(0)]], [BLACK], [false, false]);
 }
 /** The blade on it, and the light in its seam. */
 function blade(b: MeshBuilder, a: number, near: boolean): void {
@@ -207,6 +215,7 @@ function watcher(b: MeshBuilder, g: Gate, side: number): void {
       wedge(b, 0, 93.4, y - 12, y - 10.6, [wide - 0.6, 11], [wide - 0.6, 11]);
     });
     by(b, WET, () => wedge(b, 0, 95.02, -2, 2.2, [wide + 0.5, 17.2], [wide + 0.4, 17]));
+    flat(b, LOW, 2, 95, wide + 0.2, 16.8);
     windows(b, g.bearing + side, -3.4, 3.4, 3, 103.42, 0.02, 2);
     chain(b, side * -3.9, 1, y - 13, 102.2, 98.9);
     // The robe, in three great folds, the sleeves meeting on the sword's hilt, the shoulders, the hood.
@@ -243,6 +252,7 @@ function post(b: MeshBuilder, g: Gate, side: number): void {
       wedge(b, 0, 42.5, -2, y, [HOUSE.inner, 11.6], [HOUSE.inner - 0.6, 8.4]);
       wedge(b, 0, 42.5, y, y + 6.5, [HOUSE.inner - 0.6, 8.4], [0.8, 2], [-side * 1.2, 0]);
     });
+    flat(b, BLACK, 2, 42.5, HOUSE.inner - 0.1, 11.4);
     by(b, COLD, () => b.quad([-0.3, 4, 48.12], [0.3, 4, 48.12], [0.3, y - 3, 46.86], [-0.3, y - 3, 46.86]));
   });
 }
@@ -334,6 +344,7 @@ function citadel(b: MeshBuilder, c: Citadel, near: boolean): void {
   at(b, c.bearing, 0, () => {
     by(b, STONE, () => wedge(b, 0, 94.4, 4.4, y, [c.wide - 0.4, 15.9], [c.wide - 2, 13.6]));
     by(b, WET, () => wedge(b, 0, 94.4, -2, 4.4, [c.wide + 0.3, 16.8], [c.wide - 0.2, 16.2]));
+    if (near) flat(b, LOW, 2, 94.4, c.wide - 0.1, 16.3);
     // One heavy edge, hanging out over the water.
     by(b, SHADE, () => wedge(b, 0, 94.4, y - 1.6, y - 0.2, [c.wide - 1.9, 13.7], [c.wide, 15.6], [0, 0], false));
     by(b, TRIM, () => wedge(b, 0, 94.4, y - 0.2, y + 1.3, [c.wide, 15.6], [c.wide - 0.8, 14.8]));
@@ -378,6 +389,7 @@ export function stretchMesh(s: Stretch, stands: (bearing: number) => boolean, ne
   if (near) for (const q of outer ? [...BASTIONS, ...CITADELS] : INNER_BASTIONS) if (within(s, q.bearing) && stands(q.bearing)) {
     const p = placeOf(q), y = WORK_LAND * CELL_H, r = q.rad + 0.75;
     by(b, outer ? WET : BLACK, () => drum(b, p.x - MID.x, p.z - MID.z, [[r + 0.7, -2], [r + 0.1, y - 1.1]], 16));
+    by(b, outer ? LOW : BLACK, () => drum(b, p.x - MID.x, p.z - MID.z, [[r + 0.4, floorAt(1) - 0.02], [r + 0.4, floorAt(1)]], 16));
     by(b, outer ? TRIM : BLACKER, () => b.at(translation(p.x - MID.x, 0, p.z - MID.z), () => b.lathe([[r + 0.45, y - 1.1], [r + 0.45, y + 0.15], [q.rad - 0.4, y + 0.15]], { segments: 16 })));
   }
   if (outer) for (const c of CITADELS) if (within(s, c.bearing) && stands(c.bearing)) citadel(b, c, near);
