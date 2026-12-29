@@ -42,9 +42,10 @@ export const BATTLE = {
   /** Seconds at the ring before the first fleet comes out; of quiet between one sunk and the next. */
   first: 7,
   rest: 14,
-  /** The fleets' way round the wall (columns from the middle), and how far round from her they come out (degrees). */
+  /** The fleets' way round the wall (columns from the middle); how far round from her they come out (degrees), and how far out: the first place she does not see. */
   round: 118,
-  from: [34, 84],
+  from: [28, 100],
+  far: [118, 130, 142, 154, 166],
   /** The Great Lighthouse is lit from this near its middle: at the foot of the inner ring. */
   foot: 58,
 } as const;
@@ -191,11 +192,11 @@ export default defineRules<LastBag, LastBattle>({
 
     // ── the fleets ──
     let on = false, since = 0, quiet = 0, out: { n: number; side: 'red' | 'grey' | 'iron'; came: boolean } | null = null, tryIn = 0;
-    /** A place for the first of a fleet, out of her sight round the wall from her; its course toward her. */
+    /** A place for the first of a fleet, out of her sight round the ring from her; its course toward her. */
     const place = (her: { x: number; z: number }): { x: number; z: number; heading: number; way: number } | null => {
       const b = spotOf(her.x, her.z).bearing, first = rand(seed, 'last', bag.waves, Math.floor(s.played)) < 0.5 ? -1 : 1;
-      for (let a = BATTLE.from[0]; a <= BATTLE.from[1]; a += 5) for (const side of [first, -first]) {
-        const at = { bearing: b + side * a, r: BATTLE.round }, p = placeOf(at), ahead = placeOf({ ...at, bearing: at.bearing - side * 4 });
+      for (let a = BATTLE.from[0]; a <= BATTLE.from[1]; a += 5) for (const r of BATTLE.far) for (const side of [first, -first]) {
+        const at = { bearing: b + side * a, r }, p = placeOf(at), ahead = placeOf({ bearing: at.bearing - side * 6, r: Math.max(BATTLE.round, r - 8) });
         if (!ctx.isWater?.(Math.floor(p.x), Math.floor(p.z)) || inSight(ctx, p.x, p.z, 6, 14)) continue;
         return { ...p, heading: headingOf(ahead.x - p.x, ahead.z - p.z), way: -side };
       }
@@ -211,7 +212,7 @@ export default defineRules<LastBag, LastBattle>({
         navy.lay(PATROL, {
           route: ring, harbour: placeOf({ bearing: b, r: 150 }), water: { x: MID.x, z: MID.z, r: BATTLE.off },
           ships: w.ships.map((kind, i) => {
-            const q = placeOf({ bearing: b - (at.way * i * 9 * 180) / Math.PI / BATTLE.round, r: BATTLE.round });
+            const r = spotOf(at.x, at.z).r, q = placeOf({ bearing: b - (at.way * i * 9 * 180) / Math.PI / r, r });
             return { kind, x: q.x, z: q.z, heading: at.heading };
           }),
         });
