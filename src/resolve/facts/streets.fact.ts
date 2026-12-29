@@ -105,9 +105,13 @@ function junctionsOf(cells: readonly CellKey[], links: Links): { junctions: Cell
     return has(a, p) && has(a, q) && has(b, p) && has(b, q);
   };
   const found: { cell: CellKey; dirs: Dir4[]; ways: number; links: number; near: Set<CellKey> }[] = [];
-  for (const c of cells) {
-    const n = links.get(c)!.length;
-    if (n < 3) continue;
+  // (Platform 39) The cells of a paved court are no steps from each other, so what is round one is round them all: walked once
+  // for the court, not once for each of its cells (a fortress's took 36 ms of a frame at every shot that reached it).
+  interface Round { sums: { x: number; z: number; n: number }[]; near: Set<CellKey> }
+  const known = new Map<CellKey, Round>();
+  const roundOf = (c: CellKey): Round => {
+    const had = known.get(c);
+    if (had) return had;
     // Distances out to R + 1. A step across a wide street's width (both cells run on along the
     // street both ways) is free: the far kerb is the same place.
     const dist = new Map<CellKey, number>([[c, 0]]);
@@ -126,19 +130,20 @@ function junctionsOf(cells: readonly CellKey[], links: Links): { junctions: Cell
     }
     // Group the cells at R and R + 1, joined through each other.
     const group = new Map<CellKey, number>();
-    const sums: [number, number][] = [];
+    const sums: Round['sums'] = [];
     for (const [a, d] of dist) {
       if (d !== R || group.has(a)) continue;
       const g = sums.length;
-      const sum: [number, number] = [0, 0];
+      const sum = { x: 0, z: 0, n: 0 };
       sums.push(sum);
       const stack = [a];
       group.set(a, g);
       while (stack.length) {
         const b = stack.pop()!;
         if (dist.get(b) === R) {
-          sum[0] += keyX(b) - keyX(c);
-          sum[1] += keyZ(b) - keyZ(c);
+          sum.x += keyX(b);
+          sum.z += keyZ(b);
+          sum.n++;
         }
         for (const l of links.get(b)!) {
           const dl = dist.get(l.cell);
@@ -148,6 +153,19 @@ function junctionsOf(cells: readonly CellKey[], links: Links): { junctions: Cell
         }
       }
     }
+    const near = new Set<CellKey>();
+    for (const [a, d] of dist) if (d <= R) near.add(a);
+    const round: Round = { sums, near }, court = [...dist].filter(([, d]) => d === 0).map(([a]) => a);
+    // (Only where every step here may be taken back as well: up and down a step in the ground it may not.)
+    const back = [...dist.keys()].every((a) => links.get(a)!.every((l) => !dist.has(l.cell) || links.get(l.cell)!.some((k) => k.cell === a)));
+    const both = back && court.every((a) => links.get(a)!.every((l) => !across(a, l.cell, l.dir) || links.get(l.cell)!.some((k) => k.cell === a && across(l.cell, a, k.dir))));
+    if (both) for (const a of court) known.set(a, round);
+    return round;
+  };
+  for (const c of cells) {
+    const n = links.get(c)!.length;
+    if (n < 3) continue;
+    const { sums, near } = roundOf(c);
     if (sums.length < 3) continue;
     // A branch leaves from this cell: the street runs straight on that way for two cells at least
     // (a cell beside a spur, or across a wide street from it, is not its junction).
@@ -159,12 +177,13 @@ function junctionsOf(cells: readonly CellKey[], links: Links): { junctions: Cell
       }
       return n;
     };
-    const dirs = [...new Set(sums.map(([dx, dz]): Dir4 => (Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? E : W) : dz >= 0 ? S : N)))]
+    const dirs = [...new Set(sums.map((s): Dir4 => {
+      const dx = s.x - s.n * keyX(c), dz = s.z - s.n * keyZ(c);
+      return Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? E : W) : dz >= 0 ? S : N;
+    }))]
       .filter((d) => straight(d) >= 2)
       .sort((a, b) => a - b);
     if (dirs.length < 3) continue;
-    const near = new Set<CellKey>();
-    for (const [a, d] of dist) if (d <= R) near.add(a);
     found.push({ cell: c, dirs, ways: sums.length, links: n, near });
   }
   // Keep the best of each knot of candidates: most ways out, then most neighbours, then lowest key.

@@ -6,7 +6,7 @@
 //   afloat   what never touched the land (an isle, a village in the sky) stays up till it has lost LOST of itself; what is
 //            broken off it falls
 
-import { above, below, CELL_H, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SIZE_Y, type CellKey } from '@/core/grid';
+import { above, below, CELL_H, key, keyX, keyY, keyZ, NO_CELL, SIZE_Y, type CellKey } from '@/core/grid';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
 import { insideTerrain } from '@/world/world';
@@ -40,36 +40,45 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
     const u = below(c);
     return u === NO_CELL || insideTerrain(terrain, u);
   };
+  // (Platform 39) Over a flat grid of the box, not by asking a set for each of the 37 a block may touch: a great wonder is
+  // 20,000 blocks, looked at twice, and that was one frame of 80 ms as it was struck.
+  const wide = x1 - x0, deep = z1 - z0, slab = wide * deep, tall = SIZE_Y;
+  const touch = TOUCH.map(([dx, dy, dz]) => ({ dx, dy, dz, by: dx + dz * wide + dy * slab, beside: Math.abs(dx) + Math.abs(dy) + Math.abs(dz) === 1 }));
+  const spot = (c: CellKey): number => (keyX(c) - x0) + (keyZ(c) - z0) * wide + keyY(c) * slab;
+  const weakAt = new Uint8Array(slab * tall);
+  for (const c of hurt) if (inBox(c)) weakAt[spot(c)] = 1;
   /** The masses of these cells: which mass each is of, and whether it touches the land. */
-  const masses = (of: ReadonlySet<CellKey>, cut = -1, weak = false): { mass: Map<CellKey, number>; list: { cells: CellKey[]; land: boolean }[] } => {
-    const mass = new Map<CellKey, number>(), list: { cells: CellKey[]; land: boolean }[] = [];
+  const masses = (of: ReadonlySet<CellKey>, cut = -1, weak = false): { massOf: (c: CellKey) => number; list: { cells: CellKey[]; land: boolean }[] } => {
+    const massAt = new Int32Array(slab * tall), list: { cells: CellKey[]; land: boolean }[] = [];
+    // (0: none of these; -1: one of them, not yet in a mass; else its mass, from 1.)
+    for (const c of of) massAt[spot(c)] = -1;
     for (const c0 of of) {
-      if (mass.has(c0)) continue;
+      const s0 = spot(c0);
+      if (massAt[s0] !== -1) continue;
       const n = list.length, m = { cells: [c0], land: false };
-      mass.set(c0, n);
+      massAt[s0] = n + 1;
       for (let i = 0; i < m.cells.length; i++) {
-        const c = m.cells[i]!, x = keyX(c), y = keyY(c), z = keyZ(c);
+        const c = m.cells[i]!, x = keyX(c), y = keyY(c), z = keyZ(c), here = spot(c), hurtHere = weakAt[here] === 1;
         m.land ||= onLand(c);
-        for (const [dx, dy, dz] of TOUCH) {
-          if (y + dy < 0 || y + dy >= SIZE_Y || !inColumnBounds(x + dx, z + dz)) continue;
-          const q = key(x + dx, y + dy, z + dz);
-          if (mass.has(q) || !of.has(q)) continue;
-          if (weak && (hurt.has(c) || hurt.has(q)) && Math.abs(keyX(c) - keyX(q)) + Math.abs(y - keyY(q)) + Math.abs(keyZ(c) - keyZ(q)) > 1) continue;
-          if (cut >= 0 && Math.min(y, keyY(q)) === cut && keyY(q) !== y) continue;
-          mass.set(q, n);
-          m.cells.push(q);
+        for (const t of touch) {
+          const to = here + t.by, qx = x + t.dx, qy = y + t.dy, qz = z + t.dz;
+          if (massAt[to] !== -1 || qy < 0 || qy >= tall || qx < x0 || qx >= x1 || qz < z0 || qz >= z1) continue;
+          if (weak && !t.beside && (hurtHere || weakAt[to] === 1)) continue;
+          if (cut >= 0 && t.dy !== 0 && Math.min(y, qy) === cut) continue;
+          massAt[to] = n + 1;
+          m.cells.push(key(qx, qy, qz));
         }
       }
       list.push(m);
     }
-    return { mass, list };
+    return { massOf: (c) => (inBox(c) ? massAt[spot(c)]! - 1 : -1), list };
   };
   const was = masses(up), left = new Set([...up].filter((c) => !gone.has(c)));
   // Where the mass it struck was carried from level to level, and what is left of that.
   const struck = new Map<number, number>();
   for (const c of gone) {
-    const m = was.mass.get(c);
-    if (m !== undefined) struck.set(m, (struck.get(m) ?? 0) + 1);
+    const m = was.massOf(c);
+    if (m >= 0) struck.set(m, (struck.get(m) ?? 0) + 1);
   }
   const main = [...struck].sort((a, b) => b[1] - a[1])[0]?.[0];
   let cut = -1, neck: Loose['neck'] = null;
@@ -97,7 +106,7 @@ export function looseAfter(shape: ShapePlan, box: readonly [number, number, numb
   const now = masses(left, cut, true), out: Loose[] = [];
   for (const m of [...now.list].sort((a, b) => b.cells.length - a.cells.length)) {
     if (m.land) continue;
-    const from = was.list[was.mass.get(m.cells[0]!)!]!;
+    const from = was.list[was.massOf(m.cells[0]!)]!;
     if (!from.land) {
       const lost = from.cells.reduce((n, c) => n + (gone.has(c) ? 1 : 0), 0) / from.cells.length;
       if (lost === 0 || (lost < LOST && m.cells.length > from.cells.length * 0.5)) continue;
