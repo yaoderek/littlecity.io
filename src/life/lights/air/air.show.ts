@@ -5,6 +5,7 @@ import { CELL_H, columnIndex, SIZE_X, SIZE_Z } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { fewer } from '@/life/quality';
 import { empireOf } from '@/life/lights/empire';
+import { filmShown } from '@/life/lights/films/hold';
 import { eyeAway } from '@/life/lights/sea/missile/eye-away';
 import { seaOf } from '@/life/lights/sea/show';
 import { keepSeen, setAir, type AirTold } from '@/render/air';
@@ -44,9 +45,9 @@ export default defineSystem<{ stage: LifeStage; land: ArrayLike<number> | null }
     setAir({ heads: headsOf(next.shape), calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, few: fewer() });
   },
   update(st) {
-    // (Fighting 53: a great ship's eye hangs as high as they do, and one lay over her whole.)
+    // (Fighting 53: a great ship's eye hangs as high as they do, and one lay over her whole. In a film the eye goes its own way, and they are as they were.)
     const empire = empireOf(st.stage), voyage = seaOf(st.stage)?.voyage;
-    keepSeen(voyage?.helm && !(empire && eyeAway(empire)) ? { x: voyage.boat.x, z: voyage.boat.z } : null);
+    keepSeen(voyage?.helm && filmShown() <= 0 && !(empire && eyeAway(empire)) ? { x: voyage.boat.x, z: voyage.boat.z } : null);
   },
   dispose: () => setAir(null),
 });
