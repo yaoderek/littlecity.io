@@ -130,6 +130,9 @@ const MOMENTS = {
   sirens: { q: 'ready=sirens', settle: 4, run: (p) => fight(p) },
   sirenslast: { q: 'ready=sirens-last', settle: 4, run: (p) => fight(p) },
   sirensnight: { q: 'ready=sirens-last&at=night', settle: 4, async run(p) { await p.evaluate(() => { const q = window.__lc.sirens.now.sirens[1]; q.taken = q.of - 1; }); await say(p, 'the last near down'); await fight(p); await say(p, `the sirens: ${await p.evaluate(() => window.__lc.sirens?.now?.phase ?? 'over')}`); } },
+  drowned: { q: 'ready=last-drowned', settle: 0, run: (p) => fight(p) },
+  wall: { q: 'ready=last-wall', settle: 0, run: (p) => fight(p) },
+  iron: { q: 'ready=iron-city', settle: 0, run: (p) => fight(p) },
   pack: { q: 'ready=harpooner-pack', settle: 4, run: (p) => fight(p) },
   whirl: { q: 'ready=whirlpool', settle: 4, run: (p) => fight(p) },
   hard: { q: 'ready=hard-fight', settle: 4, run: (p) => fight(p) },
@@ -333,6 +336,9 @@ try {
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
       const count = (ms) => slow.filter((f) => f.gap > ms).length;
       console.log(`\n### ${name} run ${run + 1}: ${seen.length} frames, over 33 ms: ${slow.length}, over 50: ${count(45)}, over 66: ${count(62)}; worst ${slow.map((f) => f.gap).sort((a, b) => b - a).slice(0, 8).map((x) => x.toFixed(0)).join(' ') || 'none'}${also > 0 ? `  !! ${also} other browser(s) ran` : ''}`);
+      // (--mid 8: the middle frame and the slow end of all, from so many seconds on.)
+      const all = seen.filter((f) => f.at >= from + Number(flags.mid ?? 0) * 1000), at = (key, q) => all.map((f) => f[key]).sort((a, b) => a - b)[Math.floor(all.length * q)]?.toFixed(1), long = all.reduce((n, f) => n + f.gap, 0) / 1000;
+      console.log(`  from ${flags.mid ?? 0} s: ${(all.length / long).toFixed(1)} a second; gap median ${at('gap', 0.5)}, p95 ${at('gap', 0.95)}, p99 ${at('gap', 0.99)}; page's work median ${at('page', 0.5)}, p95 ${at('page', 0.95)}, p99 ${at('page', 0.99)}, longest ${at('page', 0.99999)}`);
       for (const e of new Set(errors)) console.log(`  THREW ${e}`);
       console.log(`  ${said.filter(([t]) => t >= from - 1500).map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
       console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
@@ -340,13 +346,17 @@ try {
       kept.push({ name, run, also, lines, slow: slow.map((f) => [((f.at - from) / 1000).toFixed(2), Math.round(f.gap)]) });
       console.log(`  all: ${slow.map((f) => `${((f.at - from) / 1000).toFixed(1)}s ${f.gap.toFixed(0)}${f.film ? ` (film ${f.film.toFixed(2)})` : ''}`).join(', ')}`);
       if (profile) {
-        const shift = shiftOf(profile, mark);
+        const shift = shiftOf(profile, mark), busy = flags.mid ? all.filter((f) => f.page > Number(flags.over ?? 18)) : slow;
+        // (With --mid: the frames from then on whose own work was over 18 ms, or --over.)
+        if (flags.mid) console.log(`  from ${flags.mid} s, ${busy.length} frames worked over ${flags.over ?? 18} ms`);
         // Over all the slow ones together: which parts of the frame had the page, a slow frame.
         const parts = new Map();
-        for (const f of slow) for (const [n, t] of partsOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000)) parts.set(n, (parts.get(n) ?? 0) + t / slow.length);
+        for (const f of busy) for (const [n, t] of partsOf(profile, (f.at - (flags.mid ? 0 : f.gap + 2) + shift) * 1000, (f.at + (flags.mid ? f.page : 0) + shift) * 1000)) parts.set(n, (parts.get(n) ?? 0) + t / busy.length);
         console.log(`  ms a slow frame, by part: ${[...parts].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([n, t]) => `${t.toFixed(1)} ${n}`).join(', ')}`);
         if (flags.whole) console.log(`  -- ms a frame, all ${seen.length} of them\n${treeOf(profile, (from + shift) * 1000, (mark + shift) * 1000, seen.length, Number(flags.whole === true ? 0.2 : flags.whole)).map((l) => `     ${l}`).join('\n')}`);
-        for (const f of [...slow].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.top ?? 6))) {
+        if (flags.mid) for (const f of [...busy].sort((a, b) => b.page - a.page).slice(0, Number(flags.top ?? 6))) {
+          console.log(`  -- worked ${f.page.toFixed(0)} ms at ${((f.at - from) / 1000).toFixed(2)} s\n${treeOf(profile, (f.at + shift) * 1000, (f.at + f.page + shift) * 1000).map((l) => `     ${l}`).join('\n')}`);
+        } else for (const f of [...slow].sort((a, b) => b.gap - a.gap).slice(0, Number(flags.top ?? 6))) {
           const i = seen.indexOf(f), before = seen[i - 1];
           console.log(`  -- ${f.gap.toFixed(0)} ms at ${((f.at - from) / 1000).toFixed(2)} s (the frame before it worked ${before?.page.toFixed(0) ?? '?'} ms)`);
           console.log(treeOf(profile, (f.at - f.gap - 2 + shift) * 1000, (f.at + shift) * 1000).map((l) => `     ${l}`).join('\n'));

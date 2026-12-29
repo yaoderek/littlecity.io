@@ -178,7 +178,7 @@ export class Barge {
     }
     // Up and down its river only (L41.river-barge.rule.ts).
     const way = (): Path | null => {
-      const route = this.run(shape);
+      const route = this.run(shape, low);
       return route && (big ? this.fitted(pathOf(route)) : pathOf(route));
     };
     // (Platform 33) On a big map a new barge lies at its run's first end as it will pole, not across it, half in the bank: it
@@ -237,8 +237,8 @@ export class Barge {
   }
 
   /** The way between its two ends, on its river: (Platform 33) on a big map in the columns round them, if there is one there. */
-  private run(shape: ShapePlan): Pt[] | null {
-    const find = (): Pt[] | null => routeTo(graphFrom(seaField(bargeWater(shape.facts)), this.a, BARGE_CLEAR), this.a, this.b);
+  private run(shape: ShapePlan, low: Uint8Array): Pt[] | null {
+    const find = (): Pt[] | null => routeTo(graphFrom(seaField(bargeWater(shape.facts, low)), this.a, BARGE_CLEAR), this.a, this.b);
     const { a, b } = this;
     if (SIZE_X <= MAP_DEFAULT) return find();
     return withScanBox(Math.floor(Math.min(a[0], b[0])) - RUN_ROUND, Math.floor(Math.min(a[1], b[1])) - RUN_ROUND, Math.ceil(Math.max(a[0], b[0])) + RUN_ROUND, Math.ceil(Math.max(a[1], b[1])) + RUN_ROUND, find) ?? find();

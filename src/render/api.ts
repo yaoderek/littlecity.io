@@ -181,7 +181,12 @@ export interface TownView {
    */
   setTown(shape: ShapePlan, dressing: DressingPlan | null, opts?: { spread?: boolean | 'waiting' }): void;
   /** Delivers the dressing for the shape last passed to setTown. */
-  setDressing(dressing: DressingPlan): void;
+  setDressing(dressing: DressingPlan, spread?: boolean): void;
+  /**
+   * (Platform 41) With `spread`, a big map's dressing that only adds districts gives its new things their places a few at a time:
+   * each call some of them, false once all have one (setTown and setDressing give the rest theirs first). Life is told after that.
+   */
+  dressMore?(whole?: boolean): boolean;
   /**
    * Makes the meshes of what the dressing just delivered shows. A prop or actor is drawn only once it is
    * seen (life hides some as it syncs: the festival's lights, the plan's own people), so call this after
