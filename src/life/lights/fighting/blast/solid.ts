@@ -40,8 +40,11 @@ let row: readonly Standing[] = [];
 /** Which of them reach into each square of 8 columns, asked once a square. */
 const SQUARE = 8;
 let squares = new Map<number, readonly Standing[]>();
+/** The square asked last: a ray's next step lies in it nearly always. */
+let lastAt = NaN, lastList: readonly Standing[] = [];
 function about(x: number, z: number): readonly Standing[] {
   const cx = Math.floor(x / SQUARE), cz = Math.floor(z / SQUARE), at = cx * 65536 + cz;
+  if (at === lastAt) return lastList;
   let list = squares.get(at);
   if (!list) {
     const x0 = cx * SQUARE, z0 = cz * SQUARE;
@@ -52,6 +55,8 @@ function about(x: number, z: number): readonly Standing[] {
     });
     squares.set(at, list);
   }
+  lastAt = at;
+  lastList = list;
   return list;
 }
 
@@ -67,6 +72,7 @@ export function standSolid(id: string, s: Solid | null): void {
   } else solids.delete(id);
   row = [...solids.values()];
   squares = new Map();
+  lastAt = NaN;
 }
 
 /** Whether anything drawn stands at all. */
@@ -85,9 +91,9 @@ export function inSolid(x: number, y: number, z: number): Face | null {
   const near = about(x, z);
   for (let k = 0; k < near.length; k++) {
     const s = near[k]!, dx = x - s.x, dz = z - s.z, h = y - s.foot;
-    if (h > s.top) continue;
-    const d = Math.hypot(dx, dz);
-    if (d > s.widest || d < (s.hollow ?? 0) || h < s.outline[0]![1] || offArc(s, x, z)) continue;
+    if (h > s.top || h < s.outline[0]![1]) continue;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d > s.widest || d < (s.hollow ?? 0) || offArc(s, x, z)) continue;
     const within = s.inner ? radiusAt(s.inner, h) : 0;
     if (d < within) continue;
     // (Nearer its inner face: that is the one struck.)
