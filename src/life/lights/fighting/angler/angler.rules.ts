@@ -90,9 +90,9 @@ export const BAIT = {
 
 export const ANGLER = {
   // ── health ──
-  one: 84,
-  more: 36,
-  most: 1350,
+  one: 93,
+  more: 40,
+  most: 1500,
   /** And so much more of it for each ship with her: they aim by themselves, and never stop. */
   each: 0.3,
   /** What a ball does to its hide, its eyes, its lamp, its open mouth; in its mouth as it sucks. */
@@ -108,7 +108,7 @@ export const ANGLER = {
   /** A blast it has swallowed: at least this share of all its health. */
   gulp: 0.12,
   /** A blow of its takes this share (one in so many) of a hull. */
-  blow: 2.5,
+  blow: 2.8,
   /** And of a ship of her fleet not at her helm: they cannot dodge by her hand. */
   others: 4.5,
   // ── the bite: half the ring across and along, its sign at least, and longer at most ──
