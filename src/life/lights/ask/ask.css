@@ -40,6 +40,8 @@
 @media (hover: none), (pointer: coarse) {
   .lc-key-cap { display: none; }
   .lc-ask button { min-height: 46px; padding: 8px 20px; }
+  /* (The sea's map has its own cross there, and a chosen ship its own button: this lay over the map's foot.) */
+  .lc-ask[data-of='world-map'] { display: none; }
 }
 /* Nothing else says E or lies at the foot while it is up. */
 .lc-asking .lc-job-hint.lc-sea-keys.lc-sea-keys-on, .lc-asking .lc-job > .lc-job-hint { visibility: hidden; transition: none; }
