@@ -2,7 +2,7 @@
 // bearing and columns from the ring's middle; `&broken=citadel-195,citadel-255`: these are silenced already; a gate's id: it is down; `&fleet=galleon,galleon`: another fleet, as built).
 import { defineScene } from '@/app/ready/scene';
 import { helmLookingOut } from '../../sea/missile/scenes/missile.scene';
-import { asked, lastScene } from './last-battle.scene';
+import { asked, lastScene } from './late-fleet';
 
 export default defineScene({
   id: 'last-wall',

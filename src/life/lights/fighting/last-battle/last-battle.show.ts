@@ -27,7 +27,7 @@ import lines from './last-battle.lines';
 import lastBattle, { OUTER_GATES, type LastBattle, type LastTold } from './last-battle.rules';
 
 /** Seconds from the blocks going out to the fall, the longest it waits for them, from the fall to its dust rolling out, and how long its last dust and smoke are kept. */
-const FALL = { crack: 0.12, most: 3, dust: 2.2, kept: 40 } as const;
+const FALL = { crack: 0.12, most: 3, dust: 3.3, kept: 40 } as const;
 /** Columns from where she looks within which a gate's fall is drawn, and its bar shown. */
 const NEAR = 260, BAR = 62;
 /** A gate she is this near is cut ready, one at a time; this far off, let go. */

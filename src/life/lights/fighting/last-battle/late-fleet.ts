@@ -21,6 +21,8 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: read
   kit.state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
   const s = st.e.snapshot() as unknown as { relit: { id: string; x: number; z: number }[]; content: Record<string, unknown> };
   for (const l of st.e.lighthouses().filter((q) => q.id.startsWith('wonder-')).slice(0, st.e.lightsLit().need)) if (!s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
+  // (A captain so far on has met the kraken.)
+  s.content.kraken = { ...(s.content.kraken as object), sails: 9, warned: true };
   st.e = st.fresh(s as unknown as Record<string, unknown>);
   const p = placeOf(at), kinds = o.kinds ?? LATE;
   const r = helmScene(kit, id, kinds, p, o.toward ? placeOf(o.toward) : MID, o.up ?? LATE_UP);

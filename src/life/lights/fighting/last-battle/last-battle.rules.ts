@@ -6,7 +6,7 @@
 //                again in the world though it is in the bag (the ring laid anew by a later version) the drawing takes down
 //                quietly (`again`).
 //   act 1, wall  the guns wake as she comes (./last-guns.ts, the guns' own rules). The fleets of three nations come out
-//                round the wall in line (WAVES), one after another, each till it is sunk or she is gone.
+//                round the wall in line (WAVES), one after another, each till it is sunk or she is gone (while she is outside the wall, a gate down or not).
 //   a gate       falls by one of three ways:
 //                  its two citadels silenced, and her guns on it (till then her balls ring off it, and her fleet leaves it be);
 //                  a mortar's shells on it, whatever still fires;
@@ -27,9 +27,10 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { headingOf } from '@/empire/voyage/sailing';
 import type { WarshipKind } from '@/parts/actors/ships/warships/plan';
-import { GATES, MID, placeOf, spotOf, turnTo, WINCH, winchOf, type Gate } from '../../wonders/great-lighthouse.plan';
+import { GATES, MID, OUTER, placeOf, spotOf, turnTo, WINCH, winchOf, type Gate } from '../../wonders/great-lighthouse.plan';
 import { navyOf, SENT, type NavyKind } from '../foes/grey-navy/grey-navy.rules';
 import { warshipsOf } from '../foes/squadrons/squadrons.rules';
+import { claimSea } from '../mate/danger';
 import type { Mark } from '../wonder-fights/fights';
 import { beatenBefore, gunsAll, shieldWith, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 import { GATE, gateFoe, leafOf, leafStands, winchFoe } from './gate';
@@ -259,7 +260,7 @@ export default defineRules<LastBag, LastBattle>({
         ctx.emit('changed', null);
         return;
       }
-      if (!her || bag.act !== 1 || bag.waves >= WAVES.length || !ctx.lightsLit().awake || war?.now) return void (quiet = 0);
+      if (!her || spotOf(her.x, her.z).r < OUTER.out || bag.waves >= WAVES.length || !ctx.lightsLit().awake || war?.now) return void (quiet = 0);
       if ((quiet += dt) < (bag.waves === 0 ? BATTLE.first : BATTLE.rest) || (tryIn -= dt) > 0) return;
       tryIn = 1;
       comes(her);
@@ -308,6 +309,7 @@ export default defineRules<LastBag, LastBattle>({
       },
     };
     byCtx.set(ctx, api);
+    claimSea(ctx, () => on && !ctx.lighthouseLit(GREAT.id));
     ctx.claimLighthouse({ n: GREAT.n, name: 'last-battle', won: () => api.won });
 
     let swept = false;

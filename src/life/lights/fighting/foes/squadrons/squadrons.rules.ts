@@ -33,6 +33,7 @@ import { dealNow, joinDeck, type Her } from '../../../sea/met/deck/deck.rules';
 import { bagOf, fightNear, gunsAboard, harbour, num, TAU, toward, whole, wildWater } from '../../../sea/met/kit/beast';
 import { boxOfShip, hullLeft, hurtShip } from '../../duel/duel.rules';
 import { roundOn } from '../../harpooners/blows';
+import { seaTaken } from '../../mate/danger';
 import { hullFrom, waysOut } from '../../serpent/dodge';
 import { gunsOn, shipsNow, slowness, Told, Way, wrap, type Ship } from '../../wonder-fights/fights';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
@@ -633,7 +634,7 @@ export default defineRules<Bag, Warships>({
     };
     const clearNow = (her: Readonly<Her>): boolean => {
       const craft = atHelmOf(ctx)?.craft ?? { kind: her.kind, ship: null };
-      return her.kind !== 'dinghy' && gunsAboard(ctx, craft) > 0 && !fightNear(ctx, her) && !goneOf(ctx, craft);
+      return her.kind !== 'dinghy' && gunsAboard(ctx, craft) > 0 && !seaTaken(ctx) && !fightNear(ctx, her) && !goneOf(ctx, craft);
     };
     let tryIn = 0;
     /** (Scripts.) The next comes now, as it comes at sea. */
