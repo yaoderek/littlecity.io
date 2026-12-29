@@ -16,9 +16,44 @@ const OUT = path.join(ROOT, '.context/tmp/last-look', String(flags.label ?? 'a')
 fs.mkdirSync(OUT, { recursive: true });
 const shots = String(flags.shots ?? '2').split(',').map(Number), acts = String(flags.do ?? '').split(';').filter(Boolean).map((q) => { const i = q.lastIndexOf('@'); return [Number(q.slice(i + 1)), q.slice(0, i)]; });
 const [width, height] = String(flags.size ?? '1440x900').split('x').map(Number), long = Number(flags.long ?? Math.max(...shots) + 0.5);
+// `--calls`: what each long frame spent in calls to the card, by call, and how much was sent to it in it and just before.
+const watchCalls = async (page) => {
+  await page.route('**/src/render/card-pool.ts*', async (r) => {
+    const got = await r.fetch();
+    await r.fulfill({ response: got, body: (await got.text()).replace(/(putPacked\(key, hash, packed, slot\) \{)/, '$1 globalThis.__put?.(key, packed.count, this.capacity);') });
+  });
+  await page.addInitScript(() => {
+  const P = window.WebGL2RenderingContext.prototype, c = (window.__calls = { now: {}, sent: 0, n: 0, big: [] });
+  Error.stackTraceLimit = 60;
+  const ids = new WeakMap();
+  let id = 0;
+  const whence = (a) => {
+    const b = a.find((q) => q?.buffer), of = b ? (ids.get(b) ?? (ids.set(b, ++id), id)) : 0;
+    return `data ${of} ${a.slice(1, 6).filter((q) => typeof q === 'number').join(',')} ${(new Error().stack ?? '').split('\n').slice(2).filter((q) => !q.includes('node_modules')).map((q) => q.trim().replace(/https?:\/\/[^/]+\/(src\/)?/, '').replace(/\?[^:]*/, '')).slice(0, 7).join(' < ')}`;
+  };
+  const puts = (window.__puts = {});
+  window.__put = (key, n, room) => {
+    const at = Math.floor((window.performance.now() - (window.__log?.t0 ?? 0)) / 500) / 2, who = (new Error().stack ?? '').split('\n').slice(2).filter((q) => !/node_modules|render\//.test(q)).map((q) => q.trim().replace(/https?:\/\/[^/]+\/(src\/)?/, '').replace(/\?[^:]*/, '')).slice(0, 4).join(' < ') + ` room ${(room / 1e6).toFixed(1)}M`;
+    if (window.__log) ((puts[at] ??= {})[who] ??= [0, 0])[0]++, (puts[at][who][1] += n);
+  };
+  for (const k of Object.getOwnPropertyNames(P)) {
+    let f;
+    try { f = P[k]; } catch { continue; }
+    if (typeof f !== 'function') continue;
+    P[k] = function (...a) {
+      const t = window.performance.now(), r = f.apply(this, a), d = window.performance.now() - t;
+      if (d > 0.05) c.now[k] = (c.now[k] ?? 0) + d;
+      const size = a.reduce((m, q) => m + (q?.byteLength ?? 0), 0) + (k === 'bufferData' && typeof a[1] === 'number' ? a[1] : 0) + (/texStorage|texImage|renderbufferStorage/.test(k) ? 1 : 0);
+      if (size) c.sent += size;
+      if (d > 40 || (size > 4e6 && k !== 'texSubImage2D')) c.big.push([k, Math.round(d), size, whence(a), window.performance.now()]);
+      return r;
+    };
+  }
+});
+};
 const server = await startServer(), browser = await launchBrowser([]);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-wall'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: openCtx });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-wall'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: async (p) => { await openCtx(p); if (flags.calls) await watchCalls(p); } });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
   await page.evaluate(async (act) => {
     window.foes = await import(/* @vite-ignore */ '/src/empire/lights/fighting/foes.ts');
@@ -26,6 +61,12 @@ try {
     let last = performance.now();
     const tick = () => {
       const n = performance.now(), t = (n - log.t0) / 1000;
+      const c = window.__calls;
+      if (c) {
+        if (n - last > 90) (log.long ??= []).push([+t.toFixed(1), Math.round(n - last), Object.fromEntries(Object.entries(c.now).filter((q) => q[1] > 2).map((q) => [q[0], Math.round(q[1])])), 'sent now', c.sent, 'before', (log.sent ?? []).slice(-6)]);
+        (log.sent ??= []).push(c.sent);
+        [c.now, c.sent] = [{}, 0];
+      }
       log.frames.push([n - last, t]);
       last = n;
       while (left.length && left[0][0] <= t) {
@@ -67,6 +108,7 @@ try {
     };
   }, Number(flags.from ?? 0));
   for (const x of (await page.evaluate(() => window.__log.track ?? []))) console.log(JSON.stringify(x));
+  if (flags.calls) console.log((await page.evaluate(() => [...Object.entries(Object.values(window.__puts).reduce((a, w) => { for (const [k, v] of Object.entries(w)) { const q = k.replace(/ room.*/, ''); if (!q.includes('main.ts')) a[q] = (a[q] ?? 0) + v[1]; } return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 14).map((q) => `all ${q[1]} ${q[0]}`), ...Object.entries(window.__puts).flatMap(([t, w]) => Object.entries(w).filter((q) => q[1][1] > 20000).map((q) => `put ${t} ${q[1]} ${q[0]}`)), ...(window.__log.long ?? []).map((q) => JSON.stringify(q)), ...window.__calls.big.filter((q) => q[4] > window.__log.t0).map((q) => `${((q.pop() - window.__log.t0) / 1000).toFixed(1)} ${q.join(' ')}`)])).join('\n'));
   console.log(JSON.stringify(r, null, 1), 'errors', errors, 'at', await now());
 } finally {
   await browser.close();

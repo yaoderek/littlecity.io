@@ -12,6 +12,7 @@
 // Drawn here, through the stage: a few held drawings (parts/people/dog.ts),
 // shown in turn on twos.
 
+import { asleepAt } from '../../focus';
 import { wrecked } from '../../birds/town';
 import { DIR4 } from '@/core/grid';
 import { critterPose } from '../../mischief/critters';
@@ -255,6 +256,8 @@ export function dogsChain(): DogChain {
     const stage = board.stage;
     if (!stage) return;
     if (!d.handles) {
+      // (Fighting 52) Far from the view it is not made till it comes near (never so in Free).
+      if (asleepAt(d.x, d.z)) return;
       d.handles = new Map();
       for (const p of DOG_POSES) {
         const h = stage.spawnMesh(dogMesh(p, d.coat), place(d.x, d.y, d.z, d.heading, SIZE));
