@@ -23,6 +23,7 @@ import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
+import deck from '../../sea/met/deck/deck.rules';
 import { directionOf, drawnHullOf, hullMiddleOf, SKIFF_SCALE } from '@/empire/voyage/sailing';
 import { defineSystem, type LifeStage, type Signals } from '@/life/api';
 import { swellAt, type Swell } from '@/life/boats/afloat';
@@ -690,6 +691,7 @@ export default defineSystem<State>({
     const lc = (globalThis as { __lc?: Record<string, unknown> }).__lc;
     if (lc && lc.harpooners !== h) {
       lc.harpooners = h;
+      lc.deck = contentOf(empire!, deck); // (tools/memory-fights.mjs deals one fight after another by it.)
       warmHits(st.fx);
     }
     for (const l of st.later) l.in -= dt;
