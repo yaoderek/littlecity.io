@@ -32,7 +32,7 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: read
   // (A captain so far on has met the kraken.)
   s.content.kraken = { ...(s.content.kraken as object), sails: 9, warned: true };
   st.e = st.fresh(s as unknown as Record<string, unknown>);
-  const p = placeOf(at), kinds = o.kinds ?? LATE;
+  const p = placeOf(at), kinds = asked('fleet') ?? o.kinds ?? LATE;
   const r = helmScene(kit, id, kinds, p, o.toward ? placeOf(o.toward) : MID, o.up ?? LATE_UP);
   if (!r) return kit.look;
   st.field.look(MID.x, MID.z, OUTER.out + 70);
