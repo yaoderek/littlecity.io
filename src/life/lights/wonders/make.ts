@@ -23,7 +23,7 @@ setWonderMaker('sky-village', makeSkyVillage, vSkyVillage);
 setWonderMaker('colossus', makeColossus, vColossus);
 setWonderMaker('babel', makeBabel, vBabel);
 setWonderMaker('floating-isles', makeFloatingIsles, vFloatingIsles);
-setWonderMaker('great-lighthouse', makeGreatLighthouse, vGreatLighthouse);
+setWonderMaker('great-lighthouse', () => makeGreatLighthouse(), vGreatLighthouse);
 setWonderMaker('sea-wall', makeSeaWall, vSeaWall);
 setWonderMaker('star-fortress', makeStarFortress, vStarFortress);
 setWonderMaker('iron-city', makeIronCity, vIronCity);

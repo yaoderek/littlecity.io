@@ -57,13 +57,14 @@ export function pharosGround(): number[] {
   return out;
 }
 
-export function makeGreatLighthouse(): Wonder {
-  return onOwnMap(ACROSS, build);
+/** `ring`: the last ring round the island too. */
+export function makeGreatLighthouse(ring = true): Wonder {
+  return onOwnMap(ACROSS, () => build(ring));
 }
 
-function build(): Wonder {
+function build(ring: boolean): Wonder {
   const roll = dice(8048);
-  const terrain = land(ACROSS, 8048, levelOf, (x, z, h) => h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
+  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z) : 0), (x, z, h) => h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
   const b = builder(terrain, 'great-lighthouse');
   const taken = (x: number, y: number, z: number): boolean => b.world.blocks.has(b.cell(x, y, z));
 
@@ -107,7 +108,7 @@ function build(): Wonder {
   each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => {
     if (b.ground(x, z) === 1 && dist(x, z) <= SHORE + 2 && !taken(x, 1, z) && roll() < 0.25) attempt(() => b.block('tree', x, 1, z));
   });
-  theRing(b);
+  if (ring) theRing(b);
   // Its lamp and its top, as the drawn tower has them.
   const level = (y: number): number => Math.floor(PLATEAU + y / CELL_H), mid = Math.round(C);
   return { ...handOver(b, ACROSS, { x: mid, y: level(PHAROS.lamp), z: mid }), top: level(PHAROS.top) };
