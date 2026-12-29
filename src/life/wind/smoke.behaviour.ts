@@ -11,6 +11,7 @@
 // Posed on twos with a seeded phase (MOTION.md): a puff is a drawing, and a
 // street of chimneys redraws on different frames.
 
+import { MAP_DEFAULT, SIZE_X } from '@/core/grid';
 import { positionOf, type Mat4 } from '@/core/mat4';
 import type { Actor } from '@/resolve/plan';
 import { WINDY } from '@/style/animation';
@@ -45,6 +46,8 @@ interface Puff {
 }
 interface State {
   puffs: Puff[];
+  /** (Fighting 52) On a big chart a chimney's other puffs are made as it is first near: all its towns' at once stopped the page. */
+  more: (() => void) | null;
   twos: Twos;
   /** Opacity of the plume now: eases between the day's and the busy hours'. */
   thick: number;
@@ -60,7 +63,7 @@ export default defineBehaviour({
     const max = Math.max(1, Math.round(Math.max(WINDY.smokePuffs, WINDY.smokePuffsBusy)));
     const start = ctx.rand('start');
     const puffs: Puff[] = [];
-    for (let i = 0; i < max; i++) {
+    const make = (i: number): void => {
       const handle = i === 0 ? ctx.instance : ctx.stage.spawn(LOOKS[Math.floor(ctx.rand('look', i) * LOOKS.length)]!, ctx.instance.base);
       handle.setVisible(false);
       puffs.push({
@@ -75,13 +78,23 @@ export default defineBehaviour({
         size: 0.85 + 0.3 * ctx.rand('size', i),
         seed: ctx.rand('grain', i),
       });
-    }
+    };
+    make(0);
+    const rest = (): void => {
+      for (let i = 1; i < max; i++) make(i);
+    };
+    const later = SIZE_X > MAP_DEFAULT;
+    if (!later) rest();
     const [x, y, z] = positionOf(ctx.instance.base);
-    return { puffs, twos: new Twos(ctx.rand('twos')), thick: WINDY.smokeOpacity, x, y, z };
+    return { puffs, more: later ? rest : null, twos: new Twos(ctx.rand('twos')), thick: WINDY.smokeOpacity, x, y, z };
   },
   update(state, dt, signals, ctx) {
     const step = state.twos.tick(dt);
     if (step === 0) return;
+    if (state.more) {
+      state.more();
+      state.more = null;
+    }
     if (ctx.instance.base[12] !== state.x || ctx.instance.base[13] !== state.y || ctx.instance.base[14] !== state.z) [state.x, state.y, state.z] = positionOf(ctx.instance.base);
     // Seasons: in the cold every stove is lit all day.
     const busy = signals.time.isDusk || signals.time.isDawn || seasonOf(signals).cold > 0.5;

@@ -18,6 +18,7 @@
 // where they are in their round (not stepped) and are drawn where `out` says instead; when it is cleared they
 // carry on from there. The raid walks them back to those places first.
 
+import { asleepAt } from '../focus';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
 import { clothColors } from '@/parts/props/kit';
@@ -374,6 +375,9 @@ export default defineSystem<State>({
     state.tick = tick;
     state.fresh = false;
     for (const g of state.list) {
+      // (Fighting 52) Too far from the view to be awake: neither made nor posed till it comes near (never so in Free).
+      const at = g.out ? null : (g.troop?.soldiers[0] ?? g.ride);
+      if (at && asleepAt(at.x, at.z)) continue;
       if (g.troop) {
         g.troop.soldiers.forEach((s0, i) => {
           const d = g.soldiers[i]!;
