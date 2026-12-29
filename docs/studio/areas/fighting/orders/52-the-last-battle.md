@@ -38,6 +38,26 @@ Act 2 begins with the first gate down. Ten outposts in any order (`last-field.ts
 
 Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field` is World's.
 
-## Next
+## Result of piece 3: the inner ring and the shield
 
-Piece 3: the inner ring and the shield.
+**The shield** (`blast/shield.ts`, seen in `last-shield.show.ts`). A dome over ring and tower from the first minute. Missiles, rockets and mortar shells burst on it and it ripples; a cannonball is too small for it; a ship sails in under its rim. The skin answers a missile before it is there: rings of light run in on the place it is flying at.
+
+**The inner ring.** Two gates and their four bastions, the closest and hardest guns of the game, and two groups of its own ships (`WARDS`). In the lagoon behind it the mortars fire though the field is silent, at a ship that lies still 1.5 s.
+
+**The generator** (170 strikes, by her guns only, so through a gate). As it dies the dome cracks from over it into panes across the whole sky, and now a missile goes through.
+
+**The last stand.** What still stands of the ring's guns, and the tower's own lamp thrown straight down on her. When the last gun falls the light can be lit.
+
+**Shorter** (the director's note): strikes for a gate 240, citadel 34, bastion 28, inner 48, mirror 140, foundry 225, and each outpost broken takes 5% off those left.
+
+**Flak against a missile** was never seen: its shells were single streaks from behind. The three towers now reach 74 columns and burst their shells ahead of it; it is flown round them or lost.
+
+**The ring's own stone.** Its blocks are marble of a colour past the palette's (`DARK_STONE`, `core/whole.ts`), dark in face, rubble and break. The recipe's version is 5, so a saved ring is laid anew in it.
+
+**The missile's look back** at something that falls against a wall stays where it was thrown back to; it stared at bare wall for five seconds.
+
+**The long frame** at 17 s: as the town's detail arrives, every chimney's puffs (2,700), garrisons and dogs of the whole chart were made in one frame, and the card's buffer grew ten times over. They are made as they are first near.
+
+Scene: `last-shield` (`&broken=inner-west,generator`: the last stand). `&fleet=` works in all three scenes. Tool: `tools/last-reload.mjs` (a real save, reloaded).
+
+NUMBERS

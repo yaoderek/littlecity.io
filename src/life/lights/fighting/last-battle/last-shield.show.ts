@@ -35,7 +35,7 @@ const NEAR = 420;
 /** Columns ahead of what she flies in which it answers. */
 const SHY = 60;
 /** Its panes as it breaks: so many round, so many rows up; seconds the crack runs across it, and a pane falls. */
-const PANES = { round: 27, rows: 8, runs: 1.5, falls: 3.4 } as const;
+const PANES = { round: 27, rows: 8, runs: 1.7, falls: 4.4 } as const;
 
 /** The dome, a unit wide and high; `inside`: its faces look in. Its foot is bright, its height thin. */
 const domeMesh = (inside: boolean): MeshData => cached(`last-dome-${inside}`, () => {
@@ -161,7 +161,7 @@ function breaks(st: State): void {
         m[12] = x0 + nx * push * s * 0.6; m[13] = Math.max(SEA_Y - 2, y0 + 1.5 * s - 5.2 * s * s * (0.6 + 0.5 * r)); m[14] = z0 + nz * push * s * 0.6; m[15] = 1;
       }, 0, (t) => {
         const s = t * all - waits;
-        return s < 0 ? 0.35 + 1.05 * clamp01(1 + s * 5) : 1.4 * (1 - s / PANES.falls) ** 1.2;
+        return s < 0 ? 0.4 + 1.2 * clamp01(1 + s * 5) : 1.6 * (1 - (s / PANES.falls) ** 1.7);
       }, -1);
     }
   }
