@@ -16,6 +16,7 @@ const OUT = path.join(ROOT, '.context/tmp/last-look', String(flags.label ?? 'a')
 fs.mkdirSync(OUT, { recursive: true });
 const shots = String(flags.shots ?? '2').split(',').map(Number), acts = String(flags.do ?? '').split(';').filter(Boolean).map((q) => { const i = q.lastIndexOf('@'); return [Number(q.slice(i + 1)), q.slice(0, i)]; });
 const [width, height] = String(flags.size ?? '1440x900').split('x').map(Number), long = Number(flags.long ?? Math.max(...shots) + 0.5);
+// `--pilot`: a file of script run once, with `--track`'s modules (a hand at the helm).
 // `--calls`: what each long frame spent in calls to the card, by call, and how much was sent to it in it and just before.
 const watchCalls = async (page) => {
   await page.route('**/src/render/card-pool.ts*', async (r) => {
@@ -76,6 +77,7 @@ try {
     };
     requestAnimationFrame(tick);
   }, acts);
+  if (flags.track && flags.pilot) await page.evaluate((code) => { setTimeout(() => (0, eval)(code), 500); }, fs.readFileSync(String(flags.pilot), 'utf8'));
   if (flags.track) await page.evaluate(async (expr) => {
     window.war = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/squadrons/squadrons.rules.ts');
     window.navy = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/grey-navy/grey-navy.rules.ts');
