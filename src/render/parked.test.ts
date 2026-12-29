@@ -33,4 +33,14 @@ describe('a phone keeps what nobody sees off the card', () => {
     off.remove('a');
     expect(at(0)).toBe(false);
   });
+  it('gives back the room a crowded moment took, once nothing has wanted it for a while', () => {
+    const pool = new CardPool(true), off = new Parked(pool);
+    for (let i = 0; i < 400; i++) pool.putPacked(`c${i}`, 0, pool.pack(mesh()), 0);
+    for (let i = 1; i < 400; i++) pool.remove(`c${i}`);
+    const room = pool.capacity;
+    off.frame(sides, table(null));
+    expect(pool.capacity).toBe(room);
+    for (let i = 0; i < 600; i++) off.frame(sides, table(null));
+    expect(pool.capacity).toBeLessThan(room / 2);
+  });
 });

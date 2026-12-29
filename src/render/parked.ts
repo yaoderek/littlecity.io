@@ -27,6 +27,8 @@ export class Parked {
   private unseen = new Map<string, number>();
   private readonly ball = new Float64Array(4);
   private frames = 0;
+  /** How many looks in a row found the pool with far more room than it uses. */
+  private roomy = 0;
 
   constructor(private readonly pool: CardPool) {}
 
@@ -69,7 +71,12 @@ export class Parked {
       }
     }
     this.unseen = still;
-    if (this.pool.capacity > 2 * (this.pool.count - this.pool.garbage) + 200_000) this.pool.fit();
+    // (Platform 39) Room it has long had no use for is given back: the opening's film left it with 480,000 vertices for 177,000, for good.
+    const live = this.pool.count - this.pool.garbage;
+    this.roomy = this.pool.capacity > 1.5 * live + 60_000 ? this.roomy + 1 : 0;
+    if (this.roomy < LOOKS) return;
+    this.roomy = 0;
+    this.pool.fit();
   }
 
   private note(key: string, hash: number, packed: Packed, slot: number): void {

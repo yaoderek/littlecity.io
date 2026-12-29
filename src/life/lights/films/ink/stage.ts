@@ -196,6 +196,9 @@ function noiseBytes(n: number): Uint8Array {
   return out;
 }
 
+/** Corners sent to a phone's card in one piece (InkStage.sends). */
+const PIECE = 300000;
+
 export class InkStage {
   readonly canvas: HTMLCanvasElement;
   readonly gl: WebGL2RenderingContext;
@@ -491,6 +494,7 @@ export class InkStage {
     this.shadowVP = null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTo);
     gl.viewport(0, 0, this.shadowSize, this.shadowSize);
+    this.sent = 0;
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, null);
@@ -502,8 +506,25 @@ export class InkStage {
   }
   private shading = false;
 
+  /** (Platform 39) Corners drawn into the target since it was bound, or since the card was last sent what it had; a phone's page. */
+  private sent = 0;
+  private sparing = false;
+  /**
+   * A phone's card keeps every triangle of a picture until the picture is done, in a store of its own that it never gives back: the great
+   * wave's three million corners left 40 MB of it. So there a heavy picture is sent in pieces, drawn over one another as they would have been.
+   */
+  private sends(corners: number): void {
+    if (!this.sparing) return;
+    if (this.sent && this.sent + corners > PIECE) {
+      this.gl.flush();
+      this.sent = 0;
+    }
+    this.sent += corners;
+  }
+
   private toPicture(): void {
     const gl = this.gl;
+    this.sent = 0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     gl.viewport(0, 0, this.w, this.h);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -522,6 +543,7 @@ export class InkStage {
     this.t = t;
     this.look = look;
     this.shadowVP = null;
+    this.sparing = this.small;
     this.lens = lensOf(eye, this.aspect);
     this.toPicture();
     gl.disable(gl.BLEND);
@@ -545,6 +567,7 @@ export class InkStage {
       // (Drawn the other way round, its faces wind the other way.)
       gl.frontFace(m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) - m[4]! * (m[1]! * m[10]! - m[2]! * m[9]!) + m[8]! * (m[1]! * m[6]! - m[2]! * m[5]!) < 0 ? gl.CW : gl.CCW);
       gl.bindVertexArray(t.vao);
+      this.sends(t.corners);
       gl.drawArrays(gl.TRIANGLES, 0, t.corners);
     }
     gl.frontFace(gl.CCW);
@@ -560,6 +583,7 @@ export class InkStage {
     const gl = this.gl;
     this.use(name).all(told);
     gl.bindVertexArray(m.vao);
+    this.sends(m.corners * m.count);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, m.corners, m.count);
   }
   puffs(m: Many, told: Told): void {
@@ -578,6 +602,7 @@ export class InkStage {
     p.all({ uGrid: [e.fwd[0] / (flat || 1), e.fwd[2] / (flat || 1), half, near], uGridFar: far });
     p.all(told);
     gl.bindVertexArray(this.grid.vao);
+    this.sends(this.grid.n);
     gl.drawElements(gl.TRIANGLES, this.grid.n, gl.UNSIGNED_INT, 0);
   }
 
@@ -587,6 +612,7 @@ export class InkStage {
     p.set('uM', m);
     p.all(told);
     gl.bindVertexArray(this.sheet.vao);
+    this.sends(this.sheet.n);
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
 
@@ -613,6 +639,7 @@ export class InkStage {
     p.set('tShore', 5);
     p.all(told);
     gl.bindVertexArray(this.sheet.vao);
+    this.sends(this.sheet.n);
     gl.drawElements(gl.TRIANGLES, this.sheet.n, gl.UNSIGNED_INT, 0);
   }
 
