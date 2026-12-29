@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global WebGL2RenderingContext, performance, setTimeout, requestAnimationFrame, KeyboardEvent, PointerEvent, indexedDB */
+/* global WebGL2RenderingContext, performance, setTimeout, setInterval, requestAnimationFrame, KeyboardEvent, PointerEvent, indexedDB */
 // (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
 //   npx vite build --sourcemap --outDir <dir>
 //   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3]

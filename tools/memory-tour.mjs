@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global performance, setTimeout, indexedDB, localStorage, document */
+/* global setTimeout, indexedDB, localStorage */
 // (Platform 39) Does it come back down? What a BUILT page holds at a place, once she has left it, back at it, gone again (--turns times).
 //   tools/turn.sh gpu node tools/memory-tour.mjs --dist <dir> --scenes angler-late,sirens-last [--save <save .json>, scene `late`] [--turns 3] [--away 330] [--there 10] [--gone 14]
 //        [--phone] [--width 2560 --height 1440] [--heap dir]
