@@ -73,8 +73,8 @@ const paneMesh = (look: number): MeshData => cached(`last-pane-${look}`, () => {
     return [Math.cos(a) * r, Math.sin(a) * r, 0];
   };
   for (let i = 0; i < n; i++) {
-    b.tri([0, 0, 0], p(i), p(i + 1), { edge: [0.5, 0, 0] });
-    b.tri([0, 0, 0], p(i + 1), p(i), { edge: [0.5, 0, 0] });
+    b.tri([0, 0, 0], p(i), p(i + 1), { edge: [0.2, 0, 0] });
+    b.tri([0, 0, 0], p(i + 1), p(i), { edge: [0.2, 0, 0] });
   }
   return b.build();
 });
