@@ -3,7 +3,7 @@ import { defineScene } from '@/app/ready/scene';
 import { helmLookingOut } from '../sea/missile/scenes/missile.scene';
 import { offWonder } from './world-tree.scene';
 
-const OFF = 330;
+const OFF = 230;
 
 export default defineScene({
   id: 'last-far',

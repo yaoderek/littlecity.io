@@ -18,7 +18,7 @@ import { CELL_H, columnIndex } from '@/core/grid';
 import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
-import { ACROSS, BASTIONS, CITADELS, GATES, GENERATOR, INNER_BASTIONS, ORIGIN, OUTPOSTS, alongOf, basin, placeOf, ringLand, spotOf, WINCH, type Outpost, type Work } from './great-lighthouse.plan';
+import { ACROSS, BASTIONS, CITADELS, GATES, GENERATOR, INNER_BASTIONS, JAMB, ORIGIN, OUTPOSTS, alongOf, basin, placeOf, ringLand, spotOf, WINCH, type Outpost, type Work } from './great-lighthouse.plan';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
 export { ACROSS };
@@ -144,7 +144,7 @@ function theRing(b: ReturnType<typeof builder>): void {
   for (const g of GATES) {
     each(0, 0, ACROSS - 1, ACROSS - 1, (x, z) => {
       const s = spotOf(ORIGIN.x + x + 0.5, ORIGIN.z + z + 0.5), along = Math.abs(alongOf(s, g.bearing));
-      if (s.r < g.leaf[0] || s.r >= g.leaf[1] || along > g.half + 0.8 || b.ground(x, z) !== 0) return;
+      if (s.r < g.leaf[0] || s.r >= g.leaf[1] || along > g.half + JAMB || b.ground(x, z) !== 0) return;
       column(x, z, g.top, GREY);
       if (g.ring === 'outer' && along <= WINCH.half) for (let y = g.top; y < g.top + WINCH.levels; y++) attempt(() => styledAt(b, x, y, z, 3, 2));
     });

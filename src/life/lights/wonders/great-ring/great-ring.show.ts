@@ -11,7 +11,7 @@ import type { ShapePlan } from '@/resolve/plan';
 import { CHART_SIZE } from '@/world/big/chart';
 import { standSolid } from '../../fighting/blast/solid';
 import { lookingFrom } from '../../fighting/sight';
-import { CITADELS, GATES, MID, OUTER, placeOf, ringLand, RUINS } from '../great-lighthouse.plan';
+import { CITADELS, GATES, HOUSE, MID, OUTER, placeOf, ringLand, RUINS } from '../great-lighthouse.plan';
 import { RINGS, ruinsMesh, SLICE, stretches, stretchMesh, type Stretch } from './great-ring.meshes';
 
 /** Columns from the eye to the middle within which it is drawn, and past which it is let go. */
@@ -63,7 +63,7 @@ function solidsOf(st: State): void {
     });
     for (const g of GATES) {
       if ((g.ring === 'outer') !== (w === OUTER)) continue;
-      const mid = (w.in + w.out) / 2, deg = 180 / Math.PI / mid, wide = w === OUTER ? 9 : 4;
+      const mid = (w.in + w.out) / 2, deg = 180 / Math.PI / mid, wide = HOUSE[g.ring];
       for (const side of [-1, 1]) say(`ring-${g.id}-${side}`, { x: MID.x, z: MID.z, foot: 0, outline: [[w.out + 1.5, 0], [w.out - 1, (g.top + 5) * CELL_H]], inner: [[w.in - 1.5, 0], [w.in + 1, (g.top + 5) * CELL_H]], arc: { bearing: g.bearing + side * (g.half + wide / 2) * deg, half: (wide / 2) * deg } });
     }
   });

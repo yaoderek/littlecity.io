@@ -203,22 +203,29 @@ export function ringLand(x: number, z: number): number {
   if (near(GENERATOR, GENERATOR.rad + 0.9)) return GENERATOR.land;
   for (const g of GATES) {
     const w = g.ring === 'outer' ? OUTER : INNER;
-    if (s.r > w.in - 6 && s.r < w.out + 6 && Math.abs(alongOf(s, g.bearing)) <= g.half) return 0;
+    if (s.r < w.in - 6 || s.r > w.out + 6) continue;
+    const along = Math.abs(alongOf(s, g.bearing));
+    if (along <= g.half + JAMB) return 0;
+    // (Its gatehouses stand out of the wall either side: no hull goes into them.)
+    if (along < g.half + HOUSE[g.ring] - 0.7 && s.r > w.in - 0.8 && s.r < w.out + 0.8 && (s.r < w.in + 2.4 || s.r > w.out - 2.8 || along < g.half + 1.6)) return FOOT;
   }
   for (const b of [...CITADELS, ...BASTIONS, ...INNER_BASTIONS]) if (near(b, b.rad)) return WORK_LAND;
-  // (The wall's drawn faces lean in over the land: it keeps well within them.)
+  // (The wall's drawn faces lean in over the land: it keeps well within them, but for a low foot that stops a hull.)
   for (const w of [OUTER, INNER]) if (s.r > w.in + 2.4 && s.r < w.out - 2.8) {
     const f = w === OUTER ? FALLEN.find((q) => Math.abs(turnTo(q.bearing, s.bearing)) < q.half) : undefined;
     return f ? 2 + Math.round((f.top - 4) * (0.5 + 0.5 * Math.sin(s.bearing * 1.9) * Math.sin(s.r * 0.7 + s.bearing))) : w.land;
   }
+  for (const w of [OUTER, INNER]) if (s.r > w.in + 0.7 && s.r < w.out - 0.7) return FOOT;
   for (const o of OUTPOSTS) {
     if (!near(o, o.island)) continue;
     if (basin(o, x, z)) return 0;
     return near(o, o.island - 1.2) ? o.land : 1;
   }
-  for (const u of RUINS) if (near(u, u.rad)) return 6;
+  for (const u of RUINS) if (near(u, u.rad * 0.85)) return 6;
   return 0;
 }
+/** The land in a drawn wall's foot; how far a gate's opening is cut into its gatehouses, and how wide each of those is along the wall (columns). */
+export const FOOT = 2, JAMB = 0.5, HOUSE = { outer: 9, inner: 4 } as const;
 /** The ground a citadel's battery and a bastion are built up from. */
 export const WORK_LAND = 10;
 /** A dock's own water: a slip cut into its island from the side it faces (the foundry's one, the prison's three ships wide). */

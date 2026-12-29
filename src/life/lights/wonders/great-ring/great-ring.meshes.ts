@@ -5,7 +5,7 @@
 
 import { CELL_H } from '@/core/grid';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
-import { CITADELS, FALLEN, GATES, INNER, MID, OUTER, placeOf, RUINS, turnTo, type Wall } from '../great-lighthouse.plan';
+import { CITADELS, FALLEN, GATES, HOUSE, INNER, MID, OUTER, placeOf, RUINS, turnTo, type Wall } from '../great-lighthouse.plan';
 
 const RAD = Math.PI / 180;
 /** A stretch of a ring standing between two bearings. */
@@ -58,7 +58,7 @@ export function stretchMesh(s: Stretch, stands: (bearing: number) => boolean): M
   b.with({ color: GREY.tall }, () => {
     for (const g of GATES) {
       if ((g.ring === 'outer') !== outer) continue;
-      const mid = (wall.in + wall.out) / 2, h = g.half / mid / RAD, wide = (outer ? 9 : 4) / mid / RAD;
+      const mid = (wall.in + wall.out) / 2, h = g.half / mid / RAD, wide = HOUSE[g.ring] / mid / RAD;
       for (const side of [-1, 1]) if (inside(g.bearing + side * (h + 0.2))) arc(b, g.bearing + (side < 0 ? -h - wide : h), g.bearing + (side < 0 ? -h : h + wide), [wall.in - 1.5, wall.out + 1.5], [wall.in + 1, wall.out - 1], -2, g.top + 5, [true, true]);
     }
     if (outer) for (const c of CITADELS) {
