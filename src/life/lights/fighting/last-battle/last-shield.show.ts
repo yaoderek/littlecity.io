@@ -65,16 +65,18 @@ const rippleMesh = (): MeshData => cached('last-ripple', () => {
   return b.build();
 });
 /** A pane of it, one wide and one high about the origin, facing +Z and −Z: three looks, broken at the corners. */
+/** (A shaft of light is dark close to its own origin on the page, for the lamps: a pane's lies this far under it, in its heights.) */
+const UNDER = 2;
 const paneMesh = (look: number): MeshData => cached(`last-pane-${look}`, () => {
   const b = new MeshBuilder({ ink: 'last-pane' }), n = 6;
   b.setColor(GOLD).setPattern(PATTERN.beam).setInk('pane');
   const p = (i: number): [number, number, number] => {
     const a = ((i % n) / n) * TAU + 0.4, r = 0.62 * (0.82 + 0.36 * rand(look, i % n, 'pane'));
-    return [Math.cos(a) * r, Math.sin(a) * r, 0];
+    return [Math.cos(a) * r, UNDER + Math.sin(a) * r, 0];
   };
   for (let i = 0; i < n; i++) {
-    b.tri([0, 0, 0], p(i), p(i + 1), { edge: [0.2, 0, 0] });
-    b.tri([0, 0, 0], p(i + 1), p(i), { edge: [0.2, 0, 0] });
+    b.tri([0, UNDER, 0], p(i), p(i + 1), { edge: [0.35, 0, 0] });
+    b.tri([0, UNDER, 0], p(i + 1), p(i), { edge: [0.35, 0, 0] });
   }
   return b.build();
 });
@@ -159,6 +161,7 @@ function breaks(st: State): void {
         m[4] = (vx * cw - tx * sw) * H; m[5] = vy * cw * H; m[6] = (vz * cw - tz * sw) * H; m[7] = 0;
         m[8] = ox; m[9] = oy; m[10] = oz; m[11] = 0;
         m[12] = x0 + nx * push * s * 0.6; m[13] = Math.max(SEA_Y - 2, y0 + 1.5 * s - 5.2 * s * s * (0.6 + 0.5 * r)); m[14] = z0 + nz * push * s * 0.6; m[15] = 1;
+        for (let q = 0; q < 3; q++) m[12 + q] = m[12 + q]! - UNDER * m[4 + q]!;
       }, 0, (t) => {
         const s = t * all - waits;
         return s < 0 ? 0.4 + 1.2 * clamp01(1 + s * 5) : 1.6 * (1 - (s / PANES.falls) ** 1.7);
