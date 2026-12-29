@@ -19,12 +19,13 @@ harpooner-taken | NEW: your ship is theirs | It fights you with your own guns.
 harpooner-back | NEW: win your ship back | One more hit.
 harpooner-pack | NEW: the skull ship, huge | With two hunters.
 whirlpool | NEW: the whirlpool, drawn again | Do not go near it. Or do.
-plane-guns | NEW: a health bar on planes | Shorter flights too. Each hit takes a piece off the bar.
+one-way | NEW: the build bar in four parts | Town, Blocks, Harbour, Defence.
+plane-guns | NEW: a health bar on planes, and bombs that hit | Shorter flights. Drop when the ring jumps onto a gun or a ship.
 plane-fortress | NEW: smoother at the Star Fortress | J the glider, K the biplane, L the blimp. The hardest guns.
 carrier-sinks | NEW: a carrier goes down | She breaks up over six seconds.
 boat-salvager | NEW: raising a ship costs gold | Half of what the ship costs. F raises it.
 gold-on-the-water | NEW: gold flies to your total | Sail over the coins and watch the top right.
-frigate-duel | NEW: a sunk ship pays you, seen | Gold and Blocks fly up to the count.
+frigate-duel | NEW: a sunk ship pays more Blocks | Gold and Blocks fly up to the count.
 plane-biplane | NEW: the biplane, slower, with zoom | Scroll to zoom out. Click for guns, Space for bombs, Shift for speed.
 plane-blimp | NEW: the blimp, much slower | Scroll to zoom out. Twelve bombs.
 plane-glider | NEW: the glider, slower, with zoom | It teaches you once. Golden clouds lift you and give back time.
