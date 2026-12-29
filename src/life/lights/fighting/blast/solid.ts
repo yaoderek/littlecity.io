@@ -33,12 +33,16 @@ function radiusAt(o: Outline, h: number): number {
 }
 const offArc = (s: Solid, x: number, z: number): boolean => !!s.arc && Math.abs((((Math.atan2(z - s.z, x - s.x) * 180) / Math.PI - s.arc.bearing + 900) % 360) - 180) > s.arc.half;
 
-const solids = new Map<string, Solid & { widest: number; top: number }>();
+type Standing = Solid & { widest: number; top: number };
+const solids = new Map<string, Standing>();
+/** The same in a row (a ray to a mortar's mark asks some hundreds of times a frame, among a hundred ruins and walls). */
+let row: readonly Standing[] = [];
 
 /** This stands there now; null: no more. */
 export function standSolid(id: string, s: Solid | null): void {
   if (s) solids.set(id, { ...s, widest: Math.max(...s.outline.map(([r]) => r)), top: s.outline[s.outline.length - 1]![1] });
   else solids.delete(id);
+  row = [...solids.values()];
 }
 
 /** Whether anything drawn stands at all. */
@@ -54,9 +58,11 @@ export interface Face {
 
 /** The face of the drawn thing a point (world units) is inside, or null: inside none. */
 export function inSolid(x: number, y: number, z: number): Face | null {
-  for (const s of solids.values()) {
-    const d = Math.hypot(x - s.x, z - s.z), h = y - s.foot;
-    if (d > s.widest || d < (s.hollow ?? 0) || h > s.top || h < s.outline[0]![1] || offArc(s, x, z)) continue;
+  for (let k = 0; k < row.length; k++) {
+    const s = row[k]!, dx = x - s.x, dz = z - s.z, h = y - s.foot;
+    if (h > s.top || dx > s.widest || dx < -s.widest || dz > s.widest || dz < -s.widest) continue;
+    const d = Math.hypot(dx, dz);
+    if (d > s.widest || d < (s.hollow ?? 0) || h < s.outline[0]![1] || offArc(s, x, z)) continue;
     const within = s.inner ? radiusAt(s.inner, h) : 0;
     if (d < within) continue;
     // (Nearer its inner face: that is the one struck.)

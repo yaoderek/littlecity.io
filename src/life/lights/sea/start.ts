@@ -2578,7 +2578,7 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 23) One weapon's circle at a time: her guns', or the mortar's when chosen (and still fitted).
       if (weapon === 'mortar' && !mortarHere()) weapon = 'guns';
       drawAim(eye, helming && !flies && !!voyage.helm && weapon === 'guns', dt);
-      mortarAim.draw(eye, helming && !flies && !!voyage.helm && (!touch || !!thumbs?.aiming) && weapon === 'mortar', eye && helming ? (touch ? touchAim(eye, true) : mortarTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
+      mortarAim.draw(eye, helming && !flies && !!voyage.helm && (!touch || !!thumbs?.aiming) && weapon === 'mortar', eye && helming && weapon === 'mortar' ? (touch ? touchAim(eye, true) : mortarTarget(eyeRay(eye, ...aimPoint(), W(), H()))) : null, dt);
       // (Look 04) A phone's thumbs: what they hold now.
       if (thumbs) {
         const on = helming && !flies && !!voyage.helm && !host.jobs.frame.gliding && helm.showing() === null;

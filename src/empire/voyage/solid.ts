@@ -156,6 +156,21 @@ export function squaresWith(solid: Solid, cols: Iterable<readonly [number, numbe
   for (const [x, z] of cols) if (x >= 0 && z >= 0 && x < 1024 && z < 1024) out[(x >> SQUARE) + (z >> SQUARE) * ACROSS] = 2;
   return out;
 }
+/** (Fighting 52) And which columns of a square with something in it are solid, each square looked at once: among ruins and walls every pose asked them all again. */
+const filled = new WeakMap<Solid, Map<number, Uint8Array>>();
+function columnsOf(solid: Solid, ax: number, az: number): Uint8Array {
+  let of = filled.get(solid);
+  if (!of) filled.set(solid, (of = new Map()));
+  const at = (ax >> SQUARE) + (az >> SQUARE) * ACROSS;
+  let cols = of.get(at);
+  if (!cols) {
+    cols = new Uint8Array(64);
+    const x0 = (ax >> SQUARE) << SQUARE, z0 = (az >> SQUARE) << SQUARE;
+    for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) if (solid(x0 + x + 0.5, z0 + z + 0.5)) cols[x + z * 8] = 1;
+    of.set(at, cols);
+  }
+  return cols;
+}
 function nothingIn(solid: Solid, known: Uint8Array, bx: number, bz: number): boolean {
   if (bx < 0 || bz < 0 || bx >= ACROSS || bz >= ACROSS) return false;
   const at = bx + bz * ACROSS;
@@ -189,19 +204,20 @@ export function depthIn(solidIn: Solid, box: HullBox): number {
         askAbout(box);
         asked = true;
       }
-      const d = deepestOf(solid, ax, known ? Math.min(x1, ax | 7) : x1, az, known ? Math.min(z1, az | 7) : z1);
+      const cols = known && ax >= 0 && az >= 0 && ax < 1024 && az < 1024 ? columnsOf(solid, ax, az) : null;
+      const d = deepestOf(solid, cols, ax, known ? Math.min(x1, ax | 7) : x1, az, known ? Math.min(z1, az | 7) : z1);
       if (d > deep) deep = d;
     }
   for (const b of shaped.boxes ?? NONE) deep = Math.max(deep, overlapOf(box, b));
   return deep;
 }
 const NONE: readonly HullBox[] = [];
-/** How deep the rectangle (`askAbout`) lies in the deepest solid column of these. */
-function deepestOf(solid: Solid, x0: number, x1: number, z0: number, z1: number): number {
+/** How deep the rectangle (`askAbout`) lies in the deepest solid column of these (`cols`: which of their square are solid). */
+function deepestOf(solid: Solid, cols: Uint8Array | null, x0: number, x1: number, z0: number, z1: number): number {
   let deep = 0;
   for (let cz = z0; cz <= z1; cz++)
     for (let cx = x0; cx <= x1; cx++) {
-      if (!solid(cx + 0.5, cz + 0.5)) continue;
+      if (cols ? !cols[(cx & 7) + (cz & 7) * 8] : !solid(cx + 0.5, cz + 0.5)) continue;
       const d = columnIn(cx, cz);
       if (d > deep) deep = d;
     }
