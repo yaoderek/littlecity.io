@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global requestAnimationFrame, performance, setInterval */
 // (Fighting 52) The last battle in the game's own page, headless: pictures at set moments, and every frame's length.
-// `--track`: a line of script read every two seconds (`@file`: from a file; `war`, `navy`, `plan`: the fleets' and the ring's modules).
+// `--track`: a line of script read every two seconds (`@file`: from a file; `war`, `navy`, `plan`: the fleets' and the ring's modules). `--profile`: frames.cpuprofile beside the pictures (tools/profile-frames.mjs).
 //   tools/turn.sh gpu node tools/last-look.mjs --ready last-wall [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w@20,-w@30] [--size 844x390] [--label a]
 // `--do`: a line of script so many seconds in (`foes` is the foes' list module, `ctx` the Empire's context).
 import fs from 'node:fs';
@@ -45,12 +45,18 @@ try {
     }, 2000);
   }, String(flags.track).startsWith('@') ? fs.readFileSync(String(flags.track).slice(1), 'utf8') : String(flags.track));
   const keys = String(flags.keys ?? '').split(',').filter(Boolean).map((q) => { const [k, t] = q.split('@'); return [k, Number(t ?? 0)]; });
+  const cdp = flags.profile ? await page.context().newCDPSession(page) : null;
+  if (cdp) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.start');
+  }
   const now = () => page.evaluate(() => (performance.now() - window.__log.t0) / 1000);
   for (const s of [...new Set([...shots, ...keys.map((k) => k[1]), long])].sort((a, b) => a - b)) {
     await page.waitForFunction((t) => (performance.now() - window.__log.t0) / 1000 >= t, s, { timeout: 200000 });
     for (const [k, t] of keys) if (t === s) await (k[0] === '-' ? page.keyboard.up(k.slice(1)) : page.keyboard.down(k));
     if (shots.includes(s)) await page.screenshot({ path: path.join(OUT, `${String(s).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 88 });
   }
+  if (cdp) fs.writeFileSync(path.join(OUT, 'frames.cpuprofile'), JSON.stringify((await cdp.send('Profiler.stop')).profile));
   const r = await page.evaluate(() => {
     const f = window.__log.frames.slice(5), l = f.map((x) => x[0]).sort((a, b) => a - b), at = (q) => +l[Math.floor(l.length * q)].toFixed(1), b = window.__lc.lastBattle, g = window.__lc.wonderGuns;
     return {
