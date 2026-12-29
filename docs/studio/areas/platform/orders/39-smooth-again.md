@@ -73,4 +73,17 @@ What we learned about memory, so that nobody looks again:
 - The allocators' own lists show 64 MB buffers that were never touched (`src/core/rest.ts`): count with macOS's `footprint`, not with them. V8 also boxes decimal numbers in cold code, which Safari's engine does not: its script totals say little about an iPhone.
 - The ready scenes play a game forward as they boot, so their loading peaks are higher than a player's. For loading, use a save.
 
+**After the opening film on a phone** (`49516a848`; Safari's engine, iPhone size, new Empire, seed 7; the graphics process, MB after a collection):
+
+- Film played: 441, 440 → 376, 377. Its peak in the film: 550, 535 → 471, 465. Skipped after 2 s: 431, 431 → 384, 385, 387. Without the film: 308 to 354.
+- The card's own store grows with the corners drawn in one pass and is never given back, even when the context is gone (inferred: one instance a draw, or the pass cut up,
+  shrinks it). The great wave is 2.9 million corners. On a phone `InkStage.sends` cuts such a picture into pieces of 300,000.
+- The movers' pool gives back room nothing has wanted for some 3 s (`parked.ts`).
+- Same pictures at ten held moments (six to the pixel, four within what the old differs from itself), same frame times over the whole film. Not tried on a real iPhone.
+- Compare such runs only with a TAP in both: a tap starts the sound, some 40 MB, which `opening=0` alone never has. With one in both the film leaves nothing on the page that shows.
+- 36 MB of the card's come and go between two runs of the very same build (surfaces the system may take back): no gain under that is one, unless its own line in `footprint` shows it.
+
+**The world-sized tables on the page**: closed, nothing to gain. In Safari's engine a table takes memory only where it is written (80 MB untouched: 1 MB). Really held in the late town: the
+rivers 2.2 MB of 12, occupancy under 1 MB; the districts' tables were not measured, but are written only in their own rows. A dug river still copies the rivers' whole (12 MB): seldom, left.
+
 Tools: `memory-parts` (what a process is made of), `load-alloc` (who allocates while loading), `memory-long` (a long stretch, or the same round again and again), `memory-tour`, `save-cut`, `slow-frames --whole`.
