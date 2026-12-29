@@ -20,7 +20,7 @@ import { hulkMesh } from '../../fighting/foes/hulk/hulk.show';
 import { sloopMesh } from '../../fighting/foes/sloop/sloop.show';
 import { craneMesh, stackMesh } from '../../fighting/iron-city/iron-works.meshes';
 import { lookingFrom } from '../../fighting/sight';
-import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
+import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
 import { BROKEN, casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
 import { apron, dockMesh, flakMesh, forkMesh, grilleMesh, headMesh, hoopMesh, LENS_OUT, lensMesh, pitMesh, potMesh, rockApron, shacklesMesh, SLIP } from './outposts.meshes';
 
@@ -44,7 +44,7 @@ interface Part {
 interface Trim {
   at: Mat4Like;
   mesh: () => MeshData;
-  on: readonly CellKey[];
+  on: CellKey[];
   x: number;
   z: number;
   lengths: number;
@@ -269,6 +269,11 @@ export default defineSystem<State>({
     solidsOf(st);
     st.parts = partsOf(st);
     st.trims = trimsOf();
+    // (Where a town of hers took a work's place in part, its skin hangs on what is left of it.)
+    for (const t of st.trims) if (t.skin && st.hers.size) {
+      const s = spotOf(t.x, t.z), k = RINGS.findIndex((w) => s.r > w.in - 3 && s.r < w.out + 3);
+      if (k >= 0 && [-SLICE, 0, SLICE].some((d) => st.hers!.has(slice(k, s.bearing + d)))) t.on = t.on.filter((c) => next.shape.world.blocks.has(c));
+    }
   },
   update(st, dt) {
     if (!st.hers || (st.look -= dt) > 0) return;
@@ -311,7 +316,7 @@ export default defineSystem<State>({
       }
       t.stood ??= dropsOf(st.stage).stand({ mesh: t.mesh, at: t.at, on: t.on, lengths: t.lengths, halves: false });
       if (t.id?.startsWith('mirror')) LENSES.set(t.id, t.stood);
-      t.stood.look(t.on.every(sound));
+      t.stood.look(t.on.length > 0 && t.on.every(sound));
     }
     if (more) st.look = 0.05;
   },
