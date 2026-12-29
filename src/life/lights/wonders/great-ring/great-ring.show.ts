@@ -22,7 +22,9 @@ import { hulkMesh } from '../../fighting/foes/hulk/hulk.show';
 import { sloopMesh } from '../../fighting/foes/sloop/sloop.show';
 import { craneMesh, stackMesh } from '../../fighting/iron-city/iron-works.meshes';
 import { seaOf } from '../../sea/show';
+import { empireOf } from '@/life/lights/empire';
 import { lookingFrom } from '../../fighting/sight';
+import { eyeAway } from '../../sea/missile/eye-away';
 import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
 import { casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
 import { apron, dockMesh, flakMesh, forkMesh, grilleMesh, headMesh, hoopMesh, LENS_OUT, lensMesh, pitMesh, potMesh, rockApron, shacklesMesh, SLIP } from './outposts.meshes';
@@ -78,7 +80,7 @@ const EYE = { near: 3.4, whole: 1.2, far: 90, ahead: 2.5, stub: 1.9 } as const;
 const BANDS = { outer: { in: OUTER.in - 2.6, out: OUTER.out + 5 }, inner: { in: INNER.in - 2, out: INNER.out + 3.4 } } as const;
 export function cutFor(her: { x: number; z: number }, eye: { x: number; z: number }): { ring: keyof typeof BANDS; much: number } | null {
   const h = spotOf(her.x, her.z).r, e = spotOf(eye.x, eye.z).r;
-  // (Not with what she sent flying: that is not her own eye.)
+  // (An ironclad's eye is up to 58 behind her.)
   if (h > OUTER.out + EYE.far || Math.hypot(eye.x - her.x, eye.z - her.z) > EYE.far) return null;
   // How far the eye is from each wall's stone, on her side of it (below 0: in it, or beyond); in a gate's opening it is in it.
   const off = (w: typeof OUTER): number => (h >= w.out ? e - w.out : h <= w.in ? w.in - e : 0);
@@ -300,7 +302,8 @@ export default defineSystem<State>({
   },
   update(st, dt) {
     if (!st.hers) return;
-    const voyage = seaOf(st.stage)?.voyage, eye = voyage?.helm ? (appView()?.getEyeCamera?.() as EyePose | null | undefined) : null;
+    // (Not while the eye is with a missile or a plane she flies: that wall must stand to be hit.)
+    const empire = empireOf(st.stage), voyage = seaOf(st.stage)?.voyage, eye = voyage?.helm && !(empire && eyeAway(empire)) ? (appView()?.getEyeCamera?.() as EyePose | null | undefined) : null;
     const cut = voyage && eye ? cutFor(voyage.boat, { x: eye.eye[0], z: eye.eye[2] }) : null;
     if (cut) {
       const her = voyage!.boat, w = BANDS[cut.ring];
