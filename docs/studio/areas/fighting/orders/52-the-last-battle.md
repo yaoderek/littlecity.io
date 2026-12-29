@@ -34,6 +34,8 @@ Act 2 begins with the first gate down. Ten outposts in any order (`last-field.ts
 
 **Found on the way.** A gate or outpost broken before its stones were cut (a gate from past 60 columns) stopped the battle's drawing: it stood though it was down. Mended in `lighthouses/fall/falling.ts`; piece 1 as first pushed (23ef1de7f) has the fault. Hulls among ruins, ways over water and the aiming ray each asked the same columns over and over: asked once now, the answers the same.
 
+**Frames** (Auto, headless, the Mac busy: load 15 to 30, so a run differs from the next by some 6 ms). Median 19 to 30 ms at 1440 × 900 against the Iron City's 17 to 24, p95 38 to 51 against 33 to 37; phone size 20.7 against 22.9, p95 44 against 42. The script's own time a frame is below the siege's (12.0 ms against 13.7, profiled), the picture's triangles about the same. Memory 660 to 1130 MB against 660 to 1070. So on a desktop it is not shown to be no worse: to be measured again on a quiet Mac. The scene has one long frame (0.3 to 0.9 s) some 17 s after it opens, while the ring's opened gate is taken in; a mirror and the foundry falling have none.
+
 Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field` is World's.
 
 ## Next
