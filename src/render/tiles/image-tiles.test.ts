@@ -146,6 +146,12 @@ describe('the chart as a pyramid of image tiles', () => {
     expect(l.take(5, () => true)).toBe(-1);
     expect(l.take(4, () => true)).toBe(layer2);
     expect(l.size).toBe(3);
+    // (Platform 39) Given more room: what is held stays where it lies, and the new layers are free.
+    const at = [...l.keys()].map((k) => l.layerOf(k));
+    l.grow(5);
+    expect([...l.keys()].map((k) => l.layerOf(k))).toEqual(at);
+    expect([l.take(6, () => true), l.take(7, () => true)].sort()).toEqual([3, 4]);
+    expect(l.take(8, () => true)).toBe(-1);
   });
 
   test('mips and halving are 2 × 2 means', () => {

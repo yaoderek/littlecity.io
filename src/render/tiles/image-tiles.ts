@@ -180,8 +180,17 @@ export class TileLayers {
   private readonly used = new Map<number, number>();
   private readonly free: number[] = [];
   private clock = 0;
-  constructor(readonly capacity: number) {
-    for (let i = capacity - 1; i >= 0; i--) this.free.push(i);
+  private room = 0;
+  constructor(capacity: number) {
+    this.grow(capacity);
+  }
+  get capacity(): number {
+    return this.room;
+  }
+  /** (Platform 39) So many layers from now on; what is held keeps its own. */
+  grow(to: number): void {
+    for (let i = to - 1; i >= this.room; i--) this.free.push(i);
+    this.room = Math.max(this.room, to);
   }
   get size(): number {
     return this.at.size;

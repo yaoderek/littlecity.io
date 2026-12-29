@@ -4528,7 +4528,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
             uCss: compositeUniforms.uCss,
             uInk: compositeUniforms.uInk,
             uPaperAmt: compositeUniforms.uPaperAmt,
-          }, renderer),
+          }, renderer, phone),
           painted: -1,
           shape: null,
         });

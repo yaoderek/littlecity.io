@@ -214,6 +214,11 @@ export interface WorldMapPass {
 
 /** Layers of the tile array: 128 tiles of 256 × 256 (32 MB, 43 MB with mips; the 4096 picture was 64 MB, 85 MB with mips). */
 const LAYERS = 128;
+/**
+ * (Platform 39) On a phone it begins with so many (11 MB) and grows by as many whenever what the views want would not go in with
+ * SPARE to spare: the helm's small chart holds about 21 tiles and had the whole array on the card in every fight.
+ */
+const STEP = 32, SPARE = 4;
 /** Tiles uploaded a frame at most (a tile with its mips is 341 KB). */
 const UPLOADS_A_FRAME = 2;
 /** How long a view's tiles stay wanted after it was last seen (ms): the map's, the helm chart's. */
@@ -223,7 +228,7 @@ const VIEW_KEEP = 1000, LOOK_KEEP = 4000;
  * (Tiles T4) `renderer`: the page's (the tiles go up through its own GL context, its state kept in step). Without it
  * (Node) the pass works out what to show but uploads nothing.
  */
-export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRenderer): WorldMapPass {
+export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRenderer, sparing = false): WorldMapPass {
   const uniforms: Record<string, THREE.IUniform> = {
     ...shared,
     tTiles: { value: null },
@@ -259,7 +264,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
 
   // ── The tiles held: a texture array's layers, and the indirection over them ──
   let pyr: Pyramid | null = null;
-  const layers = new TileLayers(LAYERS);
+  const layers = new TileLayers(sparing ? STEP : LAYERS);
   let indir: THREE.DataTexture | null = null;
   const gl = renderer ? (renderer.getContext() as WebGL2RenderingContext) : null;
   let glTex: WebGLTexture | null = null;
@@ -341,7 +346,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     const made = gl.createTexture();
     glTex = made;
     renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, made);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, TILE_MIPS, gl.RGBA8, TILE, TILE, LAYERS);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, TILE_MIPS, gl.RGBA8, TILE, TILE, layers.capacity);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -364,6 +369,30 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     s.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
     s.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
     s.pixelStorei(gl.UNPACK_SKIP_IMAGES, 0);
+  };
+  /** (Platform 39) More layers: the array made anew, and what it held copied into it on the card, all within the frame. */
+  const enlarge = (to: number): void => {
+    const old = glTex, was = arrayTex, had = layers.capacity;
+    layers.grow(to);
+    if (!old || !gl || !renderer) return;
+    glTex = null;
+    makeArray();
+    renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, glTex);
+    const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) as WebGLFramebuffer | null, from = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
+    for (const k of layers.keys()) {
+      const l = layers.layerOf(k);
+      if (l >= had) continue;
+      for (let m = 0; m < TILE_MIPS; m++) {
+        gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, old, m, l);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, l, 0, 0, TILE >> m, TILE >> m);
+      }
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+    gl.deleteFramebuffer(from);
+    if (uniforms.tTiles!.value) uniforms.tTiles!.value = arrayTex;
+    was?.dispose();
+    gl.deleteTexture(old);
   };
   /** Sizes of tile whose layers `makeAhead` has had cleared. */
   let cleared = 0;
@@ -432,6 +461,7 @@ export function createWorldMapPass(shared: MapShared, renderer?: THREE.WebGLRend
     wantedSig = sig;
     wanted = next;
     wantedSet = new Set(next);
+    if (next.length + SPARE > layers.capacity && layers.capacity < LAYERS) enlarge(Math.min(LAYERS, Math.ceil((next.length + SPARE) / STEP) * STEP));
     layers.touch(next);
     workerDone = false;
     send({ kind: 'want', keys: next });
