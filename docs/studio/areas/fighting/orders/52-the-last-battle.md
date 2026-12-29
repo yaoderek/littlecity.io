@@ -60,6 +60,24 @@ Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field`
 
 **Frames after piece 3** (Auto, headless, `turn.sh alone`, one run each at 81bac5526; the longest-running work goes on in Platform 41): median 16.8 ms in the field and the city at both sizes. The slowest twentieth of the field 25 ms and over, against the city's 19 to 20; its longest frames 59 ms (phone 101) against 37 (33). So the field is still the slower. Held after a collection the two are level (field 563 MB, city 555); `usedJSHeapSize` shows what is not yet collected. A hill burnt long ago began to grow back as its district came in, and had the town written again for a minute and a half: mended (`director.ts`).
 
+**The inner ring and the last stand** (d26d24aed with Platform 41's c259b0211 merged in a scratch copy; `slow-frames.mjs --auto --bare --mid 8`, the ship fighting, two runs each beside the city). "Work" is the page's own, from 8 s on.
+
+| 2560x1440 | Iron City | Ring | Last stand |
+|---|---|---|---|
+| Frames a second | 51, 57 | 55, 53 | 52, 56 |
+| Work, median ms | 14.2, 10.8 | 12.5, 10.0 | 14.2, 13.7 |
+| Work, p95 ms | 27, 18 | 24, 28 | 27, 24 |
+| Longest frame of the run, ms | 100, 100 | 100, 100 | 117, 150 |
+
+| Phone size | Iron City | Ring | Last stand |
+|---|---|---|---|
+| Frames a second | 60, 60 | 58, 56 | 59, 58 |
+| Work, median ms | 7.0, 8.9 | 12.8, 14.0 | 11.0, 12.1 |
+| Work, p95 ms | 13, 16 | 22, 25 | 20, 21 |
+| Longest frame of the run, ms | 67, 67 | 100, 83 | 100, 83 |
+
+On the desktop level with the city within what two runs can tell; at phone size 1 to 4 frames a second fewer. Memory was not measured here. The scenes take some 30 s to open as they are built; a real save made in one opened in 12.7 s on the development server, one made at the city in 5.7 (one run each, not looked into).
+
 Scene: `last-shield` (`&broken=inner-west,generator`: the last stand). `&fleet=` works in all three scenes. Tool: `tools/last-reload.mjs` (a real save, reloaded).
 
 **Numbers** (the test captain, middling, equipment at 3, one run each): the wall 9 minutes in two sorties, the field 15 in two, the ring and the last stand 12 in three: 36 in all. A whole fleet is lost in four of the seven.
