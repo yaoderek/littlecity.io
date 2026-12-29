@@ -86,6 +86,8 @@ export interface LastBattle {
   readonly waves: number;
   /** A ship of hers is at the ring. */
   readonly on: boolean;
+  /** A ship of hers under its walls, and its light not yet lit: nobody moors there. */
+  readonly under: boolean;
   readonly won: boolean;
   broken(id: string): boolean;
   /** What each outer gate has taken, whether her guns count on it yet, and whether it is down. */
@@ -241,7 +243,7 @@ export default defineRules<LastBag, LastBattle>({
     });
 
     // ── the fleets ──
-    let on = false, since = 0, quiet = 0, out: { n: number; side: 'red' | 'grey' | 'iron'; came: boolean } | null = null, tryIn = 0;
+    let on = false, walls = false, since = 0, quiet = 0, out: { n: number; side: 'red' | 'grey' | 'iron'; came: boolean } | null = null, tryIn = 0;
     /** A place for the first of a fleet, out of her sight round the ring from her; its course toward her. */
     const place = (her: { x: number; z: number }): { x: number; z: number; heading: number; way: number } | null => {
       const b = spotOf(her.x, her.z).bearing, first = rand(seed, 'last', bag.waves, Math.floor(s.played)) < 0.5 ? -1 : 1;
@@ -330,6 +332,9 @@ export default defineRules<LastBag, LastBattle>({
       get on() {
         return on;
       },
+      get under() {
+        return walls && !ctx.lighthouseLit(GREAT.id);
+      },
       get won() {
         look();
         return !there || bag.act > 2;
@@ -394,6 +399,7 @@ export default defineRules<LastBag, LastBattle>({
         if (!there) return false;
         const ships = shipsSeen(ctx), far = (o: { x: number; z: number }): number => Math.hypot(o.x - MID.x, o.z - MID.z), d = Math.min(Infinity, ...ships.map(far));
         on = d <= (on ? BATTLE.off : BATTLE.on);
+        walls = d <= OUTER.out + 10;
         since = on ? since + dt : 0;
         // Every gun that fell is down for good.
         const found = gunsAll(ctx);

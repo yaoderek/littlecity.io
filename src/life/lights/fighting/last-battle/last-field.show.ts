@@ -3,7 +3,7 @@
 //   the light   a shaft from the tower's lamp to the mirror's lens, and out of the lens a sheet of light down on the water: its
 //               strip in the red strokes every foe's blow is told by. It ends where a ruin stops it. The lens turns with it
 //   the shells  three closing rings, and the bombs down into them from the battery
-//   the freed   the prison's three ships, out of their chains, a gold pennant at each masthead
+//   the freed   the prison's three ships, out of their chains, under white canvas and gold
 
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { compose, rotationX, rotationY, translation, type Mat4Like } from '@/core/mat4';
@@ -206,7 +206,7 @@ function sayTold(st: State, f: Field): void {
 
 function drawFreed(st: State, f: Field): void {
   f.freed.forEach((q, i) => {
-    const d = (st.freed[i] ??= { hull: st.stage.spawnMesh(sloopMesh(0, false), HIDDEN), flag: st.stage.spawnMesh(pennantMesh(), HIDDEN) });
+    const d = (st.freed[i] ??= { hull: st.stage.spawnMesh(sloopMesh(0, false, 'all', true), HIDDEN), flag: st.stage.spawnMesh(pennantMesh(), HIDDEN) });
     const [fx, fz] = directionOf(q.heading), yaw = Math.atan2(fx, fz), y = SEA_Y - 0.03 + 0.03 * Math.sin(st.time * 1.05 + i * 2);
     d.hull.setMatrix(place(q.x, y, q.z, yaw, SLOOP_DRAWN, SLOOP_DRAWN, SLOOP_DRAWN, st.m));
     d.flag.setMatrix(place(q.x + fx * 0.25, y + 2.1, q.z + fz * 0.25, yaw + 0.35 * Math.sin(st.time * 4 + i), 1, 1, 1, st.m));

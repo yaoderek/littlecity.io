@@ -445,8 +445,8 @@ export function startSea(host: SeaHost): Sea {
       if (!f || (c === true && !f.ships().some((s) => s.ship === 'first' && s.out))) return null;
       return f.where(ship);
     },
-    // (Fighting 27) On the Harpooners' rope, or their hooks in her, she cannot moor.
-    gripped: () => contentOf(empire, harpooners)?.holdsHer ?? false,
+    // (Fighting 27) On the Harpooners' rope, or their hooks in her, she cannot moor. (Fighting 52) Nor under the last ring's walls.
+    gripped: () => (contentOf(empire, harpooners)?.holdsHer || contentOf(empire, lastBattle)?.under) ?? false,
   });
   afloatNow = voyage;
   // (Sea 35) An older save whose first boat was left lying far from home (the voyage's craft, never at her berth): her

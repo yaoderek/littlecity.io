@@ -41,6 +41,8 @@ const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const S = 3.0;
 /** Tarred wood and black canvas: warm and dark, never grey. The wreckers' red; raw wood where a ball has torn her. */
 const TAR = '#2f2421', TAR_DEEP = '#211917', OX = '#6a2f29', BONE = '#d9c59a', DECK = '#7a5c40', SPAR = '#5a4332';
+/** (Fighting 52) A sloop out of the last ring's prison: white canvas, a gold cloth at its head, a gold pennant. */
+const FREED = ['#f4ecd8', '#f2b632', '#f2b632'] as const;
 const CANVAS = '#191314', CANVAS_LIT = '#261d1f', RED = '#c8362f', RAW = '#e2c597', GLASS = '#ffc04d', IRON = '#3b3632';
 
 const SPEC: HullSpec = {
@@ -73,10 +75,11 @@ const SWING = 0.2;
 /**
  * The sloop with `hits` balls' holes in her (bow +Z, y = 0 the waterline); `struck`: her canvas and her pennant down.
  * `part` (Look 02): all of her, her hull and rig without her two sails, or one sail alone (each its own instance, so
- * the drawing fills and luffs it: `poseSloopSails`).
+ * the drawing fills and luffs it: `poseSloopSails`). `freed`: under white canvas (../../last-battle).
  */
-export function sloopMesh(hits: number, struck: boolean, part: 'all' | 'hull' | 'main' | 'jib' = 'all'): MeshData {
-  return cached(`fighting-sloop:${hits}:${struck ? 1 : 0}${part === 'all' ? '' : `:${part}`}`, () => {
+export function sloopMesh(hits: number, struck: boolean, part: 'all' | 'hull' | 'main' | 'jib' = 'all', freed = false): MeshData {
+  const [cloth, clothLit, flag] = freed ? FREED : [CANVAS, CANVAS_LIT, RED];
+  return cached(`fighting-sloop:${hits}:${struck ? 1 : 0}${part === 'all' ? '' : `:${part}`}${freed ? ':freed' : ''}`, () => {
     const b = new MeshBuilder({ ink: `sloop-${hits}-${struck ? 1 : 0}${part === 'all' ? '' : `-${part}`}` });
     const has = (what: 'main' | 'jib' | 'rest'): boolean => part === 'all' || (what === 'rest' ? part === 'hull' : part === what);
     b.at(scaling(S), () => {
@@ -124,7 +127,7 @@ export function sloopMesh(hits: number, struck: boolean, part: 'all' | 'hull' | 
         };
         if (has('main')) b.with({ ink: 'main', pattern: PATTERN.none }, () => {
           for (let j = 0; j < V; j++) {
-            b.setColor(j === V - 1 ? CANVAS_LIT : CANVAS);
+            b.setColor(j === V - 1 ? clothLit : cloth);
             for (let i = 0; i < U; i++) {
               if (gone('main', i, j)) continue;
               const u0 = i / U, u1 = (i + 1) / U, v0 = j / V, v1 = (j + 1) / V;
@@ -148,7 +151,7 @@ export function sloopMesh(hits: number, struck: boolean, part: 'all' | 'hull' | 
           const p = lerp(lerp(tip, jibClew, u), jibHead, v);
           return [p[0] - Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 0.04 + sheet * 0.003, p[1], p[2]];
         };
-        if (has('jib')) b.with({ color: CANVAS, ink: 'jib', pattern: PATTERN.none }, () => {
+        if (has('jib')) b.with({ color: cloth, ink: 'jib', pattern: PATTERN.none }, () => {
           for (let j = 0; j < J; j++)
             for (let i = 0; i < J; i++) {
               if (gone('jib', i, j)) continue;
@@ -163,7 +166,7 @@ export function sloopMesh(hits: number, struck: boolean, part: 'all' | 'hull' | 
             }
         });
         // The wreckers' pennant at the masthead: red, swallow-tailed, streaming aft.
-        if (has('rest')) b.with({ color: RED, ink: 'pennant', pattern: PATTERN.none }, () => {
+        if (has('rest')) b.with({ color: flag, ink: 'pennant', pattern: PATTERN.none }, () => {
           const at = (k: number, up: number): Vec3 => [Math.sin(k * 2.4) * 0.012, head - 0.01 - up, mz - k * 0.26];
           for (let i = 0; i < 3; i++) {
             const k0 = i / 3, k1 = (i + 1) / 3, h0 = 0.085 * (1 - k0 * 0.45), h1 = 0.085 * (1 - k1 * 0.45);
@@ -173,7 +176,7 @@ export function sloopMesh(hits: number, struck: boolean, part: 'all' | 'hull' | 
         });
       } else {
         // Struck: the mainsail a black bundle along the boom, the jib a heap on the bowsprit; no pennant.
-        b.with({ color: CANVAS, ink: 'furled', pattern: PATTERN.none }, () => {
+        b.with({ color: cloth, ink: 'furled', pattern: PATTERN.none }, () => {
           stick(b, [tack[0], tack[1] + 0.035, tack[2]], [clew[0] * 0.92, clew[1] + 0.04, tack[2] + (clew[2] - tack[2]) * 0.92], 0.06, 0.055);
           stick(b, [0, stem[1] + 0.03, stem[2] - 0.1], [0, tip[1] + 0.01, tip[2] - 0.06], 0.05, 0.04);
         });
