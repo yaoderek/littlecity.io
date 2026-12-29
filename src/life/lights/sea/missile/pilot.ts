@@ -385,7 +385,14 @@ export function createPilot(host: PilotHost): Pilot {
       };
       // (The side it was thrown back to already; the other, if land is in the way there.)
       const lean = (base.eye[0] - f.x) * -dz + (base.eye[2] - f.z) * dx >= 0 ? 1 : -1, a = spot(lean), b = spot(-lean);
-      stand = { eye: b[1] < a[1] - 1 ? b : a, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0, from: o.t };
+      // (Fighting 52) Never from behind a wall that stands between (the last ring's): then from where it was thrown back to, the way it came.
+      const behind = (e: readonly [number, number, number]): boolean => {
+        const far = Math.hypot(e[0] - f.x, e[2] - f.z), n = Math.ceil(far - d.tall * 0.35 - 4), ty = f.y + d.tall * 0.42;
+        for (let i = 0; i <= n; i++) if (air.solid(e[0] + ((f.x - e[0]) * i) / far, e[1] + ((ty - e[1]) * i) / far, e[2] + ((f.z - e[2]) * i) / far)) return true;
+        return false;
+      };
+      const back = (o.f.heading + 3) * DEG, first = b[1] < a[1] - 1 ? b : a, eye = [first, first === a ? b : a].find((e) => !behind(e)) ?? [o.at![0] + Math.sin(back) * PILOT.off, Math.max(SEA_Y, o.at![1] * 0.6) + PILOT.up, o.at![2] + Math.cos(back) * PILOT.off];
+      stand = { eye, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0, from: o.t };
     }
     // (Its aim goes with what falls, slowly, and never leaves the tower's foot out.)
     const m = d.middle, to = m ? [f.x + (m[0] - f.x) * 0.55, f.y + Math.max(d.tall * 0.16, (m[1] - f.y) * 0.7), f.z + (m[2] - f.z) * 0.55] : null, g = 1 - Math.exp(-dt / 0.7);
