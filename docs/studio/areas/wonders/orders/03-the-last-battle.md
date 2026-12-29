@@ -4,9 +4,13 @@ Derek, 2026-12-29: "great lighthouse should just be a hardass fight requiring yo
 
 Today: six wonders lit wake it, she sails up, presses E, and a short film plays. Nobody guards it. All of that goes; the waking stays.
 
+## Not in it
+
+No beast, no monster on the tower, no eye to hit, and no beaten bosses coming back (Derek, 2026-12-29: "i dont like this. dont build this").
+
 ## The one idea
 
-The thing that wrecked her in the opening film took the light, and lives here. Every enemy fleet of the game stands guard round it. She comes back with everything she has built. One battle, never cut by a card, that goes inward: **the wall, the drowned field, the inner ring, the beast, the light.** Whatever she breaks stays broken, for good and in the save. Beaten back, she comes again to a place she has already half torn down.
+Every enemy fleet of the game stands guard round it. She comes back with everything she has built. One battle, never cut by a card, that goes inward: **the wall, the drowned field, the inner ring, the light.** Whatever she breaks stays broken, for good and in the save. Beaten back, she comes again to a place she has already half torn down.
 
 Scale is the look: her ironclad is a toy under the wall. Low sun, red haze, long shadows, horns that shake the picture. Few things, enormous, each with one silhouette; never a clutter of small ones.
 
@@ -37,9 +41,8 @@ Progress is a bag of its own: what is broken, which act. An act reached is never
    - **mortars** rain in closing red rings on whoever lies still
    - the **foundry** launches another warship every minute or so, till it is broken
    - the **prison** broken, its ships fight for her to the end
-3. **The inner ring and the shield.** The shield is a dome over ring and tower, seen from the first minute: missiles, rockets and shells burst on it, and it ripples. The two gates, the closest and hardest guns in the game, then the generator. As it dies the dome breaks across the whole sky, and **now** a missile goes through.
-4. **The beast.** The lagoon rises. It is the thing of the first night, many times a kraken, and it climbs the tower, its arms over the ring's walls. Its eye is what must be hit, and only what flies can reach it: missile, plane, rocket. The bosses she has beaten come for her, for a blow or two each, in a way nobody misses.
-5. **The light.** E at the tower's foot, and no card. The light goes out over the water in one ring, over the wall, and on across the whole chart: every town and lighthouse of hers lights as it passes. It ends where the game began, on her own beach, in the morning. The world is hers and play goes on.
+3. **The inner ring and the shield.** The shield is a dome over ring and tower, seen from the first minute: missiles, rockets and shells burst on it, and it ripples. The two gates, the closest and hardest guns in the game, then the generator. As it dies the dome breaks across the whole sky, and **now** a missile goes through. What still stands of the ring's guns and the tower's beam makes its last stand, with everything she has left thrown at it; when the last of them falls, the tower is hers.
+4. **The light.** E at the tower's foot, and no card. The light goes out over the water in one ring, over the wall, and on across the whole chart: every town and lighthouse of hers lights as it passes. It ends where the game began, on her own beach, in the morning. The world is hers and play goes on.
 
 **Never a lull and never a mess**: one great danger at a time is told, the rest is there. The far battle (lines of ships, flashes, tracers, smoke) is drawn and not simulated.
 
@@ -47,17 +50,17 @@ Progress is a bag of its own: what is broken, which act. An act reached is never
 
 ## Said to her
 
-The Missions carry one line at a time, first in the list: "Break a gate", "Drowned field: 4 of 10", "Destroy the shield generator", "Hit its eye", "Light it". Nothing else is told in words.
+The Missions carry one line at a time, first in the list: "Break a gate", "Drowned field: 4 of 10", "Destroy the shield generator", "Light it". Nothing else is told in words.
 
 ## Limits
 
 - Frame time and memory: no worse than the Iron City's siege on Auto, desktop and phone size. The ring is drawn by distance and never held whole on a phone.
 - Free game's digest unchanged. Nine languages in `*.lines.ts`. Few tests: the save, the acts in order, the numbers with the test captain.
-- Scenes: `last-far`, `last-wall`, `last-field`, `last-shield`, `last-beast`, `last-light`, each ready to play with a fleet.
+- Scenes: `last-far`, `last-wall`, `last-field`, `last-shield`, `last-light`, each ready to play with a fleet.
 
 ## Who and in what order
 
 1. World: the plan file and grey blocks, pushed at once; then the place itself.
-2. Fighting: acts 1 to 3 on the grey blocks; then act 4.
-3. Look: the sky, the horns, the shield, act 0 and act 5.
+2. Fighting: acts 1 to 3 on the grey blocks.
+3. Look: the sky, the horns, the shield, act 0 and act 4.
 4. Weapons of the last tier, one from each great wonder: an order of its own.
