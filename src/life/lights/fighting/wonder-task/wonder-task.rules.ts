@@ -13,6 +13,7 @@ import { atHelmOf, shipsSeen } from '@/empire/lights/fighting/foes';
 import { fromEdge, lightOfSlot } from '@/empire/lights/lighthouses/around';
 import { defineRules } from '@/empire/lights/shared/content';
 import { SLOTS, type WonderSlot } from '@/world/big/chart';
+import chainLines from '../../lighthouses/chain.lines';
 import lastLines from '../last-battle/last-battle.lines';
 import { lastBattleOf } from '../last-battle/last-battle.rules';
 import { fightOf, gunsOn, matches, shipsNow, type Mark } from '../wonder-fights/fights';
@@ -85,7 +86,7 @@ export default defineRules<Record<string, never>, WonderTask>({
         const { lit, need, awake } = ctx.lightsLit();
         // (Fighting 52) Awake, and its battle not won: what is to be broken now.
         const war = lastBattleOf(ctx);
-        if (awake && war && !war.won) return { ...t, kind: 'fight', says: lastLines.line(war.act > 1 ? 'last-battle.field' : 'last-battle.gate'), ...(war.act > 1 ? war.posts() : {}), marks: war.marks(shipsNow(ctx)[0] ?? s) };
+        if (awake && war && !war.won) return { ...t, kind: 'fight', says: war.act > 3 ? chainLines.line('chain.light') : lastLines.line(war.act > 2 ? 'last-battle.shield' : war.act > 1 ? 'last-battle.field' : 'last-battle.gate'), ...(war.act === 2 ? war.posts() : {}), marks: war.marks(shipsNow(ctx)[0] ?? s) };
         return awake ? { ...t, kind: 'light' } : { ...t, kind: 'asleep', n: lit, of: need };
       }
       const f = fightOf(ctx, s.id);

@@ -9,6 +9,7 @@
 // Its bag (`state.content.missile`): when each boat's next is ready (by her id; -1: her tube is empty), and how many she flew.
 
 import { CELL_H } from '@/core/grid';
+import { domeParts } from '../../fighting/blast/shield';
 import { atHelmOf, blowFoe, craftKey, enemy, foeById, foesOf, goneOf, hideShips, moveFoe, shipsSeen, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { wrongTown } from '@/empire/lights/neighbours/memory';
@@ -29,7 +30,7 @@ export const MISSILE = {
 } as const;
 
 /** What is never beaten in one: the monsters and the great fights. */
-const BOSSES: ReadonlySet<string> = new Set(['kraken', 'serpent', 'angler', 'sirens', 'colossus', 'cathedral', 'floating-isles', 'harpooners', 'warships-battleship', 'last-battle']);
+const BOSSES: ReadonlySet<string> = new Set(['kraken', 'serpent', 'angler', 'sirens', 'colossus', 'cathedral', 'floating-isles', 'harpooners', 'warships-battleship', 'last-battle', 'last-field', 'last-shield']);
 export const isBoss = (f: Pick<Foe, 'owner' | 'id'>): boolean => BOSSES.has(f.owner) || [...BOSSES].some((b) => f.id.startsWith(`${b}-`));
 
 export interface MissileBag {
@@ -141,6 +142,8 @@ export default defineRules<MissileBag, Missile>({
       blast(p) {
         const high = Math.max(0, p.y - CELL_H);
         for (const f of foesOf(ctx) as Foe[]) {
+          // (Fighting 52) Under the last ring's shield, and it burst on it.
+          if (domeParts(p, { x: f.x, y: f.muzzle ?? 0, z: f.z })) continue;
           const half = Math.min(4, (f.long ?? f.r * 2) / 2), dx = f.x - p.x, dz = f.z - p.z, flat = Math.hypot(dx, dz);
           const d = Math.hypot(Math.max(0, flat - half), f.muzzle === undefined ? high * 0.7 : f.muzzle - p.y), id = f.id;
           if (d <= MISSILE.sinks) {

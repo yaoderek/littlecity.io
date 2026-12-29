@@ -21,6 +21,7 @@ import type { EyePose } from '@/render/api';
 import { SLOTS, slotBox, slotOf } from '@/world/big/chart';
 import { unpackRuin } from '@/world/damage';
 import { inSolid } from '../../fighting/blast/solid';
+import { onDome, strikeDome } from '../../fighting/blast/shield';
 import { giantOn, inGiant } from '../../fighting/wonder-fights/colossus/felled';
 import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls';
 import { giantCells } from '../../wonders/colossus';
@@ -63,7 +64,7 @@ export const PILOT = {
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
-export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9 } as const;
+export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9, tower: { reach: 74, every: 0.17, wide: 5.6, near: 0.85, lead: [0.2, 0.75], hangs: 0.7 } } as const;
 export interface Shot {
   x: number;
   y: number;
@@ -71,10 +72,14 @@ export interface Shot {
   vx: number;
   vy: number;
   vz: number;
+  /** (A flak tower's) So old it bursts, wherever it is. */
+  bursts?: number;
   age: number;
 }
 export interface Gun {
   id: string;
+  /** (Fighting 52) A flak tower, built against just this: it reaches farther, fires faster, and its shells burst ahead of it, and it is for the missile to fly round them. */
+  flak?: boolean;
   x: number;
   y: number;
   z: number;
@@ -94,8 +99,9 @@ export interface Flown {
   /** Where it went off; and whether it struck something that stands (a wall, a tower), not the air, the sea or the ground. */
   at: [number, number, number] | null;
   wall: boolean;
-  /** The enemy's shots at it, in the air. */
+  /** The enemy's shots at it, in the air; and where flak shells have burst ahead of it, `t` seconds ago. */
   shots: Shot[];
+  flak?: { x: number; y: number; z: number; t: number; seen?: boolean }[];
   /** Buildings its blast brought down. */
   buildings: number;
   /** (The firework) What it ran into; null: it burst in the open air. */
@@ -207,6 +213,8 @@ export function airOver(host: Pick<PilotHost, 'stage' | 'size' | 'height' | 'wor
     solid(x, y, z) {
       // (Lighthouses 11) A lighthouse's drawn tower.
       if (inSolid(x, y, z)) return true;
+      // (Fighting 52) The last ring's shield.
+      if (onDome(x, y, z)) return true;
       // (Fighting 38) The Colossus, as it stands: its drawn body, not the arches inside it.
       const giant = giantOn(host.stage);
       if (giant && inGiant(giant, x, y, z)) return true;
@@ -245,23 +253,34 @@ export function createPilot(host: PilotHost): Pilot {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.z += s.vz * dt;
+      if (s.bursts !== undefined && s.age >= s.bursts) {
+        (o.flak ??= []).push({ x: s.x, y: s.y, z: s.z, t: 0 });
+        return false;
+      }
       if (Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z) < FLAK.hit) hit = true;
       return s.age < FLAK.life && s.y > SEA_Y;
     });
+    if (o.flak?.length) {
+      for (const b of o.flak) {
+        b.t += dt;
+        if (Math.hypot(b.x - f.x, b.y - f.y, b.z - f.z) < FLAK.tower.near) hit = true;
+      }
+      o.flak = o.flak.filter((b) => b.t < FLAK.tower.hangs);
+    }
     if (f.age < 1.2) return hit;
     for (const g of host.guns()) {
       const d = Math.hypot(g.x - f.x, g.y - f.y, g.z - f.z);
-      if (d > FLAK.reach || d < 5 || o.shots.length >= FLAK.most) continue;
+      if (d > (g.flak ? FLAK.tower : FLAK).reach || d < 5 || o.shots.length >= FLAK.most) continue;
       const due = nextShot.get(g.id);
       if (due === undefined || clock - due > 3) {
-        nextShot.set(g.id, clock + Math.random() * FLAK.every);
+        nextShot.set(g.id, clock + Math.random() * (g.flak ? FLAK.tower : FLAK).every);
         continue;
       }
       if (clock < due) continue;
-      nextShot.set(g.id, clock + FLAK.every * (0.7 + 0.6 * Math.random()));
-      const t = d / (FLAK.speed + f.speed * 0.6), wide = () => (Math.random() + Math.random() - 1) * FLAK.wide;
+      nextShot.set(g.id, clock + (g.flak ? FLAK.tower : FLAK).every * (0.7 + 0.6 * Math.random()));
+      const t = d / (FLAK.speed + f.speed * 0.6) + (g.flak ? FLAK.tower.lead[0] + Math.random() * (FLAK.tower.lead[1] - FLAK.tower.lead[0]) : 0), wide = () => (Math.random() + Math.random() - 1) * (g.flak ? FLAK.tower : FLAK).wide;
       const dx = f.x + n[0] * f.speed * t + wide() - g.x, dy = f.y + n[1] * f.speed * t + wide() * 0.7 - g.y, dz = f.z + n[2] * f.speed * t + wide() - g.z, l = Math.hypot(dx, dy, dz) / FLAK.speed;
-      o.shots.push({ x: g.x, y: g.y, z: g.z, vx: dx / l, vy: dy / l, vz: dz / l, age: 0 });
+      o.shots.push({ x: g.x, y: g.y, z: g.z, vx: dx / l, vy: dy / l, vz: dz / l, age: 0, ...(g.flak ? { bursts: l } : {}) });
     }
     return hit;
   };
@@ -313,6 +332,7 @@ export function createPilot(host: PilotHost): Pilot {
     const { x, y, z } = on.f, p: [number, number, number] = [x, Math.max(SEA_Y, y), z];
     Object.assign(on, { phase: 'blast', t: 0, at: p, near: 1, shots: [], struck });
     joinFrom = last;
+    if (onDome(x, y, z, 2)) strikeDome(on.f, on.kind === 'firework' ? 0.35 : 1);
     if (on.kind === 'firework') {
       const [fx, , fz] = noseOf({ heading: on.f.heading, pitch: 0 });
       return host.burst({ x: p[0], y: p[1], z: p[2], dir: [fx, fz], struck }, on);
@@ -381,7 +401,10 @@ export function createPilot(host: PilotHost): Pilot {
       };
       // (The side it was thrown back to already; the other, if land is in the way there.)
       const lean = (base.eye[0] - f.x) * -dz + (base.eye[2] - f.z) * dx >= 0 ? 1 : -1, a = spot(lean), b = spot(-lean);
-      stand = { eye: b[1] < a[1] - 1 ? b : a, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0, from: o.t };
+      // (Fighting 52) What stands against a wall (the last ring's) falls in where it is: that is watched from where the eye was thrown back to.
+      const walled = [6, 8].every((k) => air.solid(f.x + dx * k, f.y + d.tall * 0.5, f.z + dz * k)), back = (o.f.heading + 3) * DEG;
+      const eye: [number, number, number] = walled ? [o.at![0] + Math.sin(back) * PILOT.off, Math.max(SEA_Y, o.at![1] * 0.6) + PILOT.up, o.at![2] + Math.cos(back) * PILOT.off] : b[1] < a[1] - 1 ? b : a;
+      stand = { eye, aim: [f.x, f.y + d.tall * 0.42, f.z], down: 0, from: o.t };
     }
     // (Its aim goes with what falls, slowly, and never leaves the tower's foot out.)
     const m = d.middle, to = m ? [f.x + (m[0] - f.x) * 0.55, f.y + Math.max(d.tall * 0.16, (m[1] - f.y) * 0.7), f.z + (m[2] - f.z) * 0.55] : null, g = 1 - Math.exp(-dt / 0.7);

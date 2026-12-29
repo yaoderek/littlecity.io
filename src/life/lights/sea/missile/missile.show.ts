@@ -10,6 +10,8 @@
 import { SEA_Y } from '@/core/grid';
 import { rotationZ, type Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
+import { airBurst, readySmall } from '@/life/lights/fighting/blast/small/small.show';
+import { soundAt } from '@/life/lights/sound/hooks';
 import type { MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { soonAt } from '@/life/lights/sound/hooks';
@@ -320,6 +322,7 @@ export default defineSystem<State>({
         }
       }
       // The enemy's shots at it: hot streaks past its nose.
+      if (o.shots.length && !st.tracers.length) readySmall(st.stage);
       while (st.tracers.length < o.shots.length) st.tracers.push(spawn(tracerMesh));
       st.tracers.forEach((h, i) => {
         const s = o.shots[i];
@@ -327,6 +330,13 @@ export default defineSystem<State>({
         h.setMatrix(fly(s.x, s.y, s.z, Math.atan2(s.vx, s.vz), Math.atan2(s.vy, Math.hypot(s.vx, s.vz)), 0, 1.5, st.m));
         h.setParams(1);
       });
+      // (Fighting 52) A flak tower's burst ahead of it.
+      for (const b of o.flak ?? []) {
+        if (b.seen) continue;
+        b.seen = true;
+        airBurst(st.stage, b.x, b.y, b.z, 1.1);
+        soundAt(st.stage, 'blast', b, { gain: 0.6, rate: 1.5 + 0.25 * rand(b.x, 'flak') });
+      }
       if (o.close > 0.3 && st.close <= 0 && f.age > 1) {
         st.sound?.whoosh();
         st.close = 0.35;

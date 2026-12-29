@@ -16,6 +16,7 @@ const OUT = path.join(ROOT, '.context/tmp/last-look', String(flags.label ?? 'a')
 fs.mkdirSync(OUT, { recursive: true });
 const shots = String(flags.shots ?? '2').split(',').map(Number), acts = String(flags.do ?? '').split(';').filter(Boolean).map((q) => { const i = q.lastIndexOf('@'); return [Number(q.slice(i + 1)), q.slice(0, i)]; });
 const [width, height] = String(flags.size ?? '1440x900').split('x').map(Number), long = Number(flags.long ?? Math.max(...shots) + 0.5);
+// `--pilot`: a file of script run once, with `--track`'s modules (a hand at the helm).
 // `--calls`: what each long frame spent in calls to the card, by call, and how much was sent to it in it and just before.
 const watchCalls = async (page) => {
   await page.route('**/src/render/card-pool.ts*', async (r) => {
@@ -35,9 +36,9 @@ const watchCalls = async (page) => {
   window.__put = (key, n, room) => {
     const at = Math.floor((window.performance.now() - (window.__log?.t0 ?? 0)) / 500) / 2, who = (new Error().stack ?? '').split('\n').slice(2).filter((q) => !/node_modules|render\//.test(q)).map((q) => q.trim().replace(/https?:\/\/[^/]+\/(src\/)?/, '').replace(/\?[^:]*/, '')).slice(0, 4).join(' < ') + ` room ${(room / 1e6).toFixed(1)}M`;
     if (!window.__log) return;
-    const one = ((puts[at] ??= {})[who] ??= [0, 0]);
-    one[0]++;
-    one[1] += n;
+    const put = ((puts[at] ??= {})[who] ??= [0, 0]);
+    put[0]++;
+    put[1] += n;
   };
   for (const k of Object.getOwnPropertyNames(P)) {
     let f;
@@ -54,9 +55,16 @@ const watchCalls = async (page) => {
   }
 });
 };
+// `--live`: what is still held at the end, after a collection, and which functions made it (by their nearest file).
+let heapCdp = null;
+const sample = async (p) => {
+  heapCdp = await p.context().newCDPSession(p);
+  await heapCdp.send('HeapProfiler.enable');
+  await heapCdp.send('HeapProfiler.startSampling', { samplingInterval: 262144 });
+};
 const server = await startServer(), browser = await launchBrowser([]);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-wall'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: async (p) => { await openCtx(p); if (flags.calls) await watchCalls(p); } });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-wall'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: async (p) => { await openCtx(p); if (flags.calls) await watchCalls(p); if (flags.live) await sample(p); } });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
   await page.evaluate(async (act) => {
     window.foes = await import(/* @vite-ignore */ '/src/empire/lights/fighting/foes.ts');
@@ -79,6 +87,7 @@ try {
     };
     requestAnimationFrame(tick);
   }, acts);
+  if (flags.track && flags.pilot) await page.evaluate((code) => { window.setTimeout(() => (0, eval)(code), 500); }, fs.readFileSync(String(flags.pilot), 'utf8'));
   if (flags.track) await page.evaluate(async (expr) => {
     window.war = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/squadrons/squadrons.rules.ts');
     window.navy = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/grey-navy/grey-navy.rules.ts');
@@ -102,6 +111,12 @@ try {
     if (shots.includes(s)) await page.screenshot({ path: path.join(OUT, `${String(s).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 88 });
   }
   if (cdp) fs.writeFileSync(path.join(OUT, 'frames.cpuprofile'), JSON.stringify((await cdp.send('Profiler.stop')).profile));
+  if (heapCdp) {
+    await heapCdp.send('HeapProfiler.collectGarbage');
+    const { usedSize, backingStorageSize } = await heapCdp.send('Runtime.getHeapUsage'), { profile } = await heapCdp.send('HeapProfiler.stopSampling');
+    fs.writeFileSync(path.join(OUT, 'live.heapprofile'), JSON.stringify(profile));
+    console.log('live MB', Math.round(usedSize / 1e6), 'buffers', Math.round((backingStorageSize ?? 0) / 1e6));
+  }
   const r = await page.evaluate((from) => {
     const f = window.__log.frames.slice(5).filter((x) => x[1] >= from), l = f.map((x) => x[0]).sort((a, b) => a - b), at = (q) => +l[Math.floor(l.length * q)].toFixed(1), b = window.__lc.lastBattle, g = window.__lc.wonderGuns;
     return {

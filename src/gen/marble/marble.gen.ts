@@ -11,12 +11,13 @@
 import { above, below, CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4 } from '@/core/grid';
 import { compose, rotationY, translation, type Mat4Like } from '@/core/mat4';
 import { rand } from '@/core/rand';
+import { DARK_STONE } from '@/core/whole';
 import { defineGenerator, placeFeature } from '@/gen/api';
 import { faceFrame, featureFrame } from '@/gen/frames';
 import { MeshBuilder, PATTERN, type BoxFace } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { MONUMENTS } from '@/style/monuments';
-import { PALETTE, RAMPS, rampColor } from '@/style/palette';
+import { PALETTE, RAMPS, RING_STONE, rampColor } from '@/style/palette';
 import { ownSockets } from '@/parts/monuments/kit';
 import { bollard, pedestal, pediment, quayStair } from '@/parts/monuments/marble-parts';
 import { arrowSlit, slitWindow, towerDoor } from '@/parts/monuments/openings';
@@ -163,7 +164,7 @@ export default defineGenerator({
   build(s, plan, parts) {
     const b = new MeshBuilder({ ink: s.id });
     const anchors: Record<string, Mat4Like> = {};
-    const stone = rampColor('marble', s.color);
+    const stone = rampColor('marble', s.color), dark = s.color === DARK_STONE, shade = dark ? RING_STONE.shade : PALETTE.stoneShade, paving = dark ? RING_STONE.paving : PALETTE.plaza;
     const role = plan.roles.get(s.id)?.role;
     const paved = plan.tags.get(s.id)?.has('top:paved') ?? false;
     const features = plan.featuresByStructure.get(s.id) ?? [];
@@ -191,7 +192,7 @@ export default defineGenerator({
       // R-M11: the marble is the pavilion's roof, entablature and plinth; its pillars draw its columns.
       const entries = features.filter((f) => f.type === 'pavilion-floor' && f.dir !== undefined && f.cell !== undefined).map((f) => ({ cell: [keyX(f.cell!), keyZ(f.cell!)] as [number, number], dir: f.dir as Dir4 }));
       const roof = RAMPS.roof[Math.floor(rand(s.seed, 'roof') * RAMPS.roof.length)]!;
-      drawPavilion(b, pavilionOf(s, plan), { stone, shade: PALETTE.stoneShade, roof }, entries);
+      drawPavilion(b, pavilionOf(s, plan), { stone, shade, roof }, entries);
       return { mesh: b.build(), anchors };
     }
 
@@ -269,7 +270,7 @@ export default defineGenerator({
       const edge = (d: number): boolean => c.open[d]! && !c.flush[d] && !besideSteps(c.cell, d);
       const x0 = x + (edge(3) ? COPING : 0), x1 = x + 1 - (edge(1) ? COPING : 0);
       const z0 = z + (edge(0) ? COPING : 0), z1 = z + 1 - (edge(2) ? COPING : 0);
-      b.with({ pattern: PATTERN.paving, color: PALETTE.plaza }, () => b.quad([x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0]));
+      b.with({ pattern: PATTERN.paving, color: paving }, () => b.quad([x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0]));
       if (edge(0)) b.quad([x, top, z0], [x + 1, top, z0], [x + 1, top, z], [x, top, z]);
       if (edge(2)) b.quad([x, top, z + 1], [x + 1, top, z + 1], [x + 1, top, z1], [x, top, z1]);
       if (edge(3)) b.quad([x, top, z1], [x0, top, z1], [x0, top, z0], [x, top, z0]);
@@ -319,19 +320,19 @@ export default defineGenerator({
     const wallOn = (c: MarbleCell, d: number): boolean => c.open[d]! && !carved.has(c.cell);
     const out = MONUMENTS.marbleBaseOut, baseH = MONUMENTS.marbleBase;
     if (baseH > 0 && out > 0) {
-      b.with({ color: PALETTE.stoneShade, pattern: PATTERN.none, ink: 'base' }, () => band((c, d) => c.grounded[d]! && !c.against[d] && !carved.has(c.cell), () => 0, baseH, out));
+      b.with({ color: shade, pattern: PATTERN.none, ink: 'base' }, () => band((c, d) => c.grounded[d]! && !c.against[d] && !carved.has(c.cell), () => 0, baseH, out));
     }
     const embattled = (c: MarbleCell, d: number): boolean => battlements.has(c.cell * 4 + d);
     const corniceH = MONUMENTS.marbleCornice * (temple ? 1.5 : 1);
     if (corniceH > 0) {
       // A temple's is deeper and darker: its frieze.
-      b.with({ color: temple ? PALETTE.stoneShade : stone, pattern: PATTERN.none, ink: 'cornice' }, () =>
+      b.with({ color: temple ? shade : stone, pattern: PATTERN.none, ink: 'cornice' }, () =>
         band(corniced, (c) => CELL_H - corniceH + liftOf(c), corniceH, MONUMENTS.marbleCorniceOut),
       );
     }
     // A string course at every storey line: the pen lines a tall wall needs.
     if (MONUMENTS.marbleCourse > 0) {
-      b.with({ color: castle ? PALETTE.stoneShade : stone, pattern: PATTERN.none, ink: 'course' }, () =>
+      b.with({ color: castle ? shade : stone, pattern: PATTERN.none, ink: 'course' }, () =>
         band((c, d) => wallOn(c, d) && !c.against[d] && !c.topOpen && !besideSteps(c.cell, d), () => CELL_H - MONUMENTS.marbleCourse / 2, MONUMENTS.marbleCourse, MONUMENTS.marbleCourseOut),
       );
     }
@@ -360,7 +361,7 @@ export default defineGenerator({
     if (castle) {
       // Quoins up every outer corner: long and short stones in turn, a hair proud (0.024: off the plane of an
       // arch's voussoir ring, 0.02 proud of the same wall line, where an arch springs beside the corner).
-      b.with({ color: PALETTE.stoneShade, pattern: PATTERN.none, ink: 'quoins' }, () => {
+      b.with({ color: shade, pattern: PATTERN.none, ink: 'quoins' }, () => {
         const n = 5, qh = CELL_H / n, proud = 0.024;
         for (const c of cells) {
           for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
@@ -378,7 +379,7 @@ export default defineGenerator({
         }
       });
       // A few stones a tone darker on each wall: seeded, never the same two towns running.
-      b.with({ color: PALETTE.stoneShade, pattern: PATTERN.stone, ink: 'mass' }, () => {
+      b.with({ color: shade, pattern: PATTERN.stone, ink: 'mass' }, () => {
         for (const c of cells) {
           for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
             if (!wallOn(c, d) || rand(s.seed, 'stone', c.cell, d) > 0.55) continue;
@@ -394,7 +395,7 @@ export default defineGenerator({
       // The parapet oversails the wall on a corbel table; its merlons sit on the cell lines, so every
       // corner, inner or outer, is one solid L-shaped merlon and never a notch.
       const over = 0.06, wall = 0.12, low = 0.11, merlon = 0.15, half = 0.12;
-      b.with({ color: PALETTE.stoneShade, pattern: PATTERN.none, ink: 'corbels' }, () => {
+      b.with({ color: shade, pattern: PATTERN.none, ink: 'corbels' }, () => {
         band(embattled, () => CELL_H - 0.07, 0.07, over);
         for (const c of cells) {
           for (let d = 0 as Dir4; d < 4; d = (d + 1) as Dir4) {
@@ -435,7 +436,7 @@ export default defineGenerator({
         return n === NO_CELL || !stylobates.has(n);
       };
       const foot = (c: MarbleCell): number => -(stylobates.get(c.cell) ?? 0) * CELL_H;
-      b.with({ color: PALETTE.stoneShade, pattern: PATTERN.none, ink: 'stylobate' }, () => {
+      b.with({ color: shade, pattern: PATTERN.none, ink: 'stylobate' }, () => {
         for (const c of cells) {
           if (!stylobates.has(c.cell)) continue;
           const x = keyX(c.cell), z = keyZ(c.cell), y = keyY(c.cell) * CELL_H + foot(c) + 0.11;
@@ -460,18 +461,18 @@ export default defineGenerator({
       const sub = (): MeshBuilder => new MeshBuilder({ ink: f.id });
       if (f.type === 'arrow-slit' && face) {
         const mb = sub();
-        arrowSlit(mb, 'a', PALETTE.stoneShade);
+        arrowSlit(mb, 'a', shade);
         b.add(mb, faceFrame(f.cell!, f.dir as Dir4, 0.24));
       } else if (f.type === 'window' && face && f.rule.startsWith('R-M')) {
         // A keep's own window: round-headed, glazed, so the castle has light at night.
         const mb = sub();
         const at = faceFrame(f.cell!, f.dir as Dir4, 0.27);
-        ownSockets(plan, anchors, f.id, at, slitWindow(mb, 'w', PALETTE.stoneShade, 1.3));
+        ownSockets(plan, anchors, f.id, at, slitWindow(mb, 'w', shade, 1.3));
         b.add(mb, at);
       } else if (f.type === 'door' && face && (f.rule.startsWith('R-M') || f.rule.startsWith('J29'))) {
         const mb = sub();
         const at = faceFrame(f.cell!, f.dir as Dir4);
-        ownSockets(plan, anchors, f.id, at, towerDoor(mb, PALETTE.stoneShade, PALETTE.wood, 0, parts.has('actor', 'door-leaf')));
+        ownSockets(plan, anchors, f.id, at, towerDoor(mb, shade, PALETTE.wood, 0, parts.has('actor', 'door-leaf')));
         b.add(mb, at);
       } else if (f.type === 'pediment' && face) {
         const p = (f.params ?? {}) as { width?: number; offset?: number; depth?: number };

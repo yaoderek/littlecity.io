@@ -14,8 +14,10 @@ import { RUBBLE_REACH, rubbleColumns, shaftFall } from '@/world/rubble';
 import { liesOn, WHOLE_REACH } from '@/world/stands';
 import { hash, rand } from '@/core/rand';
 import type { Mat4 } from '@/core/mat4';
+import type { Structure } from '@/resolve/plan';
+import { isDarkStone } from '@/core/whole';
 import { MeshBuilder } from '@/gen/mesh';
-import { DAMAGE_COLORS, rgb, RUIN } from '@/style/damage';
+import { DAMAGE_COLORS, DARK_DAMAGE, rgb, RUIN } from '@/style/damage';
 import { crumbledAt, landsAt, pathAt, pathOf, restsAt, sectionAt, sectionOf, type Path, type Section } from './fall';
 import { levelOf, planeAt, STONE_KINDS, TOPPLE_KINDS, type Column, type Plane, type Profile } from './field';
 import { breakShaft, crumb, openEdges, type Shaft } from './masonry';
@@ -479,7 +481,7 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
   const { ground, sea } = groundOf(prof, look, -1);
   yield;
   const pieces: { k: string; polys: Poly[]; thin: readonly number[] }[] = [];
-  if (look.shaft) for (const p of yield* breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall), inkOf(prof))) pieces.push({ k: p.id, polys: p.polys, thin: p.thin });
+  if (look.shaft) for (const p of yield* breakShaft(removed, prof, look.shaft, look.walls, shaftColors(look.wall, prof.s), inkOf(prof))) pieces.push({ k: p.id, polys: p.polys, thin: p.thin });
   else {
     const parts = yield* partsOf(removed, prof);
     let n = 0;
@@ -568,9 +570,10 @@ export function* debrisSteps(removed: readonly Poly[], prof: Profile, look: Look
   return out;
 }
 
-export const shaftColors = (wall: readonly number[]): { broken: readonly number[]; inside: readonly number[] } => {
+export const shaftColors = (wall: readonly number[], s: Structure): { broken: readonly number[]; inside: readonly number[] } => {
   const mix = (a: readonly number[], b: readonly number[], t: number): number[] => a.map((v, i) => v + (b[i]! - v) * t);
-  return { broken: mix(wall, rgb(DAMAGE_COLORS.broken), 0.75), inside: mix(wall, rgb(DAMAGE_COLORS.inside), 0.6) };
+  const c = isDarkStone(s) ? DARK_DAMAGE : DAMAGE_COLORS;
+  return { broken: mix(wall, rgb(c.broken), 0.75), inside: mix(wall, rgb(c.inside), 0.6) };
 };
 
 const inkOf = (prof: Profile): ((name: string) => number) => {
@@ -631,7 +634,7 @@ function* shaftDebris(removed: readonly Poly[], prof: Profile, look: Look, sh: S
       return Number.isNaN(n) ? levelOf(col) : n;
     },
   });
-  const colors = shaftColors(look.wall);
+  const colors = shaftColors(look.wall, prof.s);
   const ink = inkOf(prof);
   yield;
   const pieces = yield* breakShaft(removed, prof, sh, look.walls, colors, ink);

@@ -32,13 +32,14 @@ import { flagFrame } from '@/gen/flag/flag.gen';
 import { CELL_H, columnIndex, DIR4, SEA_Y, SIZE_Y, inColumnBounds, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, hashCombine, rand } from '@/core/rand';
 import { styleVersion } from '@/core/style';
+import { isDarkStone } from '@/core/whole';
 import { oneStep, type GenOutput, type GeneratorRegistry } from '@/gen/api';
 import { hashStructure } from '@/resolve/engine/hash';
 import { mergeMeshes, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { compose, rotationY, translation } from '@/core/mat4';
 import { capRoof, millCap } from '@/gen/windmill/cap';
-import { DAMAGE_COLORS, RUIN, rgb } from '@/style/damage';
+import { DAMAGE_COLORS, DARK_DAMAGE, RUIN, rgb } from '@/style/damage';
 import { WINDMILL } from '@/style/houses';
 import { PALETTE } from '@/style/palette';
 import { afloatTopple, chunkMatrix, debrisOf, debrisSteps, restMatrix, shaftColors, WATER_Y, wholeFall, type Chunk, type Look } from './debris';
@@ -491,7 +492,7 @@ export function* heapSteps(intact: MeshData, s: Structure, plan: ShapePlan): Gen
   if (s.kind === 'dock' || s.kind === 'tree' || afloat(prof) || fellWhole(s, plan.world, plan.terrain)) return null;
   const polys = yield* polysSteps(intact);
   yield;
-  const color = mix3(averageColor(polys, wallInks(polys)), rgb(DAMAGE_COLORS.rubble), 0.55);
+  const color = mix3(averageColor(polys, wallInks(polys)), rgb((isDarkStone(s) ? DARK_DAMAGE : DAMAGE_COLORS).rubble), 0.55);
   const b = new MeshBuilder({ ink: s.id });
   for (const col of prof.columns.values()) if (col.stage === 3 && col.cause === 'blast' && !col.mending && ownHeap(col)) heap(b, col, hash(s.seed, col.x, col.z), color);
   return b.vertexCount > 0 ? b.build() : null;
@@ -543,17 +544,17 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   const soup = new Soup();
   const walls = wallInks(polys);
   const wallColor = averageColor(polys, walls);
-  const stone = STONE_KINDS.has(s.kind);
+  const stone = STONE_KINDS.has(s.kind), own = isDarkStone(s) ? DARK_DAMAGE : DAMAGE_COLORS;
   const C = {
     char: rgb(DAMAGE_COLORS.char),
     charDeep: rgb(DAMAGE_COLORS.charDeep),
     soot: rgb(DAMAGE_COLORS.soot),
     ash: rgb(DAMAGE_COLORS.ash),
     hole: rgb(DAMAGE_COLORS.hole),
-    dust: rgb(DAMAGE_COLORS.dust),
-    rubble: rgb(DAMAGE_COLORS.rubble),
-    broken: rgb(DAMAGE_COLORS.broken),
-    inside: rgb(DAMAGE_COLORS.inside),
+    dust: rgb(own.dust),
+    rubble: rgb(own.rubble),
+    broken: rgb(own.broken),
+    inside: rgb(own.inside),
     scorch: rgb(DAMAGE_COLORS.scorch),
     fresh: rgb(DAMAGE_COLORS.fresh),
     freshPlaster: rgb(DAMAGE_COLORS.freshPlaster),
@@ -628,7 +629,7 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
 
   if (shaft && shell.length > 0) {
     const c = shaft.col;
-    const colors = { broken: c.mending ? C.fresh : c.cause === 'fire' && !stone ? C.char : shaftColors(wallColor).broken, inside: insideOf(c) };
+    const colors = { broken: c.mending ? C.fresh : c.cause === 'fire' && !stone ? C.char : shaftColors(wallColor, s).broken, inside: insideOf(c) };
     for (const p of solidWall(shell, shaft, SHAFT_WALL, colors, shell[0]!.ink, (a, b) => Math.max(a[1]!, b[1]!) < c.base + 0.3 && a[1] === b[1])) soup.add(p);
   }
 

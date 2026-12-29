@@ -8,7 +8,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { OUTPOSTS, placeOf, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
 import grey from '../foes/grey-navy/grey-navy.rules';
 import warships from '../foes/squadrons/squadrons.rules';
-import { gateFoe, leafOf, OUTER_GATES, winchFoe } from './gate';
+import { GATE, gateFoe, leafOf, OUTER_GATES, winchFoe } from './gate';
 import { lastBox, LAST_WORKS } from './last-guns';
 import lastBattle, { type LastBag } from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
@@ -23,8 +23,8 @@ const xz = (p: { x: number; z: number }): [number, number] => [p.x, p.z];
 
 describe('the last battle', () => {
   test('a broken bag, and an old save’s, read as nothing done', () => {
-    for (const junk of [undefined, null, 4, [], { act: 9, broken: 3, hurt: { a: 'x' }, waves: -2 }]) expect(lastBattle.read(junk)).toEqual({ act: 1, broken: [], hurt: {}, waves: 0 });
-    expect(lastBattle.read({ broken: ['gate-east'], waves: 7 })).toEqual({ act: 2, broken: ['gate-east'], hurt: {}, waves: 3 });
+    for (const junk of [undefined, null, 4, [], { act: 9, broken: 3, hurt: { a: 'x' }, waves: -2 }]) expect(lastBattle.read(junk)).toEqual({ act: 1, broken: [], hurt: {}, waves: 0, wards: 0 });
+    expect(lastBattle.read({ broken: ['gate-east'], waves: 7 })).toEqual({ act: 2, broken: ['gate-east'], hurt: {}, waves: 3, wards: 0 });
     expect(lastBattle.read({ act: 2, broken: [...OUTPOSTS.map((o) => o.id), 'gate-east'], hurt: { 'mirror-1': 9999, 'gate-home': 7, 'flak-1': 3 } })).toMatchObject({ act: 3, hurt: { 'mirror-1': FIELD.mirror - 1, 'gate-home': 7 } });
   });
 
@@ -39,7 +39,7 @@ describe('the last battle', () => {
     expect(s.b.gates()[0]!.taken).toBe(60);
     s.b.down(gunsOfWorks(GATE_HOME.citadels));
     s.run(0.2);
-    for (let i = 0; i < 359; i++) strikeFoe(s.c, foe);
+    for (let i = 0; i < GATE.hits - 61; i++) strikeFoe(s.c, foe);
     expect(s.b.broken('gate-home')).toBe(false);
     strikeFoe(s.c, foe);
     expect(s.b.broken('gate-home')).toBe(true);
@@ -74,7 +74,7 @@ describe('the last battle', () => {
     expect(s.b.act).toBe(1);
   }, 120_000);
 
-  test('a middling captain with a full late fleet: sunk at the wall at first, through it in the end, in eight minutes to twenty-five', () => {
+  test('a middling captain with a full late fleet: sunk at the wall at first, through it in the end, in five minutes to twelve', () => {
     const KINDS = ['ironclad', 'ironclad', 'ironclad', 'galleon', 'galleon', 'frigate', 'frigate'] as const;
     let bag: LastBag | undefined, time = 0, sorties = 0;
     while (sorties < 6 && bag?.act !== 2) {
@@ -90,15 +90,17 @@ describe('the last battle', () => {
         return all.find((f) => f.afloat && f.armed && Math.hypot(f.x - s.boat.x, f.z - s.boat.z) < 26) ?? all.find((f) => !f.waits && GATE_HOME.citadels.some((q) => f.id.startsWith(`wgun-${lastBox(q)}`))) ?? all.find((f) => f.id === gateFoe(GATE_HOME) && !f.waits) ?? way;
       });
       s.run(500, s.falls, () => {
+        s.unwedge();
         if (s.lost.has(s.craft.ship)) s.next();
         return s.b.act === 2 || s.lost.size === KINDS.length;
       });
       time += s.now() - 5000;
       bag = lastBattle.read(JSON.parse(JSON.stringify((s.e.snapshot() as unknown as { content: Record<string, unknown> }).content['last-battle'])));
+      if (process.env.LC_SAY) console.log('wall', sorties, Math.round(s.now() - 5000), bag.waves, 'lost', s.lost.size);
     }
     expect(bag!.act).toBe(2);
     expect(sorties).toBeGreaterThan(1);
-    expect(time / 60).toBeGreaterThan(8);
-    expect(time / 60).toBeLessThan(25);
+    expect(time / 60).toBeGreaterThan(5);
+    expect(time / 60).toBeLessThan(12);
   }, 240_000);
 });

@@ -67,8 +67,11 @@ export const isHarbour = (kind: PlacedKind | string): kind is HarbourKind => (HA
 export const isEarner = (kind: PlacedKind | string): kind is EarnerKind => (EARNER_KINDS as readonly string[]).includes(kind);
 export const isBlockWorks = (kind: PlacedKind | string): kind is BlockWorks => isWhole(kind) && !isHarbour(kind) && !isEarner(kind) && kind !== 'boatyard' && kind !== 'runway';
 export const onWater = (kind: PlacedKind | string): kind is WaterKind => kind in WATER_SIZE;
+/** (Fighting 52) Marble's colour past the palette's: the dark stone the last ring is built of. Only a wonder's recipe lays it. */
+export const DARK_STONE = PALETTE_SIZE;
+export const isDarkStone = (s: { readonly kind: PlacedKind | string; readonly color: number }): boolean => s.kind === 'marble' && s.color === DARK_STONE;
 /** (Home 30) How many values a block's `color` may take: the palette's, or one for each square of a whole that has more. */
-export const colorsOf = (kind: PlacedKind | string): number => (isWhole(kind) ? Math.max(PALETTE_SIZE, SQUARES[kind].length) : PALETTE_SIZE);
+export const colorsOf = (kind: PlacedKind | string): number => (kind === 'marble' ? PALETTE_SIZE + 1 : isWhole(kind) ? Math.max(PALETTE_SIZE, SQUARES[kind].length) : PALETTE_SIZE);
 /** She turns it as she likes (R); a Quarry runs to its rock, whichever way that is. */
 /** (Home 32) The single pieces with a front she may turn: a house's or a windmill's door, a stall's counter; (Home 40) a gun's muzzle. */
 export const FRONTED: readonly string[] = ['house', 'stall', 'windmill', ...GUN_KINDS];

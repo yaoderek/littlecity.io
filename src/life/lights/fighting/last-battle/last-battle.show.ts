@@ -10,6 +10,7 @@
 import { below, NO_CELL, type CellKey } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import { rand } from '@/core/rand';
+import { DARK_DAMAGE } from '@/style/damage';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import { mischiefOf } from '@/life/mischief/director';
@@ -20,13 +21,13 @@ import { tellDown } from '../../lighthouses/fall/falls';
 import { landFrom } from '../../lighthouses/fall/land';
 import { spareAlso } from '../../sea/missile/pilot';
 import { soundAt } from '../../sound/hooks';
-import { MID, OUTPOSTS, placeOf } from '../../wonders/great-lighthouse.plan';
+import { GATES, GENERATOR, MID, OUTPOSTS, placeOf } from '../../wonders/great-lighthouse.plan';
 import { lumpsOf, type Mass } from '../../wonders/falling/stones';
 import { Fx } from '../../sea/acts/gun.show';
 import { addFoeBar } from '../bar/bar';
 import { hitAt } from '../blast/hit';
 import { lookingFrom } from '../sight';
-import { gateFoe, leafOf, OUTER_GATES } from './gate';
+import { gateFoe, leafOf } from './gate';
 import lines from './last-battle.lines';
 import lastBattle, { type LastBattle, type LastTold } from './last-battle.rules';
 import { fieldFoe, hitsOfPost } from './last-field';
@@ -96,7 +97,7 @@ function cut(st: State, g: Thing): Coming | null {
   const dir = [-g.out[0], -g.out[1]] as const;
   const foot = { x: g.x, y: 0, z: g.z, yaw: 0 }, tall = g.foot + g.tall, step = 7;
   const stages = Array.from({ length: Math.ceil(tall / step) }, (_, i) => ({ name: `${i}`, y0: i * step, y1: (i + 1) * step, rings: 0, round: 0, r: 8, wall: 1 }));
-  const mass: Mass = { stones: [], ids, cells: own };
+  const mass: Mass = { stones: [], ids, cells: own, inside: DARK_DAMAGE.broken };
   const fall = new Falling(st.stage, lumpsOf(shape, [mass], [foot.x, 0, foot.z], g.bearing), { stages, scale: 1 }, foot, landFrom(shape, foot), g.bearing, () => {});
   const c: Coming = { of: g, fall, mass, cells, foot, dir, phase: 'ready', t: 0, gone: 0 };
   st.coming.push(c);
@@ -118,7 +119,7 @@ function step(st: State, c: Coming, dt: number): boolean {
     if (out(st.shape!, c.cells)) c.gone += dt;
     if (c.gone > FALL.crack || c.t >= FALL.most) {
       // (A gate and a mirror go over; what is broader than it is tall falls in.)
-      const over = g.kind === 'gate' || g.kind === 'mirror';
+      const over = g.kind === 'gate' || g.kind === 'mirror' || g.kind === 'generator';
       f.topple({ stones: c.mass.stones, at: g.foot, mid: [0, 0], r: over ? 1 : 0, drop: !over }, c.dir);
       [c.phase, c.t] = ['down', 0];
       if (g.kind === 'gate') soundAt(st.stage, 'horn', c.foot, { gain: 1.6, rate: 0.5 });
@@ -146,7 +147,7 @@ export default defineSystem<State>({
       if (!st.api?.there || !st.shape) return false;
       if (of !== st.shape) {
         of = st.shape;
-        leaf = new Set([...OUTER_GATES, ...OUTPOSTS.filter((o) => hitsOfPost(o) > 0)].filter((g) => !st.api!.broken(g.id)).flatMap((g) => cellsOf(of!.world, g.id)));
+        leaf = new Set([...GATES, GENERATOR, ...OUTPOSTS.filter((o) => hitsOfPost(o) > 0)].filter((g) => !st.api!.broken(g.id)).flatMap((g) => cellsOf(of!.world, g.id)));
       }
       return leaf!.has(cell);
     }));
@@ -159,6 +160,8 @@ export default defineSystem<State>({
         const h = st.api!.post(o.id);
         return { id: 'last-post', ships: [{ id: fieldFoe(o), name: lines.line(o.kind === 'mirror' ? 'last-battle.mirror' : 'last-battle.foundry'), ...placeOf(o), left: h.of - h.taken, of: h.of, sunk: false }] };
       }
+      const core = st.api!.post(GENERATOR.id), p = placeOf(GENERATOR);
+      if (!g && core.taken > 0 && !st.api!.broken(GENERATOR.id) && Math.hypot(p.x - at.x, p.z - at.z) <= BAR) return { id: 'last-shield', ships: [{ id: 'last-shield-generator', name: lines.line('last-battle.generator'), ...p, left: core.of - core.taken, of: core.of, sunk: false }] };
       if (!g) return null;
       const l = leafOf(g.gate);
       return { id: 'last-gate', ships: [{ id: gateFoe(g.gate), name: lines.line('last-battle.bar'), x: l.x, z: l.z, left: g.of - g.taken, of: g.of, sunk: false }] };
@@ -196,7 +199,7 @@ export default defineSystem<State>({
     const far = (g: Thing): number => (at ? Math.hypot(g.x - at.x, g.z - at.z) : Infinity);
     if (!st.coming.some((c) => c.phase === 'ready' || c.phase === 'cut')) {
       // (The nearest that can come down now. One with guns is cut as its last one goes: the others are gone from it.)
-      const g = THINGS.filter((q) => !api.broken(q.id) && (q.kind === 'gate' || (api.act > 1 && (q.kind === 'mirror' || q.kind === 'foundry'))) && far(q) < READY.on).sort((a, b) => far(a) - far(b))[0];
+      const g = THINGS.filter((q) => !api.broken(q.id) && (q.kind === 'gate' ? api.act > 2 || !q.id.startsWith('inner') : q.kind === 'generator' ? api.act > 2 : api.act > 1 && (q.kind === 'mirror' || q.kind === 'foundry')) && far(q) < READY.on).sort((a, b) => far(a) - far(b))[0];
       if (g) cut(st, g);
     }
     st.coming = st.coming.filter((c) => {

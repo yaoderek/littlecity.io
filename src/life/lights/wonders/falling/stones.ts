@@ -46,15 +46,18 @@ export interface Mass {
   drawn?: readonly (() => MeshData)[];
   /** Its lumps so many times as great (what is drawn is wider than its blocks). */
   grow?: number;
+  /** The colour it is broken open in (else a pale stone). */
+  inside?: string;
 }
 
 /** `from`: the world point the stones' places are told from. Fills `masses` with which stones are whose. */
 export function* lumpsOf(shape: ShapePlan, masses: readonly Mass[], from: readonly [number, number, number], seed: number): Generator<void, Stone[]> {
-  const inside = rgb('#b9a68f'), out: Stone[] = [];
+  const out: Stone[] = [];
   const all = masses.reduce((n, m) => n + m.cells.size, 0);
   // (A great mass in greater lumps: as many as there may be.)
   const grow = Math.max(1, (all / 22 / MOST) ** (1 / 3)) * Math.max(1, ...masses.map((m) => m.grow ?? 1)), wide = LUMP.wide * grow, high = LUMP.high * grow;
   for (const [mi, m] of masses.entries()) {
+    const inside = rgb(m.inside ?? '#b9a68f');
     const lumps = new Map<number, { mesh: MeshData; corner: number }[]>();
     let n = 0;
     // (The floors laid on its decks go with it.)

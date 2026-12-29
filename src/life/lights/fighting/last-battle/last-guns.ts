@@ -36,10 +36,10 @@ export interface LastGunDef {
 }
 const turns = 'last';
 export const LAST_GUNS: Record<LastPart, LastGunDef> = {
-  citadel: { arms: { reach: 31, lay: 2.4, wait: 3.8, reload: 5, volley: 2, power: 2, drilled: true, turns }, sight: 40, armour: 44, r: 1.6 },
+  citadel: { arms: { reach: 31, lay: 2.4, wait: 3.8, reload: 5, volley: 2, power: 2, drilled: true, turns }, sight: 40, armour: 28, r: 1.6 },
   bastion: { arms: { reach: 28, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true, turns }, sight: 36, armour: 28, r: 1.5 },
-  inner: { arms: { reach: 32, lay: 2.2, wait: 3.6, reload: 4.4, volley: 2, power: 3, drilled: true, turns }, sight: 40, armour: 60, r: 1.6 },
-  flak: { arms: { reach: 23, lay: 2.4, wait: 4, reload: 9, power: 1, drilled: true, turns }, sight: 32, armour: 24, r: 1.4 },
+  inner: { arms: { reach: 32, lay: 2.2, wait: 3.6, reload: 4.4, volley: 2, power: 3, drilled: true, turns }, sight: 40, armour: 40, r: 1.6 },
+  flak: { arms: { reach: 23, lay: 2.4, wait: 4, reload: 9, power: 1, drilled: true, turns }, sight: 32, armour: 26, r: 1.4 },
   mortar: { arms: { reach: 23, lay: 2.6, wait: 4.4, reload: 9, power: 2, drilled: true, turns }, sight: 34, armour: 30, r: 1.4 },
   prison: { arms: { reach: 23, lay: 2.4, wait: 4, reload: 7, power: 2, drilled: true, turns }, sight: 32, armour: 30, r: 1.4 },
 };

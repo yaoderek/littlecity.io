@@ -15,6 +15,7 @@
 // six wonders are lit (src/empire/lights/lighthouses, `lightsLit`).
 
 import { CELL_H, columnIndex } from '@/core/grid';
+import { DARK_STONE } from '@/core/whole';
 import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
@@ -48,7 +49,7 @@ function levelOf(x: number, z: number): number {
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 4;
+export const version = 5;
 
 /** The chart's columns its drawn tower stands on (no one builds there: src/app/lights.ts). */
 export function pharosGround(): number[] {
@@ -118,7 +119,7 @@ function build(ring: boolean): Wonder {
 
 /** What breaks of the last ring (./great-lighthouse.plan.ts), in blocks: the gates, the batteries and bastions, the outposts, the generator. */
 function theRing(b: ReturnType<typeof builder>): void {
-  const GREY = 0;
+  const GREY = DARK_STONE;
   const put = (kind: Parameters<typeof b.block>[0], x: number, y: number, z: number, color?: number): boolean => attempt(() => b.block(kind, x, y, z, color === undefined ? {} : { color }));
   /** Every column whose middle is within `rad` of a place of the plan, with its distance from it. */
   const round = (s: { bearing: number; r: number }, rad: number, f: (x: number, z: number, d: number) => void): void => {
@@ -137,7 +138,8 @@ function theRing(b: ReturnType<typeof builder>): void {
   };
   const gun = (s: { bearing: number; r: number }, level: number): void => {
     const [x, z] = cell(s);
-    put('cannon', x, level, z);
+    // (Its colour said: left out it takes the dark stone's under it, which no gun has, and a save drops it.)
+    put('cannon', x, level, z, 0);
   };
   const work = (w: Work): void => {
     round(w, w.rad, (x, z) => column(x, z, w.top, GREY));

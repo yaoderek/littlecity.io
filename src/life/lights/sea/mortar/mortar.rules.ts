@@ -26,6 +26,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { solidTop } from '../../fighting/blast/solid';
+import { meetsDome, strikeDome } from '../../fighting/blast/shield';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 import { GATE } from '../../fighting/last-battle/gate';
 
@@ -71,6 +72,13 @@ export interface Shell {
   z: number;
   fired: number;
   lands: number;
+  /** (Fighting 52) It bursts on the last ring's shield: when, and where. */
+  bursts?: { at: number; x: number; y: number; z: number };
+}
+/** The shell's place `u` of the way from the mortar to where it lands: a high arc. Pure. */
+export function shellAt(from: { x: number; z: number }, to: { x: number; z: number }, u: number): [number, number, number] {
+  const d = Math.hypot(to.x - from.x, to.z - from.z), high = 2 + d * 0.32;
+  return [from.x + (to.x - from.x) * u, SEA_Y + 1 + (0.05 - 1) * u + 4 * u * (1 - u) * high, from.z + (to.z - from.z) * u];
 }
 
 /** Where a shell came down: when, the height of what stood there (world units; left out: the sea), what it struck. */
@@ -85,6 +93,8 @@ export interface ShellFall {
   own: string[];
   /** (Lighthouses 11) It came down on a lighthouse's tower: it bursts on it, and breaks no blocks (the tower: ../../lighthouses/towers.show.ts). */
   stone?: true;
+  /** (Fighting 52) It burst up on the last ring's shield, and touched nothing. */
+  shield?: true;
 }
 
 export interface MortarAim {
@@ -231,7 +241,8 @@ export default defineRules<MortarBag, Mortar>({
         const a = aimOf(p);
         if (!a || a.near || a.wait > 1e-6) return false;
         const t = s.played;
-        shells.push({ n: bag.shells++, fromX: a.from.x, fromZ: a.from.z, x: a.x, z: a.z, fired: t, lands: t + MORTAR.flight + MORTAR.flightPer * a.d });
+        const air = MORTAR.flight + MORTAR.flightPer * a.d, met = meetsDome((u) => shellAt(a.from, a, u));
+        shells.push({ n: bag.shells++, fromX: a.from.x, fromZ: a.from.z, x: a.x, z: a.z, fired: t, lands: t + air, ...(met ? { bursts: { at: t + air * met.u, x: met.x, y: met.y, z: met.z } } : {}) });
         bag.next[a.key] = t + MORTAR.reload;
         ctx.emit('changed', null);
         return true;
@@ -257,7 +268,12 @@ export default defineRules<MortarBag, Mortar>({
         if (shells.length) {
           const flying: Shell[] = [];
           for (const sh of shells) {
-            if (sh.lands > t) flying.push(sh);
+            if ((sh.bursts?.at ?? sh.lands) > t) flying.push(sh);
+            else if (sh.bursts) {
+              strikeDome(sh.bursts, 0.5);
+              falls.push({ n: sh.n, ...sh.bursts, foes: [], own: [], stone: true, shield: true });
+              changed = true;
+            }
             else {
               falls.push(land(sh));
               changed = true;
