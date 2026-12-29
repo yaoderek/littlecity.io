@@ -114,7 +114,7 @@ import { seaUnder } from './tiles/gaps';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
 import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
-import { TileWorkers, type Arrived } from './tiles/workers';
+import { poolSize, TileWorkers, type Arrived } from './tiles/workers';
 import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './plan-delta';
 import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, BIG_FAR, BIG_NEAR, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
@@ -2263,8 +2263,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const startBuilders = (): TileWorkers | null => {
     if (!builders && !buildersTried && canWork && shownYet) {
       buildersTried = true;
-      // (Platform 41) A phone has one, as an iPhone always had (it owns to few cores): an Android's four held and left behind 50 to 100 MB each.
-      builders = phone && alone ? TileWorkers.create(1) : TileWorkers.create();
+      // (Platform 41) A phone has two at most: an Android's four held and left behind 50 to 100 MB each. (With one, home was 0.3 s longer in coming.)
+      builders = phone && alone ? TileWorkers.create(Math.min(2, poolSize(navigator.hardwareConcurrency))) : TileWorkers.create();
     }
     return builders;
   };
@@ -3147,8 +3147,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let brokenIn = 0;
   let farWalk: Iterator<[string, { item: Prop | Actor; span: number }]> | null = null, farIn = 0, farX = 0, farZ = 0;
   const stepFar = (): void => {
-    if (!farThings || chartingNow()) return;
-    const [x, z] = streamCentre(), more = farMore();
+    // (On the map nothing of it is seen; on the way down from it, what lies where she will land is drawn already.)
+    const charting = chartingNow();
+    if (!farThings || (charting && mapSw.on)) return;
+    const [x, z] = streamCentre(), more = charting ? 0 : farMore();
     // (Set down somewhere else: all of them are looked at now.)
     const jumped = Math.hypot(x - farX, z - farZ) > JUMP;
     farX = x;
@@ -3167,7 +3169,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (it) unseen.set(id, what);
     }
     // (And of what is drawn, a few at a time: who may go.)
-    if (!dressing) return;
+    if (!dressing || charting) return;
     const props = dressing.props, actors = dressing.actors, all = props.length + actors.length;
     for (let n = Math.min(FAR_LOOK, all); n > 0; n--) {
       if (farIn >= all) farIn = 0;
