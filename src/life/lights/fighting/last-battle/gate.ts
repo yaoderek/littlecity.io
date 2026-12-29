@@ -11,7 +11,7 @@ export const GATE = {
   owner: OWNER,
   winch: WINCH_ID,
   /** Balls it takes, its citadels silenced. */
-  hits: 240,
+  hits: 200,
   /** Shells of a mortar (and bombs on the leaf itself) that bring it down. */
   shells: 6,
   /** Its foe is claimed while a ship of hers is so near (columns). */

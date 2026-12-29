@@ -8,7 +8,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { OUTPOSTS, placeOf, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
 import grey from '../foes/grey-navy/grey-navy.rules';
 import warships from '../foes/squadrons/squadrons.rules';
-import { gateFoe, leafOf, OUTER_GATES, winchFoe } from './gate';
+import { GATE, gateFoe, leafOf, OUTER_GATES, winchFoe } from './gate';
 import { lastBox, LAST_WORKS } from './last-guns';
 import lastBattle, { type LastBag } from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
@@ -39,7 +39,7 @@ describe('the last battle', () => {
     expect(s.b.gates()[0]!.taken).toBe(60);
     s.b.down(gunsOfWorks(GATE_HOME.citadels));
     s.run(0.2);
-    for (let i = 0; i < 179; i++) strikeFoe(s.c, foe);
+    for (let i = 0; i < GATE.hits - 61; i++) strikeFoe(s.c, foe);
     expect(s.b.broken('gate-home')).toBe(false);
     strikeFoe(s.c, foe);
     expect(s.b.broken('gate-home')).toBe(true);

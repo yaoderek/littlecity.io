@@ -84,6 +84,8 @@ export interface LastBag {
   waves: number;
   /** Of the ring's own ships: how many of WARDS are sunk. */
   wards: number;
+  /** Of the next of them, the ships still afloat, once one is sunk: she meets no ship of the ring twice. */
+  left?: WarshipKind[];
 }
 export interface LastTold {
   what: 'gate' | 'winch' | 'post' | 'shield' | 'out' | 'beaten';
@@ -143,7 +145,8 @@ export default defineRules<LastBag, LastBattle>({
     const broken = Array.isArray(o.broken) ? [...new Set(o.broken.filter((x): x is string => typeof x === 'string'))] : [];
     const waves = typeof o.waves === 'number' && o.waves > 0 ? Math.min(WAVES.length, Math.floor(o.waves)) : 0;
     const wards = typeof o.wards === 'number' && o.wards > 0 ? Math.min(WARDS.length, Math.floor(o.wards)) : 0;
-    return { act: Math.max(o.act === 2 ? 2 : 1, actOf((id) => broken.includes(id))) as LastBag['act'], broken, hurt, waves, wards };
+    const left = Array.isArray(o.left) && wards < WARDS.length ? WARDS[wards]!.filter((k, i, all) => (o.left as unknown[]).filter((q) => q === k).length > all.slice(0, i).filter((q) => q === k).length) : [];
+    return { act: Math.max(o.act === 2 ? 2 : 1, actOf((id) => broken.includes(id))) as LastBag['act'], broken, hurt, waves, wards, ...(left.length ? { left } : {}) };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
@@ -369,11 +372,16 @@ export default defineRules<LastBag, LastBattle>({
     // The inner ring's own, in the field: one squadron as she turns to its gates, one in the last stand.
     let ward: { n: number; came: boolean } | null = null, wardIn = 0;
     const wards = (her: { x: number; z: number } | null, dt: number): void => {
-      const war = warshipsOf(ctx), want = bag.act - 3;
+      // (Never two squadrons at once: what is left of the gates' own is met before the last stand's.)
+      const war = warshipsOf(ctx), want = Math.min(bag.act - 3, bag.wards);
       if (!war) return;
       if (ward) {
         const h = war.now?.sent ? war.now : null;
-        if (h) ward.came = true;
+        if (h) {
+          ward.came = true;
+          const left = h.ships.filter((p) => p.phase !== 'sunk').map((p) => p.kind);
+          if (left.length && left.length < (bag.left ?? WARDS[ward.n]!).length) bag.left = left;
+        }
         if (h && h.ending !== 'won') return void (!her && war.recall() && (ward = null));
         if (!h) {
           if (!her || ward.came) {
@@ -384,6 +392,7 @@ export default defineRules<LastBag, LastBattle>({
         }
         if (h.t - h.endAt < 1) return;
         bag.wards = Math.max(bag.wards, ward.n + 1);
+        delete bag.left;
         ward = null;
         tell('beaten', 'ward');
         ctx.emit('changed', null);
@@ -396,7 +405,7 @@ export default defineRules<LastBag, LastBattle>({
       for (let a = 36; a <= 170; a += 6) for (const side of [first, -first]) {
         const p = placeOf({ bearing: b + side * a, r: FIELD.lane }), to = placeOf({ bearing: b + side * (a - 6), r: FIELD.lane });
         if (!ctx.isWater?.(Math.floor(p.x), Math.floor(p.z)) || inSight(ctx, p.x, p.z, 6, 14)) continue;
-        war.send({ side: 'iron', ships: WARDS[want]!, ...p, heading: headingOf(to.x - p.x, to.z - p.z), round: { x: MID.x, z: MID.z, r: FIELD.lane, water: BATTLE.off } });
+        war.send({ side: 'iron', ships: bag.left ?? WARDS[want]!, ...p, heading: headingOf(to.x - p.x, to.z - p.z), round: { x: MID.x, z: MID.z, r: FIELD.lane, water: BATTLE.off } });
         ward = { n: want, came: false };
         return void tell('out', 'ward');
       }

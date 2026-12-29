@@ -48,7 +48,7 @@ Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field`
 
 **The last stand.** What still stands of the ring's guns, and the tower's own lamp thrown straight down on her. When the last gun falls the light can be lit.
 
-**Shorter** (the director's note): strikes for a gate 240, citadel 34, bastion 28, inner 48, mirror 140, foundry 225, and each outpost broken takes 5% off those left.
+**Shorter** (the director's note): strikes for a gate 200, citadel gun 28, bastion 28, inner 40, mirror 190, foundry 300, and each outpost broken takes 5% off the mirrors and the foundry left. A ship of the ring's own squadrons once sunk stays sunk.
 
 **Flak against a missile** was never seen: its shells were single streaks from behind. The three towers now reach 74 columns and burst their shells ahead of it; it is flown round them or lost.
 
@@ -60,4 +60,6 @@ Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field`
 
 Scene: `last-shield` (`&broken=inner-west,generator`: the last stand). `&fleet=` works in all three scenes. Tool: `tools/last-reload.mjs` (a real save, reloaded).
 
-NUMBERS
+**Numbers** (the test captain, middling, equipment at 3, one run each): the wall 9 minutes in two sorties, the field 15 in two, the ring and the last stand 12 in three: 36 in all. A whole fleet is lost in four of the seven.
+
+**A ruin between the helm's eye and her** gives way as the wall does: she hides from the light, not from the player.

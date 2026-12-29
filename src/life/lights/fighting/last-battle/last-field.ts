@@ -33,8 +33,8 @@ import { ease, shipsNow, type Mark, type Ship } from '../wonder-fights/fights';
 
 export const FIELD = {
   /** Balls a mirror, and the foundry, take; each outpost broken before takes so great a share of it off. */
-  mirror: 140,
-  foundry: 225,
+  mirror: 190,
+  foundry: 300,
   eased: 0.05,
   owner: 'last-field',
   beam: {
