@@ -31,7 +31,18 @@ function radiusAt(o: Outline, h: number): number {
   }
   return o[o.length - 1]![0];
 }
-const offArc = (s: Pick<Standing, 'x' | 'z' | 'arc'>, x: number, z: number): boolean => !!s.arc && Math.abs((((Math.atan2(z - s.z, x - s.x) * 180) / Math.PI - s.arc.bearing + 900) % 360) - 180) > s.arc.half;
+/** (By the arc's own way and the cosine of its half, kept with it: a ray asks at every step, and an arc tangent there was most of the aim's cost.) */
+const ways = new WeakMap<object, readonly [number, number, number]>();
+function offArc(s: Pick<Standing, 'x' | 'z' | 'arc'>, x: number, z: number): boolean {
+  if (!s.arc) return false;
+  let w = ways.get(s.arc);
+  if (!w) {
+    const a = (s.arc.bearing * Math.PI) / 180;
+    ways.set(s.arc, (w = [Math.cos(a), Math.sin(a), Math.cos((Math.min(180, s.arc.half) * Math.PI) / 180)]));
+  }
+  const dx = x - s.x, dz = z - s.z;
+  return dx * w[0] + dz * w[1] < Math.sqrt(dx * dx + dz * dz) * w[2] - 1e-9;
+}
 
 type Standing = Omit<Solid, 'inner' | 'arc'> & { inner?: Outline | undefined; arc?: Solid['arc'] | undefined; widest: number; top: number };
 const solids = new Map<string, Standing>();
