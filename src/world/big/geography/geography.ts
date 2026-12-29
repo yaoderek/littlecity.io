@@ -408,7 +408,12 @@ export function make(design: Design = DESIGN, land: Land = 5): Geography {
   /** Columns from a slot's box, its corners round (a round slot: from its circle). */
   const fromSlot = (i: number, x: number, z: number): number => {
     const [x0, z0, x1, z1] = boxes[i]!;
-    if (SLOTS[i]!.round) return Math.hypot(x + 0.5 - (x0 + x1) / 2, z + 0.5 - (z0 + z1) / 2) - (x1 - x0) / 2;
+    const q = SLOTS[i]!;
+    if (q.round) {
+      // (The mouth's middle on the design, as the box's is.)
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, m = q.mouth;
+      return Math.min(Math.hypot(x + 0.5 - mx, z + 0.5 - mz) - (x1 - x0) / 2, m ? Math.hypot(x + 0.5 - mx - m.x + q.x, z + 0.5 - mz - m.z + q.z) - m.r : Infinity);
+    }
     const ox = Math.max(x0 - x, x - (x1 - 1), 0),
       oz = Math.max(z0 - z, z - (z1 - 1), 0);
     return Math.hypot(ox, oz) - 4 + 4 * Math.min(1, Math.min(ox, oz) / 4);

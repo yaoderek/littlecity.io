@@ -435,8 +435,19 @@ ${SEA_FRAGMENT}
 // far round it that holds, the stub's height, how much (0: off), the height things that move are cut from.
 uniform vec4 uInto;
 uniform vec4 uIntoBy;
+// (World 24) Or a round wall instead of a box's front: uIntoRing: its middle and two radii (0: a box); uIntoHer: her place, how far past her.
+uniform vec4 uIntoRing;
+uniform vec4 uIntoHer;
 bool between(vec3 p, float least){
   if (p.y < least) return false;
+  if (uIntoRing.w > 0.0) {
+    float r = length(p.xz - uIntoRing.xy);
+    if (r < uIntoRing.z || r > uIntoRing.w) return false;
+    vec2 to = uIntoHer.xy - uZOrigin.xz;
+    float l = max(length(to), 0.01);
+    if (dot(p.xz - uZOrigin.xz, to) / l > l + uIntoHer.z) return false;
+    return uIntoBy.z >= 1.0 || fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403))) < uIntoBy.z;
+  }
   vec2 c = clamp(p.xz, uInto.xy, uInto.zw), off = abs(p.xz - c);
   float far = max(off.x, off.y);
   if (far <= 0.0 || far > uIntoBy.x) return false;

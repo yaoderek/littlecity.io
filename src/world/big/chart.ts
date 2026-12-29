@@ -104,6 +104,8 @@ export interface WonderSlot {
   guarded: boolean;
   /** (World 24) Its ground is the circle in its box, not the whole box: the box's corners are the sea's, islands and all. */
   round?: true;
+  /** (World 24) Open water kept before a round slot, where she comes on it: a circle. */
+  mouth?: { readonly x: number; readonly z: number; readonly r: number };
 }
 
 export const SLOTS: readonly WonderSlot[] = [
@@ -120,7 +122,7 @@ export const SLOTS: readonly WonderSlot[] = [
   { id: 'colossus', name: 'The Colossus', ring: 2, x: 388, z: 904, across: 64, guarded: true },
   { id: 'floating-isles', name: 'The Floating Isles', ring: 1, x: 650, z: 630, across: 56, guarded: true },
   // The last: the Great Lighthouse, the biggest thing in the world, seen from everywhere once the mist thins.
-  { id: 'great-lighthouse', name: 'The Great Lighthouse', ring: 'great', x: 896, z: 896, across: 216, guarded: true, round: true },
+  { id: 'great-lighthouse', name: 'The Great Lighthouse', ring: 'great', x: 896, z: 896, across: 216, guarded: true, round: true, mouth: { x: 807, z: 807, r: 24 } },
   // (World 13) The Iron City, the Iron Fleet's walled harbour city in the Iron Anchorage (3,1), under the Iron Hills: the
   // last stage before the Great Lighthouse (its light 21, after the Great one in this list).
   { id: 'iron-city', name: 'The Iron City', ring: 2, x: 856, z: 440, across: 120, guarded: true },
@@ -149,8 +151,8 @@ export function slotBox(s: Pick<WonderSlot, 'x' | 'z' | 'across'>): [number, num
 }
 
 /** (World 24) Whether a column lies on a slot's ground, or within `out` columns of it. */
-export function onSlot(s: Pick<WonderSlot, 'x' | 'z' | 'across' | 'round'>, x: number, z: number, out = 0): boolean {
-  if (s.round) return Math.hypot(x + 0.5 - s.x, z + 0.5 - s.z) < s.across / 2 + out;
+export function onSlot(s: Pick<WonderSlot, 'x' | 'z' | 'across' | 'round' | 'mouth'>, x: number, z: number, out = 0): boolean {
+  if (s.round) return Math.hypot(x + 0.5 - s.x, z + 0.5 - s.z) < s.across / 2 + out || (!!s.mouth && Math.hypot(x + 0.5 - s.mouth.x, z + 0.5 - s.mouth.z) < s.mouth.r + out);
   const [x0, z0, x1, z1] = slotBox(s);
   return x >= x0 - out && x < x1 + out && z >= z0 - out && z < z1 + out;
 }

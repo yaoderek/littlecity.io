@@ -4,6 +4,7 @@
 import type { SceneKit } from '@/app/ready/scene';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { contentOf } from '@/empire/lights/shared/content';
+import { seeWonder } from '@/life/lights/sea/first-sight/first-sight';
 import shop from '@/life/lights/sea/shop/shop.rules';
 import planesRules, { PLANE_LIST } from '@/life/lights/sky/planes.rules';
 import { MID, OUTER, placeOf, type Spot } from '@/life/lights/wonders/great-lighthouse.plan';
@@ -20,6 +21,9 @@ export const gunsOfWorks = (ids: readonly string[]): string[] => LAST_WORKS.filt
 export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: readonly string[]; up?: Ups; broken?: readonly string[]; toward?: Spot; waves?: number } = {}): SceneKit['look'] {
   const { st } = kit;
   kit.state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
+  // (Met before: it stands in its colours.)
+  const great = st.g.plan.wonders?.find((w) => w.id === 'great-lighthouse');
+  if (great) seeWonder(st.field, great);
   const s = st.e.snapshot() as unknown as { relit: { id: string; x: number; z: number }[]; content: Record<string, unknown> };
   for (const l of st.e.lighthouses().filter((q) => q.id.startsWith('wonder-')).slice(0, st.e.lightsLit().need)) if (!s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
   // (A captain so far on has met the kraken.)
