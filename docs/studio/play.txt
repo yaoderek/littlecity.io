@@ -20,7 +20,7 @@ harpooner-back | NEW: win your ship back | One more hit.
 harpooner-pack | NEW: the skull ship, huge | With two hunters.
 whirlpool | NEW: the whirlpool, drawn again | Do not go near it. Or do.
 plane-guns | NEW: enemy fire that means it | Get out of the closing red rings. Weave to live longer.
-plane-fortress | NEW: fly at the Star Fortress | J the glider, K the biplane, L the blimp. The hardest guns.
+plane-fortress | NEW: smoother at the Star Fortress | J the glider, K the biplane, L the blimp. The hardest guns.
 carrier-sinks | NEW: a carrier goes down | She breaks up over six seconds.
 boat-salvager | NEW: raising a ship costs gold | Half of what the ship costs. F raises it.
 gold-on-the-water | NEW: gold flies to your total | Sail over the coins and watch the top right.
