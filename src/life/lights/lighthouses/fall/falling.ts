@@ -132,6 +132,22 @@ export class Falling {
     this.masses.push({ m, dir });
   }
 
+  /** It is breaking, and stands yet a moment: dust bursts from its seams up to `tall`, `wide` to each side of it along `along`; it groans and shakes. */
+  crack(along: readonly [number, number], wide: number, tall: number): void {
+    this.shake = 1;
+    this.sound ??= fallSound(this.stage, this.at, this.big);
+    this.sound.crash(1, false, this.at.x, this.at.z);
+    this.sound.rumble(0.8);
+    for (let i = 0; i < 22; i++) {
+      const s = i % 2 ? 1 : -1, y = tall * (0.06 + 0.9 * (Math.floor(i / 2) / 10));
+      this.puff(this.at.x + along[0] * wide * s, y, this.at.z + along[1] * wide * s, 1.5 + 1.5 * rand(i, 'cb'), 2.2, (i / 2) * 0.09, -3);
+    }
+  }
+  /** Its dust rolls out over the water at its foot. */
+  billow(size: number): void {
+    this.roll(this.at.x, this.at.z, size);
+  }
+
   /** A blast at a point of the world, flying that way. */
   blow(p: { x: number; y: number; z: number; dir: readonly [number, number]; reach: number }): void {
     const [x, z] = this.turn(p.x - this.at.x, p.z - this.at.z, -1);

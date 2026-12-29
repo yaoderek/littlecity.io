@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global requestAnimationFrame, performance */
 // (Fighting 52) The last battle in the game's own page, headless: pictures at set moments, and every frame's length.
-// `--track`: a line of script read every two seconds (`war`, `navy`, `plan`: the fleets' and the ring's modules).
+// `--track`: a line of script read every two seconds (`@file`: from a file; `war`, `navy`, `plan`: the fleets' and the ring's modules).
 //   tools/turn.sh gpu node tools/last-look.mjs --ready last-wall [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w] [--size 844x390] [--label a]
 // `--do`: a line of script so many seconds in (`foes` is the foes' list module, `ctx` the Empire's context).
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ try {
       const t = +((performance.now() - window.__log.t0) / 1000).toFixed(1);
       try { window.__log.track.push([t, (0, eval)(expr)]); } catch (e) { window.__log.track.push([t, String(e)]); }
     }, 2000);
-  }, String(flags.track));
+  }, String(flags.track).startsWith('@') ? fs.readFileSync(String(flags.track).slice(1), 'utf8') : String(flags.track));
   for (const k of String(flags.keys ?? '').split('').filter(Boolean)) await page.keyboard.down(k);
   const now = () => page.evaluate(() => (performance.now() - window.__log.t0) / 1000);
   for (const s of [...shots, long].sort((a, b) => a - b)) {

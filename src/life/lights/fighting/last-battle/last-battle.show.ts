@@ -26,8 +26,8 @@ import { gateFoe, leafCells, leafOf } from './gate';
 import lines from './last-battle.lines';
 import lastBattle, { OUTER_GATES, type LastBattle, type LastTold } from './last-battle.rules';
 
-/** Seconds from the blocks going out to the fall, the longest it waits for them, and how long its last dust and smoke are kept. */
-const FALL = { crack: 0.12, most: 3, kept: 40 } as const;
+/** Seconds from the blocks going out to the fall, the longest it waits for them, from the fall to its dust rolling out, and how long its last dust and smoke are kept. */
+const FALL = { crack: 0.12, most: 3, dust: 2.2, kept: 40 } as const;
 /** Columns from where she looks within which a gate's fall is drawn, and its bar shown. */
 const NEAR = 260, BAR = 62;
 /** A gate she is this near is cut ready, one at a time; this far off, let go. */
@@ -45,6 +45,8 @@ interface Coming {
   phase: 'ready' | 'cut' | 'out' | 'down';
   t: number;
   gone: number;
+  /** Its dust is rolling out. */
+  rolled?: boolean;
 }
 interface State {
   stage: LifeStage;
@@ -66,6 +68,8 @@ function begin(st: State, g: Gate, from: { x: number; z: number } | undefined): 
   c.cells = leafCells(st.shape.world, g);
   mischiefOf(st.stage).claim(c.cells);
   [c.phase, c.t] = ['cut', 0];
+  const a = c.dir;
+  c.fall.crack([-a[1], a[0]], g.half * 0.9, c.tall);
 }
 function cut(st: State, g: Gate): Coming | null {
   const shape = st.shape;
@@ -101,6 +105,9 @@ function step(st: State, c: Coming, dt: number): boolean {
       [c.phase, c.t] = ['down', 0];
       soundAt(st.stage, 'horn', c.foot, { gain: 1.6, rate: 0.5 });
     }
+  } else if (c.phase === 'down' && c.t > FALL.dust && !c.rolled) {
+    c.rolled = true;
+    f.billow(5);
   } else if (c.phase === 'down' && c.t > FALL.kept) {
     f.release();
     tellDown(st.stage, id, null);
