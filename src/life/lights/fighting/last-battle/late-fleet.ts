@@ -2,16 +2,18 @@
 // the Great Lighthouse (WRITTEN), and as much of the ring broken as the scene begins with.
 // eslint-disable-next-line no-restricted-imports
 import type { SceneKit } from '@/app/ready/scene';
+import { below, NO_CELL } from '@/core/grid';
 import { GEAR } from '@/empire/lights/sea/gear';
 import { contentOf } from '@/empire/lights/shared/content';
 import { seeWonder } from '@/life/lights/sea/first-sight/first-sight';
 import shop from '@/life/lights/sea/shop/shop.rules';
 import planesRules, { PLANE_LIST } from '@/life/lights/sky/planes.rules';
 import { MID, OUTER, placeOf, type Spot } from '@/life/lights/wonders/great-lighthouse.plan';
+import { packRuin } from '@/world/damage';
 import { helmScene, type Ups } from '../foes/grey-navy/grey-patrol.scene';
 import lastBattle from './last-battle.rules';
 import { LAST_WORKS } from './last-guns';
-import { THINGS } from './things';
+import { cellsOf, THINGS } from './things';
 
 /** Her late fleet, the first at the helm: every way through the wall is among them (guns, a mortar, planes, a missile). */
 export const LATE = ['ironclad', 'carrier', 'submersible', 'ironclad', 'galleon', 'frigate', 'frigate'] as const;
@@ -47,6 +49,11 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: read
   }
   const b = contentOf(st.e, lastBattle)!;
   if (o.broken) b.down([...gunsOfWorks(o.broken), ...o.broken.filter((q) => THINGS.some((g) => g.id === q))]);
+  // (Down in the world too from the first: the page would take each out one after another.)
+  st.look();
+  const left = b.again(), rubble = packRuin({ stage: 3, cause: 'blast' });
+  for (const cell of [...left.things.flatMap((t) => cellsOf(st.b.world, t)), ...left.guns.flatMap((g) => [g.cell, below(g.cell)].filter((c) => c !== NO_CELL))]) st.b.edit({ type: 'setRuin', cell, ruin: rubble });
+  st.look();
   return r.look;
 }
 /** A list in the page's address (`&broken=citadel-195,citadel-255`), for looking at the battle further on. */
