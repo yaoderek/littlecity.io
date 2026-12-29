@@ -17,7 +17,7 @@ import type { Outpost } from '../great-lighthouse.plan';
 import { BLACK, BLACKER, by, COLD, DEEP, EMBER, IRON, LIT, LOW, RUST, SHADE, STEEL, TRIM, WET, wedge, type Paint } from './great-ring.meshes';
 
 type Flat = readonly (readonly [number, number])[];
-const GLASS: Paint = { color: '#dcecec', pattern: PATTERN.glow, ink: 'glass' };
+const GLASS: Paint = { color: '#c3d6d8', pattern: PATTERN.none, ink: 'glass' };
 /** An upright piece on a flat outline ([x, z], turning from +X toward +Z), its foot `grow` wider than its head. */
 function prism(b: MeshBuilder, pts: Flat, y0: number, y1: number, side: Paint, top: Paint, grow = 0): void {
   const foot = pts.map(([x, z]) => { const l = Math.hypot(x, z) || 1; return [x + (x / l) * grow, z + (z / l) * grow] as const; });
