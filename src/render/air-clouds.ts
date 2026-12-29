@@ -12,7 +12,7 @@
 
 import * as THREE from 'three';
 import { detail } from './levels';
-import { HELP, helpsNow, hungCloud, type AirTold } from './air';
+import { HELP, helpsNow, hungCloud, seenNow, type AirTold } from './air';
 import { EDGE_SCALE } from './mist';
 import { SUN } from './sky-clouds';
 
@@ -509,24 +509,36 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   /** How much of the shadows the graphics level gives now (0 to 1). */
   let shading = 1;
   const wrap = (v: number): number => ((((v + FIELD / 2) % FIELD) + FIELD) % FIELD) - FIELD / 2;
+  /** (Fighting 53) How far clouds make way for her at a helm now (0 to 1), and where she lay last. */
+  let way = 0, her = { x: 0, z: 0 };
+  /** What is left of a card (or a cloud) so wide at a point: none on the line from the eye to her or close beside it, all of it well off. */
+  const left = (x: number, y: number, z: number, r: number, eye: V3): number => {
+    if (way <= 0) return 1;
+    const dx = her.x - eye[0], dy = 1 - eye[1], dz = her.z - eye[2], l = Math.max(1, dx * dx + dy * dy + dz * dz);
+    const t = Math.min(1, Math.max(0, ((x - eye[0]) * dx + (y - eye[1]) * dy + (z - eye[2]) * dz) / l));
+    return 1 - way * (1 - smooth(r * 0.8 + 3, r * 0.8 + 11, Math.hypot(x - eye[0] - dx * t, y - eye[1] - dy * t, z - eye[2] - dz * t)));
+  };
   const add = (c: Cloud, x: number, z: number, much: number, v: AirView, far: number, gold = false, big = 1): void => {
     if (much <= 0.02) return;
     const [ex, ey, ez] = v.eye, d = Math.hypot(x - ex, z - ez);
     if (v.persp && d > FAR + c.r) return;
     const m = v.persp ? much * (1 - smooth(FAR * 0.72, FAR, d)) : much * far;
     if (m <= 0.02) return;
-    for (const q of c.cards) near.push({ d: (x + q.x * big - ex) ** 2 + (c.y + q.y * big - ey) ** 2 + (z + q.z * big - ez) ** 2, c: q, x: x + q.x * big, y: c.y + q.y * big, z: z + q.z * big, much: m, gold, big });
+    for (const q of c.cards) {
+      const s = v.persp ? m * left(x + q.x * big, c.y + q.y * big, z + q.z * big, q.w * big, v.eye) : m;
+      if (s > 0.02) near.push({ d: (x + q.x * big - ex) ** 2 + (c.y + q.y * big - ey) ** 2 + (z + q.z * big - ez) ** 2, c: q, x: x + q.x * big, y: c.y + q.y * big, z: z + q.z * big, much: s, gold, big });
+    }
     if (!v.persp) return;
     if (!c.body) {
       // (A shred is a veil over the eye, and gone.)
       const a = ((ex - x) * WIND[0] + (ez - z) * WIND[1]) / (c.r * 0.95), b = ((ez - z) * WIND[0] - (ex - x) * WIND[1]) / (c.r * 0.5), h = (ey - c.y) / (c.r * 0.34);
-      inside = Math.max(inside, 0.4 * m * (1 - smooth(0.3, 1, Math.hypot(a, b, h))));
+      inside = Math.max(inside, 0.4 * m * (1 - way) * (1 - smooth(0.3, 1, Math.hypot(a, b, h))));
       return;
     }
     if (m > 0.7 && (!body || d < Math.hypot(body[0] - ex, body[2] - ez))) body = [x, c.y, z];
     // How deep in it the eye is.
     const a = ((ex - x) * WIND[0] + (ez - z) * WIND[1]) / (c.r * 0.86), b = ((ez - z) * WIND[0] - (ex - x) * WIND[1]) / (c.r * 0.6), h = (ey - c.y) / c.high;
-    inside = Math.max(inside, m * (1 - smooth(0.42, 1, Math.hypot(a, b, h))));
+    inside = Math.max(inside, m * (1 - way) * (1 - smooth(0.42, 1, Math.hypot(a, b, h))));
   };
 
   const tones = (s: AirSky): void => {
@@ -584,6 +596,9 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       const slow = told.calm ? 0.3 : 1, dx = v.seconds * DRIFT[0] * slow, dz = v.seconds * DRIFT[1] * slow, [ex, , ez] = v.eye;
       // From over a town they are drawn at the page's edge only, and only from far out.
       const far = v.persp ? 1 : smooth(34, 60, v.half) * (1 - smooth(110, 170, v.half));
+      const at = v.persp ? seenNow() : null;
+      if (at) her = at;
+      way = Math.min(1, Math.max(0, way + (at ? 1 : -1) * v.dt * 1.6));
       near.length = 0;
       inside = 0;
       body = null;
