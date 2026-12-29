@@ -191,6 +191,10 @@ export interface Warships {
   prepare(what: WarPrep): void;
   /** (Fighting 52) This squadron comes as soon as nothing else is on; null: not any more. */
   send(what: Sent | null): void;
+  /** (Fighting 52) These join the squadron sent out that is on now, or come as one of its own. False: something else is on. */
+  join(what: Sent): boolean;
+  /** (Fighting 52) The squadron sent out is let go of, none of it in her sight. False: some of it is, or none is out. */
+  recall(): boolean;
 }
 
 const fleets = new WeakMap<Ctx, Warships>();
@@ -242,7 +246,7 @@ export default defineRules<Bag, Warships>({
       bag.known.push(what);
       return true;
     };
-    let now: Squadron | null = null, sent: Sent | null = null;
+    let now: Squadron | null = null, sent: Sent | null = null, joins = 20;
     let claims: FoeClaim[] = [];
     let marks: Mark[] = [];
     /** Nothing more is laid on a ship before this (seconds of play), by its key. */
@@ -626,7 +630,8 @@ export default defineRules<Bag, Warships>({
         if (!quick) back += i ? (last + dims[kind].long) / 2 + 4 : 0;
         if (!quick) last = dims[kind].long;
         const lead = quick ? 2 - Math.floor(i / 2) * 3 : -back;
-        const q = helm.openNear(place.x - cz * side + cx * lead, place.z + cx * side + cz * lead, quick ? 2 : 6) ?? place;
+        const own = by && i === 0 && helm.fits(kind, place.x, place.z, course);
+        const q = own ? place : (helm.openNear(place.x - cz * side + cx * lead, place.z + cx * side + cz * lead, quick ? 2 : 6) ?? place);
         h.ships.push(make(h.n, i, kind, who.side, q.x, q.z, course));
       });
       if (by) joinSiege(ctx, h.ships.map((p) => p.id));
@@ -688,6 +693,30 @@ export default defineRules<Bag, Warships>({
       },
       send(what) {
         sent = what;
+      },
+      join(what) {
+        const h = now;
+        if (!h) {
+          if (sent) return false;
+          sent = what;
+          return true;
+        }
+        if (!h.sent || h.ending) return false;
+        h.ships = h.ships.filter((p) => p.phase !== 'sunk' || p.pt < 14);
+        what.ships.forEach((kind) => {
+          const q = helm.fits(kind, what.x, what.z, what.heading) ? what : (helm.openNear(what.x, what.z, 2) ?? what);
+          const p = make(h.n, ++joins, kind, what.side, q.x, q.z, what.heading);
+          if (h.roused) set(p, 'fight');
+          h.ships.push(p);
+        });
+        joinSiege(ctx, h.ships.map((p) => p.id));
+        reclaim();
+        return true;
+      },
+      recall() {
+        if (!now?.sent || !now.ships.every((p) => p.phase === 'sunk' || mayGo(ctx, p.x, p.z, 5))) return false;
+        end();
+        return true;
       },
     };
     fleets.set(ctx, api);

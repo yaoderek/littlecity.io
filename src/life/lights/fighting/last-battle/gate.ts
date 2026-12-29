@@ -19,6 +19,8 @@ export const GATE = {
   /** Whether what bursts from above, on something `y` high (undefined: the sea), counts on this foe: a winch wants a bomb on its own roof. */
   takes: (id: string, y: number | undefined, bomb: boolean): boolean => (id.startsWith(WINCH_ID) ? bomb && y !== undefined && y >= GATES[0]!.top * CELL_H : y !== undefined || !bomb),
 } as const;
+/** The three gates of the outer wall. */
+export const OUTER_GATES: readonly Gate[] = GATES.filter((g) => g.ring === 'outer');
 export const gateFoe = (g: Gate): string => `${OWNER}-${g.id}`;
 export const winchFoe = (g: Gate): string => WINCH_ID + g.id;
 

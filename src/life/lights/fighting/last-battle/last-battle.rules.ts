@@ -33,7 +33,7 @@ import { warshipsOf } from '../foes/squadrons/squadrons.rules';
 import { claimSea } from '../mate/danger';
 import type { Mark } from '../wonder-fights/fights';
 import { beatenBefore, gunsAll, shieldWith, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
-import { GATE, gateFoe, leafOf, leafStands, winchFoe } from './gate';
+import { GATE, gateFoe, leafOf, leafStands, OUTER_GATES, winchFoe } from './gate';
 import { isLastBox, lastBox } from './last-guns';
 
 export const BATTLE = {
@@ -58,7 +58,7 @@ export const WAVES: readonly ({ side: 'red' | 'iron'; ships: readonly WarshipKin
   { side: 'iron', ships: ['battleship', 'cruiser', 'gunboat', 'gunboat'] },
 ];
 
-export const OUTER_GATES: readonly Gate[] = GATES.filter((g) => g.ring === 'outer');
+export { OUTER_GATES };
 
 export interface LastBag {
   act: 1 | 2;
