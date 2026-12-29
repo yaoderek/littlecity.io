@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* global requestAnimationFrame, performance */
 // (Fighting 52) The last battle in the game's own page, headless: pictures at set moments, and every frame's length.
+// `--track`: a line of script read every two seconds (`war`, `navy`, `plan`: the fleets' and the ring's modules).
 //   tools/turn.sh gpu node tools/last-look.mjs --ready last-wall [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w] [--size 844x390] [--label a]
 // `--do`: a line of script so many seconds in (`foes` is the foes' list module, `ctx` the Empire's context).
 import fs from 'node:fs';
@@ -33,6 +34,16 @@ try {
     };
     requestAnimationFrame(tick);
   }, acts);
+  if (flags.track) await page.evaluate(async (expr) => {
+    window.war = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/squadrons/squadrons.rules.ts');
+    window.navy = await import(/* @vite-ignore */ '/src/life/lights/fighting/foes/grey-navy/grey-navy.rules.ts');
+    window.plan = await import(/* @vite-ignore */ '/src/life/lights/wonders/great-lighthouse.plan.ts');
+    window.__log.track = [];
+    setInterval(() => {
+      const t = +((performance.now() - window.__log.t0) / 1000).toFixed(1);
+      try { window.__log.track.push([t, (0, eval)(expr)]); } catch (e) { window.__log.track.push([t, String(e)]); }
+    }, 2000);
+  }, String(flags.track));
   for (const k of String(flags.keys ?? '').split('').filter(Boolean)) await page.keyboard.down(k);
   const now = () => page.evaluate(() => (performance.now() - window.__log.t0) / 1000);
   for (const s of [...shots, long].sort((a, b) => a - b)) {
@@ -47,6 +58,7 @@ try {
       row: [...document.querySelectorAll('.lc-missions, .lc-mission')].slice(0, 1).map((e) => e.innerText), heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6),
     };
   });
+  for (const x of (await page.evaluate(() => window.__log.track ?? []))) console.log(JSON.stringify(x));
   console.log(JSON.stringify(r, null, 1), 'errors', errors, 'at', await now());
 } finally {
   await browser.close();
