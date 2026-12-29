@@ -31,18 +31,42 @@ function radiusAt(o: Outline, h: number): number {
   }
   return o[o.length - 1]![0];
 }
-const offArc = (s: Solid, x: number, z: number): boolean => !!s.arc && Math.abs((((Math.atan2(z - s.z, x - s.x) * 180) / Math.PI - s.arc.bearing + 900) % 360) - 180) > s.arc.half;
+const offArc = (s: Pick<Standing, 'x' | 'z' | 'arc'>, x: number, z: number): boolean => !!s.arc && Math.abs((((Math.atan2(z - s.z, x - s.x) * 180) / Math.PI - s.arc.bearing + 900) % 360) - 180) > s.arc.half;
 
-type Standing = Solid & { widest: number; top: number };
+type Standing = Omit<Solid, 'inner' | 'arc'> & { inner?: Outline | undefined; arc?: Solid['arc'] | undefined; widest: number; top: number };
 const solids = new Map<string, Standing>();
 /** The same in a row (a ray to a mortar's mark asks some hundreds of times a frame, among a hundred ruins and walls). */
 let row: readonly Standing[] = [];
+/** Which of them reach into each square of 8 columns, asked once a square. */
+const SQUARE = 8;
+let squares = new Map<number, readonly Standing[]>();
+function about(x: number, z: number): readonly Standing[] {
+  const cx = Math.floor(x / SQUARE), cz = Math.floor(z / SQUARE), at = cx * 65536 + cz;
+  let list = squares.get(at);
+  if (!list) {
+    const x0 = cx * SQUARE, z0 = cz * SQUARE;
+    list = row.filter((s) => {
+      const dx = Math.max(x0 - s.x, 0, s.x - x0 - SQUARE), dz = Math.max(z0 - s.z, 0, s.z - z0 - SQUARE);
+      const fx = Math.max(Math.abs(x0 - s.x), Math.abs(x0 + SQUARE - s.x)), fz = Math.max(Math.abs(z0 - s.z), Math.abs(z0 + SQUARE - s.z));
+      return Math.hypot(dx, dz) <= s.widest && Math.hypot(fx, fz) >= (s.hollow ?? 0);
+    });
+    squares.set(at, list);
+  }
+  return list;
+}
 
 /** This stands there now; null: no more. */
 export function standSolid(id: string, s: Solid | null): void {
-  if (s) solids.set(id, { ...s, widest: Math.max(...s.outline.map(([r]) => r)), top: s.outline[s.outline.length - 1]![1] });
-  else solids.delete(id);
+  const had = solids.get(id);
+  if (!s && !had) return;
+  if (s) {
+    const now = { ...s, widest: Math.max(...s.outline.map(([r]) => r)), top: s.outline[s.outline.length - 1]![1] };
+    // (Said again each frame by some: as wide and in the same place, the squares it reaches stay.)
+    if (had && had.x === s.x && had.z === s.z && had.widest === now.widest && had.hollow === s.hollow) return void Object.assign(had, { inner: undefined, arc: undefined }, now);
+    solids.set(id, now);
+  } else solids.delete(id);
   row = [...solids.values()];
+  squares = new Map();
 }
 
 /** Whether anything drawn stands at all. */
@@ -58,9 +82,10 @@ export interface Face {
 
 /** The face of the drawn thing a point (world units) is inside, or null: inside none. */
 export function inSolid(x: number, y: number, z: number): Face | null {
-  for (let k = 0; k < row.length; k++) {
-    const s = row[k]!, dx = x - s.x, dz = z - s.z, h = y - s.foot;
-    if (h > s.top || dx > s.widest || dx < -s.widest || dz > s.widest || dz < -s.widest) continue;
+  const near = about(x, z);
+  for (let k = 0; k < near.length; k++) {
+    const s = near[k]!, dx = x - s.x, dz = z - s.z, h = y - s.foot;
+    if (h > s.top) continue;
     const d = Math.hypot(dx, dz);
     if (d > s.widest || d < (s.hollow ?? 0) || h < s.outline[0]![1] || offArc(s, x, z)) continue;
     const within = s.inner ? radiusAt(s.inner, h) : 0;
