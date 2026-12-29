@@ -5,13 +5,13 @@
 //     the browser could not read just then;
 //   - a write is done only once the browser has it (the transaction complete, not the request alone: a full disk is
 //     said at the end); the record it replaces is kept beside it in the same transaction, all of it or nothing;
+//   - (Platform 39) in play the older copy is made first, by a worker and in a transaction of its own (`copy`), and only then
+//     is the new record written: wherever that is cut short, what stood there stands whole under one name or both;
 //   - a write as the page closes is handed over whole at once: nothing of it waits for a page that is gone;
 //   - a connection the browser dropped (a phone's page left for a while) is opened again.
 
 import type { EmpireRecord } from '@/world/big/save';
-
-const DB = 'little-city-lights';
-const STORE = 'empires';
+import { complete, openShelfDb, request, STORE } from './shelf-db';
 
 /** The record could not be read (it may well be there): never to be taken for an empty shelf. */
 export const UNREAD = Symbol('unread');
@@ -22,32 +22,43 @@ export interface Shelf {
   get(id: string): Promise<unknown>;
   /** Whether there is one, without reading it (true when the browser could not say). */
   has?(id: string): Promise<boolean>;
+  /**
+   * What stands under `from` is put under `to` as well, off the page (./shelf.worker.ts). False when that could not be done
+   * (no worker, no room, too slow): nothing is changed then, and `put` with `before` does it on the page.
+   */
+  copy?(from: string, to: string): Promise<boolean>;
   /** `before`: the id what stood there is kept under. Without it the write is handed over at once (the page may be closing). */
   put(rec: EmpireRecord | (Record<string, unknown> & { id: string }), before?: string): Promise<boolean>;
 }
 
-const request = <T>(r: IDBRequest<T>): Promise<T> =>
-  new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
+/** Longest a copy is waited for (ms) before the page makes it itself. */
+const COPY_MS = 8000;
 
-const complete = (tx: IDBTransaction): Promise<void> =>
-  new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = tx.onabort = () => reject(tx.error);
+function copyAway(from: string, to: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof Worker !== 'function') return resolve(false);
+    let w: Worker;
+    try {
+      w = new Worker(new URL('./shelf.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      return resolve(false);
+    }
+    const done = (ok: boolean): void => {
+      clearTimeout(late);
+      w.terminate();
+      resolve(ok);
+    };
+    const late = setTimeout(() => done(false), COPY_MS);
+    w.onmessage = (e: MessageEvent<unknown>) => done(e.data === true);
+    w.onerror = () => done(false);
+    w.postMessage({ from, to });
   });
+}
 
 /** The empire's own database, or null where the browser will not keep one (storage blocked). */
 export async function openShelf(idb: IDBFactory | null | undefined = globalThis.indexedDB): Promise<Shelf | null> {
   if (!idb) return null;
-  const connect = (): Promise<IDBDatabase> => {
-    const open = idb.open(DB, 1);
-    open.onupgradeneeded = () => {
-      if (!open.result.objectStoreNames.contains(STORE)) open.result.createObjectStore(STORE, { keyPath: 'id' });
-    };
-    return request(open);
-  };
+  const connect = (): Promise<IDBDatabase> => openShelfDb(idb);
   let db: IDBDatabase | null;
   try {
     db = await connect();
@@ -83,6 +94,7 @@ export async function openShelf(idb: IDBFactory | null | undefined = globalThis.
         return true;
       }
     },
+    copy: copyAway,
     async put(rec, before) {
       // (Asked again, it goes alone: a disk with room for one more record and not for two still keeps the newest.)
       let beside = before;

@@ -53,6 +53,36 @@ describe('the Empire shell', () => {
     expect(run.takenOver).toBe(true);
     expect(told.length).toBe(1);
   });
+  test('(Platform 39) the new record is handed over only once the older copy stands; the page closing meanwhile writes at once, and is not written over', async () => {
+    const rows = memoryShelf(), did: string[] = [];
+    let copied: (ok: boolean) => void = () => {};
+    const shelf: Shelf = {
+      get: rows.get,
+      put: (rec, before) => (did.push(`put${before ? ` keeping ${before}` : ''}`), rows.put(rec)),
+      copy: (from, to) => (did.push(`copy ${from} to ${to}`), new Promise((r) => (copied = r))),
+    };
+    const b = (await bootLights(params('empire=1&seed=7'), 1, async () => shelf))!;
+    const run = runLights(b, b.world, seen(b), () => {}, () => 5);
+    expect(did.splice(0)).toEqual(['copy main to main.prev']);
+    copied(true);
+    await settle();
+    expect(did.splice(0)).toEqual(['put']);
+    // Closed in the middle of the next one.
+    const again = async (): Promise<void> => {
+      run.update(b.world, seen(b));
+      await new Promise((r) => setTimeout(r, 1100));
+    };
+    await again();
+    run.flush();
+    copied(true);
+    await settle();
+    expect(did.splice(0)).toEqual(['copy main to main.prev', 'put']);
+    // No worker, or no room for one: the page does both, as ever.
+    await again();
+    copied(false);
+    await settle();
+    expect(did).toEqual(['copy main to main.prev', 'put keeping main.prev']);
+  });
   test('storage blocked: the empire plays and the player is told it will not be kept', async () => {
     const b = (await bootLights(params('empire=1'), 1, async () => null))!;
     expect(b.keeps).toBe(false);

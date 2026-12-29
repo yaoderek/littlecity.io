@@ -615,17 +615,28 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   }
   /** She was told that it is not kept (once, till it is again). */
   let refused = false;
+  /** (Platform 39) Which write is the last begun: one overtaken while its older copy was being made is dropped. */
+  let begun = 0;
   /** `leaving`: the page may close now, so it goes in one piece, the one before it not kept again. */
   const write = (leaving = false): void => {
     timer = null;
     const shelf = boot.shelf;
     if (!boot.keeps || takenOver || !shelf) return;
+    const mine = ++begun, prev = `${id}.prev`;
+    if (leaving || !shelf.copy) return put(shelf, leaving ? undefined : prev);
+    // (What is written is of the moment it is handed over: the record is made only once the older copy stands.)
+    lastWrite = now();
+    void shelf.copy(id, prev).then((copied) => {
+      if (mine === begun && !takenOver) put(shelf, copied ? undefined : prev);
+    });
+  };
+  const put = (shelf: Shelf, before: string | undefined): void => {
     boot.state.empire = empire.snapshot();
     boot.state.play = play;
     changedSince = false;
     lastWrite = now();
     const rec = toRecord(id, contentOf(empire, monuments)?.stood(current) ?? current, boot.plan.size, boot.seen, boot.state, now(), groundOf(current, boot.state.empire as Record<string, unknown>, boot.terrain, boot.plan.size));
-    void shelf.put(rec, leaving ? undefined : `${id}.prev`).then((ok) => {
+    void shelf.put(rec, before).then((ok) => {
       if (!ok && !refused) tell(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
       refused = !ok;
     });
