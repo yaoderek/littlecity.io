@@ -19,7 +19,7 @@ import type { CellKey } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { BLAST } from '@/style/damage';
-import { MEND_STEPS } from '@/world/damage';
+import { isLongBurnt, MEND_STEPS } from '@/world/damage';
 import { carried, footingCounts, isDown } from '@/world/stands';
 import { rand } from '@/core/rand';
 
@@ -603,6 +603,9 @@ export class Director {
         this.mendOwed.delete(sid);
         continue;
       }
+      // (Fighting 52: a hill burnt long ago says so itself. `keep` knows it only once the finds are told of the new shape: one that
+      // came in by distance began to grow back in between, and had the town written again for a minute and a half.)
+      if (this.paidMending && ruins.some(isLongBurnt)) continue;
       let since = Infinity;
       for (const c of cells) since = Math.min(since, this.engine.sinceHit(c));
       const wait = MEND.quiet + rand(sid, 'mend-wait') * MEND.stagger;
