@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, localStorage */
+/* global setTimeout, localStorage, performance */
 // (Platform 39) Fight after fight in one page, never loaded again: does what it holds level off? In a BUILT game, headless Chromium.
 //   tools/turn.sh gpu node --import ./tools/lib/no-copies.mjs tools/memory-fights.mjs --dist <dir> [--minutes 60] [--phone] [--fight 50] [--gone 25] [--shots dir] [--parts] [--mute] [--snap file [--at 1,4]]
 // --parts: after each round, what the page's process is made of too: macOS's list, each worker's own, and the browser's allocators.
@@ -57,7 +57,7 @@ try {
     for (const [k, n] of worlds) { const a = await tell(k, 'Runtime.getHeapUsage'); await tell(k, 'HeapProfiler.collectGarbage'); const b = await tell(k, 'Runtime.getHeapUsage'), mb = (v) => Math.round((v ?? 0) / 1048576); out.push(`${n} ${mb(a?.usedSize)}+${mb(a?.backingStorageSize)} -> ${mb(b?.usedSize)}+${mb(b?.backingStorageSize)}`); }
     console.log(`       workers (objects+arrays, then collected): ${out.join(', ')}`);
     const pid = procs.filter((p) => p.type === 'renderer').map((p) => [p.id, footprint(p.id)]).sort((a, b) => b[1] - a[1])[0][0];
-    let real = '';
+    let real;
     try { real = execFileSync('footprint', [String(pid)], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { real = String(e.stdout ?? ''); }
     const rows = real.split('\n').map((l) => /^\s*([\d.]+) (B|KB|MB|GB)\s+([\d.]+) (B|KB|MB|GB)\s+([\d.]+) (B|KB|MB|GB)\s+(\d+)\s+(.+?)\s*$/.exec(l)).filter(Boolean).map((m) => [Number(m[1]) * unit[m[2]], m[8], m[7]]).sort((a, b) => b[0] - a[0]);
     console.log(`       really touched: ${rows.filter(([mb]) => mb > 3).map(([mb, what, n]) => `${what} ${mb.toFixed(0)} (${n})`).join(', ')}`);

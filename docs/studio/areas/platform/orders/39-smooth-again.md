@@ -27,7 +27,7 @@ Phone numbers are Safari's engine at an iPhone's size on this Mac.
 | Phone size, the graphics process | 604 | 639 to 715 | 663 to 710 | 770 |
 
 What the scripts hold stands still from round 6 on both (234 to 239 MB of objects, 186 to 192 on the phone). The page's process climbs for half an hour and then nearly stops; whether it stops altogether an hour does not show:
-the last three phone rounds were its highest but one. No leak found in what the game holds; the rest is the browser's own free and scattered room. Not run in Safari's engine.
+the last three phone rounds were its three highest (1559, 1544, 1564). No leak found in what the game holds; the rest is the browser's own free and scattered room. Not run in Safari's engine.
 
 **Open:** nothing was tried on a real iPhone. The pack's single 433 ms frame (five runs) and the Sirens' long ones at night (three fights, two wins) did not come back: not explained; the pack's may
 have been a Harpooner's way, mended since. The duel's foes still lay theirs in one go (`duel.rules.ts` `roundTo`); never seen to in four scenes and a raid. A few frames of 33 ms remain in every fight,
