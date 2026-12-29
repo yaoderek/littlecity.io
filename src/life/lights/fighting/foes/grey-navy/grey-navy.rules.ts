@@ -196,6 +196,10 @@ export interface Navy {
   mission(): { patrol: string; frigates: number; of: number; line: boolean; at: { x: number; z: number } } | null;
   /** A prepared scene (and the tests): lays a patrol, its ships at their places (hits taken, what each is about). */
   lay(id: string, o: { route: { x: number; z: number }[]; harbour: { x: number; z: number }; water?: { x: number; z: number; r: number }; ships: { kind: NavyKind; x: number; z: number; heading: number; taken?: number; mode?: NavyMode }[] }): void;
+  /** (Fighting 52) This patrol makes for (x, z) now, wherever it is. */
+  chase(id: string, x: number, z: number): void;
+  /** (Fighting 52) It is gone, its ships with it. */
+  clear(id: string): void;
   /** A lookout calls the nearest patrol to (x, z): false if none is free to come. */
   call(x: number, z: number): boolean;
   /** For tests and scenes: the world's patrols laid now if the world is the Empire's. */
@@ -203,6 +207,12 @@ export interface Navy {
 }
 
 const KEPT = 8;
+/**
+ * (Fighting 52) A patrol sent out by the last battle (../../last-battle), by its name: of the siege, not kept out of it; none of its ships
+ * limps home; it steams faster till it has found her; it is nobody's mission and teaches nothing.
+ */
+export const SENT = 'last-ring';
+const isSent = (patrol: string): boolean => patrol.startsWith(SENT);
 export const NAVY_PREFIX = 'grey-navy-';
 export const isNavy = (fid: string): boolean => fid.startsWith(NAVY_PREFIX);
 
@@ -227,6 +237,7 @@ export const mastsLost = (taken: number, of: number): number => NAVY.masts.filte
 
 /** Callers (World 11's lookouts): the navy on this context. */
 const navies = new WeakMap<Ctx, Navy>();
+export const navyOf = (ctx: Ctx): Navy | null => navies.get(ctx) ?? null;
 /** A lookout at (x, z) calls the nearest Grey Court patrol there. False: no navy, or none free to come. */
 export const callPatrol = (ctx: Ctx, x: number, z: number): boolean => navies.get(ctx)?.call(x, z) ?? false;
 
@@ -419,7 +430,7 @@ export default defineRules<NavyBag, Navy>({
       // (Fighting 46) Struck while it keeps out of a siege, its patrol answers.
       if (bag.patrols[sh.patrol]?.fight === false && provoked(ctx, sh.patrol, sh.x, sh.z)) bag.patrols[sh.patrol]!.fight = true;
       // (Her first blow on the Court is her mission too, if no patrol has seen her yet: a limping ship caught alone.)
-      if (bag.mission === null) bag.mission = sh.patrol;
+      if (bag.mission === null && !isSent(sh.patrol)) bag.mission = sh.patrol;
       if (sh.taken >= ofHits(sh)) {
         sh.sunk = true;
         sh.taken = ofHits(sh);
@@ -431,7 +442,7 @@ export default defineRules<NavyBag, Navy>({
           leaveWreck(ctx, x, z, { gold: w.gold, blocks: w.blocks }, 'foe', i === 0 && sh.kind === 'line' ? 'warship' : undefined);
         }
         tell('sunk', id, sh.patrol, sh.x, sh.z);
-        if (sh.kind === 'frigate' && !bag.gunnery) teach(sh.x, sh.z, shipsSeen(ctx).filter((o) => !goneOf(ctx, o.craft)));
+        if (sh.kind === 'frigate' && !bag.gunnery && !isSent(sh.patrol)) teach(sh.x, sh.z, shipsSeen(ctx).filter((o) => !goneOf(ctx, o.craft)));
       }
       ctx.emit('changed', null);
     };
@@ -451,7 +462,7 @@ export default defineRules<NavyBag, Navy>({
         hits: ofHits(sh),
         taken: sh.taken,
         afloat: true,
-        ...(p && !p.fight && staysOut(ctx, sh.x, sh.z) ? {} : { armed: k.arms }),
+        ...(p && !p.fight && !isSent(sh.patrol) && staysOut(ctx, sh.x, sh.z) ? {} : { armed: k.arms }),
         moves: 'drift',
         home: p?.water ?? null,
         muzzle: SEA_Y + 0.55 * k.scale,
@@ -503,10 +514,21 @@ export default defineRules<NavyBag, Navy>({
         layPatrol(id, o.route.map((p) => ({ x: p.x, z: p.z })), { ...o.harbour }, o.water ?? null, o.ships);
         rebuild();
       },
+      chase(id, x, z) {
+        const p = bag.patrols[id];
+        if (p && !p.fight) p.called = { x, z, at: s.played };
+      },
+      clear(id) {
+        if (!bag.patrols[id]) return;
+        delete bag.patrols[id];
+        for (const k of Object.keys(bag.ships)) if (bag.ships[k]!.patrol === id) delete bag.ships[k];
+        rebuild();
+        ctx.emit('changed', null);
+      },
       call(x, z) {
         let best: Patrol | null = null, bestId = '', d = Infinity;
         for (const [pid, p] of Object.entries(bag.patrols)) {
-          if (p.fight) continue;
+          if (p.fight || isSent(pid)) continue;
           const lead = afloat().filter(([, sh]) => sh.patrol === pid && sh.mode === 'line').sort((a, b) => a[1].slot - b[1].slot)[0]?.[1];
           if (!lead || staysOut(ctx, x, z)) continue;
           const dd = Math.hypot(lead.x - x, lead.z - z);
@@ -554,14 +576,14 @@ export default defineRules<NavyBag, Navy>({
           const inLine = mine.filter(([, sh]) => sh.mode === 'line');
           const near = (r: number): SeenShip[] => seen.filter((o) => inWater(p, o.x, o.z) && inLine.some(([, sh]) => Math.hypot(o.x - sh.x, o.z - sh.z) <= r));
           // A fight begins when she is seen, and is over when she is gone from it.
-          if (p.fight && breaksOff(ctx, inLine.map(([, sh]) => sh), NAVY.kinds.line.arms.reach)) p.fight = false;
-          const lead0 = (inLine[0] ?? mine[0]!)[1], out = !p.fight && staysOut(ctx, lead0.x, lead0.z);
+          if (p.fight && !isSent(pid) && breaksOff(ctx, inLine.map(([, sh]) => sh), NAVY.kinds.line.arms.reach)) p.fight = false;
+          const lead0 = (inLine[0] ?? mine[0]!)[1], out = !p.fight && !isSent(pid) && staysOut(ctx, lead0.x, lead0.z);
           if (!p.fight && !out && inLine.length && near(NAVY.sight).length) {
             p.fight = true;
             p.called = null;
             const lead = inLine[0]![1];
             tell('seen', null, pid, lead.x, lead.z);
-            if (bag.mission === null) {
+            if (bag.mission === null && !isSent(pid)) {
               bag.mission = pid;
               tell('first-seen', null, pid, lead.x, lead.z);
             }
@@ -593,12 +615,12 @@ export default defineRules<NavyBag, Navy>({
           }
           // Its leader: the first in the line (the ship of the line while it sails).
           const lead = inLine[0];
-          const cruise = Math.min(...inLine.map(([, sh]) => paceOf(sh))) * NAVY.cruise;
+          const cruise = Math.min(...inLine.map(([, sh]) => paceOf(sh))) * (isSent(pid) ? 1.6 : NAVY.cruise);
           let escort = 0;
           for (const [id, sh] of mine) {
             const of = ofHits(sh);
             // What it is about.
-            if (sh.mode === 'line' && of - sh.taken <= of * NAVY.withdraw) {
+            if (sh.mode === 'line' && !isSent(pid) && of - sh.taken <= of * NAVY.withdraw) {
               sh.mode = 'home';
               p.cover = { ship: id, till: t + NAVY.cover };
               tell('withdraws', id, pid, sh.x, sh.z);
@@ -654,7 +676,7 @@ export default defineRules<NavyBag, Navy>({
             if (p.called && (t - p.called.at > NAVY.called || Math.hypot(p.called.x - sh.x, p.called.z - sh.z) <= NAVY.arrive)) p.called = null;
             // (Fighting 46) A siege of a great place has begun there: it keeps out of it.
             const goal = out ? outOf(ctx, [p.harbour, ...p.route]) : (p.called ?? p.route[p.leg]!);
-            const d = sailTo(id, sh, goal, out || p.called ? paceOf(sh) : cruise, dt);
+            const d = sailTo(id, sh, goal, isSent(pid) ? cruise : out || p.called ? paceOf(sh) : cruise, dt);
             if (!out && !p.called && d <= 6) p.leg = (p.leg + 1) % p.route.length;
           }
         }

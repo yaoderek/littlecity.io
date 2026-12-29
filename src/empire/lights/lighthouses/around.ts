@@ -9,6 +9,8 @@ import { GREAT } from './tuning';
 
 /** Columns past a wonder's edge from which its light is hers to light. */
 export const AROUND = 14;
+/** (Fighting 52) The Great Lighthouse from this near its middle: past its outer wall, at the foot of the inner ring. */
+export const AROUND_GREAT = 58;
 
 /** The wonder a light is on, the Great Lighthouse too, or null: no wonder's light. */
 export const slotOfLight = (id: string): WonderSlot | null => (id === GREAT.id ? (slotOf('great-lighthouse') ?? null) : wonderSlotOf(id));
@@ -24,5 +26,6 @@ export function fromEdge(s: Pick<WonderSlot, 'x' | 'z' | 'across'>, x: number, z
 /** She lies close round the wonder this light is on. */
 export function wonderAround(id: string, x: number, z: number): boolean {
   const s = slotOfLight(id);
+  if (s && id === GREAT.id) return Math.hypot(x - s.x, z - s.z) <= AROUND_GREAT;
   return !!s && fromEdge(s, x, z) <= AROUND;
 }

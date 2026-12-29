@@ -64,6 +64,7 @@ import { ruinStage } from '@/world/damage';
 import { cellsOfKind } from '@/world/standing';
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { ironBoxes, IRON_GUNS, isIronBox } from '../iron-city/iron-guns';
+import { isLastBox, LAST, lastBoxes, LAST_GUNS } from '../last-battle/last-guns';
 import { arrivalsOf } from '../duel/arrivals';
 import { fightOf } from '../wonder-fights/fights';
 
@@ -148,8 +149,8 @@ export interface WonderGun {
   arms?: FoeArms;
 }
 
-/** (Fighting 45) The place whose guns count as one battery with it: the Iron City's three boxes are one. */
-const batteryOf = (g: WonderGun): string => (g.wonder.startsWith('iron-city') ? 'iron-city' : g.wonder);
+/** (Fighting 45) The place whose guns count as one battery with it: the Iron City's three boxes are one, (Fighting 52) and the last ring's works. */
+const batteryOf = (g: WonderGun): string => (g.wonder.startsWith('iron-city') ? 'iron-city' : isLastBox(g.wonder) ? LAST : g.wonder);
 
 /** (World 08) A thing with guns of blocks: a guarded wonder's slot, or a guarded place; its box and middle (columns). */
 export interface GuardedBox {
@@ -174,10 +175,14 @@ export interface GuardedBox {
 /** (World 08) Every box looked through for guns: the guarded slots, then the guarded places of the chart's regions; (World 11) then the lookout towers. */
 export function guardedBoxes(seed: number): GuardedBox[] {
   const iron = ironBoxes();
-  const out: GuardedBox[] = SLOTS.filter((s) => s.guarded && !iron.some((b) => b.id === s.id)).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2, arms: WGUN.wonder, armour: WGUN.wonderArmour }));
+  const out: GuardedBox[] = SLOTS.filter((s) => s.guarded && s.id !== LAST && !iron.some((b) => b.id === s.id)).map((s) => ({ id: s.id, box: slotBox(s), x: s.x, z: s.z, r: s.across / 2, arms: WGUN.wonder, armour: WGUN.wonderArmour }));
   for (const b of iron) {
     const g = IRON_GUNS[b.part];
     out.push({ id: b.id, box: b.box, x: b.x, z: b.z, r: (b.box[2] - b.box[0]) / 2, sight: g.sight, gunR: g.r, armour: g.armour, arms: g.arms, pick: b.pick, pinBy: 10 });
+  }
+  for (const b of lastBoxes()) {
+    const g = LAST_GUNS[b.part];
+    out.push({ id: b.id, box: b.box, x: b.x, z: b.z, r: b.r, sight: g.sight, gunR: g.r, armour: g.armour, arms: g.arms, pick: b.pick, pinBy: 10 });
   }
   for (const p of placesOn(REGIONS, seed)) if (isGuarded(p)) out.push({ id: p.id, box: p.box, x: p.x, z: p.z, r: (p.box[2] - p.box[0]) / 2 });
   for (const p of towersOn()) {
@@ -261,6 +266,9 @@ const allBy = new WeakMap<Ctx, readonly WonderGun[]>();
 
 /** How many of a wonder's guns were found in the world, standing or not (0: not looked for yet, or it has none): ../conquest reads it. */
 export const gunsFound = (ctx: Ctx, wonder: string): number => (allBy.get(ctx) ?? []).filter((g) => g.wonder === wonder).length;
+
+/** (Fighting 52) Every gun found of a place of many works (the last ring's), standing or not. */
+export const gunsAll = (ctx: Ctx): readonly WonderGun[] => allBy.get(ctx) ?? [];
 
 /** The guns lost on this context, the last minute's (the wreckage of their towers: ../wreckage). */
 export const gunsLostOf = (ctx: Ctx): readonly GunLost[] => lostBy.get(ctx)?.() ?? [];

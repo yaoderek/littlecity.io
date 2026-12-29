@@ -166,7 +166,13 @@ const NO_HANDS = { x: 0, y: 0, dx: 0, dy: 0, boost: false };
 
 /** (Fighting 38) What the blast leaves as it is: only the blocks inside the Colossus, which nobody sees (its body is drawn, and falls by itself). */
 let inside: Set<CellKey> | null = null;
-export const spared = (cell: CellKey): boolean => insideGiant().has(cell);
+export const spared = (cell: CellKey): boolean => insideGiant().has(cell) || [...others].some((f) => f(cell));
+const others = new Set<(cell: CellKey) => boolean>();
+/** (Fighting 52) Another's blocks the blast only scorches (a gate of the last ring, till it falls): `fn` says which. Returns the unregister. */
+export function spareAlso(fn: (cell: CellKey) => boolean): () => void {
+  others.add(fn);
+  return () => void others.delete(fn);
+}
 /** Those blocks. */
 export function insideGiant(): ReadonlySet<CellKey> {
   if (!inside) {

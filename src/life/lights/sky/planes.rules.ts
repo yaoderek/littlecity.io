@@ -170,7 +170,7 @@ export default defineRules<PlanesBag, Planes>({
         changed();
       },
       bomb(p) {
-        const f = shellBursts(ctx, { n: n++, x: p.x, z: p.z, lands: s.played });
+        const f = shellBursts(ctx, { n: n++, x: p.x, z: p.z, lands: s.played, bomb: true });
         changed();
         return f;
       },
