@@ -66,6 +66,7 @@ import {
 } from './camera';
 import { gradeAt } from './grade';
 import { eveningOf } from './evening';
+import { lightRing } from './light-ring';
 import { gloom, gloomGrade, SLATE_CLOUD, SLATE_SEA, slateIn, stormCloud } from './gloom';
 import { WARM_LIGHTS, warmLights } from './warmlight';
 import { createCardClock } from './card-clock';
@@ -791,6 +792,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     uMistCol: { value: ((v) => (setSrgb(v, PALETTE.paper), v.multiply(new THREE.Vector3(0.88, 0.895, 0.915))))(v3().value) },
     uLampCol: { value: new THREE.Vector3(1.0, 0.86, 0.6) },
     uMistSnow: { value: 0 },
+    // (Look 12) the ending's ring of light (./light-ring.ts)
+    uRing: { value: new THREE.Vector4() },
+    uRingHeld: { value: 0 },
     // (Home 14) The opening's storm: the sea's ink id (as the id buffer holds it), and 1 while the storm is told
     uStormSea: { value: new THREE.Vector3(Math.floor(SEA_INK / 256) / 255, (SEA_INK % 256) / 255, 0) },
     // Home 05b: a flame's light (LIGHT_MIST only; warmlight.ts)
@@ -4440,6 +4444,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           if (i === 0) cu.uWarmCol.value[i]!.set(1.3, 0.74, 0.36, w?.strength ?? 0);
           else cu.uWarmCol.value[i]!.set(1.3, 0.86, 0.46, w?.strength ?? 0);
         }
+        const ring = lightRing();
+        cu.uRing.value.set(ring?.x ?? 0, ring?.z ?? 0, ring?.radius ?? 0, ring?.glow ?? 0);
+        cu.uRingHeld.value = ring?.held ?? 0;
         // Home 05d: green things' own share of the light at the half of the Empire's dusk and dawn.
         cu.uLeaf.value.set(...(grade.leaf ?? ([1, 1, 1] as const)));
       }

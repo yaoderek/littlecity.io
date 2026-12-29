@@ -1382,6 +1382,14 @@ export function startSea(host: SeaHost): Sea {
     return true;
   };
 
+  show.homecoming = () => {
+    const b = voyage.berth, at = show.wreck ?? b;
+    if (host.jobs.frame.active === 'helm') arrive({ x: b.x, z: b.z, heading: b.heading });
+    view.setCamera({ target: [at.x, 0.5, at.z], zoom: Math.min(1.5, Math.max(1, view.getCamera().zoom)) });
+    if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+    keepNow();
+  };
+
   // ── the layer: bubbles and names ──
   const layer = document.createElement('div');
   layer.className = 'lc-sea';

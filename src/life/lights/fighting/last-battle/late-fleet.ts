@@ -11,7 +11,7 @@ import planesRules, { PLANE_LIST } from '@/life/lights/sky/planes.rules';
 import { MID, OUTER, placeOf, type Spot } from '@/life/lights/wonders/great-lighthouse.plan';
 import { packRuin } from '@/world/damage';
 import { helmScene, type Ups } from '../foes/grey-navy/grey-patrol.scene';
-import lastBattle from './last-battle.rules';
+import lastBattle, { WARDS, WAVES } from './last-battle.rules';
 import { LAST_WORKS } from './last-guns';
 import { cellsOf, THINGS } from './things';
 
@@ -21,7 +21,7 @@ export const LATE_UP: Ups = { hull: 3, guns: 3, sails: 3 };
 /** Works silenced, by their plan's ids, as the save names their guns. */
 export const gunsOfWorks = (ids: readonly string[]): string[] => LAST_WORKS.filter((w) => ids.includes(w.id)).flatMap((w) => w.guns.map((_, i) => `${w.id}-${i}`));
 
-export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: readonly string[]; up?: Ups; broken?: readonly string[]; toward?: Spot } = {}): SceneKit['look'] {
+export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: readonly string[]; up?: Ups; broken?: readonly string[]; toward?: Spot; won?: true } = {}): SceneKit['look'] {
   const { st } = kit;
   kit.state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
   // (Met before: it stands in its colours.)
@@ -29,6 +29,8 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: read
   if (great) seeWonder(st.field, great);
   const s = st.e.snapshot() as unknown as { relit: { id: string; x: number; z: number }[]; content: Record<string, unknown> };
   for (const l of st.e.lighthouses().filter((q) => q.id.startsWith('wonder-')).slice(0, st.e.lightsLit().need)) if (!s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
+  // (The ring's own squadrons are sunk too: only the light is left.)
+  if (o.won) s.content['last-battle'] = { act: 4, broken: [], hurt: {}, waves: WAVES.length, wards: WARDS.length };
   // (A captain so far on has met the kraken.)
   s.content.kraken = { ...(s.content.kraken as object), sails: 9, warned: true };
   st.e = st.fresh(s as unknown as Record<string, unknown>);

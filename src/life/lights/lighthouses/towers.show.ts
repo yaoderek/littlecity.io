@@ -31,6 +31,7 @@ import { fly, place } from '@/life/motion/pose';
 import { glintMesh } from '@/parts/lights/art';
 import { PIECES } from '@/parts/lights/great/chain';
 import { lampGlowMesh, rayMesh, towerBeamMesh, towerCut, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
+import { litBy } from '@/render/light-ring';
 import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
@@ -118,6 +119,14 @@ export function lampOf(stage: LifeStage, id: string): { x: number; y: number; z:
   const w = states.get(stage)?.towers.get(id);
   return w ? { ...w.lamp, foot: w.foot.y, t: w.t } : null;
 }
+
+/** (Look 12) A light whose lighting is told by a film's clock: the seconds into it (./towers.ts LIGHTING). Null: over, it burns. */
+const clocks = new Map<string, number>();
+export function lampClock(id: string, t: number | null): void {
+  if (t !== null) return void clocks.set(id, t);
+  if (clocks.delete(id)) done.add(id);
+}
+const done = new Set<string>();
 
 /** For tests and pictures: the lights drawn. */
 export function towersOn(stage: LifeStage): { id: string; look: TowerLook | null; drawn: 'dead' | 'lit' | null; t: number }[] {
@@ -216,6 +225,8 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const { x, y, z } = w.lamp;
   const s = signals.time.seconds, night = 1 - signals.time.light;
   const lamp = (w.fall && !w.fall.whole) || (!w.look && w.gone) ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
+  const by = litBy(x, z);
+  lamp.glow *= by;
   const eye = eyeFrom(w.lamp);
   const vast = w.look === 'pharos';
   const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
@@ -243,7 +254,7 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const yaw = ((s / LAMP.turn) % 1) * Math.PI * 2 + (w.seed % 628) / 100 + ahead;
   const turned = Math.abs(Math.atan2(Math.sin(yaw - eye.yaw), Math.cos(yaw - eye.yaw)));
   const away = Math.max(0, Math.min(1, (turned - LAMP.gone) / (LAMP.full - LAMP.gone)));
-  const strong = (LAMP.day + (LAMP.night - LAMP.day) * night) * away * (w.t === Infinity ? w.lampBack : 1 + 0.5 * Math.max(0, 1 - w.t / LIGHTING.over));
+  const strong = (LAMP.day + (LAMP.night - LAMP.day) * night) * away * (w.t === Infinity ? w.lampBack : 1 + 0.5 * Math.max(0, 1 - w.t / LIGHTING.over)) * by;
   if (out > 0.01 && strong > 0.01) {
     w.beam ??= st.stage.spawnMesh(towerBeamMesh(), HIDDEN);
     w.beam.setMatrix(place(x, y, z, yaw, big, big, big * out, M));
@@ -261,8 +272,10 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
 function drawCrown(st: State, w: Tower, signals: Signals): void {
   if (w.fall && !w.fall.whole) return void w.rays.forEach((h) => h.setMatrix(HIDDEN));
   const { lit, need, awake } = st.empire!.lightsLit();
-  const on = w.l.state === 'lit' ? need : Math.min(lit, need);
-  const turn = w.l.state === 'lit' ? (signals.time.seconds / CROWN.slow) * Math.PI * 2 : 0;
+  // (Lit, but its lamp not yet caught: as it was.)
+  const burns = w.l.state === 'lit' && (clocks.get(w.l.id) ?? Infinity) >= LIGHTING.catch;
+  const on = burns ? need : Math.min(lit, need);
+  const turn = burns ? (signals.time.seconds / CROWN.slow) * Math.PI * 2 : 0;
   const pulse = awake && w.l.state !== 'lit' ? 1 + 0.18 * Math.sin(signals.time.seconds * 2.2) : 1;
   while (w.rays.length < need) w.rays.push(st.stage.spawnMesh(rayMesh(), HIDDEN));
   for (let i = 0; i < w.rays.length; i++) {
@@ -393,9 +406,11 @@ function breakTowers(st: State, dt: number): void {
 }
 
 function drawTower(st: State, w: Tower, dt: number, signals: Signals): void {
-  const was = w.t;
+  const was = w.t, told = clocks.get(w.l.id);
+  if (told !== undefined) w.t = told;
+  else if (done.delete(w.l.id) && w.t >= 0) w.t = Infinity;
   if (w.t >= 0 && w.t !== Infinity) {
-    w.t += dt;
+    if (told === undefined) w.t += dt;
     if (was < LIGHTING.catch && w.t >= LIGHTING.catch) {
       const find = findsOf(st.stage)?.finds.find((f) => f.id === w.l.id);
       if (find) tellFinds(st.stage, { type: 'lit', find });

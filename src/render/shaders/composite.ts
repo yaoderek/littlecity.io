@@ -26,6 +26,7 @@
 
 import { COLOR, NOISE } from './surface';
 import { CLAIM_GLSL } from '../claim';
+import { RING_GLSL } from '../light-ring';
 import { MIST_GLSL } from '../mist';
 import { DAY_SKY, DAY_SKY_TONES } from './day-sky';
 import { MIST_PAGE, MOTTLE } from './mist-page';
@@ -207,6 +208,7 @@ uniform float uFogY;       // the waterline
 #ifdef LIGHT_MIST
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
 ${MIST_GLSL}
+${RING_GLSL}
 ${MIST_PAGE}
 ${CLAIM_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
@@ -702,6 +704,12 @@ void main(){
   vec3 col = c0.rgb;
   float glow = c0.a;
 
+#ifdef LIGHT_MIST
+  // (Look 12) What the ring of light has not reached is dark: no window, no lamp (../light-ring.ts).
+  float ringDark = uRingHeld > 0.0 && bg < 0.5 ? ringHeld(wpM.xz) : 0.0;
+  col *= 1.0 - 0.72 * ringDark * smoothstep(0.1, 0.5, glow);
+  glow *= 1.0 - ringDark;
+#endif
   // The dusk grade: the whole page is tinted, paper included. Lit glass keeps its own colour.
   // (grade.ts has the same arithmetic as gradeColor(); change both together.)
   //   chroma    materials are pushed apart in hue first, so a strong tint cannot merge them;
@@ -805,6 +813,9 @@ void main(){
     // Seasons: while the festival's lights are up, a halo takes the colour of what glows.
     vec3 warm = uFestive > 0.0 ? mix(uLampWarm, hc / max(h, 1e-3), uFestive * 0.7) : uLampWarm;
     h = clamp(h / 8.0, 0.0, 1.0);
+#ifdef LIGHT_MIST
+    h *= 1.0 - ringDark;
+#endif
     g += warm * h * uHalo * uGlow * (1.0 - glow) * 0.55;
   }
 
@@ -1075,6 +1086,13 @@ void main(){
     // (... and from an eye whose lens narrows into that view, by as much: it comes to it without a step.)
     if (uFlat > 0.0 && bg < 0.5 && glow < OWN_LIGHT) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
 #endif
+  }
+#endif
+#ifdef LIGHT_MIST
+  // (Look 12) The ring of light itself, on whatever lies under it: the water, a wall, a hill, the cloud.
+  if (uRing.w > 0.0 && (bg < 0.5 || upM < 0.0)) {
+    float lum = dot(g, LUM);
+    g += ringAt(wpM.xz, n2(wpM.xz * 0.16 + uTime * 0.35)) * (0.5 + 0.9 * lum) * (1.0 - 0.35 * lum);
   }
 #endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);
