@@ -64,7 +64,7 @@ export const PILOT = {
 } as const;
 
 /** The enemy's guns at it: how near they open (columns), seconds between one gun's shots, a shot's speed, how wide they aim, how near is a hit. */
-export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9, tower: { reach: 74, every: 0.24, wide: 5.6, near: 0.85, lead: [0.2, 0.75], hangs: 0.7 } } as const;
+export const FLAK = { reach: 46, every: 0.85, speed: 85, wide: 3.4, hit: 0.22, most: 24, life: 0.9, tower: { reach: 74, every: 0.17, wide: 5.6, near: 0.85, lead: [0.2, 0.75], hangs: 0.7 } } as const;
 export interface Shot {
   x: number;
   y: number;
