@@ -20,6 +20,22 @@ The order is `docs/studio/areas/wonders/orders/03-the-last-battle.md`. Code: `sr
 
 Scene: `last-wall` (`&at=`, `&off=`: where she lies; `&broken=citadel-195,…`; `&fleet=galleon,galleon`). Tool: `tools/last-look.mjs`.
 
+## Result of piece 2: the drowned field
+
+Act 2 begins with the first gate down. Ten outposts in any order (`last-field.ts`, seen in `last-field.show.ts`); the wall's guns look out to sea and are silent while she is inside, the inner ring's till the field is hers.
+
+**The light.** The tower's lamp is thrown on one mirror after another. The lens burns brighter for 2.8 s, then its sheet of light swings over its third in 11 s, white-hot on the water. It burns what it crosses once a pass: a fifth of her hull. Behind any tall ruin there is none. A mirror broken (130 strikes), its third stays dark.
+
+**The mortars** fire three shells in closing red rings on a ship that has lain still four seconds, never while the light is about to cross her. **The flak islands** hold the sky over their third against planes and missiles. **The foundry** (210 strikes) launches a gunboat about every minute, each fourth a cruiser, two afloat at most. **The prison** broken, its three sloops sail out by its mouth under a gold pennant and fight for her to the end.
+
+**Their ends.** A mirror goes over whole into the water; the broad works burst, blast after blast, and fall in. What was broken before the page was opened is gone quietly.
+
+**Numbers** (`last-field.test.ts`): a middling captain with the best fleet needs three sorties, about 24 minutes, and loses two fleets. Measured before the salvo was eased.
+
+**Found on the way.** A gate or outpost broken before its stones were cut (a gate from past 60 columns) stopped the battle's drawing: it stood though it was down. Mended in `lighthouses/fall/falling.ts`; piece 1 as first pushed (23ef1de7f) has the fault. Hulls among ruins, ways over water and the aiming ray each asked the same columns over and over: asked once now, the answers the same.
+
+Scene: `last-drowned` (`&at=`, `&off=`, `&broken=mirror-1,flak-2`); `last-field` is World's.
+
 ## Next
 
-Piece 2: the drowned field. Piece 3: the inner ring and the shield.
+Piece 3: the inner ring and the shield.
