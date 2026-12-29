@@ -99,3 +99,22 @@ Seen on a phone: going home from the battle, the last flower boxes and tufts com
 | One tile builder | home from the battle 0.3 s later |
 
 Frames at phone size, three runs by turns: longest 83, 67, 83 before and 67, 67, 67 after in the field; 33, 33, 50 and 50, 50, 50 at the wall; work's median 7.4, 8.2, 7.9 and 6.9, 7.2, 7.8 in the field.
+
+## A save of the last battle, opened (29 December)
+
+Fighting saw 12.7 s for a save made in last-shield against 5.7 s for the Iron City's, one run each on the development server.
+On a build (page's address to the loader gone, desktop, old and new by turns, two runs each):
+
+| | old | new |
+|---|---|---|
+| last-shield's save | 5.0, 4.0 s | 3.3, 2.9 s |
+| Iron City's save | 3.5, 2.8 s | 2.7, 2.7 s |
+
+So 1 to 1.5 s, not seven; on the development server it was 7.5 against 5.0 s in one run here (the 12.7 s was not seen again).
+Not the broken things: all lit land counted as "kept" and was dressed before the first picture, however far off. Each
+wonder lit lights more of it: 43 districts up to 237 columns off, against 17 at the Iron City (some 690 and 280 ms).
+Now lit land with nothing of the player's on it, more than 96 columns off, is dressed after the loader has gone, the nearest first
+(`START_LIT_NEAR`, src/app/main.ts). The rules read the dressing only of the player's own pieces, and those are kept as before.
+The same save opened old and new: the same blocks, floors, edges and list of 38 broken things, at once and 6 s later.
+
+The foe's health bar shows only at a helm (src/life/lights/fighting/bar/bar.show.ts): ashore it lay over the gold.
