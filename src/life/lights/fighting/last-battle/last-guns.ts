@@ -15,6 +15,17 @@ const START = `${LAST}-`;
 export const isLastBox = (id: string): boolean => id.startsWith(START);
 export const lastBox = (work: string): string => START + work;
 
+/**
+ * What of the ring holds its fire now (told by the battle's rules, asked by the siege's): the outer wall's guns while she is inside it, for
+ * they look out to sea; the inner ring's till the field is hers.
+ */
+const quiet = new WeakMap<object, { wall: boolean; inner: boolean }>();
+export const quietGuns = (ctx: object, q: { wall: boolean; inner: boolean }): void => void quiet.set(ctx, q);
+export function gunQuiet(ctx: object, gun: string): boolean {
+  const q = quiet.get(ctx), of = `wgun-${START}`;
+  return !!q && ((q.wall && (gun.startsWith(`${of}citadel`) || gun.startsWith(`${of}bastion`))) || (q.inner && gun.startsWith(`${of}inner`)));
+}
+
 export type LastPart = 'citadel' | 'bastion' | 'inner' | 'flak' | 'mortar' | 'prison';
 export interface LastGunDef {
   arms: FoeArms;
@@ -28,9 +39,9 @@ export const LAST_GUNS: Record<LastPart, LastGunDef> = {
   citadel: { arms: { reach: 31, lay: 2.4, wait: 3.8, reload: 5, volley: 2, power: 2, drilled: true, turns }, sight: 40, armour: 44, r: 1.6 },
   bastion: { arms: { reach: 28, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true, turns }, sight: 36, armour: 28, r: 1.5 },
   inner: { arms: { reach: 32, lay: 2.2, wait: 3.6, reload: 4.4, volley: 2, power: 3, drilled: true, turns }, sight: 40, armour: 60, r: 1.6 },
-  flak: { arms: { reach: 24, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true, turns }, sight: 32, armour: 24, r: 1.4 },
-  mortar: { arms: { reach: 26, lay: 2.6, wait: 4.4, reload: 6, power: 3, drilled: true, turns }, sight: 34, armour: 30, r: 1.4 },
-  prison: { arms: { reach: 24, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true, turns }, sight: 32, armour: 30, r: 1.4 },
+  flak: { arms: { reach: 23, lay: 2.4, wait: 4, reload: 9, power: 1, drilled: true, turns }, sight: 32, armour: 24, r: 1.4 },
+  mortar: { arms: { reach: 23, lay: 2.6, wait: 4.4, reload: 9, power: 2, drilled: true, turns }, sight: 34, armour: 30, r: 1.4 },
+  prison: { arms: { reach: 23, lay: 2.4, wait: 4, reload: 7, power: 2, drilled: true, turns }, sight: 32, armour: 30, r: 1.4 },
 };
 
 export interface LastWork {

@@ -24,7 +24,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { SLOTS } from '@/world/big/chart';
 import { fightOf } from '../wonder-fights/fights';
-import { isLastBox, LAST } from '../last-battle/last-guns';
+import { isLastBox, LAST, gunQuiet } from '../last-battle/last-guns';
 import { gunsAll, gunsFound, gunsStanding, isWonderGun, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 
 export const SIEGE_WATER = { on: 34, off: 62, gone: 6, clear: 75 } as const;
@@ -113,7 +113,7 @@ export default defineRules<Record<string, never>, Sieges>({
     const inside = (f: FoeClaim): boolean => !!now && Math.hypot(f.x - now.x, f.z - now.z) <= now.r + SIEGE_WATER.clear;
     holdFoes(ctx, (owner, f) => {
       if (!now) return false;
-      if (isWonderGun(f.id)) return quiet.has(placeOf(f.id));
+      if (isWonderGun(f.id)) return quiet.has(placeOf(f.id)) || gunQuiet(ctx, f.id);
       if (!LONE.has(owner) || !inside(f) || joined.get(ctx)?.has(f.id)) return false;
       const was = since.get(f.id);
       return was !== -1 && f.taken < (was ?? 0) + STRAY;

@@ -9,8 +9,9 @@ import shop from '@/life/lights/sea/shop/shop.rules';
 import planesRules, { PLANE_LIST } from '@/life/lights/sky/planes.rules';
 import { MID, OUTER, placeOf, type Spot } from '@/life/lights/wonders/great-lighthouse.plan';
 import { helmScene, type Ups } from '../foes/grey-navy/grey-patrol.scene';
-import lastBattle, { OUTER_GATES } from './last-battle.rules';
+import lastBattle from './last-battle.rules';
 import { LAST_WORKS } from './last-guns';
+import { THINGS } from './things';
 
 /** Her late fleet, the first at the helm: every way through the wall is among them (guns, a mortar, planes, a missile). */
 export const LATE = ['ironclad', 'carrier', 'submersible', 'ironclad', 'galleon', 'frigate', 'frigate'] as const;
@@ -18,7 +19,7 @@ export const LATE_UP: Ups = { hull: 3, guns: 3, sails: 3 };
 /** Works silenced, by their plan's ids, as the save names their guns. */
 export const gunsOfWorks = (ids: readonly string[]): string[] => LAST_WORKS.filter((w) => ids.includes(w.id)).flatMap((w) => w.guns.map((_, i) => `${w.id}-${i}`));
 
-export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: readonly string[]; up?: Ups; broken?: readonly string[]; toward?: Spot; waves?: number } = {}): SceneKit['look'] {
+export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: readonly string[]; up?: Ups; broken?: readonly string[]; toward?: Spot } = {}): SceneKit['look'] {
   const { st } = kit;
   kit.state.seaWondersSeen = (st.g.plan.wonders ?? []).map((w) => w.id);
   // (Met before: it stands in its colours.)
@@ -45,7 +46,7 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: read
     contentOf(st.e, planesRules)!.learnt();
   }
   const b = contentOf(st.e, lastBattle)!;
-  if (o.broken) b.down([...gunsOfWorks(o.broken), ...o.broken.filter((q) => OUTER_GATES.some((g) => g.id === q))]);
+  if (o.broken) b.down([...gunsOfWorks(o.broken), ...o.broken.filter((q) => THINGS.some((g) => g.id === q))]);
   return r.look;
 }
 /** A list in the page's address (`&broken=citadel-195,citadel-255`), for looking at the battle further on. */

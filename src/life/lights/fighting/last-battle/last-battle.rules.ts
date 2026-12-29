@@ -12,8 +12,11 @@
 //                  a mortar's shells on it, whatever still fires;
 //                  a bomb from a plane on the winch house on its crown: at once.
 //                A ball cracks it high up and never opens it at the waterline before it falls (`shieldWith`).
-//   the light    is lit at the tower's foot, under the inner ring, and only once the battle is won (`won`). Pieces 2 and 3
-//                put the field and the inner ring between: till then an open gate is enough.
+//   act 2, field the ten outposts of the drowned field, in any order, and what each does while it stands: ./last-field.ts. A
+//                battery or a prison is broken with its last gun; a mirror and the foundry by hits. The wall's guns look out to
+//                sea: they are silent while she is inside; the inner ring's are till the field is hers.
+//   the light    is lit at the tower's foot, under the inner ring, and only once the battle is won (`won`). Piece 3 puts the
+//                inner ring between: till then the field is enough.
 //
 // `told` is for the drawing (./last-battle.show.ts).
 
@@ -27,14 +30,16 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { headingOf } from '@/empire/voyage/sailing';
 import type { WarshipKind } from '@/parts/actors/ships/warships/plan';
-import { GATES, MID, OUTER, placeOf, spotOf, turnTo, WINCH, winchOf, type Gate } from '../../wonders/great-lighthouse.plan';
+import { GATES, MID, OUTER, OUTPOSTS, placeOf, spotOf, turnTo, WINCH, winchOf, type Gate, type Outpost } from '../../wonders/great-lighthouse.plan';
 import { navyOf, SENT, type NavyKind } from '../foes/grey-navy/grey-navy.rules';
 import { warshipsOf } from '../foes/squadrons/squadrons.rules';
 import { claimSea } from '../mate/danger';
 import type { Mark } from '../wonder-fights/fights';
 import { beatenBefore, gunsAll, shieldWith, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 import { GATE, gateFoe, leafOf, leafStands, OUTER_GATES, winchFoe } from './gate';
-import { isLastBox, lastBox } from './last-guns';
+import { cellsOf } from './things';
+import { FIELD, fieldFoe, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
+import { isLastBox, lastBox, quietGuns } from './last-guns';
 
 export const BATTLE = {
   /** Columns from the middle: a ship of hers this near is at the ring; this far, she has left it. */
@@ -61,15 +66,15 @@ export const WAVES: readonly ({ side: 'red' | 'iron'; ships: readonly WarshipKin
 export { OUTER_GATES };
 
 export interface LastBag {
-  act: 1 | 2;
+  act: 1 | 2 | 3;
   broken: string[];
   hurt: Record<string, number>;
   waves: number;
 }
 export interface LastTold {
-  what: 'gate' | 'winch' | 'out' | 'beaten';
+  what: 'gate' | 'winch' | 'post' | 'out' | 'beaten';
   at: number;
-  /** The gate; the fleet's side. */
+  /** The gate, the outpost; the fleet's side. */
   id: string;
   /** Where she lay (a gate falls away from her). */
   from?: { x: number; z: number };
@@ -85,30 +90,41 @@ export interface LastBattle {
   broken(id: string): boolean;
   /** What each outer gate has taken, whether her guns count on it yet, and whether it is down. */
   gates(): { gate: Gate; taken: number; of: number; open: boolean; down: boolean }[];
+  /** The drowned field: what its outposts do, and how many of the ten are broken. */
+  readonly field: Field;
+  posts(): { n: number; of: number };
+  /** What an outpost of blocks has taken (none: its guns are what is counted). */
+  post(id: string): { taken: number; of: number };
   /** What to bring down now (../wonder-task marks each). */
   marks(from: { x: number; z: number }): readonly Mark[];
   /** Down in the save, and standing in the world. */
-  again(): { guns: readonly WonderGun[]; gates: readonly Gate[] };
+  again(): { guns: readonly WonderGun[]; things: readonly string[] };
   readonly told: readonly LastTold[];
   /** (Prepared scenes.) These are down. */
   down(ids: readonly string[]): void;
 }
 
+const NOTHING: FoeClaim[] = [];
 const byCtx = new WeakMap<Ctx, LastBattle>();
 export const lastBattleOf = (ctx: Ctx): LastBattle | null => byCtx.get(ctx) ?? null;
 /** A gun's name in the save: its work's and its place there (`citadel-195-0`). */
 export const gunName = (g: Pick<WonderGun, 'id'>): string => g.id.slice(`wgun-${lastBox('')}`.length);
 const PATROL = `${SENT}-1`;
+const actOf = (broken: (id: string) => boolean): LastBag['act'] => (OUTPOSTS.every((o) => broken(o.id)) ? 3 : OUTER_GATES.some((g) => broken(g.id)) ? 2 : 1);
+/** The most a thing may have taken and stand. */
+const mostOf = (id: string): number => { const o = OUTPOSTS.find((q) => q.id === id); return (o ? hitsOfPost(o) : GATE.hits) - 1; };
 
 export default defineRules<LastBag, LastBattle>({
   name: 'last-battle',
   read(saved) {
     const o = (saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) as Record<string, unknown>;
     const hurt: Record<string, number> = {};
-    if (o.hurt && typeof o.hurt === 'object') for (const [k, v] of Object.entries(o.hurt)) if (typeof v === 'number' && v > 0 && Number.isFinite(v)) hurt[k] = Math.min(GATE.hits - 1, Math.floor(v));
+    if (o.hurt && typeof o.hurt === 'object') for (const [k, v] of Object.entries(o.hurt)) if (typeof v === 'number' && v > 0 && Number.isFinite(v)) {
+      if (mostOf(k) > 0) hurt[k] = Math.min(mostOf(k), Math.floor(v));
+    }
     const broken = Array.isArray(o.broken) ? [...new Set(o.broken.filter((x): x is string => typeof x === 'string'))] : [];
     const waves = typeof o.waves === 'number' && o.waves > 0 ? Math.min(WAVES.length, Math.floor(o.waves)) : 0;
-    return { act: o.act === 2 || broken.some((b) => OUTER_GATES.some((g) => g.id === b)) ? 2 : 1, broken, hurt, waves };
+    return { act: Math.max(o.act === 2 ? 2 : 1, actOf((id) => broken.includes(id))) as LastBag['act'], broken, hurt, waves };
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
@@ -125,6 +141,8 @@ export default defineRules<LastBag, LastBattle>({
       lookedIn = w;
       up = new Set(w ? OUTER_GATES.filter((g) => leafStands(w, g)).map((g) => g.id) : []);
       there ||= up.size > 0;
+      // (What is down in the save and stands: looked for then alone.)
+      if (w) for (const o of OUTPOSTS) if (broken.has(o.id) && cellsOf(w, o.id).length) up.add(o.id);
     };
     const down = (g: Gate): boolean => broken.has(g.id);
     const breaks = (id: string): void => {
@@ -143,10 +161,41 @@ export default defineRules<LastBag, LastBattle>({
       const l = leafOf(g), her = shipsSeen(ctx).reduce<{ x: number; z: number } | null>((b, o) => (!b || Math.hypot(o.x - l.x, o.z - l.z) < Math.hypot(b.x - l.x, b.z - l.z) ? { x: o.x, z: o.z } : b), null);
       delete bag.hurt[g.id];
       breaks(g.id);
-      bag.act = 2;
+      bag.act = actOf((id) => broken.has(id));
       if (by === 'winch') tell('winch', g.id);
       tell('gate', g.id, her ?? undefined);
     };
+
+    const postFalls = (o: Outpost): void => {
+      if (broken.has(o.id)) return;
+      const at = placeOf(o), her = shipsSeen(ctx).find((q) => q.helm) ?? shipsSeen(ctx)[0];
+      delete bag.hurt[o.id];
+      breaks(o.id);
+      bag.act = actOf((id) => broken.has(id));
+      tell('post', o.id, her && Math.hypot(her.x - at.x, her.z - at.z) < 60 ? { x: her.x, z: her.z } : undefined);
+    };
+    const field = fieldIn({ ctx, seed, broken: (id) => broken.has(id), taken: (id) => bag.hurt[id] ?? 0 });
+    let inField: FoeClaim[] = [];
+    const hitPost = (o: Outpost, n: number): void => {
+      if (broken.has(o.id) || !(n > 0)) return;
+      const taken = (bag.hurt[o.id] ?? 0) + n;
+      if (taken >= hitsOfPost(o)) postFalls(o);
+      else {
+        bag.hurt[o.id] = taken;
+        ctx.emit('changed', null);
+      }
+      inField = field.claims();
+    };
+    ctx.claimFoes(FIELD.owner, () => inField, (id) => {
+      const o = outpostOf(id);
+      if (o) hitPost(o, 1);
+    }, { blow: (id, n) => { const o = outpostOf(id); if (o) hitPost(o, n); } });
+    shieldWith(ctx, (x, z) => {
+      const o = OUTPOSTS.find((q) => hitsOfPost(q) > 0 && !broken.has(q.id) && Math.hypot(placeOf(q).x - x, placeOf(q).z - z) <= q.island);
+      if (!o) return null;
+      const p = placeOf(o), her = shipsSeen(ctx)[0], a = Math.atan2((her?.z ?? z) - p.z, (her?.x ?? x) - p.x) + (rand(seed, Math.floor(x * 7), Math.floor(s.played * 3)) - 0.5) * 1.2, r = o.kind === 'mirror' ? 2.7 : o.island - 1.2;
+      return { x: p.x + Math.cos(a) * r, y: (o.land + 2 + (o.top - o.land - 3) * rand(seed, Math.floor(z * 7), Math.floor(s.played * 5))) * CELL_H, z: p.z + Math.sin(a) * r, power: 0.55 };
+    });
 
     // ── a gate, struck ──
     const hit = (g: Gate, n: number): void => {
@@ -283,19 +332,35 @@ export default defineRules<LastBag, LastBattle>({
       },
       get won() {
         look();
-        return !there || bag.act > 1;
+        return !there || bag.act > 2;
       },
       broken: (id) => broken.has(id),
       gates: () => OUTER_GATES.map((gate) => ({ gate, taken: bag.hurt[gate.id] ?? 0, of: GATE.hits, open: open.has(gate.id), down: down(gate) })),
+      field,
+      posts: () => ({ n: OUTPOSTS.filter((o) => broken.has(o.id)).length, of: OUTPOSTS.length }),
+      post(id) {
+        const o = OUTPOSTS.find((q) => q.id === id);
+        return { taken: bag.hurt[id] ?? 0, of: o ? hitsOfPost(o) : 0 };
+      },
       marks(from) {
         if (api.won) return [];
+        if (bag.act === 2) {
+          // (Outside the wall: the way in. In the field: the nearest's guns, and each other that stands.)
+          if (spotOf(from.x, from.z).r > OUTER.out) {
+            const g = OUTER_GATES.filter(down).reduce((a, q) => (Math.hypot(leafOf(q).x - from.x, leafOf(q).z - from.z) < Math.hypot(leafOf(a).x - from.x, leafOf(a).z - from.z) ? q : a)), l = leafOf(g);
+            return [{ id: gateFoe(g), x: l.x, y: 6, z: l.z }];
+          }
+          const far = (o: Outpost): number => Math.hypot(placeOf(o).x - from.x, placeOf(o).z - from.z), left = OUTPOSTS.filter((o) => !broken.has(o.id)).sort((a, b) => far(a) - far(b));
+          const guns = left[0] ? standingGuns(ctx).filter((q) => q.wonder === lastBox(left[0]!.id)).map((q) => ({ id: q.id, x: q.x, y: q.muzzle + 0.6, z: q.z })) : [];
+          return [...guns, ...left.slice(guns.length ? 1 : 0).map((o) => field.markOf(o))];
+        }
         const g = OUTER_GATES.filter((q) => !down(q)).reduce((a, q) => (Math.hypot(leafOf(q).x - from.x, leafOf(q).z - from.z) < Math.hypot(leafOf(a).x - from.x, leafOf(a).z - from.z) ? q : a)), l = leafOf(g);
         const left = standingGuns(ctx).filter((q) => g.citadels.some((c) => q.wonder === lastBox(c))).map((q) => ({ id: q.id, x: q.x, y: q.muzzle + 0.6, z: q.z }));
         return left.length ? left : [{ id: gateFoe(g), x: l.x + l.out[0] * 1.5, y: 8, z: l.z + l.out[1] * 1.5 }];
       },
       again() {
         look();
-        return { guns: standingGuns(ctx).filter((g) => isLastBox(g.wonder) && broken.has(gunName(g))), gates: OUTER_GATES.filter((g) => down(g) && up.has(g.id)) };
+        return { guns: standingGuns(ctx).filter((g) => isLastBox(g.wonder) && broken.has(gunName(g))), things: [...OUTER_GATES, ...OUTPOSTS].filter((g) => broken.has(g.id) && up.has(g.id)).map((g) => g.id) };
       },
       get told() {
         return told;
@@ -305,7 +370,8 @@ export default defineRules<LastBag, LastBattle>({
           before.add(id);
           breaks(id);
         }
-        if (OUTER_GATES.some(down)) bag.act = 2;
+        bag.act = Math.max(bag.act, actOf((id) => broken.has(id))) as LastBag['act'];
+        lookedIn = null;
       },
     };
     byCtx.set(ctx, api);
@@ -333,13 +399,17 @@ export default defineRules<LastBag, LastBattle>({
           guns = found.length;
           const standing = new Set(standingGuns(ctx));
           for (const g of found) if (isLastBox(g.wonder) && !standing.has(g)) breaks(gunName(g));
+          for (const o of OUTPOSTS) if (o.guns.length && !broken.has(o.id) && o.guns.every((_, i) => broken.has(`${o.id}-${i}`))) postFalls(o);
         }
         const was = near.length ? open : null;
         near = on ? OUTER_GATES.filter((g) => !down(g) && up.has(g.id) && ships.some((o) => Math.hypot(o.x - leafOf(g).x, o.z - leafOf(g).z) <= GATE.near)) : [];
         open = new Set(OUTER_GATES.filter((g) => !down(g) && (was?.has(g.id) || silenced(g))).map((g) => g.id));
         reclaim();
         const her = on ? (ships.find((o) => o.helm) ?? ships.reduce((a, o) => (far(o) < far(a) ? o : a))) : null;
+        quietGuns(ctx, { wall: !!her && far(her) < OUTER.in, inner: bag.act < 3 });
         fleets(her, dt);
+        field.tick(dt, on && bag.act > 1 && !ctx.lighthouseLit(GREAT.id));
+        inField = on && bag.act > 1 ? field.claims() : NOTHING;
         return false;
       },
     };

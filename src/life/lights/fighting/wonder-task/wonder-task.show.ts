@@ -52,7 +52,8 @@ const words = (e: Empire, t: Task): string => {
   // (Named: from its far waters it is not always in the view, and other lights are listed under it.)
   if (t.kind === 'light') return chainLines.line('chain.goal', { name: lighthouseName(e, t.light) ?? '' });
   if (t.kind === 'guns') return lines.line(t.n ? 'wonder-task.guns-left' : 'wonder-task.guns', done);
-  if (t.kind === 'fight') return t.n ? lines.line('wonder-task.count', { what: t.says ?? '', ...done }) : (t.says ?? '');
+  // (Fighting 52: the last battle's count from its first.)
+  if (t.kind === 'fight') return t.n || (t.of && t.slot === 'great-lighthouse') ? lines.line('wonder-task.count', { what: t.says ?? '', ...done }) : (t.says ?? '');
   return lines.line(`wonder-task.${t.kind}`, done);
 };
 
