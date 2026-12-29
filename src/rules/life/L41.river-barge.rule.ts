@@ -85,8 +85,7 @@ function riverOnly(low: Uint8Array, river: (x: number, z: number) => boolean): U
 }
 
 /** The water the barge works its run in (barge.ts): the river, under nothing too low to pass. */
-export function bargeWater(f: Facts): Uint8Array {
-  const low = lowObstacles(f);
+export function bargeWater(f: Facts, low = lowObstacles(f)): Uint8Array {
   return riverOnly(low, riverWater(f, low));
 }
 

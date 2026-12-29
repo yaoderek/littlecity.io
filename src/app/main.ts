@@ -501,7 +501,9 @@ let afterHand: {
   /** The rules and the interface are told too (not for life following the view). */
   tell: boolean;
 } | null = null;
-/** (Platform 41) A district she came near: its things put in the view a few at a time, then life told. */
+/** (Platform 41) Since the last dressing something was built, taken or undone by hand. */
+let herEdit = false;
+/** (Platform 41) A district she came near, or one the battle wrote: its new things put in the view a few at a time, then life told. */
 function* dressedThenTold(town: { shape: ShapePlan; dressing: DressingPlan }): Generator<number, void> {
   while (view.dressMore?.()) yield 0;
   yield* life.syncSteps(town);
@@ -524,6 +526,7 @@ const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]) {
     const t = performance.now();
+    if (!fromMischief) herEdit = true;
     busyFrames = BUSY_FRAMES;
     pace.shown();
     // Mischief's edits are spread over frames. The player's own (a click, a growth piece) draws what it
@@ -1877,7 +1880,12 @@ function frame(now: number): void {
     leaveFollowing();
     // (Platform 14.) Districts dressed as she came near: their boats were always there.
     const byDistance = dressedByDistance(ready.dressing);
-    view.setDressing(ready.dressing, lightsBoot !== null && byDistance);
+    // (Platform 41) And a town the battle wrote: only what her own edit brought pops up one by one, and has to be there at once.
+    const spread = lightsBoot !== null && lastReady !== null && (byDistance || !herEdit);
+    herEdit = false;
+    view.setDressing(ready.dressing, spread);
+    // (What stood is put back at rest where its district is dressed anew: its pose again, now.)
+    if (spread) life.posed();
     const dressedOnce = lastReady !== null;
     lastReady = ready;
     if (oneWorld || lightsBoot) syncedAt = view.getCamera().target;
@@ -1887,10 +1895,10 @@ function frame(now: number): void {
     // (Platform 33) And an edit's own dressing, once the world has been dressed: it was the longest frame of a house
     // placed, 40 ms after the click's.
     if (lightsBoot && (byDistance || dressedOnce)) {
-      const steps = byDistance ? dressedThenTold(ready) : life.syncSteps(ready);
+      const steps = spread ? dressedThenTold(ready) : life.syncSteps(ready);
       afterHand = { ready, life: steps, settled: byDistance, tell: true };
       // (An edit's props pop up one by one from this frame: hidden before it is drawn.)
-      if (!byDistance) steps.next();
+      if (!spread) steps.next();
     } else {
       if (byDistance) asSettled(() => life.sync(ready!));
       else life.sync(ready);
