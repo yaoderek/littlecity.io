@@ -1188,6 +1188,12 @@ const dressShare = new FrameShare(DRESS_SLICE_MS);
  * The rest within DRESS_NEAR follow after the first frame, the nearest first, a slice a frame.
  */
 const START_DRESS_NEAR = 24;
+/**
+ * (Platform 41) And lit land with nothing of the player's on it, this far off or farther (past what the stream draws in
+ * full), waits for the loader too, the nearest first: each wonder lit lights more of it, and a save of the last battle
+ * dressed 43 districts, up to 237 columns off, before its first picture (the Iron City's 17).
+ */
+const START_LIT_NEAR = 96;
 /** (Platform 36) Districts are dressed this far past what is drawn in full (72 columns at High, dressed to 120). */
 const DRESS_PAST = 48;
 /** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
@@ -1231,11 +1237,14 @@ if (lightsBoot && mineNow) {
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.
     hold: () => !!view.tiled?.(),
-    keepVersion: () => lightsRun?.landMask.version ?? -1,
+    // (Asked again once the loader has gone: the far lit land is kept from then on.)
+    keepVersion: () => (loaderGoneAt ? (lightsRun?.landMask.version ?? -1) : -2 - (lightsRun?.landMask.version ?? 0)),
     keep: (w, [x0, z0, x1, z1]) => {
       if (mine(w)) return true;
       const mask = lightsRun?.landMask;
       if (!mask || !lightsRun!.mayClear(x0, z0, x1, z1)) return false;
+      const f = loaderGoneAt ? null : view.streamFocus?.();
+      if (f && Math.hypot(Math.max(x0 - f[0], 0, f[0] - x1), Math.max(z0 - f[1], 0, f[1] - z1)) > START_LIT_NEAR) return false;
       // (Every second column: a light's clear disc is wider than that.)
       for (let z = Math.max(0, z0); z < z1; z += 2) for (let x = Math.max(0, x0); x < x1; x += 2) if (mask.clear(x, z)) return true;
       return false;
