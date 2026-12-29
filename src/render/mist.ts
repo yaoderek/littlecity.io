@@ -802,6 +802,12 @@ float mistBillow(vec2 xz){
 // now, every frame, its bank billowed like the rest; no border, nothing owned. 0 to 1.
 // (Slice 01c) A wonder's piece (a point over the water, \`fogY\` the waterline) within its sight of the eye: how much
 // of the cloud over it is let through (0: none).
+// (World 24) The last ring, a mile of wall with a sea inside it: how far across it a point lies from the eye, 0 its near wall, 1 its far one; -1: not on it.
+float greatDeep(vec3 wp, vec2 eye){
+  if (wp.x < ${GREAT_BOX[0].toFixed(1)} || wp.z < ${GREAT_BOX[1].toFixed(1)} || wp.x >= ${GREAT_BOX[2].toFixed(1)} || wp.z >= ${GREAT_BOX[3].toFixed(1)}) return -1.0;
+  vec2 mid = vec2(${((GREAT_BOX[0] + GREAT_BOX[2])/2).toFixed(1)}, ${((GREAT_BOX[1] + GREAT_BOX[3])/2).toFixed(1)}), to = mid - eye;
+  return clamp(0.5 + dot(wp.xz - mid, to / max(length(to), 1.0)) / 210.0, 0.0, 1.0);
+}
 #define SIL_CLOSE ${WONDER_SIGHT.close.toFixed(1)}
 float mistWonder(vec3 wp, vec2 eye, float fogY){
   if (wp.y < fogY + 0.6) return 0.0;

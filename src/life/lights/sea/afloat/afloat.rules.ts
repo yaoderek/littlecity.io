@@ -19,6 +19,7 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { directionOf } from '@/empire/voyage/sailing';
 import { rand } from '@/core/rand';
 import { coin, wet } from '../met/kit/beast';
+import { onSlot, SLOTS } from '@/world/big/chart';
 import { joinDeck } from '../met/deck/deck.rules';
 
 export const AFLOAT_AT = {
@@ -98,6 +99,10 @@ function trail(wetAt: Wet, x: number, z: number, first: number): Piece[] {
   last.what = 'crates';
   return out;
 }
+
+/** (World 24) No loose finds in the water of the last ring, nor before its gates: nothing cheerful lies there. */
+const GRIM = SLOTS.filter((s) => s.round);
+const grim = (x: number, z: number): boolean => GRIM.some((s) => onSlot(s, x, z, 18));
 
 /** What lies in the square (i, j), by the seed and the shores alone. */
 export function lotAt(seed: number, i: number, j: number, wetAt: Wet): Lot | null {
@@ -179,7 +184,7 @@ export default defineRules<AfloatBag, Afloat>({
             if (made++ >= 3) continue;
             lots.set(id, (lot = lotAt(seed, i, j, wetAt)));
           }
-          if (!lot || lot.pieces.some((p) => Math.hypot(p.x - home.x, p.z - home.z) < AFLOAT_AT.home)) continue;
+          if (!lot || lot.pieces.some((p) => Math.hypot(p.x - home.x, p.z - home.z) < AFLOAT_AT.home || grim(p.x, p.z))) continue;
           const was = bag.took[id];
           if (was && s.played - was[1] >= AFLOAT_AT.again && lot.pieces.every((p) => Math.hypot(p.x - x, p.z - z) > AFLOAT_AT.hidden && mayGo(ctx, p.x, p.z, 1))) delete bag.took[id];
           const mask = bag.took[id]?.[0] ?? 0;
