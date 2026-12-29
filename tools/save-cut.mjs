@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* global setTimeout, indexedDB, IDBObjectStore, Worker, performance, fetch */
 // (Platform 39) A town is never lost: plays a kept Empire in a BUILT game, cuts it off in the middle of a save (the whole browser
-// killed, or the tab closed) so many ms after the save began, and looks at what the browser then has. Each time at least one whole
+// killed, or the tab closed) at a step of the save, or so many ms after it, and looks at what the browser then has. Each time at least one whole
 // copy must stand, and the game must open her town from it.
-//   tools/turn.sh gpu node tools/save-cut.mjs --dist <dir> --save <record.json> [--cuts 0,20,60,...] [--how kill,close]
+//   tools/turn.sh gpu node tools/save-cut.mjs --dist <dir> --save <record.json> [--cuts copying+20,copied,writing+5,...] [--how kill,close]
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,14 +21,14 @@ const open = async () => {
   await ctx.route('**/__save', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
   return ctx;
 };
-/** What stands in the database: each record's number of pieces, when it was written, whether what it has seen is whole. */
+/** What stands in the database: each record's number of pieces and a sum over every one of them (cell, kind, colour, turn, order, style, ruin), how many are hers, when it was written, whether what it has seen is whole. */
 const shelf = (page) => page.evaluate(() => new Promise((ok, no) => {
   const o = indexedDB.open('little-city-lights', 1);
   o.onerror = () => no(o.error);
   o.onsuccess = () => {
     const all = o.result.transaction('empires').objectStore('empires').getAll();
     all.onerror = () => no(all.error);
-    all.onsuccess = () => (o.result.close(), ok(all.result.map((r) => ({ id: r.id, blocks: r.blocks?.length ?? 0, saved: r.saved, seen: r.seen?.length === r.size * r.size, gold: !!r.state?.empire }))));
+    all.onsuccess = () => (o.result.close(), ok(all.result.map((r) => ({ id: r.id, sum: [...(r.blocks ?? [])].sort((p, q) => p[0] - q[0]).reduce((h, b) => { for (const c of `${b};`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }, 2166136261), own: r.blocks?.filter((b) => b[4] >= (r.state?.empire?.baseSeq ?? 0)).length ?? 0, blocks: r.blocks?.length ?? 0, saved: r.saved, seen: r.seen?.length === r.size * r.size, gold: !!r.state?.empire }))));
   };
 }));
 let bad = 0;
@@ -41,37 +41,48 @@ try {
     rec.saved = Date.now();
     return new Promise((ok, no) => { const o = indexedDB.open('little-city-lights', 1); o.onupgradeneeded = () => o.result.createObjectStore('empires', { keyPath: 'id' }); o.onsuccess = () => { const t = o.result.transaction('empires', 'readwrite'); t.objectStore('empires').put(rec); t.oncomplete = () => (o.result.close(), ok(rec.blocks.length)); t.onerror = () => no(t.error); }; });
   }, fs.readFileSync(String(flags.save), 'utf8'));
-  console.log(`her town: ${pieces} pieces`);
+  // (An old record is laid anew as it opens: what the build makes of it, opened and left once, is what must never be lost.)
+  await page.goto(`${home}/?empire=1&graphics=low`, { waitUntil: 'commit' });
+  await page.waitForFunction(() => window.__lc?.lights && performance.getEntriesByName('lc:loader').length > 0, null, { timeout: 90000 });
+  await wait(4000);
+  await page.goto(`${home}/__save`);
+  const first = await shelf(page), town = first.find((r) => r.id === 'main');
+  console.log(`the record given: ${pieces} pieces. Opened once: ${first.map((r) => `${r.id} ${r.blocks} pieces, ${r.own} hers, sum ${r.sum}`).join('; ')}`);
   for (const how of String(flags.how ?? 'kill,close').split(','))
-    for (const cut of String(flags.cuts ?? '0,15,40,80,150,300').split(',').map(Number)) {
+    for (const cut of String(flags.cuts ?? 'copying,copying+15,copying+40,copied,writing,writing+4,writing+10,written').split(',').filter((c) => c !== 'none')) {
+      const told = [], heard = [];
+      await ctx.exposeBinding('__step', (_src, what) => { told.push([performance.now(), what]); for (const f of [...heard]) f(what); });
       await ctx.addInitScript(() => {
-        // (When a save begins: its worker is made, or with an older build the record is read back.)
-        window.__saves = [];
-        const mark = () => window.__saves.push(performance.now());
-        const W = Worker, get = IDBObjectStore.prototype.get;
-        window.Worker = class extends W { constructor(u, o) { super(u, o); if (/shelf/.test(String(u))) mark(); } };
-        IDBObjectStore.prototype.get = function (k) { if (this.transaction.mode === 'readwrite') mark(); return get.call(this, k); };
+        // (Each step of a save, as it comes: the older copy begun by its worker, made; the new record handed over, written.)
+        const W = Worker, put = IDBObjectStore.prototype.put;
+        window.Worker = class extends W { constructor(u, o) { super(u, o); if (/shelf/.test(String(u))) { window.__step('copying'); this.addEventListener('message', () => window.__step('copied')); } } };
+        IDBObjectStore.prototype.put = function (v, k) { const r = put.call(this, v, k); if (v?.id === 'main') { window.__step('writing'); this.transaction.addEventListener('complete', () => window.__step('written')); } return r; };
       });
       await page.goto(`${home}/?empire=1&graphics=low`, { waitUntil: 'commit' });
       await page.waitForFunction(() => window.__lc?.lights && performance.getEntriesByName('lc:loader').length > 0, null, { timeout: 90000 });
       const stood = await page.evaluate(() => window.__lc.world().blocks.size);
-      // (The first write is of the opening; the one after it, in play, is cut.)
-      const n = await page.evaluate(() => window.__saves.length);
-      await page.waitForFunction((n) => window.__saves.length > n, n, { timeout: 40000, polling: 5 });
-      if (cut) await wait(cut);
+      // (The first save is of the opening; the one after it, in play, is cut: at a step, and so many ms after it.)
+      for (const till = performance.now() + 20000; !told.some(([, w]) => w === 'written') && performance.now() < till; ) await wait(20);
+      await wait(1500);
+      const pids = execSync(`pgrep -f -- '--user-data-dir=${dir}' || true`).toString().split('\n').filter(Boolean).map(Number), [step, ms = '0'] = cut.split('+');
+      told.length = 0;
+      await new Promise((go) => heard.push((what) => { if (what === step) go(); }));
+      if (Number(ms)) await wait(Number(ms));
+      const at = performance.now(), last = told.at(-1)[1];
       if (how === 'kill') {
-        execSync(`pkill -9 -f -- '--user-data-dir=${dir}' || true`);
-        await wait(400);
+        for (const pid of pids) try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ }
+        await wait(500);
       } else await page.close({ runBeforeUnload: false });
+      const steps = told.filter(([t]) => t <= at).map(([t, w]) => `${w} ${(t - told[0][0]).toFixed(0)}`).join(', ');
       await ctx.close().catch(() => {});
       ctx = await open();
       page = ctx.pages()[0] ?? (await ctx.newPage());
       await page.goto(`${home}/__save`);
-      const has = await shelf(page), whole = has.filter((r) => /^main(\.prev)?$/.test(r.id) && r.blocks > 0.98 * pieces && r.seen && r.gold);
+      const has = await shelf(page), whole = has.filter((r) => /^main(\.prev)?$/.test(r.id) && r.sum === town.sum && r.seen && r.gold);
       const ok = whole.length > 0 && whole.some((r) => r.id === 'main') && !has.some((r) => r.id.includes('.kept.'));
       if (!ok) bad++;
       const newest = Math.max(...has.map((r) => r.saved));
-      console.log(`${ok ? 'ok  ' : 'LOST'} ${how} ${String(cut).padStart(3)} ms into a save: opened with ${stood} pieces; now ${has.map((r) => `${r.id} ${r.blocks} pieces${r.saved === newest ? '' : ` (${((newest - r.saved) / 1000).toFixed(0)} s older)`}`).join(', ')}`);
+      console.log(`${ok ? 'ok  ' : 'LOST'} ${how} at ${cut} (${steps} ms; cut at ${(at - told[0][0]).toFixed(0)}, last heard ${last}): opened with ${stood} pieces; now ${has.map((r) => `${r.id} ${r.blocks} pieces${r.sum === town.sum ? '' : ' (NOT THE SAME)'}${r.saved === newest ? '' : ` (${((newest - r.saved) / 1000).toFixed(0)} s older)`}`).join(', ')}`);
     }
   await ctx.close();
 } finally {
