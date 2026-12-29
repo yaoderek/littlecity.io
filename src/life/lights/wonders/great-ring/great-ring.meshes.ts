@@ -396,14 +396,14 @@ export function fallenMesh(k: number): MeshData {
 }
 /** The dead ships on a fallen stretch: where each lies (from its middle: degrees, radius, height), its turn, its list and how many times a longship's size it is. */
 export const HULKS: readonly { readonly da: number; readonly r: number; readonly y: number; readonly turn: number; readonly list: number; readonly size: number }[] = [
-  { da: -3.6, r: 104, y: 1.4, turn: 0.35, list: 0.42, size: 5.2 }, { da: 5.8, r: 105, y: 0.4, turn: -0.5, list: -0.5, size: 4.4 }, { da: 1.4, r: 97.5, y: 7.2, turn: 0.15, list: 0.3, size: 5.6 }, { da: -7, r: 90, y: 4.6, turn: 1.3, list: -0.34, size: 4.4 },
+  { da: -3.6, r: 98.5, y: 3.6, turn: 0.35, list: 0.42, size: 5.2 }, { da: 5.8, r: 98, y: 3, turn: -0.5, list: -0.5, size: 4.4 }, { da: 1.4, r: 97.5, y: 7.2, turn: 0.15, list: 0.3, size: 5.6 }, { da: -7, r: 90, y: 4.6, turn: 1.3, list: -0.34, size: 4.4 },
 ];
 
 /** A tall ruin of the drowned capital, by its number. */
 function ruin(b: MeshBuilder, u: Ruin, k: number): void {
   const p = placeOf(u), top = u.top * CELL_H, R = u.rad, turn = rand(k, 'ruin') * Math.PI * 2;
   b.at(compose(translation(p.x - MID.x, 0, p.z - MID.z), rotationY(turn)), () => {
-    by(b, WEED, () => drum(b, 0, 0, [[R * 1.04, -2], [R * 0.98, 1.6]], 10, false));
+    by(b, WEED, () => drum(b, 0, 0, [[R * 1.1 + 0.5, -2], [R * 1.04 + 0.4, 1.6]], 10, false));
     if (k % 4 === 0) {
       // A bell tower, its roof half gone.
       by(b, OLD, () => wedge(b, 0, 0, 0, top - 6, [R * 1.45, R * 1.45], [R * 1.25, R * 1.25]));
@@ -450,7 +450,7 @@ export function ruinsMesh(): MeshData {
   return b.build();
 }
 export const RINGS = [OUTER, INNER] as const;
-export { by, COLD, DEEP, drum, EMBER, IRON, RUST, TRIM, wedge, type Paint };
+export { BLACK, BLACKER, by, COLD, DEEP, EMBER, IRON, LIT, LOW, RUST, SHADE, STEEL, TRIM, WET, wedge, type Paint };
 
 /** (Drawn on the gates' blocks, and falling with them.) A plate of a gate's leaf, w by h, its back's middle at its foot, facing +Z. */
 export function plateMesh(w: number, h: number, dark: boolean, seed: number): MeshData {

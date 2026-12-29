@@ -222,7 +222,7 @@ export function ringLand(x: number, z: number): number {
     if (basin(o, x, z)) return 0;
     return near(o, o.island - 1.2) ? o.land : 1;
   }
-  for (const u of RUINS) if (near(u, u.rad * 0.85)) return 6;
+  for (const u of RUINS) if (near(u, u.rad * 0.85)) return 1;
   return 0;
 }
 /** The land in a drawn wall's foot; how far a gate's opening is cut into its gatehouses, and how wide each of those is along the wall (columns). */

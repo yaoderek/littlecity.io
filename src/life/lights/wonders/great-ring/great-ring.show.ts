@@ -7,7 +7,7 @@
 import { CELL_H, columnIndex, key, SIZE_X, type CellKey } from '@/core/grid';
 import { compose, rotationX, rotationY, rotationZ, scaling, translation, type Mat4Like } from '@/core/mat4';
 import type { World } from '@/core/world';
-import type { MeshData } from '@/gen/mesh';
+import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { fewer } from '@/life/quality';
 import { dropsOf, type Stood } from '@/life/mischief/drops';
@@ -17,9 +17,12 @@ import { CHART_SIZE } from '@/world/big/chart';
 import { ruinStage } from '@/world/damage';
 import { standSolid } from '../../fighting/blast/solid';
 import { hulkMesh } from '../../fighting/foes/hulk/hulk.show';
+import { sloopMesh } from '../../fighting/foes/sloop/sloop.show';
+import { craneMesh, stackMesh } from '../../fighting/iron-city/iron-works.meshes';
 import { lookingFrom } from '../../fighting/sight';
-import { BASTIONS, CITADELS, FALLEN, GATES, HOUSE, INNER_BASTIONS, MID, OUTER, placeOf, ringLand, RUINS, WORK_LAND } from '../great-lighthouse.plan';
+import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, WORK_LAND, type Outpost } from '../great-lighthouse.plan';
 import { BROKEN, casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
+import { apron, dockMesh, flakMesh, forkMesh, grilleMesh, headMesh, hoopMesh, LENS_OUT, lensMesh, pitMesh, potMesh, rockApron, shacklesMesh, SLIP } from './outposts.meshes';
 
 /** Columns from the eye to the ring's middle within which its outline is drawn; to a stretch's own middle within which it is drawn whole (on a phone, or a low level, less); how much farther each is let go. */
 const SEEN = 640, WHOLE = { many: 210, few: 120 } as const, MORE = 14;
@@ -46,8 +49,21 @@ interface Trim {
   z: number;
   lengths: number;
   skin?: true;
+  /** What the battle may draw itself (`ringTakes`). */
+  id?: string;
   stood: Stood | null;
 }
+
+const TAKEN = new Set<string>();
+/** The battle draws this itself from now on (`on` false: it is the ring's again): `ships:<prison's id>`, the chained ships and their chains. */
+export function ringTakes(id: string, on = true): void {
+  if (on) TAKEN.add(id);
+  else TAKEN.delete(id);
+}
+
+const LENSES = new Map<string, Stood>();
+/** A mirror's lens as it hangs, by its outpost's id: its `handle` is the battle's to turn (its middle is its origin, it faces +Z), null once it has fallen. Null: too far off to be drawn. */
+export const lensOf = (id: string): Stood | null => LENSES.get(id) ?? null;
 
 interface State {
   stage: LifeStage;
@@ -127,9 +143,20 @@ function solidsOf(st: State): void {
 /** A frame on the chart: its foot at a bearing and radius, +Z out from the middle, moved `x` along and to height `y`. */
 const frameAt = (bearing: number, r: number, x: number, y: number, back = false): number[] => compose(translation(MID.x, 0, MID.z), rotationY(Math.PI / 2 - bearing / DEG), translation(x, y, r), rotationY(back ? Math.PI : 0));
 
+function apronsMesh(): MeshData {
+  const b = new MeshBuilder({ ink: 'ring-aprons' });
+  for (const o of OUTPOSTS) {
+    const p = placeOf(o);
+    b.at(compose(translation(p.x - MID.x, 0, p.z - MID.z), rotationY(Math.PI / 2 - o.facing / DEG)), () => apron(b, o));
+  }
+  const g = placeOf(GENERATOR);
+  b.at(translation(g.x - MID.x, 0, g.z - MID.z), () => rockApron(b, GENERATOR.rad, GENERATOR.land * CELL_H + 0.06));
+  return b.build();
+}
 function partsOf(st: State): Part[] {
   const out: Part[] = [], m = [translation(MID.x, 0, MID.z)];
   RINGS.forEach((w, k) => stretches(w).forEach((s) => out.push({ mid: placeOf({ bearing: (s.from + s.to) / 2, r: w.out }), mesh: (near) => stretchMesh(s, (b) => !st.hers!.has(slice(k, b)), near), places: m, handles: [], drawn: null })));
+  out.push({ mid: MID, mesh: () => cached('great-ring-aprons', apronsMesh), places: m, handles: [], drawn: null });
   out.push({ mid: MID, mesh: () => cached('great-ring-ruins', ruinsMesh), places: m, handles: [], drawn: null });
   FALLEN.forEach((f, k) => {
     out.push({ mid: placeOf({ bearing: f.bearing, r: 95 }), mesh: () => cached(`great-ring-fallen-${k}`, () => fallenMesh(k)), places: m, handles: [], drawn: null });
@@ -154,12 +181,73 @@ function trimsOf(): Trim[] {
     }
     if (outer) for (const side of [-1, 1]) out.push({ at: frameAt(g.bearing, r + 1.6, side * 2.2, g.top * CELL_H - 1.4), mesh: () => cached('gate-wheel', wheelMesh), on: [cell(g.bearing, r, -side * 2, g.top)], x: placeOf({ bearing: g.bearing, r }).x, z: placeOf({ bearing: g.bearing, r }).z, lengths: 0 });
   }
-  // The works' skins of dark stone.
+  // The works' skins of dark stone, each hung on blocks all round it: broken anywhere, it comes down.
+  const skin = (t: Omit<Trim, 'stood' | 'lengths'> & { lengths?: number }): void => void out.push({ lengths: 2.4, skin: true, ...t, stood: null } as Trim);
+  const round = (p: { x: number; z: number }, rad: number, levels: readonly number[], ok = (_x: number, _z: number): boolean => true): CellKey[] => {
+    const on: CellKey[] = [];
+    for (let q = 0; q < 8; q++) {
+      const x = Math.floor(p.x + Math.cos((q * Math.PI) / 4) * (rad - 0.75)), z = Math.floor(p.z + Math.sin((q * Math.PI) / 4) * (rad - 0.75));
+      if (Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) <= rad && ok(x + 0.5, z + 0.5)) for (const y of levels) on.push(key(x, y, z));
+    }
+    return on;
+  };
   for (const w of [...CITADELS, ...BASTIONS, ...INNER_BASTIONS]) {
     const p = placeOf(w), y = WORK_LAND * CELL_H, dark = w.r < OUTER.in, high = w.top * CELL_H - y;
-    out.push({ at: translation(p.x, y, p.z), mesh: () => cached(`ring-casing:${w.rad}:${high}:${dark}`, () => casingMesh(w.rad, high, dark)), on: [cell(w.bearing, w.r, 0, w.top - 1), cell(w.bearing, w.r, 0, WORK_LAND + 2)], x: p.x, z: p.z, lengths: 1, skin: true });
+    out.push({ at: translation(p.x, y, p.z), mesh: () => cached(`ring-casing:${w.rad}:${high}:${dark}`, () => casingMesh(w.rad, high, dark)), on: round(p, w.rad, [w.top - 1, Math.round((w.top + WORK_LAND) / 2), WORK_LAND + 1]), x: p.x, z: p.z, lengths: 2.4, skin: true });
   }
+  for (const o of OUTPOSTS) outpost(o);
+  generator();
   return out.map((t) => ({ ...t, stood: null }));
+
+  function outpost(o: Outpost): void {
+    const p = placeOf(o), y0 = o.land * CELL_H, top = o.top * CELL_H, home = { x: p.x, z: p.z };
+    const at = (x: number, y: number, z: number, more: Mat4Like = translation(0, 0, 0)): Mat4Like => compose(translation(p.x, 0, p.z), rotationY(Math.PI / 2 - o.facing / DEG), translation(x, y, z), more);
+    // (A skin from level a to level b, hung on the blocks between.)
+    const drum = (rad: number, a: number, b: number, dark: boolean): void => skin({ ...home, at: translation(p.x, a * CELL_H, p.z), mesh: () => cached(`ring-casing:${rad}:${b - a}:${dark}`, () => casingMesh(rad, (b - a) * CELL_H, dark)), on: round(p, rad, [a, Math.floor((a + b) / 2), b - 1]) });
+    if (o.kind === 'mirror') {
+      for (const [a, b] of [[o.land, 15], [15, 28], [28, o.top]] as const) drum(2.5, a, b, true);
+      const head = round(p, 2.5, [o.top - 1]);
+      skin({ ...home, at: at(0, top, 0), mesh: () => cached('mirror-fork', forkMesh), on: head, lengths: 4 });
+      skin({ ...home, at: at(0, top, LENS_OUT), mesh: () => cached('mirror-lens', lensMesh), on: head, lengths: 5, id: o.id });
+    } else if (o.kind === 'flak') {
+      drum(4.3, o.land, o.gunLevel, false);
+      skin({ ...home, at: at(0, top, 0), mesh: () => cached('flak-gun', flakMesh), on: round(p, 1.6, [o.top - 1]), lengths: 3 });
+    } else if (o.kind === 'mortar') {
+      skin({ ...home, at: at(0, 0, 0), mesh: () => cached('mortar-pit', () => pitMesh(6, 4.6, y0, top)), on: round(p, 6, [o.land, o.top - 1]) });
+      skin({ ...home, at: at(0, o.gunLevel * CELL_H, 0), mesh: () => cached('mortar-pot', potMesh), on: round(p, 1.6, [o.gunLevel - 1]), lengths: 0 });
+    } else {
+      const kind = o.kind, rad = o.island - 1.4, a = o.facing * (1 / DEG);
+      const side = (x: number, z: number): [number, number] => [(z - p.z) * Math.cos(a) - (x - p.x) * Math.sin(a), (x - p.x) * Math.cos(a) + (z - p.z) * Math.sin(a)];
+      const { from, half } = SLIP[kind];
+      for (let part = 0; part < 3; part++) {
+        // (+X of the frame is `side` turned about.)
+        const on = [rad, rad - 1].flatMap((r) => round(p, r, [o.land + 1, o.top - 1], (x, z) => {
+          const [s, along] = side(x, z);
+          // (A prison is hollow behind its walls.)
+          return !basin(o, x, z) && (kind === 'foundry' || Math.hypot(x - p.x, z - p.z) > o.island - 3.4) && (part === 0 ? along < from - 1 : along > from + 0.5 && (part === 1 ? s < -half : s > half));
+        }));
+        skin({ ...home, at: at(0, 0, 0), mesh: () => cached(`dock:${kind}:${part}`, () => dockMesh(kind, part, rad + 0.65, y0, top)), on, lengths: 5 });
+        if (part === 0) {
+          if (kind === 'foundry') {
+            for (const [x, z, h] of [[-3.8, -2.6, 7], [0, -4.8, 8.6], [3.8, -2.6, 7]] as const) skin({ ...home, at: at(x, top, z, scaling(1.9)), mesh: () => stackMesh(h), on, lengths: 1.1 });
+          }
+        } else if (kind === 'foundry' && part === 1) skin({ ...home, at: at(4.6, top, 3.4, compose(rotationY(-0.9), scaling(1.5))), mesh: () => craneMesh(3.4), on, lengths: 2.1 });
+        else if (kind === 'prison' && part === 1) skin({ ...home, at: at(0, 0, 6.6), mesh: () => cached('prison-grille', () => grilleMesh(half, top - 0.6)), on, lengths: 3 });
+      }
+      if (kind === 'prison') for (const [i, q] of o.berths.entries()) {
+        const s = placeOf(q), on = round(p, rad, [o.top - 1], (x, z) => !basin(o, x, z) && Math.hypot(x - p.x, z - p.z) > o.island - 3.4);
+        const frame = (y: number): Mat4Like => compose(translation(s.x, y, s.z), rotationY(Math.PI / 2 - o.facing / DEG));
+        skin({ ...home, at: compose(frame(0), scaling(1.15)), mesh: () => sloopMesh(0, false), on, lengths: 0, id: `ships:${o.id}` });
+        skin({ ...home, at: frame(0), mesh: () => cached('prison-chains', () => shacklesMesh(1.7)), on, lengths: 0, id: `ships:${o.id}:${i}` });
+      }
+    }
+  }
+  function generator(): void {
+    const p = placeOf(GENERATOR), r = GENERATOR.rad, cuts = [GENERATOR.land, 10, 18, GENERATOR.top];
+    for (let i = 0; i < 3; i++) skin({ x: p.x, z: p.z, at: translation(p.x, cuts[i]! * CELL_H, p.z), mesh: () => cached(`ring-casing:${r}:${cuts[i + 1]! - cuts[i]!}:true`, () => casingMesh(r, (cuts[i + 1]! - cuts[i]!) * CELL_H, true)), on: round(p, r, [cuts[i]!, cuts[i + 1]! - 1]) });
+    for (const [level, wide] of [[7, 6.6], [13, 5.8], [19, 5]] as const) skin({ x: p.x, z: p.z, at: translation(p.x, level * CELL_H, p.z), mesh: () => cached(`generator-hoop:${wide}`, () => hoopMesh(wide, r + 0.7)), on: round(p, r, [level]), lengths: 4 });
+    skin({ x: p.x, z: p.z, at: translation(p.x, GENERATOR.top * CELL_H, p.z), mesh: () => cached('generator-head', headMesh), on: round(p, r, [GENERATOR.top - 1]), lengths: 4 });
+  }
 }
 
 const drop = (p: Part): void => {
@@ -206,19 +294,31 @@ export default defineSystem<State>({
       const b = w?.blocks.get(c);
       return !!b && ruinStage(b.ruin) < 2;
     };
+    // (What is nearest first, a few milliseconds of it at a look: never all of them in one frame.)
+    const t0 = performance.now();
+    let more = false;
+    if (from) st.trims.sort((a, b) => far(a) - far(b));
     for (const t of st.trims) {
-      if (far(t) > (t.skin ? skins : TRIMS) + (t.stood ? MORE : 0)) {
+      if ((t.id && [...TAKEN].some((q) => t.id === q || t.id!.startsWith(`${q}:`))) || far(t) > (t.skin ? skins : TRIMS) + (t.stood ? MORE : 0)) {
         t.stood?.release();
         t.stood = null;
+        if (t.id) LENSES.delete(t.id);
+        continue;
+      }
+      if (!t.stood && performance.now() - t0 > 3) {
+        more = true;
         continue;
       }
       t.stood ??= dropsOf(st.stage).stand({ mesh: t.mesh, at: t.at, on: t.on, lengths: t.lengths, halves: false });
+      if (t.id?.startsWith('mirror')) LENSES.set(t.id, t.stood);
       t.stood.look(t.on.every(sound));
     }
+    if (more) st.look = 0.05;
   },
   dispose(st) {
     for (const p of st.parts) drop(p);
     for (const t of st.trims) t.stood?.release();
+    LENSES.clear();
     for (const id of st.solids.splice(0)) standSolid(id, null);
   },
 });

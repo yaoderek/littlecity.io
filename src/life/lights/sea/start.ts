@@ -38,11 +38,12 @@ import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
 import { bandOf } from './life/waters';
 import { findPieceYards } from '@/empire/lights/sea/yard';
-import { CELL_H, key, keyX, keyZ, SEA_Y } from '@/core/grid';
+import { onSlot, slotOf } from '@/world/big/chart';
+import { CELL_H, inColumnBounds, key, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { World } from '@/core/world';
 import { ruinStage } from '@/world/damage';
 import { gunOnRay, upHigh } from '@/life/lights/fighting/blast/aim-gun';
-import { inSolid, solidTop } from '@/life/lights/fighting/blast/solid';
+import { clearShare, inSolid, solidTop } from '@/life/lights/fighting/blast/solid';
 import type { Empire } from '@/empire/lights-api';
 import type { EmpireJobs } from '@/empire/jobs';
 import { helmJob, type HelmClick, type HelmJob } from '@/empire/jobs/helm';
@@ -274,6 +275,7 @@ const TRAVEL = { near: 14, home: 45, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
 const TOUCH_WORDS = 5;
 /** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
+const LAST_RING = slotOf('great-lighthouse')!;
 const keysSaid = { seen: false, under: 0, done: false };
 /** (Tests) A new session. */
 export function resetKeysLine(): void {
@@ -886,6 +888,11 @@ export function startSea(host: SeaHost): Sea {
   const buyMissile = (): void => {
     if (!contentOf(empire, missileRules)?.buy()) sayLack(missileLines.line('missile.short'));
   };
+  /** (World 24) A block stands at this point of the world: among the last ring's towers the helm's eye keeps out of them. */
+  const blockAt = (x: number, y: number, z: number): boolean => {
+    const b = inColumnBounds(Math.floor(x), Math.floor(z)) ? host.world().blocks.get(key(Math.floor(x), Math.floor(y / CELL_H), Math.floor(z))) : undefined;
+    return !!b && ruinStage(b.ruin) < 3;
+  };
   const helmTarget = {
     voyage,
     aspect: () => view.canvas.clientWidth / Math.max(1, view.canvas.clientHeight),
@@ -900,6 +907,7 @@ export function startSea(host: SeaHost): Sea {
     wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
     drawn: () => !onPage('lc-loading'),
     // (Sea 55) The Sirens on their rocks: heads and wings and all in the picture.
+    wall: (ex: number, y: number, ez: number, x: number, z: number) => clearShare(x, z, ex, y, ez, onSlot(LAST_RING, x, z) ? blockAt : undefined),
     tall: (x: number, z: number) => contentOf(empire, sirensRules)?.tall(x, z) ?? 0,
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {
