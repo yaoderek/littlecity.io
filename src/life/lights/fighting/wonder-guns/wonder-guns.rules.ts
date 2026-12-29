@@ -267,6 +267,10 @@ const allBy = new WeakMap<Ctx, readonly WonderGun[]>();
 /** How many of a wonder's guns were found in the world, standing or not (0: not looked for yet, or it has none): ../conquest reads it. */
 export const gunsFound = (ctx: Ctx, wonder: string): number => (allBy.get(ctx) ?? []).filter((g) => g.wonder === wonder).length;
 
+const beatenBy = new WeakMap<Ctx, (g: WonderGun) => boolean>();
+/** (Fighting 52) Guns another's save says were beaten before: they go without a word, and leave nothing. */
+export const beatenBefore = (ctx: Ctx, was: (g: WonderGun) => boolean): void => void beatenBy.set(ctx, was);
+
 /** (Fighting 52) Every gun found of a place of many works (the last ring's), standing or not. */
 export const gunsAll = (ctx: Ctx): readonly WonderGun[] => allBy.get(ctx) ?? [];
 
@@ -447,6 +451,10 @@ export default defineRules<WonderGunsBag, WonderGuns>({
         let changed = false;
         for (const g of stood) {
           if (now.includes(g)) continue;
+          if (beatenBy.get(ctx)?.(g)) {
+            changed = true;
+            continue;
+          }
           const cannon = ctx.world?.blocks.get(g.cell);
           lost.push({ id: g.id, wonder: g.wonder, x: g.x, z: g.z, at: s.played, up: cannon && ruinStage(cannon.ruin) < 3 ? g.cell : null });
           changed = true;

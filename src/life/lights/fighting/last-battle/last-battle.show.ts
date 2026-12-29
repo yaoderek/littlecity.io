@@ -30,6 +30,8 @@ import lastBattle, { OUTER_GATES, type LastBattle, type LastTold } from './last-
 const FALL = { crack: 0.12, most: 3, kept: 40 } as const;
 /** Columns from where she looks within which a gate's fall is drawn, and its bar shown. */
 const NEAR = 260, BAR = 62;
+/** A gate she is this near is cut ready, one at a time; this far off, let go. */
+const READY = { on: 75, off: 110 } as const;
 
 interface Coming {
   gate: Gate;
@@ -39,7 +41,8 @@ interface Coming {
   foot: { x: number; y: number; z: number; yaw: number };
   dir: readonly [number, number];
   tall: number;
-  phase: 'cut' | 'out' | 'down';
+  /** ready: cut while she is near and it stands, so that it falls the moment it is broken. */
+  phase: 'ready' | 'cut' | 'out' | 'down';
   t: number;
   gone: number;
 }
@@ -54,20 +57,30 @@ interface State {
   api: LastBattle | null;
 }
 
+/** It is broken: over it goes. */
 function begin(st: State, g: Gate, from: { x: number; z: number } | undefined): void {
-  const shape = st.shape;
-  if (!shape) return;
-  const cells = leafCells(shape.world, g), l = leafOf(g);
-  if (!cells.length) return;
-  const own = new Set(cells), ids = [...new Set(cells.map((c) => shape.structureAt.get(c)).filter((id): id is StructureId => id !== undefined))];
+  const c = st.coming.find((q) => q.gate === g) ?? cut(st, g);
+  if (!c || !st.shape) return;
   // (Away from her: into the field when she lies outside.)
-  const inside = !!from && Math.hypot(from.x - MID.x, from.z - MID.z) < g.leaf[0], dir = inside ? l.out : ([-l.out[0], -l.out[1]] as const);
+  if (from && Math.hypot(from.x - MID.x, from.z - MID.z) < g.leaf[0]) c.dir = leafOf(g).out;
+  c.cells = leafCells(st.shape.world, g);
+  mischiefOf(st.stage).claim(c.cells);
+  [c.phase, c.t] = ['cut', 0];
+}
+function cut(st: State, g: Gate): Coming | null {
+  const shape = st.shape;
+  if (!shape) return null;
+  const cells = leafCells(shape.world, g), l = leafOf(g);
+  if (!cells.length) return null;
+  const own = new Set(cells), ids = [...new Set(cells.map((c) => shape.structureAt.get(c)).filter((id): id is StructureId => id !== undefined))];
+  const dir = [-l.out[0], -l.out[1]] as const;
   const foot = { x: l.x, y: 0, z: l.z, yaw: 0 }, tall = g.top * CELL_H, step = 7;
   const stages = Array.from({ length: Math.ceil(tall / step) }, (_, i) => ({ name: `${i}`, y0: i * step, y1: (i + 1) * step, rings: 0, round: 0, r: 8, wall: 1 }));
   const mass: Mass = { stones: [], ids, cells: own };
-  mischiefOf(st.stage).claim(cells);
   const fall = new Falling(st.stage, lumpsOf(shape, [mass], [foot.x, 0, foot.z], g.bearing), { stages, scale: 1 }, foot, landFrom(shape, foot), g.bearing, () => {});
-  st.coming.push({ gate: g, fall, mass, cells, foot, dir, tall, phase: 'cut', t: 0, gone: 0 });
+  const c: Coming = { gate: g, fall, mass, cells, foot, dir, tall, phase: 'ready', t: 0, gone: 0 };
+  st.coming.push(c);
+  return c;
 }
 
 const out = (shape: ShapePlan, cells: readonly CellKey[]): boolean => cells.every((c) => ruinStage(shape.world.blocks.get(c)?.ruin) === 3 || !shape.world.blocks.has(c));
@@ -142,7 +155,16 @@ export default defineSystem<State>({
         soundAt(st.stage, 'horn', { x: at.x * 0.7 + MID.x * 0.3, z: at.z * 0.7 + MID.z * 0.3 }, { gain: 1.5, rate: t.id === 'iron' ? 0.55 : t.id === 'grey' ? 0.72 : 0.9 });
       }
     }
-    st.coming = st.coming.filter((c) => step(st, c, dt));
+    const far = (g: Gate): number => (at ? Math.hypot(leafOf(g).x - at.x, leafOf(g).z - at.z) : Infinity);
+    if (!st.coming.length) {
+      const g = OUTER_GATES.find((q) => !api.broken(q.id) && far(q) < READY.on);
+      if (g) cut(st, g);
+    }
+    st.coming = st.coming.filter((c) => {
+      if (c.phase !== 'ready' || far(c.gate) < READY.off) return step(st, c, dt);
+      c.fall.release();
+      return false;
+    });
     if ((st.again -= dt) > 0) return;
     st.again = 0.7;
     const left = api.again(), d = mischiefOf(st.stage);

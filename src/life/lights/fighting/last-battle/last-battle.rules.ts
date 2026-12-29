@@ -31,7 +31,7 @@ import { GATES, MID, placeOf, spotOf, turnTo, WINCH, winchOf, type Gate } from '
 import { navyOf, SENT, type NavyKind } from '../foes/grey-navy/grey-navy.rules';
 import { warshipsOf } from '../foes/squadrons/squadrons.rules';
 import type { Mark } from '../wonder-fights/fights';
-import { gunsAll, shieldWith, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
+import { beatenBefore, gunsAll, shieldWith, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 import { GATE, gateFoe, leafOf, leafStands, winchFoe } from './gate';
 import { isLastBox, lastBox } from './last-guns';
 
@@ -110,7 +110,8 @@ export default defineRules<LastBag, LastBattle>({
   },
   install({ ctx, bag, seed }) {
     const s = ctx.s;
-    const broken = new Set(bag.broken);
+    const broken = new Set(bag.broken), before = new Set(bag.broken);
+    beatenBefore(ctx, (g) => isLastBox(g.wonder) && before.has(gunName(g)));
     let told: LastTold[] = [];
     const tell = (what: LastTold['what'], id: string, from?: { x: number; z: number }): void => void told.push({ what, id, at: s.played, ...(from ? { from } : {}) });
 
@@ -298,7 +299,10 @@ export default defineRules<LastBag, LastBattle>({
         return told;
       },
       down(ids) {
-        for (const id of ids) breaks(id);
+        for (const id of ids) {
+          before.add(id);
+          breaks(id);
+        }
         if (OUTER_GATES.some(down)) bag.act = 2;
       },
     };
