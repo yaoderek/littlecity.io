@@ -38,7 +38,7 @@ import type { Mark } from '../wonder-fights/fights';
 import { beatenBefore, gunsAll, shieldWith, standingGuns, type WonderGun } from '../wonder-guns/wonder-guns.rules';
 import { GATE, gateFoe, leafOf, leafStands, OUTER_GATES, winchFoe } from './gate';
 import { cellsOf } from './things';
-import { FIELD, fieldFoe, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
+import { FIELD, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
 import { isLastBox, lastBox, quietGuns } from './last-guns';
 
 export const BATTLE = {
