@@ -271,8 +271,8 @@ export interface LifeRuntime {
    * props and actors), so a big world's sync can be spread over frames. Nothing else syncs meanwhile. (Platform 33)
    * Each gives the milliseconds that system's next update is likely to take because of it (it reads the town again).
    */
-  syncSteps(town: Town): Generator<number, void>;
-  /** (Platform 41) What stands takes its pose again, where the renderer has just put it back at rest (the first step of a sync does it too). */
+  syncSteps(town: Town, standing?: boolean): Generator<number, void>;
+  /** (Platform 41) What stands takes its pose again, where the renderer has just put it back at rest (the first step of a sync does it too, unless told by `standing` that it is done). */
   posed(): void;
   /** Advance every system and behaviour. Call once per frame after signals.advance(). */
   update(dt: number): void;

@@ -506,7 +506,7 @@ let herEdit = false;
 /** (Platform 41) A district she came near, or one the battle wrote: its new things put in the view a few at a time, then life told. */
 function* dressedThenTold(town: { shape: ShapePlan; dressing: DressingPlan }): Generator<number, void> {
   while (view.dressMore?.()) yield 0;
-  yield* life.syncSteps(town);
+  yield* life.syncSteps(town, true);
 }
 /**
  * (Platform 33) A newer town to follow: what was still following the last one is left where it is. Life's systems each

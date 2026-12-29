@@ -346,7 +346,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
   };
 
   /** One system's sync a step (see LifeRuntime.syncSteps). */
-  function* syncSteps(next: Town): Generator<number, void> {
+  function* syncSteps(next: Town, standing = false): Generator<number, void> {
     if (!systemCtx) {
       systemCtx = { stage, signals, seed: next.shape.world.seed, letGo };
       const ok: System[] = [];
@@ -362,7 +362,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     }
     // (Platform 33) What stands was put back at its resting frame by the renderer where the dressing drew it anew: its
     // pose is given back now, not when the items' own turn comes, frames later.
-    if (next.dressing) posed();
+    if (next.dressing && !standing) posed();
     let owed = 0;
     for (const s of systems) {
       try {
