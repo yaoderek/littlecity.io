@@ -260,10 +260,10 @@ export class AnglerBody {
 /** A lit light's lamp as the real ones burn (../../lighthouses/towers.show.ts): its beam's turn in seconds, how it fades as it points at the eye. */
 const LAMP = { turn: 24, day: 0.8, night: 1, gone: 0.22, full: 0.5, glow: 1.5, least: 0.016, strong: 0.85 } as const;
 /** What stands on the rock when it is no lighthouse: its drawing, how big, how high its light hangs. */
-const PROPS: Readonly<Record<Exclude<Shape, 'light'>, { mesh: () => ReturnType<typeof chestShutMesh>; size: number; lamp: number }>> = {
+const PROPS: Readonly<Record<Exclude<Shape, 'light'>, { mesh: () => ReturnType<typeof chestShutMesh>; size: number; lamp: number; up?: number }>> = {
   chest: { mesh: chestShutMesh, size: 3.2, lamp: 2.6 },
   bell: { mesh: bellMesh, size: 5, lamp: 3.4 },
-  boat: { mesh: dinghyMesh, size: 1.5, lamp: 1.8 },
+  boat: { mesh: dinghyMesh, size: 3.6, lamp: 2.6, up: 0.7 },
 };
 
 /** The lure as she sees it before she knows: a little lighthouse on its rock (later a chest, a bell, a boat run aground). */
@@ -310,7 +310,7 @@ export class Bait {
       let p = this.props.get(shape);
       if (!p) this.props.set(shape, (p = this.stage.spawnMesh(PROPS[shape].mesh(), HIDDEN)));
       const z = PROPS[shape].size;
-      p.setMatrix(mulInto(this.g, m, place(0, 0, 0, 0.5, z, z, z, mat())));
+      p.setMatrix(mulInto(this.g, m, place(0, PROPS[shape].up ?? 0, 0, 0.5, z, z, z, mat())));
     }
     for (const [k, p] of this.props) if (k !== shape) p.setMatrix(HIDDEN);
     const x = m[12]! + m[4]! * h, y = m[13]! + m[5]! * h, z = m[14]! + m[6]! * h;
