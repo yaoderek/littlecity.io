@@ -134,6 +134,8 @@ export class Falling {
 
   /** It is breaking, and stands yet a moment: dust bursts from its seams up to `tall`, `wide` to each side of it along `along`; it groans and shakes. */
   crack(along: readonly [number, number], wide: number, tall: number): void {
+    // (Its stones may not be cut yet.)
+    this.warm();
     this.shake = 1;
     this.sound ??= fallSound(this.stage, this.at, this.big);
     this.sound.crash(1, false, this.at.x, this.at.z);
@@ -177,14 +179,16 @@ export class Falling {
     const till = this.till();
     for (let n = 0; n < (this.lumps ? WORK.lumps : WORK.stones) && this.drawn.length < this.stones.length && performance.now() < till; n++) this.drawn.push(this.stage.spawnMesh(this.stones[this.drawn.length]!.mesh, HIDDEN));
     if (this.drawn.length < this.stones.length) return false;
-    if (!this.fx.length) {
-      this.fx = [new Fx(this.stage), new Fx(this.stage), new Fx(this.stage)];
-      const f = this.fx[0]!;
-      for (let i = 0; i < 3; i++) f.warm(`dust${i}`, () => dustMesh(i));
-      f.warm('crown', () => crownMesh(11));
-      f.warm('spray', sprayMesh);
-    }
+    this.warm();
     return true;
+  }
+  private warm(): void {
+    if (this.fx.length) return;
+    this.fx = [new Fx(this.stage), new Fx(this.stage), new Fx(this.stage)];
+    const f = this.fx[0]!;
+    for (let i = 0; i < 3; i++) f.warm(`dust${i}`, () => dustMesh(i));
+    f.warm('crown', () => crownMesh(11));
+    f.warm('spray', sprayMesh);
   }
 
   private pose(i: number, at: readonly number[], r: Rot, k = 1): void {

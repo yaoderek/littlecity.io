@@ -119,6 +119,8 @@ export interface Freed extends Steered<'sloop'> {
   i: number;
   way: number;
   ready: number;
+  /** Clear of the prison's own water. */
+  free: boolean;
 }
 export interface FieldTold {
   what: 'light' | 'burnt' | 'shell' | 'struck' | 'splash' | 'launch' | 'freed' | 'shot';
@@ -292,13 +294,21 @@ export function fieldIn(o: { ctx: Ctx; seed: number; broken(id: string): boolean
     if (!freed.length) {
       if (!helm.known()) return;
       const a = PRISON.facing * DEG;
-      freed = PRISON.berths.map((q, i) => ({ kind: 'sloop', i, ...placeOf(q), heading: headingOf(Math.cos(a), Math.sin(a)), way: 0, ready: 0 }));
+      freed = PRISON.berths.map((q, i) => ({ kind: 'sloop', i, ...placeOf(q), heading: headingOf(Math.cos(a), Math.sin(a)), way: 0, ready: 0, free: false }));
       tell('freed', placeOf(PRISON));
     }
     for (const q of shots) if (s.played >= q.at) strikeFoe(ctx, q.foe);
     shots = shots.filter((q) => s.played < q.at);
     const F = FIELD.freed, foes = her ? foesOf(ctx).filter((f) => f.afloat && enemy(f) && !f.passes && (f.armed || f.id.startsWith(WAR_PREFIX)) && f.taken < f.hits && Math.hypot(f.x - her.x, f.z - her.z) < F.near && inside(f)) : [];
     for (const q of freed) {
+      if (!q.free) {
+        // (Out by its mouth, one after another.)
+        const m = placeOf(PRISON);
+        q.free = Math.hypot(q.x - m.x, q.z - m.z) > PRISON.island + 4;
+        helm.steer(`freed-${q.i}`, q, headingOf(Math.cos(PRISON.facing * DEG), Math.sin(PRISON.facing * DEG)), F.pace * (1 - q.i * 0.22), F.turn, dt);
+        q.way = helm.ways.get(`freed-${q.i}`) ?? 0;
+        continue;
+      }
       let foe: (typeof foes)[number] | null = null, d = Infinity;
       for (const f of foes) {
         const dd = Math.hypot(f.x - q.x, f.z - q.z);
