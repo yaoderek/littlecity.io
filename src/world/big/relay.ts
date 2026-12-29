@@ -47,6 +47,8 @@ export type Ground = [number, number, number];
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
   // (World 24: the last ring round the Great Lighthouse, its slot widened: SMALLER.)
   { 'great-lighthouse': 2 },
+  // (The ring as first tried on the preview, its wall higher.)
+  { 'great-lighthouse': 3 },
   // (World 20: the World Tree alive; its land is as it was. Every save from before it has the old one, whatever else it has.)
   { 'great-lighthouse': 2, 'world-tree': 1 },
   // (Lighthouses 11: the Great Lighthouse's tower drawn, its city moved off its foot; its land is as it was.)

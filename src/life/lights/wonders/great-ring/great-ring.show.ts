@@ -18,13 +18,15 @@ import { ruinStage } from '@/world/damage';
 import { standSolid } from '../../fighting/blast/solid';
 import { hulkMesh } from '../../fighting/foes/hulk/hulk.show';
 import { lookingFrom } from '../../fighting/sight';
-import { CITADELS, FALLEN, GATES, HOUSE, MID, OUTER, placeOf, ringLand, RUINS } from '../great-lighthouse.plan';
-import { BROKEN, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
+import { BASTIONS, CITADELS, FALLEN, GATES, HOUSE, INNER_BASTIONS, MID, OUTER, placeOf, ringLand, RUINS, WORK_LAND } from '../great-lighthouse.plan';
+import { BROKEN, casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
 
 /** Columns from the eye to the ring's middle within which its outline is drawn; to a stretch's own middle within which it is drawn whole (on a phone, or a low level, less); how much farther each is let go. */
 const SEEN = 640, WHOLE = { many: 210, few: 120 } as const, MORE = 14;
 /** Columns within which what stands on the gates' blocks is drawn. */
 const TRIMS = 170;
+/** ... the works' dark skins, or they stood there as pale blocks: far enough that the haze has them. */
+const SKINS = { many: 330, few: 200 } as const;
 const LOOK = 0.5;
 
 interface Part {
@@ -43,6 +45,7 @@ interface Trim {
   x: number;
   z: number;
   lengths: number;
+  skin?: true;
   stood: Stood | null;
 }
 
@@ -151,6 +154,11 @@ function trimsOf(): Trim[] {
     }
     if (outer) for (const side of [-1, 1]) out.push({ at: frameAt(g.bearing, r + 1.6, side * 2.2, g.top * CELL_H - 1.4), mesh: () => cached('gate-wheel', wheelMesh), on: [cell(g.bearing, r, -side * 2, g.top)], x: placeOf({ bearing: g.bearing, r }).x, z: placeOf({ bearing: g.bearing, r }).z, lengths: 0 });
   }
+  // The works' skins of dark stone.
+  for (const w of [...CITADELS, ...BASTIONS, ...INNER_BASTIONS]) {
+    const p = placeOf(w), y = WORK_LAND * CELL_H, dark = w.r < OUTER.in, high = w.top * CELL_H - y;
+    out.push({ at: translation(p.x, y, p.z), mesh: () => cached(`ring-casing:${w.rad}:${high}:${dark}`, () => casingMesh(w.rad, high, dark)), on: [cell(w.bearing, w.r, 0, w.top - 1), cell(w.bearing, w.r, 0, WORK_LAND + 2)], x: p.x, z: p.z, lengths: 1, skin: true });
+  }
   return out.map((t) => ({ ...t, stood: null }));
 }
 
@@ -178,7 +186,7 @@ export default defineSystem<State>({
     if (!st.hers || (st.look -= dt) > 0) return;
     st.look = LOOK;
     const from = lookingFrom(st.stage), far = (p: { x: number; z: number }): number => (from ? Math.hypot(from.x - p.x, from.z - p.z) : Infinity);
-    const d = far(MID), whole = fewer() ? WHOLE.few : WHOLE.many;
+    const d = far(MID), whole = fewer() ? WHOLE.few : WHOLE.many, skins = fewer() ? SKINS.few : SKINS.many;
     let made = 0;
     for (const p of st.parts) {
       const want = d > SEEN + (p.drawn ? MORE : 0) ? null : far(p.mid) < whole + (p.drawn === 'near' ? MORE : 0) ? 'near' : 'far';
@@ -199,7 +207,7 @@ export default defineSystem<State>({
       return !!b && ruinStage(b.ruin) < 2;
     };
     for (const t of st.trims) {
-      if (far(t) > TRIMS + (t.stood ? MORE : 0)) {
+      if (far(t) > (t.skin ? skins : TRIMS) + (t.stood ? MORE : 0)) {
         t.stood?.release();
         t.stood = null;
         continue;

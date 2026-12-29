@@ -49,7 +49,7 @@ export interface Wall {
   readonly land: number;
   readonly crest: number;
 }
-export const OUTER: Wall = { in: 88, out: 102, lean: 3, land: 16, crest: 40 };
+export const OUTER: Wall = { in: 88, out: 102, lean: 3, land: 16, crest: 28 };
 export const INNER: Wall = { in: 38, out: 47, lean: 1.5, land: 16, crest: 52 };
 /** Open water between the lagoon's two shores, and of the drowned field. */
 export const FIELD = { in: 47, out: 88 } as const;
@@ -205,13 +205,14 @@ export function ringLand(x: number, z: number): number {
     const w = g.ring === 'outer' ? OUTER : INNER;
     if (s.r < w.in - 6 || s.r > w.out + 6) continue;
     const along = Math.abs(alongOf(s, g.bearing));
+      // (Its land keeps well inside its gatehouses' drawn sides.)
     if (along <= g.half + JAMB) return 0;
     // (Its gatehouses stand out of the wall either side: no hull goes into them.)
-    if (along < g.half + HOUSE[g.ring] - 1.1 && s.r > w.in - 0.4 && s.r < w.out + 0.4 && (s.r < w.in + 2.4 || s.r > w.out - 2.8 || along < g.half + 1.6)) return FOOT;
+    if (along < g.half + HOUSE[g.ring] - 1.1 && s.r > w.in - 0.4 && s.r < w.out + 0.4 && (s.r < w.in + 3.4 || s.r > w.out - 4.2 || along < g.half + 2.6)) return FOOT;
   }
   for (const b of [...CITADELS, ...BASTIONS, ...INNER_BASTIONS]) if (near(b, b.rad)) return WORK_LAND;
   // (The wall's drawn faces lean in over the land: it keeps well within them, but for a low foot that stops a hull.)
-  for (const w of [OUTER, INNER]) if (s.r > w.in + 2.4 && s.r < w.out - 2.8) {
+  for (const w of [OUTER, INNER]) if (s.r > w.in + 3.4 && s.r < w.out - 4.2) {
     const f = w === OUTER ? FALLEN.find((q) => Math.abs(turnTo(q.bearing, s.bearing)) < q.half) : undefined;
     return f ? 2 + Math.round((f.top - 4) * (0.5 + 0.5 * Math.sin(s.bearing * 1.9) * Math.sin(s.r * 0.7 + s.bearing))) : w.land;
   }
@@ -225,7 +226,7 @@ export function ringLand(x: number, z: number): number {
   return 0;
 }
 /** The land in a drawn wall's foot; how far a gate's opening is cut into its gatehouses, and how wide each of those is along the wall (columns). */
-export const FOOT = 2, JAMB = 0.5, HOUSE = { outer: 9, inner: 4 } as const;
+export const FOOT = 1, JAMB = 1.7, HOUSE = { outer: 9, inner: 4 } as const;
 /** The ground a citadel's battery and a bastion are built up from. */
 export const WORK_LAND = 10;
 /** A dock's own water: a slip cut into its island from the side it faces (the foundry's one, the prison's three ships wide). */

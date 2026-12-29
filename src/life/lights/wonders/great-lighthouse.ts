@@ -48,7 +48,7 @@ function levelOf(x: number, z: number): number {
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 3;
+export const version = 4;
 
 /** The chart's columns its drawn tower stands on (no one builds there: src/app/lights.ts). */
 export function pharosGround(): number[] {

@@ -1011,12 +1011,13 @@ void main(){
 #ifdef PERSP
     {
       float dW = length(wp.xz - uEye.xz);
-      silK = clamp(wonder * 2.0, 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
+      // (World 24: the last ring wholly so, its far side as its near one, or its inner ring stood in colours over a grey wall.)
+      float ring = greatDeep(wp, uEye.xz);
+      silK = clamp(wonder * (ring >= 0.0 ? 12.0 : 2.0), 0.0, 1.0) * (1.0 - lit) * (1.0 - seen) * (1.0 - lampSeen) * smoothstep(SIL_CLOSE, SIL_CLOSE + 30.0, dW);
       float form = clamp(dot(g, LUM) / max(dot(mc, LUM), 1e-3), 0.5, 1.3);
       if (uSkyOn > 0.5) silC = mix(mix(skyMid(), puffShade(), 0.5) * mix(0.72, 0.95, smoothstep(40.0, 420.0, dW)) * mix(1.0, form, 0.12), mc, night);
       else silC = mc * mix(0.74, 0.9, smoothstep(40.0, 260.0, dW)) * mix(1.0, form, 0.06);
       // (World 24) The last ring is read in depth: its near wall deep, its far one pale, more of its form in each.
-      float ring = greatDeep(wp, uEye.xz);
       if (ring >= 0.0) silC *= mix(mix(0.74, 1.1, ring) * mix(1.0, form, 0.42), 1.0, night * 0.6);
       // (Look 09) Its foot goes into the haze on the water: a far city on pillars too thin to be drawn hung there with a ruled underside.
       silC = mix(silC, uSkyOn > 0.5 ? mix(skyLow(), mc, night) : mc, 0.85 * smoothstep(90.0, 190.0, dW) * (1.0 - smoothstep(6.0, 30.0, wp.y - uFogY)));

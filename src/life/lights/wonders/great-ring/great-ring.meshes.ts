@@ -1,10 +1,11 @@
 // The last ring as it is drawn (World 24; docs/studio/areas/wonders/orders/03-the-last-battle.md): what of it never breaks.
 // Few shapes, enormous, each with one outline against the sky. Owner: World.
 //
-//   the outer wall   pale worn stone, its face leaning, between buttresses; a dark niche with an ember in it in every bay;
-//                    a crest that hangs out over the water
+//   the outer wall   dark warm stone, one great quiet face between plain buttresses, nearly black at the water, under one
+//                    heavy edge that hangs out; all that is small is low down and as big as people: a quay, its sheds,
+//                    cranes and lighters, rows of lit windows and gun ports
 //   the gatehouses   at each outer gate two hooded watchers of stone, as tall as the gate, a sword before each
-//   the citadels     six, each its own: a crown of drums, a hammer, two horns, a dome, a stair, a spear in its fins
+//   the citadels     six, each its own: a broken hoop, a hammer, two horns, a dome, a stair, a spear in its fins
 //   fallen in        two stretches: the wall's broken ends, great pieces of it lying as they fell, dead ships over them
 //   the inner ring   black and smooth, a blade standing on it every few columns, cold light in its seams
 //   the ruins        the drowned capital: spires, domes, great arches, pillars, green at the water
@@ -56,13 +57,13 @@ interface Paint {
   pattern: number;
   ink: string;
 }
-const STONE: Paint = { color: '#cdc2b3', pattern: PATTERN.stone, ink: 'stone' }, SHADE: Paint = { color: '#b3a798', pattern: PATTERN.stone, ink: 'shade' }, TRIM: Paint = { color: '#ddd3c4', pattern: PATTERN.none, ink: 'trim' };
-const STONE2: Paint = { color: '#c4b8a8', pattern: PATTERN.stone, ink: 'stone2' }, WET: Paint = { color: '#8c8478', pattern: PATTERN.stone, ink: 'wet' }, JOINT: Paint = { color: '#83786d', pattern: PATTERN.none, ink: 'stone' };
-const DEEP: Paint = { color: '#4a4248', pattern: PATTERN.none, ink: 'deep' }, EMBER: Paint = { color: '#ff9a4a', pattern: PATTERN.glow, ink: 'ember' }, WEED: Paint = { color: '#7f8f6d', pattern: PATTERN.none, ink: 'weed' };
-const RUST: Paint = { color: '#8f5a44', pattern: PATTERN.metal, ink: 'rust' }, IRON: Paint = { color: '#4f4a55', pattern: PATTERN.metal, ink: 'iron' }, CLOTH: Paint = { color: '#a23a35', pattern: PATTERN.cloth, ink: 'cloth' };
-const BLACK: Paint = { color: '#4a4656', pattern: PATTERN.none, ink: 'black' }, BLACKER: Paint = { color: '#383444', pattern: PATTERN.none, ink: 'blacker' }, COLD: Paint = { color: '#a9ecff', pattern: PATTERN.glow, ink: 'cold' };
+const STONE: Paint = { color: '#80695b', pattern: PATTERN.none, ink: 'stone' }, SHADE: Paint = { color: '#655249', pattern: PATTERN.none, ink: 'shade' }, TRIM: Paint = { color: '#94796a', pattern: PATTERN.none, ink: 'trim' };
+const LOW: Paint = { color: '#695449', pattern: PATTERN.stone, ink: 'low' }, WET: Paint = { color: '#40343a', pattern: PATTERN.stone, ink: 'wet' }, TIDE: Paint = { color: '#2a2429', pattern: PATTERN.none, ink: 'tide' };
+const DEEP: Paint = { color: '#2f272d', pattern: PATTERN.none, ink: 'deep' }, EMBER: Paint = { color: '#ff9a4a', pattern: PATTERN.glow, ink: 'ember' }, WEED: Paint = { color: '#4e5446', pattern: PATTERN.none, ink: 'weed' };
+const RUST: Paint = { color: '#8f4f35', pattern: PATTERN.metal, ink: 'rust' }, IRON: Paint = { color: '#4a434c', pattern: PATTERN.metal, ink: 'iron' }, STEEL: Paint = { color: '#b9b0ac', pattern: PATTERN.metal, ink: 'steel' }, STAIN: Paint = { color: '#7a4735', pattern: PATTERN.none, ink: 'low' };
+const BLACK: Paint = { color: '#3f3b4b', pattern: PATTERN.none, ink: 'black' }, BLACKER: Paint = { color: '#2e2a39', pattern: PATTERN.none, ink: 'blacker' }, COLD: Paint = { color: '#a9ecff', pattern: PATTERN.glow, ink: 'cold' };
 const LIT: Paint = { color: '#ffd27a', pattern: PATTERN.glow, ink: 'lit' };
-const COPPER: Paint = { color: '#86a596', pattern: PATTERN.shingles, ink: 'copper' }, OLD: Paint = { color: '#b9b6a4', pattern: PATTERN.stone, ink: 'old' };
+const COPPER: Paint = { color: '#5f7f74', pattern: PATTERN.shingles, ink: 'copper' }, OLD: Paint = { color: '#a39a86', pattern: PATTERN.stone, ink: 'old' };
 const by = (b: MeshBuilder, p: Paint, f: () => void): void => void b.with(p, f);
 
 const onRing = (bearing: number, r: number, y: number): Vec3 => [Math.cos(bearing * RAD) * r, y, Math.sin(bearing * RAD) * r];
@@ -94,20 +95,21 @@ function niche(b: MeshBuilder, x: number, y: number, z: number, w: number, h: nu
   by(b, DEEP, () => b.polygon([[x - w / 2, y, L(y)], [x + w / 2, y, L(y)], [x + w / 2, y + h - head, L(y + h - head)], [x, y + h, L(y + h)], [x - w / 2, y + h - head, L(y + h - head)]]));
   if (glow) by(b, EMBER, () => b.quad([x - w * 0.22, y + h * 0.12, L(y) + 0.06], [x + w * 0.22, y + h * 0.12, L(y) + 0.06], [x + w * 0.22, y + h * 0.42, L(y + h * 0.42) + 0.06], [x - w * 0.22, y + h * 0.42, L(y + h * 0.42) + 0.06]));
 }
-/** Gun ports: square and dark, the muzzle of a gun in each. */
-function ports(b: MeshBuilder, xs: readonly number[], y: number, z: number, lean = 0): void {
-  for (const x of xs) {
-    by(b, TRIM, () => b.box([x - 0.95, y - 0.95, z - 0.4], [x + 0.95, y + 0.95, z + 0.16]));
-    by(b, DEEP, () => b.quad([x - 0.65, y - 0.65, z + 0.2], [x + 0.65, y - 0.65, z + 0.2], [x + 0.65, y + 0.65, z + 0.2 - lean], [x - 0.65, y + 0.65, z + 0.2 - lean]));
-    by(b, IRON, () => b.at(compose(translation(x, y - 0.1, z + 0.1), rotationX(Math.PI / 2)), () => b.lathe([[0.36, 0], [0.3, 1.5], [0.4, 1.5], [0.4, 1.9], [0, 1.9]], { segments: 8 })));
+/** Gun ports, a row of `n` from `x0`, `step` apart: square and dark, each no bigger than a man, rust run down under some. */
+function ports(b: MeshBuilder, x0: number, n: number, step: number, y: number, z: number, lean = 0): void {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * step, l = 1.2 + 2.2 * rand(i, 'rust', Math.round(y * 7 + x0 * 3));
+    by(b, DEEP, () => b.quad([x - 0.24, y - 0.24, z + 0.03 + lean * 0.24], [x + 0.24, y - 0.24, z + 0.03 + lean * 0.24], [x + 0.24, y + 0.24, z + 0.03 - lean * 0.24], [x - 0.24, y + 0.24, z + 0.03 - lean * 0.24]));
+    if (l > 2) by(b, STAIN, () => b.quad([x - 0.05, y - l, z + 0.03 + lean * l], [x + 0.07, y - l, z + 0.03 + lean * l], [x + 0.2, y - 0.26, z + 0.03 + lean * 0.26], [x - 0.2, y - 0.26, z + 0.03 + lean * 0.26]));
   }
 }
-/** A few people's windows, lit, no bigger than a man: how big the wall is. */
-function windows(b: MeshBuilder, seed: number, x: number, y: number, z: number, lean = 0, n = 3): void {
+/** Rows of people's windows from `x0` to `x1`, each as big as a man, two in three of them lit: how big the wall is. */
+function windows(b: MeshBuilder, seed: number, x0: number, x1: number, y: number, z: number, lean = 0, rows = 2): void {
   by(b, LIT, () => {
-    for (let i = 0; i < n; i++) {
-      const wx = x + (i - (n - 1) / 2) * 0.95 + rand(seed, 'win', i) * 0.3, wy = y + (rand(seed, 'win-y', i) > 0.6 ? 1.3 : 0), wz = z - lean * (wy - y) + 0.04;
-      b.quad([wx - 0.15, wy, wz], [wx + 0.15, wy, wz], [wx + 0.15, wy + 0.55, wz - lean * 0.55], [wx - 0.15, wy + 0.55, wz - lean * 0.55]);
+    for (let r = 0; r < rows; r++) for (let x = x0, i = 0; x <= x1; x += 0.62, i++) {
+      if (rand(seed, 'win', i, r) < 0.38) continue;
+      const wy = y + r * 0.95, wz = z - lean * (wy - y) + 0.04;
+      b.quad([x - 0.09, wy, wz], [x + 0.09, wy, wz], [x + 0.09, wy + 0.34, wz - lean * 0.34], [x - 0.09, wy + 0.34, wz - lean * 0.34]);
     }
   });
 }
@@ -123,48 +125,59 @@ function chain(b: MeshBuilder, x: number, y0: number, y1: number, z0: number, z1
     }
   });
 }
-/** A long torn banner hung from (x, y) on a face that looks along +Z. */
-function banner(b: MeshBuilder, x: number, y: number, z: number, w: number, h: number): void {
-  by(b, IRON, () => b.box([x - w / 2 - 0.5, y - 0.2, z - 0.3], [x + w / 2 + 0.5, y + 0.3, z + 0.25]));
-  by(b, CLOTH, () => b.polygon([[x - w / 2, y, z], [x - w / 2, y - h, z], [x - w * 0.18, y - h * 0.86, z], [x + w * 0.1, y - h * 1.04, z], [x + w / 2, y - h * 0.9, z], [x + w / 2, y, z]]));
-}
-
 const H = OUTER.crest * CELL_H, HI = INNER.crest * CELL_H;
 
-/** A slice of the outer wall, `k` of its height standing. */
+/** The quay at its foot, all the way round: its level (world units). */
+const QUAY = 1.75;
+/** The outer wall's face over the quay: its foot's and its head's radius, and where that is. */
+const FACE = { foot: 100.1, head: 98.9, top: H - 4.4 } as const;
+const LEAN = (FACE.foot - FACE.head) / (FACE.top - QUAY);
+const faceAt = (y: number): number => FACE.foot - LEAN * (y - QUAY);
+
+/** A slice of the outer wall, `k` of its height standing: one quiet face over its quay, nearly black at the water, under one heavy edge that hangs out over it. */
 function outerSlice(b: MeshBuilder, a0: number, a1: number, k: number, ends: readonly [boolean, boolean], near: boolean): void {
   const top = H * k;
   if (k < 1) {
     // Broken off: a rough top, sloping out.
-    sweep(b, a0, a1, [[101.4, -2], [100.4, top * 0.82], [96, top], [91, top * 0.9], [88, -2]], [STONE, SHADE, SHADE, STONE], ends);
+    sweep(b, a0, a1, [[101.8, -2], [101.4, 3], [100, top * 0.8], [96, top], [91, top * 0.9], [88, -2]], [TIDE, STONE, SHADE, SHADE, STONE], ends);
     return;
   }
-  const outer: (readonly [number, number])[] = near ? [[102, -2], [101.9, 1.1], [101.7, 3.2], [101.1, 3.2], [100.75, 8.4], [100.5, 8.4], [100.15, 13.7], [99.9, 13.7], [99.55, 19], [99.3, 19], [99, H - 6.5], [101.6, H - 3.6], [101.6, H], [100.2, H], [100.2, H - 1.4], [90, H - 1.4], [90, H], [88.8, H], [88.8, H - 3.6], [90.6, H - 5.4], [88, -2]] : [[101.6, -2], [99.4, H - 6.5], [101.6, H - 3.6], [101.6, H], [88.8, H], [88.8, H - 3.6], [90.6, H - 5.4], [88, -2]];
-  sweep(b, a0, a1, outer, near ? [WEED, WET, WET, STONE, TRIM, STONE2, TRIM, STONE, TRIM, STONE2, SHADE, TRIM, TRIM, SHADE, SHADE, SHADE, TRIM, TRIM, SHADE, STONE] : [STONE, SHADE, TRIM, SHADE, TRIM, SHADE, STONE], ends);
-  if (!near) return;
-  const mid = (a0 + a1) / 2;
-  at(b, mid, 0, () => {
-    // Its merlons: one to a slice, each as tall as a house.
-    by(b, TRIM, () => b.box([-1.55, H, 100.1], [1.55, H + 1.9, 101.6], { skip: ['bottom'] }));
-    // The joints of its stones, each as long as a ship, laid by turns.
-    by(b, JOINT, () => [[3.4, 8.2, 101.1, 0.067], [8.6, 13.5, 100.5, 0.066], [13.9, 18.8, 99.9, 0.066], [19.2, H - 6.7, 99.3, 0.05]].forEach(([y0, y1, z, lean], i) => {
-      const x = i % 2 ? 0 : -2.3;
-      b.quad([x - 0.09, y0!, z! + 0.03], [x + 0.09, y0!, z! + 0.03], [x + 0.09, y1!, z! + 0.03 - lean! * (y1! - y0!)], [x - 0.09, y1!, z! + 0.03 - lean! * (y1! - y0!)]);
-    }));
-  });
+  const edge: (readonly [number, number])[] = [[faceAt(FACE.top), FACE.top], [102.6, H - 2.2], [101.6, H + 0.6], [91, H - 1.4], [88.4, H - 3.4], [90, H - 5.4], [88.7, 5], [88, -2]];
+  const outer: (readonly [number, number])[] = near ? [[102.1, -2], [101.95, 0.7], [101.9, QUAY], [FACE.foot, QUAY], [faceAt(4.4), 4.4], [faceAt(8.6), 8.6], ...edge] : [[101.9, -2], [101, 4.4], ...edge];
+  sweep(b, a0, a1, outer, near ? [TIDE, WET, LOW, WET, LOW, STONE, SHADE, TRIM, SHADE, TRIM, SHADE, STONE, WET] : [WET, STONE, SHADE, TRIM, SHADE, TRIM, SHADE, STONE, WET], ends);
 }
-/** What stands on the wall's outer face every other slice: a buttress, and the niche beside it. */
-function bay(b: MeshBuilder, a: number): void {
-  at(b, a, 0, () => by(b, STONE, () => {
-    wedge(b, 0, 100.4, -2, H - 7, [3.4, 4.4], [2.2, 1.4], [0, -0.6]);
-    b.with(TRIM, () => wedge(b, 0, 100.9, -2, 2.4, [4.2, 4.2], [3.8, 3.6]));
-  }));
-  at(b, a + SLICE, 0, () => {
-    niche(b, 0, 8.6, 100.62, 2.6, 9.6, 0.09);
-    ports(b, [-1.9, 1.9], 20.6, 99.25, 0.05);
-    windows(b, a, 0, 4.6, 101.03, 0.067);
+/** A buttress of the wall: one plain leaning slab, every twelve degrees. */
+const buttress = (b: MeshBuilder, a: number): void => at(b, a, 0, () => {
+  by(b, STONE, () => wedge(b, 0, 98.9, 4.4, FACE.top + 1.2, [5.2, 5], [2.8, 2.2], [0, 0.4]));
+  by(b, WET, () => wedge(b, 0, 98.9, -2, 4.4, [5.5, 5.6], [5.2, 5]));
+});
+/** What a slice of the quay carries, each thing as big as its people: lights in rows, gun ports, sheds, a crane, a lighter moored. */
+function quay(b: MeshBuilder, a: number, k: number): void {
+  at(b, a, 0, () => {
+    windows(b, a * 7, -2.2, 2.2, 5.2, faceAt(5.2), LEAN, 2);
+    ports(b, -2, 4, 1.35, 8.4, faceAt(8.4), LEAN);
+    if (k % 3 === 0) {
+      // A row of sheds against the wall.
+      for (const [x, w, h] of [[-1.5, 1.1, 0.8], [-0.2, 1.3, 1.1], [1.1, 0.9, 0.7]] as const) {
+        by(b, k % 2 ? RUST : SHADE, () => wedge(b, x, 100.55, QUAY, QUAY + h, [w, 0.8], [w, 0.5], [0, -0.15]));
+        by(b, LIT, () => b.quad([x - 0.1, QUAY + 0.2, 100.97], [x + 0.1, QUAY + 0.2, 100.97], [x + 0.1, QUAY + 0.5, 100.93], [x - 0.1, QUAY + 0.5, 100.93]));
+      }
+    } else if (k % 3 === 1) {
+      // A crane no taller than a house, and what it lands.
+      by(b, IRON, () => {
+        wedge(b, 0, 101.1, QUAY, QUAY + 2.6, [0.5, 0.5], [0.24, 0.24]);
+        b.at(compose(translation(0, QUAY + 2.4, 101), rotationX(-0.5)), () => b.box([-0.09, -0.09, -0.7], [0.09, 0.09, 2.6]));
+      });
+      by(b, RUST, () => b.box([0.7, QUAY, 100.6], [1.3, QUAY + 0.5, 101.1]).box([1.35, QUAY, 100.7], [1.85, QUAY + 0.4, 101.2]).box([-1.6, QUAY, 100.6], [-0.9, QUAY + 0.6, 101.2]));
+    } else {
+      // A lighter moored, its bow along the wall.
+      by(b, IRON, () => {
+        wedge(b, 0, 102.75, -0.4, 0.55, [2.2, 0.6], [2.9, 1]);
+        b.box([-1.9, QUAY, 101.5], [-1.75, QUAY + 0.4, 101.65]).box([1.75, QUAY, 101.5], [1.9, QUAY + 0.4, 101.65]);
+      });
+      by(b, RUST, () => b.box([-0.9, 0.55, 102.45], [0.1, 0.95, 103.05]));
+    }
   });
-  at(b, a + SLICE, 0, () => b.at(rotationY(Math.PI), () => niche(b, 0, 9, -89, 2.6, 10, 0.1)));
 }
 
 /** A slice of the inner ring: black, smooth, no way over. */
@@ -193,7 +206,8 @@ function watcher(b: MeshBuilder, g: Gate, side: number): void {
       wedge(b, 0, 95, -2, 5, [wide + 0.3, 17], [wide, 16.4]);
       wedge(b, 0, 93.4, y - 12, y - 10.6, [wide - 0.6, 11], [wide - 0.6, 11]);
     });
-    windows(b, g.bearing + side, 0, y - 15, 98.95, 0.05, 4);
+    by(b, WET, () => wedge(b, 0, 95.02, -2, 2.2, [wide + 0.5, 17.2], [wide + 0.4, 17]));
+    windows(b, g.bearing + side, -3.4, 3.4, 3, 103.42, 0.02, 2);
     chain(b, side * -3.9, 1, y - 13, 102.2, 98.9);
     // The robe, in three great folds, the sleeves meeting on the sword's hilt, the shoulders, the hood.
     by(b, STONE, () => {
@@ -214,7 +228,7 @@ function watcher(b: MeshBuilder, g: Gate, side: number): void {
     by(b, EMBER, () => {
       for (const s of [-1, 1]) b.quad([s * 0.75 - 0.42, 43.3, 101.6], [s * 0.75 + 0.42, 43.3, 101.6], [s * 0.75 + 0.42, 43.9, 101.6], [s * 0.75 - 0.42, 43.9, 101.6]);
     });
-    by(b, IRON, () => {
+    by(b, STEEL, () => {
       wedge(b, 0, 103.1, 3.6, 25, [0.4, 0.3], [1.7, 0.6]);
       b.box([-2.7, 25, 102.7], [2.7, 26.1, 103.5]);
       b.box([-0.45, 26.1, 102.8], [0.45, 30.6, 103.4]);
@@ -235,14 +249,23 @@ function post(b: MeshBuilder, g: Gate, side: number): void {
 
 /** The six skylines, over the same great bastion of the wall. x along the wall, z out; all in world units. */
 const SKYLINES: Readonly<Record<string, (b: MeshBuilder, peak: number, foot: number) => void>> = {
-  // A crown: five drums, the outer ones highest, each flaring to its top.
+  // A great hoop of stone standing on its edge, the sky through it, broken through near its head.
   'citadel-195': (b, P, y) => {
-    [[-10.4, 1], [-5.4, 0.86], [0, 0.78], [5.4, 0.86], [10.4, 1]].forEach(([x, k], i) => {
-      const h = P * k!, r = i % 4 === 0 ? 3.3 : 2.9;
-      by(b, STONE, () => drum(b, x!, 95, [[r + 0.5, y - 1], [r, y + 2], [r - 0.3, h - 5], [r + 0.9, h - 2.6], [r + 0.9, h]], 14));
-      by(b, TRIM, () => drum(b, x!, 95, [[r + 1.05, h - 2.7], [r + 1.05, h - 1.9]], 14));
-      for (let q = 0; q < 6; q++) b.at(compose(translation(x!, 0, 95), rotationY((q / 6) * Math.PI * 2)), () => by(b, TRIM, () => wedge(b, 0, r + 0.4, h, h + 2.6, [1.5, 1], [0.5, 0.5])));
-    });
+    const R = (P - y + 2.4) / 2, mid = y + R - 2.4, t = 4.6, n = 24;
+    by(b, SHADE, () => wedge(b, 0, 95, y - 1, y + 3.4, [17, 11], [13.5, 8.6]));
+    const at2 = (a: number, r: number, z: number): Vec3 => [Math.sin(a) * r, mid - Math.cos(a) * r, z];
+    for (let q = 0; q < n; q++) {
+      if (q === 14 || q === 15) continue;
+      const a0 = (q / n) * Math.PI * 2, a1 = ((q + 1) / n) * Math.PI * 2, r0 = R - t, zf = 98.6, zb = 91.4;
+      by(b, STONE, () => b.quad(at2(a0, r0, zf), at2(a0, R, zf), at2(a1, R, zf), at2(a1, r0, zf)).quad(at2(a0, R, zb), at2(a0, r0, zb), at2(a1, r0, zb), at2(a1, R, zb)));
+      by(b, TRIM, () => b.quad(at2(a0, R, zf), at2(a0, R, zb), at2(a1, R, zb), at2(a1, R, zf)));
+      by(b, SHADE, () => {
+        b.quad(at2(a0, r0, zb), at2(a0, r0, zf), at2(a1, r0, zf), at2(a1, r0, zb));
+        if (q === 13) b.quad(at2(a1, r0, zf), at2(a1, R, zf), at2(a1, R, zb), at2(a1, r0, zb));
+        if (q === 16) b.quad(at2(a0, R, zf), at2(a0, r0, zf), at2(a0, r0, zb), at2(a0, R, zb));
+      });
+    }
+    windows(b, 195, -5.6, 5.6, y + 0.6, 99.9, 0.3, 2);
   },
   // A hammer: one square keep, a head far wider than itself.
   'citadel-255': (b, P, y) => {
@@ -253,7 +276,7 @@ const SKYLINES: Readonly<Record<string, (b: MeshBuilder, peak: number, foot: num
       wedge(b, 0, 95, P - 1.4, P, [25.4, 14.4], [25.4, 14.4]);
       wedge(b, 0, 95, P - 8.9, P - 8, [25.5, 14.5], [25.5, 14.5]);
     });
-    for (const x of [-9, -4.5, 0, 4.5, 9]) niche(b, x, P - 7.4, 101.9, 2, 5.4, 0.04);
+    windows(b, 255, -11.4, 11.4, P - 7.6, 101.98, 0.04, 2);
   },
   // Two horns bending together over a low hall.
   'citadel-315': (b, P, y) => {
@@ -290,8 +313,7 @@ const SKYLINES: Readonly<Record<string, (b: MeshBuilder, peak: number, foot: num
       by(b, i % 2 ? SHADE : STONE, () => wedge(b, x, 95, y - 1, h, [6.6, 13 - i], [6.2, 12.2 - i]));
       by(b, TRIM, () => wedge(b, x, 95, h, h + 1, [6.9, 12.9 - i], [6.9, 12.9 - i]));
     });
-    niche(b, 9.9, P - 11, 100.05, 2.6, 8, 0.02);
-    for (let q = 0; q < 4; q++) by(b, TRIM, () => wedge(b, 9.9 + (q % 2 ? 2.6 : -2.6), 95 + (q < 2 ? 3.6 : -3.6), P + 1, P + 4.4, [1.5, 1.5], [0.3, 0.3]));
+    windows(b, 75, 7.6, 12.2, P - 9, 100.1, 0.02, 3);
   },
   // A spear: one thin spire held by four fins.
   'citadel-135': (b, P, y) => {
@@ -308,20 +330,18 @@ const SKYLINES: Readonly<Record<string, (b: MeshBuilder, peak: number, foot: num
   },
 };
 function citadel(b: MeshBuilder, c: Citadel, near: boolean): void {
-  const y = (OUTER.crest + 5) * CELL_H;
+  const y = (OUTER.crest + 5) * CELL_H, lean = 1.4 / y;
   at(b, c.bearing, 0, () => {
-    by(b, STONE, () => wedge(b, 0, 94.4, -2, y, [c.wide, 16.4], [c.wide - 2, 13.6]));
-    by(b, TRIM, () => {
-      wedge(b, 0, 94.4, y, y + 1.3, [c.wide - 1, 14.8], [c.wide - 1, 14.8]);
-      if (near) wedge(b, 0, 94.4, -2, 3, [c.wide + 0.5, 17], [c.wide + 0.3, 16.6]);
-    });
-    if (near) {
-      for (const x of [-10.6, 10.6]) banner(b, x, y - 5, 101.6, 3.6, 17);
-      for (const q of [0, 1, 2]) by(b, TRIM, () => wedge(b, 0, 94.4, 9 + q * 8, 9.6 + q * 8, [c.wide + 0.1 - q * 0.45, 16 - q * 0.6], [c.wide + 0.1 - q * 0.45, 16 - q * 0.6]));
-      ports(b, [-6.6, 6.6], y - 14, 101.75, 0.05);
-      ports(b, [-7.4, -4.4, 4.4, 7.4], y - 5, 101.4, 0.05);
-      for (const x of [-7, 7]) windows(b, c.bearing + x, x, 11.6, 102.1, 0.04, 5);
-      windows(b, c.bearing, 0, y - 2.6, 101.3, 0.04, 6);
+    by(b, STONE, () => wedge(b, 0, 94.4, 4.4, y, [c.wide - 0.4, 15.9], [c.wide - 2, 13.6]));
+    by(b, WET, () => wedge(b, 0, 94.4, -2, 4.4, [c.wide + 0.3, 16.8], [c.wide - 0.2, 16.2]));
+    // One heavy edge, hanging out over the water.
+    by(b, SHADE, () => wedge(b, 0, 94.4, y - 1.6, y - 0.2, [c.wide - 1.9, 13.7], [c.wide, 15.6], [0, 0], false));
+    by(b, TRIM, () => wedge(b, 0, 94.4, y - 0.2, y + 1.3, [c.wide, 15.6], [c.wide - 0.8, 14.8]));
+    if (near) for (const s of [-1, 1]) {
+      const x0 = s < 0 ? -12.6 : 4.8, x1 = x0 + 7.8;
+      windows(b, c.bearing + s, x0, x1, 5.2, 102.34, lean, 3);
+      ports(b, x0 + 0.2, 7, 1.2, 9.2, 102.02, lean);
+      chain(b, s * 13.2, 1, 7.5, 102.6, 102.3);
     }
     SKYLINES[c.id]?.(b, c.peak * CELL_H, y + 1.3);
   });
@@ -345,7 +365,10 @@ export function stretchMesh(s: Stretch, stands: (bearing: number) => boolean, ne
     }
     outerSlice(b, a0, a1, high(i), ends, near);
     const a = a0 + w / 2;
-    if (near && i % 2 === 0 && high(i) === 1 && up(i + 1) && high(i + 1) === 1 && !CITADELS.some((c) => Math.abs(turnTo(c.bearing, a)) < 10) && !GATES.some((g) => g.ring === 'outer' && Math.abs(turnTo(g.bearing, a)) < 11)) bay(b, a);
+    const clear = high(i) === 1 && !CITADELS.some((c) => Math.abs(turnTo(c.bearing, a)) < 10) && !GATES.some((g) => g.ring === 'outer' && Math.abs(turnTo(g.bearing, a)) < 11.5);
+    // (Never where a bastion stands before it.)
+    if (clear && i % 3 === 0 && !BASTIONS.some((q) => Math.abs(turnTo(q.bearing, a)) < 3)) buttress(b, a);
+    else if (near && clear && !BASTIONS.some((q) => Math.abs(turnTo(q.bearing, a)) < 2.4)) quay(b, a, i);
   }
   for (const g of GATES) if ((g.ring === 'outer') === outer) for (const side of [-1, 1]) {
     const a = g.bearing + (side * (g.half + 1)) / ((wall.in + wall.out) / 2) / RAD;
@@ -354,7 +377,7 @@ export function stretchMesh(s: Stretch, stands: (bearing: number) => boolean, ne
   // The bastions' feet, a sleeve of stone round the rock they are built up from.
   if (near) for (const q of outer ? [...BASTIONS, ...CITADELS] : INNER_BASTIONS) if (within(s, q.bearing) && stands(q.bearing)) {
     const p = placeOf(q), y = WORK_LAND * CELL_H, r = q.rad + 0.75;
-    by(b, outer ? STONE : BLACK, () => drum(b, p.x - MID.x, p.z - MID.z, [[r + 0.7, -2], [r + 0.1, y - 1.1]], 16));
+    by(b, outer ? WET : BLACK, () => drum(b, p.x - MID.x, p.z - MID.z, [[r + 0.7, -2], [r + 0.1, y - 1.1]], 16));
     by(b, outer ? TRIM : BLACKER, () => b.at(translation(p.x - MID.x, 0, p.z - MID.z), () => b.lathe([[r + 0.45, y - 1.1], [r + 0.45, y + 0.15], [q.rad - 0.4, y + 0.15]], { segments: 16 })));
   }
   if (outer) for (const c of CITADELS) if (within(s, c.bearing) && stands(c.bearing)) citadel(b, c, near);
@@ -459,6 +482,17 @@ export function wheelMesh(): MeshData {
       for (let q = 0; q < 6; q++) b.at(rotationY((q * Math.PI) / 3), () => b.box([0.5, -0.2, -0.22], [R - 0.7, 0.2, 0.22]));
       for (let q = 0; q < 14; q++) b.at(rotationY((q * Math.PI) / 7), () => b.box([R - 0.05, -0.3, -0.28], [R + 0.45, 0.3, 0.28]));
     });
+  });
+  return b.build();
+}
+
+/** (Drawn on a work's blocks, and falling with them.) A round work's dark stone skin, `rad` columns wide, from its ground to its top (world units), its guns looking out over its edge. */
+export function casingMesh(rad: number, high: number, dark: boolean): MeshData {
+  const b = new MeshBuilder({ ink: 'ring-casing' }), r = rad + 0.72;
+  by(b, dark ? BLACK : LOW, () => b.lathe([[r + 0.25, 0], [r, high - 1.5]], { segments: 18 }));
+  by(b, dark ? BLACKER : TRIM, () => b.lathe([[r, high - 1.5], [r + 0.5, high - 0.7], [r + 0.35, high + 0.55], [r - 0.3, high + 0.55], [r - 0.3, high - 0.2]], { segments: 18 }));
+  by(b, dark ? COLD : LIT, () => {
+    for (let q = 0; q < 14; q++) if (rand(q, 'case', Math.round(rad * 10)) > 0.3) b.at(rotationY((q / 14) * Math.PI * 2), () => b.quad([-0.09, high * 0.4, r + 0.2], [0.09, high * 0.4, r + 0.2], [0.09, high * 0.4 + 0.34, r + 0.19], [-0.09, high * 0.4 + 0.34, r + 0.19]));
   });
   return b.build();
 }
