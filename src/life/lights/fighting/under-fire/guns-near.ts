@@ -15,6 +15,7 @@ import wonderGuns, { isWonderGun, WGUN } from '../wonder-guns/wonder-guns.rules'
 import navy, { isNavy, NAVY, NAVY_PREFIX } from '../foes/grey-navy/grey-navy.rules';
 import redPairs, { PAIR_PREFIX, PAIRS } from '../foes/red-pair/red-pair.rules';
 import wonderFights from '../wonder-fights/wonder-fights.rules';
+import { GUARD } from '@/life/lights/towns/mood/garrison';
 import mood, { MOOD } from '@/life/lights/towns/mood/mood.rules';
 import ironFleet, { FLEET, IRON_PREFIX } from '../foes/iron-fleet/iron-fleet.rules';
 
@@ -90,7 +91,9 @@ export function gunsNear(e: GunSource, her: { x: number; z: number }): GunNear[]
     }
   }
   // A town's cannon, once she has fired on it.
-  for (const g of contentOf(e, mood)?.guns() ?? []) if (g.since !== null) out.push({ id: g.id, x: g.x, y: g.y + MOOD.high + MOOD.mouth + NEAR.overGun, z: g.z, sight: MOOD.reach });
+  for (const g of contentOf(e, mood)?.guns() ?? []) if (g.since !== null) out.push({ id: g.id, x: g.x, y: g.y + MOOD.high + MOOD.mouth + NEAR.overGun, z: g.z, sight: g.reach });
+  // (World 30) ... and its ships.
+  for (const g of contentOf(e, mood)?.ships() ?? []) if (g.since !== null && !g.sunk) out.push({ id: g.id, x: g.x, y: SEA_Y + (g.kind === 'cog' ? NEAR.overShip : NEAR.overBrig), z: g.z, sight: GUARD[g.kind].armed.reach });
   // (Fighting 25) What to shoot of a wonder fighting her: the Colossus's chains.
   for (const t of contentOf(e, wonderFights)?.targets ?? []) out.push({ ...t });
   return out;

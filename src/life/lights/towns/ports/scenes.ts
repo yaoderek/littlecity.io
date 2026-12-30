@@ -34,12 +34,13 @@ export function before(kit: SceneKit, id: string, [x, z]: readonly [number, numb
   return { x: at.x + x, z: at.z + z, zoom: 2.2, on: 'boat' };
 }
 
-/** Her frigate at the helm there, in place of her first boat (after `before`). */
-export function aboard(kit: SceneKit, kind: 'frigate', look: SceneKit['look']): SceneKit['look'] {
-  const { st, state } = kit, s = st.e.snapshot() as unknown as { ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null }[]; nextShip?: number };
+/** Her frigate (or another ship) at the helm there, in place of her first boat (after `before`); `level`: of each of its upgrades. */
+export function aboard(kit: SceneKit, kind: 'frigate' | 'galleon' | 'cog', look: SceneKit['look'], level = 0): SceneKit['look'] {
+  const { st, state } = kit, s = st.e.snapshot() as unknown as { sea?: { up?: Record<string, unknown> }; ships: { id: number; kind: string; state: string; startedAt: number; yard: string; route: string | null }[]; nextShip?: number };
   const id = Math.max(0, ...s.ships.map((x) => x.id)) + 1, { x, z, heading } = state.voyage as { x: number; z: number; heading: number };
   s.ships.push({ id, kind, state: 'idle', startedAt: 0, yard: s.ships[0]?.yard ?? '', route: null });
   s.nextShip = id + 1;
+  if (level && s.sea) (s.sea.up ??= {})[String(id)] = { hull: level, guns: level, sails: level };
   st.e = st.fresh(s as unknown as Parameters<typeof st.fresh>[0]);
   st.look();
   state.voyage = { craft: id, ships: { [String(id)]: { x, z, heading } } };
