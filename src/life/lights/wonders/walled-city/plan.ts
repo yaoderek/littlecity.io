@@ -58,16 +58,14 @@ export const inside = (x: number, z: number): boolean => within(CORNER_IN, x, z)
  * quay ROW columns out from its line, and falls with it. */
 export const BASIN = { x0: 62, z0: 24, x1: 92, z1: 37 } as const;
 /** The harbour quarter begins here, east of the passage. */
-export const PORT = 68;
+export const PORT = 72;
 export const ROW = 3.1;
 /** The canal's south and east banks before they bend. */
 const BANK = { z: 53, x: 41.5 } as const;
-/** The bridge from the cove's row over the canal. */
-export const BRIDGE = { x0: 52, x1: 53, z0: 43 } as const;
 
 /** The grand dome's middle, the ground it stands on, and the white square before it. */
 export const DOME = { x: 66, z: 66, r: 8.4, land: 5 } as const;
-export const SQUARE = { x0: 69, z0: 50, x1: 79, z1: 55, land: 3 } as const;
+export const SQUARE = { x0: 73, z0: 50, x1: 81, z1: 55, land: 3 } as const;
 /** The old town's hill: its middle and its top's level; a level lower every STEP columns out. */
 export const HILL = { x: 52, z: 71, top: 9, step: 3.1 } as const;
 
@@ -75,12 +73,8 @@ export const HILL = { x: 52, z: 71, top: 9, step: 3.1 } as const;
 export const BARS: readonly (readonly [number, number, number, number])[] = [
   [53, 32.5, 4.6, 2.6], [37, 24, 5, 1.8], [24.5, 40, 1.9, 5.4], [24, 60, 1.7, 4.4], [72, 14, 4.2, 1.6],
 ];
-/** Rocks off the open shores, a house or two on each: [x, z, radius]. */
-export const ROCKS: readonly (readonly [number, number, number])[] = [
-  [36.5, 74, 2.7], [38, 86, 3.2], [33.5, 81, 1.9], [91, 52, 2.4], [89.5, 45, 1.8], [70, 91, 2.2],
-];
 /** Small coves bitten out of the shores: [x, z, radius]. */
-const COVES: readonly (readonly [number, number, number])[] = [[43, 63, 3.4], [47, 88, 4.4], [64, 90, 4.6], [85, 58, 3.8], [59, 55, 2.6]];
+const COVES: readonly (readonly [number, number, number])[] = [[43, 63, 3.4], [49, 87, 6.4], [64, 90, 4.6], [85, 58, 3.8], [59, 55, 2.6]];
 
 export const wave = (x: number, z: number): number => 0.9 * Math.sin(x * 0.42 + 0.7) * Math.cos(z * 0.36) + 0.5 * Math.sin((x + z) * 0.31);
 /** A shore's bends along it, about 3 columns either way. */
@@ -91,18 +85,14 @@ function ashore(x: number, z: number, far: number): number {
   const bank = z - BANK.z - clamp(1.4 + bend(x, 1), 0, 3.6);
   const north = Math.max(Math.min(z - 44, x - PORT + 1), bank);
   const west = x - BANK.x - clamp(1 + bend(z, 4), 0, 3.4);
-  let edge = Math.min(north, west, 87 + 1.2 * bend(x, 2.2) - z, 85 + 1.2 * bend(z, 5.1) - x, far - 43 + 0.8 * bend(x - z, 0.4));
+  let edge = Math.min(north, west, 84.5 + 1.2 * bend(x, 2.2) - z, 85 + 1.2 * bend(z, 5.1) - x, far - 47 + 0.8 * bend(x - z, 0.4));
   for (const [cx, cz, r] of COVES) edge = Math.min(edge, hyp(x - cx, z - cz) - r + 1);
   return edge;
 }
 /** The land's level at a column of the corner (0: water). `far`: columns from the lighthouse. */
 export function cornerLand(x: number, z: number, far: number): number {
   for (const [bx, bz, rx, rz] of BARS) if (hyp((x - bx) / rx, (z - bz) / rz) + 0.12 * Math.sin(Math.atan2(z - bz, x - bx) * 3 + bx) < 1) return 1;
-  for (const [rx, rz, r] of ROCKS) {
-    const d = hyp(x - rx, z - rz) + 0.35 * Math.sin(Math.atan2(z - rz, x - rx) * 3 + rx);
-    if (d < r) return d < r - 1.1 ? 2 : 1;
-  }
-  if (far < 43 || !inside(x, z) || fromLine(x, z) < 5) return 0;
+  if (far < 47 || !inside(x, z) || fromLine(x, z) < 5) return 0;
   if (hyp(x - DOME.x, z - DOME.z) < DOME.r + 1.6) return DOME.land;
   const edge = ashore(x, z, far);
   if (edge < 1) return 0;

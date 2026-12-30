@@ -4,7 +4,7 @@
 
 import type { TownBuilder } from '@/scenario/builder';
 import { attempt, dice, each, styledAt } from '../kit';
-import { BASIN, BRIDGE, CORNER_TOWERS, cornerLand, DOME, fromLine, inside, onRow, PORT, SQUARE, WALL } from './plan';
+import { BASIN, CORNER_TOWERS, cornerLand, DOME, fromLine, inside, onRow, PORT, SQUARE, WALL } from './plan';
 import { ALL_TOWERS, C, ARCADE, fromWall, GREATEST, HALL, inGarden, INNER_TOWERS, type Post, POSTS, RINGS, rowAt, sideOf, SOUTH_DOME, TOWERS, wallAt } from './whole';
 
 /** House styles by their roofs (src/style/houses.ts), each with walls it is red over; the harbour's are green, a few orange. */
@@ -85,9 +85,6 @@ export function walledCity(b: TownBuilder): void {
   });
   const isQuay = new Set(quays.map(([x, z]) => x * 1000 + z));
 
-  // ── the bridge over the canal ──
-  for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) for (let z = BRIDGE.z0; z < 64 && (b.ground(BRIDGE.x0, z) === 0 || b.ground(BRIDGE.x1, z) === 0); z++) if (b.ground(x, z) === 0 && !isQuay.has(x * 1000 + z)) put('arch', x, 1, z, QUAY_STONE);
-
   // ── the grand dome: a colonnade under green roofs, a smaller on it, and so to a lantern ──
   rotunda(DOME.x, DOME.z, DOME.land, DOME.r, [[7.3, 2], [5.9, 1], [4.5, 2], [3.2, 1], [2.3, 1]]);
 
@@ -97,11 +94,11 @@ export function walledCity(b: TownBuilder): void {
   for (let q = 0; q < 7; q++) put('tower', SQUARE.x0 - 1, b.ground(SQUARE.x0 - 1, SQUARE.z0) + q, SQUARE.z0, WHITE);
 
   // ── the timber forts of the harbour, and its piers ──
-  for (const [fx, fz] of [[70, 40], [78, 41], [86, 40]] as const) each(fx - 1, fz - 1, fx + 1, fz + 1, (x, z) => {
+  for (const [fx, fz] of [[74, 40], [80, 41], [86, 40]] as const) each(fx - 1, fz - 1, fx + 1, fz + 1, (x, z) => {
     for (let q = 1; q < 6; q++) house(x, q, z, TIMBER);
     if (x === fx && z === fz) for (let q = 6; q < 8; q++) house(x, q, z, TIMBER);
   });
-  for (const px of [69, 79]) each(px, BASIN.z1 - 8, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
+  for (const px of [73, 81]) each(px, BASIN.z1 - 3, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
 
   // ── the houses: small ones without number, wall to wall and at all angles, lanes and trees between them ──
   const used = new Set<number>();
@@ -129,7 +126,7 @@ export function walledCity(b: TownBuilder): void {
     const { box: [x0, z0, x1, z1], roll } = q, mine = (x: number, z: number): boolean => free(x, z) && q.here(x, z);
     each(x0, z0, x1, z1, (x, z) => {
       if (!mine(x, z) || !q.streets(x, z)) return;
-      // A street along every quay's and terrace's edge, and the ways to the bridge and the square.
+      // A street along every quay's and terrace's edge, and the way down to the canal.
       const h = level(x, z);
       const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !q.wall(x + dx!, z + dz!) && level(x + dx!, z + dz!) < h);
       const way = q.way(x, z);
@@ -157,7 +154,7 @@ export function walledCity(b: TownBuilder): void {
       let k = Math.floor(roll() * looks.length);
       if (k === last) k = (k + 1) % looks.length;
       last = k;
-      const floors = 1 + (roll() < 0.45 ? 1 : 0) + (cells.length > 3 && roll() < 0.35 ? 1 : 0);
+      const floors = 1 + (roll() < 0.6 ? 1 : 0) + (cells.length > 3 && roll() < 0.35 ? 1 : 0);
       for (const [cx, cz] of cells) {
         used.add(cx * 1000 + cz);
         for (let n = 0; n < floors; n++) house(cx, h + n, cz, looks[k]!);
@@ -179,7 +176,7 @@ export function walledCity(b: TownBuilder): void {
     here: (x, z) => inside(x, z) || cornerLand(x, z, Math.hypot(x - C, z - C)) > 1,
     streets: inside,
     wall: (x, z) => fromLine(x, z) < WALL.half,
-    way: (x, z) => (x === BRIDGE.x0 || x === BRIDGE.x1) && z > 42,
+    way: (x) => x === 52 || x === 53,
     trees: () => 0.13,
     looks: (x, z, roll) => (z > BASIN.z1 && z < 49 && x >= PORT ? GREEN : roll() < 0.1 ? ORANGE : RED),
   });
@@ -304,7 +301,7 @@ export function walledCity(b: TownBuilder): void {
     }
   }
   // Stages into the water before the arsenal and the prison, and along the harbour quarters.
-  for (const [x0, z0, x1, z1] of [[100, 184, 101, 190], [104, 184, 105, 190], [186, 101, 192, 102], [186, 106, 192, 107], [92, 40, 97, 41]] as const) each(x0, z0, x1, z1, (x, z) => {
+  for (const [x0, z0, x1, z1] of [[111, 181, 112, 186], [115, 181, 116, 186], [186, 104, 187, 104]] as const) each(x0, z0, x1, z1, (x, z) => {
     if (b.ground(x, z) === 0) put('dock', x, 0, z);
   });
 
