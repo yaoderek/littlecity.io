@@ -21,7 +21,7 @@ export const sideAt = (x: number, z: number): number => sideOf(Math.floor(x) - O
 
 /** The shield: over the inner wall, its towers, the hill and the greatest dome. */
 export const SHIELD = { ...onChart({ x: 117, z: 116 }), r: 52, high: 118 } as const;
-export const GENERATOR = { id: 'generator', ...onChart(GREATEST), land: GREATEST.land, r: 10.6, top: 23 } as const;
+export const GENERATOR = { id: 'generator', ...onChart(GREATEST), land: GREATEST.land, r: 10.6, top: 27 } as const;
 
 // ── its ships ──
 /** Those that lie at one water wake together. `guard`: within the inner wall, for the last stand; the flagship in its widest water, before the greatest dome. */
@@ -60,7 +60,7 @@ export interface Building {
 }
 /** What falls by its blocks alone, no guns on it. */
 export const BUILDINGS: readonly Building[] = [
-  ...POSTS.filter((p) => !p.guns.length).map((p): Building => ({ id: p.id, ...onChart(p), r: p.kind === 'mirror' ? 4.3 : 9.5, land: p.land, top: p.kind === 'mirror' ? p.land + 16 : p.land + 5, on: p.kind === 'mirror' ? 0.5 : 0 })),
+  ...POSTS.filter((p) => !p.guns.length).map((p): Building => ({ id: p.id, ...onChart(p), r: p.kind === 'mirror' ? 4.3 : 9.5, land: p.land, top: p.kind === 'mirror' ? p.land + 16 : p.land + 10, on: p.kind === 'mirror' ? 0.5 : 0 })),
   { ...GENERATOR, on: 0.4 },
 ];
 export const buildingAt = (id: string): Building | undefined => BUILDINGS.find((b) => b.id === id);
@@ -116,7 +116,7 @@ export function topAt(w: World | null, x: number, z: number): number {
   const i = sx + sz * ACROSS, had = heights.top[i]!;
   if (had !== 255) return had;
   const land = wonderOf('great-lighthouse')?.height[i] ?? 0;
-  let y = 20;
+  let y = 27;
   while (y >= land && !(w && stands(w, key(x, y, z)))) y--;
   return (heights.top[i] = Math.max(land, y + 1));
 }
