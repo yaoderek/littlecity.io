@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+fleet-sinking | NEW: gold coins in the wreckage | Sink a ship: coins float with the timber. Health bars have no flag now.
 first-road | NEW: houses near a shop count | Take a House and move it round the stall: the figure is what it adds.
 road-town | NEW: roads only for houses far off | The same one figure in your hand. Red if you would cut a road.
 late-empire&at-place=longwatch | NEW: build in a place you won | Longwatch is yours: put houses, stalls and docks there.
