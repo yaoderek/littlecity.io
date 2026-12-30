@@ -28,7 +28,7 @@ const KEYS: readonly Stop[] = ([
   // It stands off as she is swung up over it, and sees all of the throw; and is torn away after her.
   [AT.grip + 0.4, -45, 9.5, -2, -0.11, -0.08, 66, 2], [AT.draw + 0.05, -51, 11.5, -3.4, -0.08, 0, 67, 4], [AT.thrown, -56, 11, -3, -0.05, 0.04, 68, -6], [AT.thrown + 0.35, -60, 8.8, -1.4, -0.02, 0, 69, -13],
   // Up the wave at her rail; over its top, and round behind her; down with it, and in.
-  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.5, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.8, -72, 7.4, 4.4, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -95, 8.8, 8.4, -0.08, -0.16, 78, -4], [AT.over, -110, 9.6, 9.6, -0.2, -0.06, 77, 0], [AT.over + 0.25, -100, 11, 7.6, -0.16, -0.12, 77, 1], [AT.over + 0.55, -60, 14.5, 2, -0.05, -0.42, 76, 1], [AT.falls - 0.1, -46, 18, -2, 0, -0.5, 73, 2], [AT.falls + 0.35, -42, 20, 0, 0.08, -0.6, 70, 1],
+  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.5, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.8, -72, 7.6, 5.4, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.6, 9, 0, -0.28, 77, -9], [AT.top + 0.2, -95, 9, 9.4, -0.08, -0.16, 78, -4], [AT.over, -110, 9.6, 9.6, -0.2, -0.06, 77, 0], [AT.over + 0.25, -100, 11, 7.6, -0.16, -0.12, 77, 1], [AT.over + 0.55, -60, 14.5, 2, -0.05, -0.42, 76, 1], [AT.falls - 0.1, -46, 18, -2, 0, -0.5, 73, 2], [AT.falls + 0.35, -42, 20, 0, 0.08, -0.6, 70, 1],
   [BREAKS, -45, 14, 0, 0.12, -0.55, 62, 0], [BREAKS + 0.7, -70, 10, 0, 0.05, -0.4, 60, 0], [FILM.touch, -118, 8.8, 3, 0, -0.3, 56, 0], [FILM.sand, -120, 9, 3, 0, -0.24, 54, 0],
 ] as const).map(([t, round, far, ...v]) => ({ t, v: [round, Math.log(far), ...v] }));
 
@@ -123,7 +123,7 @@ export class Way {
     const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.top, AT.over, t));
     if (face > 0) {
       const o = faceUp(t), off = dot(sub(e, p), o);
-      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.5, 2.8], [AT.top - 0.45, 10], [AT.top + 0.2, 3.4]], t, 0.28) - off, 0.8));
+      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.5, 2.8], [AT.top - 0.4, 14], [AT.top + 0.2, 3.4]], t, 0.28) - off, 0.8));
     }
     // Never under the water: the sea's, the foot of the wave, the top of the great one, what is left of it.
     let y = e[1];
