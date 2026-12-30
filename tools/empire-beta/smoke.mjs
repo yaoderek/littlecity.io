@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node tools/empire-beta/smoke.mjs <built folder> <folder for pictures> [chromium flags]: the built beta (tools/build-empire-beta.mjs)
-// in a real browser. It is refused off Windows with none of the game fetched; on Windows it opens the player's empire
+// in a real browser. A phone or tablet is refused with none of the game fetched; a computer opens the player's empire
 // whatever the address asks, never touches the live game's town, sends feedback, says so when it cannot, asks for it once
 // after half an hour, and keeps the empire. (.github/workflows/empire-beta.yml runs it on Windows.) Owner: Interface.
 import assert from 'node:assert/strict';
@@ -20,18 +20,24 @@ await new Promise((r)=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}`;
 
 const real = process.platform === 'win32', SLOW = real ? 420_000 : 120_000;
-const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
 const b=await chromium.launch({headless:true,args:flags});
 const log=(...a)=>console.log(...a);
-// 1. blocked on Mac/phone
-{const c=await b.newContext({viewport:{width:1280,height:720}});const p=await c.newPage();const reqs=[];p.on('request',r=>reqs.push(r.url()));
- await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'userAgentData',{get:()=>({platform:'macOS'})}));
- await p.goto(base+'/empire/');await p.waitForTimeout(600);log('mac:',(await p.innerText('.lc-loading')).replace(/\n+/g,' | '),'js fetched',reqs.filter(u=>u.endsWith('.js')).length);assert.equal(reqs.filter(u=>u.endsWith('.js')).length,0);assert.match(await p.innerText('.lc-loading'),/Windows/);await p.screenshot({path:shots+'/blocked.png'});await c.close();}
-// 2. plays on Windows
-{const c=await b.newContext({viewport:{width:1440,height:900},...(real?{}:{userAgent:WIN})});const p=await c.newPage();
+// 1. A phone and an iPad (which says it is a Mac) are told, and fetch none of the game.
+for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', 5], ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/19.0 Safari/605.1.15', 5]]) {
+ const c = await b.newContext({ viewport: { width: 820, height: 700 }, userAgent }), p = await c.newPage(), js = [];
+ p.on('request', (r) => r.url().endsWith('.js') && js.push(r.url()));
+ await p.addInitScript((n) => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => n }), touches);
+ await p.goto(base + '/empire/');
+ await p.waitForTimeout(600);
+ assert.match(await p.innerText('.lc-loading'), /only runs on computers/);
+ assert.deepEqual(js, []);
+ await p.screenshot({ path: shots + '/blocked.png' });
+ await c.close();
+}
+// 2. It plays on this computer, whatever it is.
+{const c=await b.newContext({viewport:{width:1440,height:900}});const p=await c.newPage();
  const errs=[],bad=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push('console: '+m.text()));p.on('response',r=>r.status()>=400&&bad.push(r.status()+' '+r.url()));
  p.setDefaultTimeout(real?120_000:30_000);
- if(!real)await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'userAgentData',{get:()=>({platform:'Windows'})}));
  let sent=null,ok=false;await p.route('**/i/v0/e/**',r=>{if(!ok)return r.abort();sent=JSON.parse(r.request().postData());return r.fulfill({status:200,body:'{}'});});
  // a live town already in this browser
  await p.goto(base+'/');await p.evaluate(async()=>{localStorage.setItem('little-city.town.v1','NEWER-TOWN');localStorage.setItem('lc:dots','live');await new Promise(r=>{const o=indexedDB.open('little-city',1);o.onupgradeneeded=()=>o.result.createObjectStore('towns',{keyPath:'id'});o.onsuccess=()=>{const t=o.result.transaction('towns','readwrite');t.objectStore('towns').put({id:'a',code:'X',name:'mine'});t.oncomplete=()=>{o.result.close();r();};};});});

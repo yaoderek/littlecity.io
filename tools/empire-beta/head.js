@@ -1,8 +1,8 @@
 // First thing on the page of the Empire beta, littlecity.io/empire/ (tools/build-empire-beta.mjs puts it there). It runs before
 // anything of the game is fetched. Plain old JavaScript: any browser must be able to read it and be told.
 //
-// 1. Whether this computer may play: Windows only for now (Derek, 2026-12-30). Others get a card and none of the game.
-//    ?pass=1 lets any computer in, and is remembered (to look at it from a Mac).
+// 1. Whether this may play: any computer (Derek, 2026-12-30); a phone or a tablet has not the memory, and gets a line and none
+//    of the game. ?pass=1 lets anything in, and is remembered.
 // 2. The address: always the player's own empire. Of the rest only the language and a few switches are kept: no prepared scene,
 //    playtest panel or town link opens here.
 // 3. A wall round the live game's storage, which is the same browser storage. The beta's code is older than the live game's and
@@ -32,8 +32,9 @@
   kept.set('empire', '1');
   history.replaceState(null, '', location.pathname + '?' + kept);
 
-  var data = navigator.userAgentData, windows = data && data.platform ? data.platform === 'Windows' : /Windows NT/.test(navigator.userAgent);
-  window.lcMayPlay = pass || windows;
+  // (An iPad says it is a Mac, but no Mac has a touch screen.)
+  var ua = navigator.userAgent, handheld = /Android|iPhone|iPad|iPod|Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  window.lcMayPlay = pass || !handheld;
 
   // 4. What is typed into the feedback form (src/ui/beta/form.ts) is no key of the game's: a W there must not sail the ship.
   //    Heard here, before any of the game's own listeners is made.
