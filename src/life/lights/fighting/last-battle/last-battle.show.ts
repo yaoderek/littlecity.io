@@ -19,6 +19,7 @@ import { MID } from '../../wonders/great-lighthouse.plan';
 import { blastsFrom } from '../blast/blast.show';
 import { hitAt } from '../blast/hit';
 import { lookingFrom } from '../sight';
+import { breaches } from './breach';
 import { buildingAt, BUILDINGS, givesWay, onChart, postAt } from './city';
 import lastBattle, { type LastBattle, type LastTold } from './last-battle.rules';
 
