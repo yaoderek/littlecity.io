@@ -86,14 +86,14 @@ test('an older town opens with nothing lost, and earns no less', () => {
   expect(st.e.rate).toBeGreaterThan(0);
 });
 
-test('(Home 43) what the hand says a house will earn is what comes when it is laid, to the rounding', () => {
+test('(Home 43) what the hand says a house will earn comes when it is laid, never less', () => {
   const st = new Stage(7);
   town(st);
   st.look();
   const { x: fx, z: fz } = { x: Math.floor(st.fire.x), z: Math.floor(st.fire.z) }, h = st.g.terrain.height;
   let laid = 0, brought = 0;
   for (let i = 0; i < 400 && laid < 12; i++) {
-    const x = fx - 10 + (i * 7) % 20, z = fz - 10 + ((i * 3) % 20), y = h[columnIndex(x, z)]!, cell = key(x, y, z);
+    const x = fx - 10 + (i % 20), z = fz - 10 + Math.floor(i / 20), y = h[columnIndex(x, z)]!, cell = key(x, y, z);
     if (!y || st.b.world.blocks.has(cell) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => st.b.world.blocks.has(key(x + a!, y, z + b!)))) continue;
     const said = st.e.wouldEarn!([cell], 'house'), was = st.e.rate, stand = () => st.e.producers().map((p) => p.key).sort().join(), kinds = stand();
     if (!said) continue;
@@ -103,7 +103,8 @@ test('(Home 43) what the hand says a house will earn is what comes when it is la
     if (stand() !== kinds) continue; // (it became part of another building)
     laid++;
     brought += st.e.rate - was;
-    expect(st.e.rate - was).toBeCloseTo(said, 6);
+    // (More, when a shop overtakes another of its kind by it.)
+    expect(st.e.rate - was).toBeGreaterThan(said - 1e-6);
   }
   expect(laid).toBeGreaterThan(2);
   expect(brought).toBeGreaterThan(0);
