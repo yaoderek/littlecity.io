@@ -46,6 +46,8 @@
 //                       minutes: of play in this game
 //   empire_ship_unlocked, empire_plane_built {kind}: once a kind
 //   empire_feedback     {fun, confusing, from: menu | asked, and how far she has come}: the beta's form (src/ui/beta/form.ts)
+//   empire_worker_given_up {why: shape | answer | failed}: the town worker was given up and the page works the towns out
+//                       itself from then on, slower and with far more memory (src/app/town-worker.ts). Once a session (a tab, reloads and all) at most.
 //   playtime            every 5 minutes there, with how far she has come (minutes, gold, blocks, lights, won, ships, best,
 //                       sunk), and what is frequent counted into it: n_<event> for every other empire_* event the code tells
 //                       (n_bought, n_refused, n_gear_fitted, n_dock_card …). No $autocapture clicks.
@@ -72,7 +74,7 @@ const PING = 30;
 /** (2026-12-29) The same in an empire, which is played for hours: five minutes. */
 const EMPIRE_PING = 300;
 /** Of an empire's own events, those worth one each; every other is counted into the next playtime event (`n_<event>`). */
-const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built']);
+const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up']);
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
 const IDLE = 180;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000];
@@ -111,6 +113,18 @@ export function track(event: string, props?: Props): void {
   if (event.startsWith('empire_') && !EMPIRE_OWN.has(event)) return tally(`n_${event.slice(7)}`);
   if (ph) ph.capture(event, props);
   else queue.push([event, props]);
+}
+
+/** An event sent once a session at most: not again in this tab, however often the page is loaded. */
+export function trackOnce(event: string, props?: Props): void {
+  if (!on) return;
+  try {
+    if (sessionStorage.getItem(`lc-told-${event}`)) return;
+    sessionStorage.setItem(`lc-told-${event}`, '1');
+  } catch {
+    // Storage refused: once a page, then.
+  }
+  track(event, props);
 }
 
 /** Counts something frequent into the next playtime event instead of sending it on its own. */

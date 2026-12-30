@@ -90,7 +90,7 @@ import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
 import type { PostTown } from '@/ui/forum-button';
-import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
+import { frameDrawn, slowDevice, startAnalytics, track, trackOnce, townShown } from './analytics';
 import { phoneSized, setLifeLow } from '@/life/quality';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
@@ -1206,7 +1206,7 @@ const CITY_DRESS_PAST = 12, CITY_DRESS_DROP = 112;
 if (lightsBoot && mineNow) {
   const mine = mineNow;
   // (Platform 33) What may wait is worked out, and drawn, off this thread (./town-work.ts).
-  const helper = createTownWorker((id) => game.districtOf(id));
+  const helper = createTownWorker((id) => game.districtOf(id), undefined, (why) => trackOnce('empire_worker_given_up', { why }));
   view.setPieces?.(helper?.pieces ?? null);
   // (Platform 31) The far districts worked out after the start are only those that can be seen (src/app/seeable.ts).
   const seeable = L!.seeableDistricts(survey || !lightsRun ? null : lightsRun.field, () => performance.now());

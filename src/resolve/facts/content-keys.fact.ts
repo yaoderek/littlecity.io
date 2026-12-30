@@ -150,8 +150,13 @@ function buildContentKeys(f: Facts): ContentKeys {
       pb[i] = (rb ^= fmix(mix(lb[j]!, accB[j]!))) ^ pb[i - W]!;
     }
   }
-  /** The whole-map prefix table's entry at prefix column px, row pz. */
-  const at = (p: Int32Array, px: number, pz: number): number => (px < X0 || px > X1 || pz < Z0 || pz > Z1 ? 0 : p[(pz - Z0) * W + px - X0]!);
+  /**
+   * The table's entry at prefix column px, row pz. (Platform 42) Past the box's edge it is the edge's: the columns out there
+   * add nothing. It answered 0, so a structure whose reach went over its district's edge lost corners of its rectangle and
+   * had one key whatever was done to it: a wonder shot at kept the hash of an earlier hit (and the page, finding the
+   * worker's true one another, worked every town out itself from then on). Free's box is its whole map: no edge is passed.
+   */
+  const at = (p: Int32Array, px: number, pz: number): number => p[(Math.min(Z1, Math.max(Z0, pz)) - Z0) * W + Math.min(X1, Math.max(X0, px)) - X0]!;
   const keys: ContentKeys = {
     region(x0, z0, x1, z1, out) {
       x0 = Math.max(0, x0);

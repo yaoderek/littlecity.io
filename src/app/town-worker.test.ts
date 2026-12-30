@@ -108,7 +108,8 @@ test('a worker that fails is not asked again', () => {
   const port: TownPort = { post: () => {}, onAnswer: (fn) => void (answer = fn), onError: () => {}, close: () => {} };
   const s = { id: 7, hash: 1, cells: [1], edges: [], kind: 'house', color: 0, seed: 1 } as unknown as Structure;
   const none = { blocks: new Map(), floors: new Map(), edges: new Map() } as never;
-  const town = createTownWorker(() => ({ no: 1, spec: { box: [0, 0, 8, 8], own: new Int32Array(0) }, world: none, terrain: new OwnLand(1, 65536, new Int32Array(0), new Uint8Array(0), new Uint8Array(0)) }), () => port)!;
+  const told: string[] = [];
+  const town = createTownWorker(() => ({ no: 1, spec: { box: [0, 0, 8, 8], own: new Int32Array(0) }, world: none, terrain: new OwnLand(1, 65536, new Int32Array(0), new Uint8Array(0), new Uint8Array(0)) }), () => port, (why) => told.push(why))!;
   expect(town.pieces.ask(s)).toBe('waits');
   town.pieces.step();
   expect(town.pieces.ask(s)).toBe('waits');
@@ -116,6 +117,8 @@ test('a worker that fails is not asked again', () => {
   town.pieces.step();
   expect(town.pieces.ask(s)).toBe('no');
   expect(town.districts.free()).toBe(0);
+  town.districts.giveUp('another shape for a district');
+  expect(told).toEqual(['failed']);
 });
 
 test('a worker that has worked and rests is changed for a fresh one, and draws on as before', () => {
