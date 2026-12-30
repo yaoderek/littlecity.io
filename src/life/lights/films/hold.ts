@@ -37,6 +37,13 @@ export function setFilmWater(at: FilmWater | null): void {
   lit = at;
 }
 
+let sees: { x: number; y: number; z: number } | null = null;
+/** What a film's eye must see (columns; `y`: how high): no cloud stays between the two (../air/air.show.ts). Null: the clouds are as they are. */
+export const filmSees = (): { x: number; y: number; z: number } | null => sees;
+export function setFilmSees(at: { x: number; y: number; z: number } | null): void {
+  sees = at;
+}
+
 let acting = false;
 /** A film's own hands stand on her deck: whoever draws her gunners and bailers leaves them out (./her.ts `Crew`). */
 export const crewActs = (): boolean => acting;

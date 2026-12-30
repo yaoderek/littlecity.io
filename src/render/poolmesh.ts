@@ -160,7 +160,7 @@ export class PoolMesh {
     /** (Platform 33) Its vertices are kept on the card alone (./card-pool.ts); only with a context. */
     alone = false,
     /** (Platform 33) And what it is made of kept packed, for a lost context: nobody else can make it again. */
-    keeps = false,
+    keeps: boolean | ((key: string) => boolean) = false,
   ) {
     this.pool = alone && gl ? new CardPool(keeps) : new VertexPool();
     this.mesh = new THREE.Mesh(this.geometry, material);

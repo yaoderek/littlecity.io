@@ -1,10 +1,12 @@
-// The one thing to do at a port of the far sea (World 26): on the water where it lies, E (../../towns/ports/deeds.rules.ts). A run's
+// The one thing to do at a port of the far sea (World 26): E at her pier, and the first time she is greeted with it (`deedTarget`,
+// ../../towns/hail.ts); done, again on the water where it is seen from (../../towns/ports/deeds.rules.ts). A run's
 // load is taken aboard there, and unloaded at the pier of the port it goes to.
 
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { contentOf } from '@/empire/lights/shared/content';
 import lines from '@/life/lights/towns/ports/deeds.lines';
 import deeds, { DEEDS, FIGHTS, RUNS } from '@/life/lights/towns/ports/deeds.rules';
-import { townsAtSea } from '@/life/lights/towns/hail';
+import { deedTarget, hailTown, townsAtSea } from '@/life/lights/towns/hail';
 import jobs from '../jobs/jobs.lines';
 import { defineAct, type ActTarget } from './act';
 
@@ -21,8 +23,9 @@ export default defineAct({
       const id = `deed:${t.id}`, r = d.run(t.id), to = r?.aboard ? towns.find((q) => q.id === r.to) : null;
       // (A load brought here: E is for that, before the town's own word.)
       if (to) return [{ id, first: true, x: to.berth.x + 0.5, z: to.berth.z + 0.5, reach: 7, r: 2.4 }];
-      const f = d.round(t.id);
-      return t.deed && d.pays(t.id) !== null && met.has(t.id) && (r || !RUNS[t.id]) && ((f && !f.ship) || !FIGHTS[t.id]) ? [{ id, x: t.deed.x, z: t.deed.z, reach: 5, r: 2.4 }] : [];
+      const now = deedTarget(w, t);
+      if (now) return [now];
+      return t.deed && d.done(t.id) && met.has(t.id) && !RUNS[t.id] && !d.round(t.id) && !FIGHTS[t.id] ? [{ id, x: t.deed.x, z: t.deed.z, reach: 5, r: 2.4 }] : [];
     });
   },
   word(w, t) {
@@ -34,8 +37,10 @@ export default defineAct({
   can: () => true,
   do(w, t) {
     const d = contentOf(w.empire, deeds), id = idOf(t);
+    if (!neighboursOf(w.empire).hailed(id)) hailTown(w, id);
     if (d?.round(id)) {
-      d.fight(id, t.x, t.z);
+      const at = townsAtSea()?.towns.find((q) => q.id === id)?.deed ?? t;
+      d.fight(id, at.x, at.z);
       return true;
     }
     if (!d?.run(id)) return d?.begin(id) ?? false;

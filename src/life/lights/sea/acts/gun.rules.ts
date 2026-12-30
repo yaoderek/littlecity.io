@@ -20,8 +20,10 @@
 // a foe whose grapnels are on her, so the duel cuts them and holds it off.
 //
 // Her hand (order 10a): `aim(p)` holds a point inside her craft's longest reach, from her middle, all round her (no
-// bearing), and says the circle there (the weapon's `circle`), the weapon that would fire (of the loaded ones that
-// reach the point, the longest reach; none loaded, the longest that reaches) and the seconds till it is loaded.
+// bearing), and says the circle there (the weapon's `circle`), the weapon that would fire (the longest reach
+// of those that reach the point) and the seconds till she is loaded. (2026-12-29, Derek: "why after shooting sometimes im at 1/2
+// sometimes at 3/4 sometimes back to 0") Her ship has one reload, whichever side or weapon: a click fires everything that reaches, and
+// then all of it loads together, from nothing to full (`whole` its seconds).
 // `fireAt(p)` fires it: one ball for each gun of that weapon aboard (a galleon's six spread inside the one circle),
 // each in the air `flightOf(distance)`, and loads again in the weapon's `handReload`; when a ball lands every foe whose hull touches the circle is hit (its
 // rectangle where its claim says `long` and `beam`, else its `r`): no dice. It shares the reloads with `fire(id)`;
@@ -169,6 +171,8 @@ export interface GunAim {
   gun: string | null;
   /** Seconds until that weapon is loaded (0: loaded). */
   loaded: number;
+  /** Seconds that load takes in all, with her upgrades and her kind's quickness. */
+  whole: number;
   /** (Fighting 51) Each gun's own point, the middle one's first, where she lays several (the ironclad's three). Left out: the one point. */
   each?: { x: number; z: number }[];
 }
@@ -292,6 +296,14 @@ export default defineRules<GunBag, Gun>({
     const loaded = new Map<string, number>();
     /** When each last fired: (Sea 56) with boarders on a ship of hers it is loaded CLOSE.reload after that. */
     const firedAt = new Map<string, number>();
+    /** Her hand's one reload, by craft: from when to when (seconds of play). */
+    const hand = new Map<string, { from: number; till: number }>();
+    const handWait = (h: GunHer): { loaded: number; whole: number } => {
+      const l = hand.get(craftKey(h.craft)), still = gunsStill(ctx, craftKey(h.craft));
+      const till = l ? (closeOf(ctx) ? Math.min(l.till, l.from + CLOSE.reload) : l.till) : 0, wait = Math.max(0, till - s.played);
+      // (Sea 55: her crew has its hands over its ears.)
+      return still > wait ? { loaded: still, whole: still } : { loaded: wait, whole: l ? Math.max(0.1, till - l.from) : 1 };
+    };
     let balls: Ball[] = [];
     /** (Slice 02) A ball whose arc meets a standing block comes down there, sooner: a blast, and every hull within SHOT.ships of it is hit. */
     const onBlocks = (b: Ball, toY = FALL_Y, past = false): Ball => {
@@ -382,9 +394,8 @@ export default defineRules<GunBag, Gun>({
       // (Laid up a wall only where the point is in reach: held back to the reach, it is on the water.)
       const up = p.y !== undefined && d0 <= far && p.y > FALL_Y ? p.y : undefined;
       const at = { x: h.x + dx, z: h.z + dz, ...(up !== undefined ? { y: up } : {}) }, d = Math.min(d0, far);
-      const reaching = arms.filter((g) => d <= g.reach + more + 1e-9);
-      const g = reaching.find((k) => waitOf(k, h, at) <= 1e-6) ?? reaching[0] ?? null;
-      return { ...at, r: several(g, h) ? GUN.each.r : (g ?? LONG).circle, gun: g?.name ?? null, loaded: g ? waitOf(g, h, at) : 0, g, d };
+      const g = arms.find((k) => d <= k.reach + more + 1e-9) ?? null;
+      return { ...at, r: several(g, h) ? GUN.each.r : (g ?? LONG).circle, gun: g?.name ?? null, ...(g ? handWait(h) : { loaded: 0, whole: 1 }), g, d };
     };
     /** (Fighting 51) She lays several great guns, each on a circle of its own (not boarded: then every gun is in the hull against hers). */
     const several = (g: GunKind | null, h: GunHer): boolean => g === LONG && mountsOf(h.craft.kind) > 1 && !closeOf(ctx);
@@ -615,14 +626,16 @@ export default defineRules<GunBag, Gun>({
           }
           bag.shots++;
           shotHeard(ctx, h.x, h.z);
-          loaded.set(gunKey(g, h, f), t + reloadOf(h.craft.kind, g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
+          const till = t + reloadOf(h.craft.kind, g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft));
+          loaded.set(gunKey(g, h, f), till);
+          hand.set(craftKey(h.craft), { from: t, till });
           return true;
         },
         aim(p) {
           const a = aimAt(p);
           if (!a) return null;
           const each = eachOf(a);
-          return { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, ...(each.length > 1 ? { each: each.map(({ x, z }) => ({ x, z })) } : {}) };
+          return { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, whole: a.whole, ...(each.length > 1 ? { each: each.map(({ x, z }) => ({ x, z })) } : {}) };
         },
         fireAt(p) {
           const a = aimAt(p);
@@ -642,11 +655,21 @@ export default defineRules<GunBag, Gun>({
             const { dx, dz } = i < each.length ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, g.circle);
             balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: o.x + dx, z: o.z + dz, fired: t, lands, circle: { x: o.x, z: o.z, r: a.r }, ...(o.mount ? { mount: o.mount } : {}), ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
           }
+          // (Whatever else she carries that reaches fires with it.)
+          for (const k of armsOf(h.craft)) {
+            if (k === g || a.d > k.reach + moreOf(h.craft) + 1e-9) continue;
+            for (let i = 0; i < ballsOf(k, h.craft); i++) {
+              const { dx, dz } = landing(seed, bag.shots, n + i, k.circle);
+              balls.push(onBlocks({ foe: '', gun: k.name, fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: k.circle }, ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
+            }
+          }
           bag.shots++;
           shotHeard(ctx, h.x, h.z);
           firedAt.set(gunKey(g, h, a), t);
           // (Fighting 23 §5) Swivel guns: her reload shorter.
-          loaded.set(gunKey(g, h, a), t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft)));
+          const till = t + reloadOf(h.craft.kind, g.handReload ?? g.reload) * reloadShare(s.content.shop, craftUpKey(h.craft));
+          loaded.set(gunKey(g, h, a), till);
+          hand.set(craftKey(h.craft), { from: t, till });
           return true;
         },
         guns: (craft) => {

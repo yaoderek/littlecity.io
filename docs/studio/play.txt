@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+drumhill | NEW: one spot for everything at a town | Sail near the pier and press E. One reload for the whole ship too: click to fire everything, then it fills from empty.
 last-outside | NEW: the final battle, from the start | Break any part of the wall and sail in. Then fight on to the light.
 last-inside | NEW: the final battle, inside the city | Outposts strike at you: blow them to rubble.
 last-stand&shield | NEW: the shield generator | Bring down the greatest dome.
@@ -11,7 +12,6 @@ last-light | NEW: the ending | Sound on. Press E. 52 seconds.
 city-corner | The whole walled city | Blow open any wall and sail in.
 marmora-arena | NEW: a crowd in the colosseum | Press E and fight. They cheer when you win.
 drumhill-match | NEW: watch the match | Press E, sound on. The village fills the stands.
-drumhill | NEW: Drumhill, the football village | The trader sells the war drum.
 saint-maren | NEW: Saint Maren, the tidal abbey | The trader sells the Pilgrim's lantern.
 saint-maren-bell | NEW: ring the abbey bell | Press E: every ship of yours near it is mended.
 marmora | NEW: Marmora, the colosseum | Sail in. The trader sells the Champion's pennant.

@@ -70,6 +70,8 @@ test('a region’s key: the same land read again is the same, a house or a dug c
   expect(housed(there)).toBe(first(there));
   expect(dug(here)).toBe(first(here));
   for (const [k, r] of [[housed, here], [housed, whole], [dug, there], [dug, whole], [other, here]] as const) expect(k(r)).not.toBe(first(r));
+  // (Platform 42) Over the box's edge, as what stands at a district's own edge asks: what is inside still counts.
+  for (const r of [[78, 78, 104, 104], [78, 78, 110, 90], [40, 78, 82, 82], [50, 50, 120, 120]] as const) expect(housed(r)).not.toBe(first(r));
   // (The same made on land that keeps nothing.)
   const plain = { seed: 3, height: t.height.slice(), material: t.material.slice() } as Terrain, asPlain = keysOf(plain, true);
   for (const r of [here, there, whole]) expect(asPlain(r)).toBe(housed(r));

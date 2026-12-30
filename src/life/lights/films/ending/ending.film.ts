@@ -13,11 +13,12 @@ import type { Empire } from '@/empire/lights-api';
 import { lampClock } from '@/life/lights/lighthouses/towers.show';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
 import { seaOf } from '@/life/lights/sea/show';
-import { MID, spotOf } from '@/life/lights/wonders/great-lighthouse.plan';
+import { MID, spotOf, TOWER } from '@/life/lights/wonders/great-lighthouse.plan';
 import { appView } from '@/life/lights/view';
 import { setLightRing } from '@/render/light-ring';
 import { soundRoom } from '@/life/lights/sound/sound.show';
 import { defineFilm, type FilmKit } from '../film';
+import { setFilmSees } from '../hold';
 import { FilmSound, type FilmScore } from '../sound';
 import { END, glowAt, heldAt, hourAt, MORNING, ringAt, smooth } from './beats';
 import { townLights } from './lights';
@@ -80,6 +81,8 @@ export default defineFilm({
         lampClock(GREAT.id, Math.max(0, t - END.spark));
         setLightRing({ x: MID.x, z: MID.z, radius: ringAt(t, far), glow: glowAt(t), held: heldAt(t) });
         lights.step(smooth(END.held[0], END.held[1], t) * (1 - smooth(END.dawn[0] + 2, END.dawn[0] + 8, t)));
+        // (While it climbs the tower and till the ring is out, no cloud lies before it.)
+        setFilmSees(t < END.ring + 1 ? { x: MID.x, y: TOWER.lamp * 0.75, z: MID.z } : null);
         if (t >= 0) sound?.at(t);
         // (Her beach is built while the view is still over the sea.)
         if (t > 16) (view as { aheadAt?(x: number, z: number): void } | undefined)?.aheadAt?.(home.x, home.z);
@@ -102,6 +105,7 @@ export default defineFilm({
       close() {
         sound?.release();
         if (!k.still) soundRoom(k.stage, false, QUIET);
+        setFilmSees(null);
         lampClock(GREAT.id, null);
         setLightRing(null);
         lights.close();

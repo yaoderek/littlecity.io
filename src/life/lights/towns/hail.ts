@@ -16,6 +16,7 @@ import type { Empire } from '@/empire/lights-api';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { contentOf } from '@/empire/lights/shared/content';
 import hailLight from './hail-light/hail-light.rules';
+import deeds, { FIGHTS } from './ports/deeds.rules';
 import hailLightLines from './hail-light/hail-light.lines';
 import { num, t } from '@/i18n';
 import type { WorldTown } from '@/world/big/towns';
@@ -25,7 +26,7 @@ import { sayAtSea } from '../sea/show';
 import voices from './voices/voices.lines';
 
 /** Columns from her within which a town's acts are offered (her pier lies across her berth). */
-export const TOWN_REACH = 6;
+export const TOWN_REACH = 10;
 /** Seconds each of her lines is held, at least (and a little more for a long one). */
 const LINE_LIFE = 3.4;
 
@@ -162,6 +163,18 @@ const seenAt = (w: ActWorld, tw: WorldTown): boolean => w.mist(tw.berth.x, tw.be
 
 const townTarget = (tw: WorldTown): ActTarget => ({ id: tw.id, ...ringOf(tw), reach: TOWN_REACH });
 
+/**
+ * (2026-12-29, Derek: "when you talk to them that should be basically the same thing as the interaction, the interaction spot is kind of
+ * hard to find") A port's one thing to do, not done yet, is what E is for at her pier, in the place of "Talk to": reached from
+ * anywhere between it and the water the thing is seen from. Null: none, done, a ship of it out, or she is cross.
+ */
+export function deedTarget(w: ActWorld, tw: WorldTown): ActTarget | null {
+  const d = contentOf(w.empire, deeds), n = neighboursOf(w.empire);
+  if (!tw.deed || !d?.pays(tw.id) || !seenAt(w, tw) || n.grudge(tw.id) || d.run(tw.id)?.aboard || (FIGHTS[tw.id] && d.round(tw.id)?.ship)) return null;
+  const at = ringOf(tw);
+  return { ...at, id: `deed:${tw.id}`, reach: Math.max(TOWN_REACH, Math.hypot(tw.deed.x - at.x, tw.deed.z - at.z) + 5) };
+}
+
 /** (Sea 21) Each town's ring, found once while these towns are at sea. */
 const rings = new Map<string, { x: number; z: number; r: number }>();
 
@@ -204,7 +217,7 @@ export function hailTargets(w: ActWorld): ActTarget[] {
   const asked = (id: string): boolean => n.hailed(id) && (n.joinWhy(id) === null || n.joinWhy(id) === 'gold');
   // (10) Nor one she has fired on: it is sorry it wants to hear (../sea/acts/sorry.act.ts).
   // A town joined is yours, and a town hailed has said her piece: nothing more is asked of her at her pier.
-  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !n.hailed(tw.id) && !n.grudge(tw.id) && !asked(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
+  return (inUse?.towns ?? []).filter((tw) => seenAt(w, tw) && !deedTarget(w, tw) && !n.hailed(tw.id) && !n.grudge(tw.id) && !asked(tw.id) && n.joinWhy(tw.id) !== 'joined').map(townTarget);
 }
 
 /** A town's act is in reach of her now (the net is not offered then). */

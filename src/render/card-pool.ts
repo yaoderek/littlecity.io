@@ -6,7 +6,8 @@
 //
 // If the card loses its context the vertices are gone: the view makes them again from the town (index.ts, on
 // 'webglcontextrestored'). What cannot be made again there (the movers, life's own meshes, and what stands about) is
-// `kept`: packed, once for every ship, person or tree made from the same mesh, and sent from there again.
+// `kept`: packed, once for every ship, person or tree made from the same mesh, and sent from there again. (Platform 42) The things of
+// the town's dressing in the same pool are each a mesh of their own, and the town makes them again: a pool may keep only some (`keeps`).
 
 import type { MeshData } from '@/gen/mesh';
 import { boundsOf, hazy, MIN_CAPACITY, packRange, unpackInto, VertexPool, type Packed, type PoolEntry, type Span } from './pool';
@@ -42,6 +43,33 @@ export function isHazy(mesh: MeshData): boolean {
   return packed ? packed.mist > 0 : hazy(mesh);
 }
 
+/**
+ * (Platform 42) Of what is kept, the places and the normals once for every mesh of the same shape: crews, garrisons and pieces of ships are
+ * built one by one in their own colours, seven thousand meshes of a thousand shapes in the last battle, 40 MB of them the same numbers.
+ * Known by a hash and then number by number; a shape is let go with the last mesh made of it.
+ */
+const shapes = new Map<number, WeakRef<Float32Array | Int8Array>>();
+const forgotten = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry<number>((h) => void (shapes.get(h)?.deref() ?? shapes.delete(h))) : null;
+function shared<T extends Float32Array | Int8Array>(a: T): T {
+  if (!forgotten || a.length === 0 || a.byteOffset % 4 !== 0 || a.byteLength % 4 !== 0) return a;
+  const bits = new Int32Array(a.buffer, a.byteOffset, a.byteLength / 4);
+  let h = bits.length;
+  for (let i = 0; i < bits.length; i++) h = Math.imul(h ^ bits[i]!, 16777619) ^ (h >>> 15);
+  const had = shapes.get(h)?.deref();
+  if (had === a) return a;
+  if (had && had.constructor === a.constructor && had.byteLength === a.byteLength) {
+    const was = new Int32Array(had.buffer, had.byteOffset, bits.length);
+    let i = 0;
+    while (i < bits.length && was[i] === bits[i]) i++;
+    if (i === bits.length) return had as T;
+  }
+  if (!had) {
+    shapes.set(h, new WeakRef(a));
+    forgotten.register(a, h);
+  }
+  return a;
+}
+
 export class CardPool extends VertexPool {
   /** What each entry is made of (`keeps`), to be sent again after a lost context. */
   private readonly kept: Map<PoolEntry, Packed> | null;
@@ -59,13 +87,18 @@ export class CardPool extends VertexPool {
   /** The entries moved, or the room changed, since the last sync: the card's buffers may have to be made again. */
   moved = false;
 
-  constructor(keeps = false) {
+  /** `keeps`: whether it keeps what its entries are made of; or which of them, by key. */
+  constructor(private readonly keeps: boolean | ((key: string) => boolean) = false) {
     super();
     this.kept = keeps ? new Map() : null;
   }
 
   override put(key: string, hash: number, mesh: MeshData, slot?: number): PoolEntry {
-    return this.putPacked(key, hash, this.pack(mesh), slot);
+    return this.putPacked(key, hash, this.pack(mesh, this.keepsOne(key)), slot);
+  }
+
+  private keepsOne(key: string): boolean {
+    return typeof this.keeps === 'function' ? this.keeps(key) : this.keeps;
   }
 
   /** What an entry is made of (a pool that keeps it). */
@@ -74,13 +107,16 @@ export class CardPool extends VertexPool {
   }
 
   /** A mesh packed as the pool takes it: once for all that are made from it, where the pool keeps them. */
-  pack(mesh: MeshData): Packed {
+  pack(mesh: MeshData, keep = this.kept !== null): Packed {
     const had = this.kept ? packedOf.get(mesh) : undefined;
     if (had) return had;
     const n = mesh.position.length / 3, { min, max } = boundsOf(mesh.position);
     const packed: Packed = { count: n, position: mesh.position, normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2), mist: 0, min: [...min], max: [...max] };
     packed.mist = packRange(packed, 0, mesh, 0, n);
-    if (this.kept) {
+    if (keep) {
+      const same = shared(packed.position);
+      if (same !== packed.position && Object.isExtensible(mesh)) mesh.position = packed.position = same;
+      packed.normal = shared(packed.normal);
       packedOf.set(mesh, packed);
       spend(mesh, packed);
     }
@@ -94,7 +130,7 @@ export class CardPool extends VertexPool {
     const e = this.enter(key, hash, offset, n, keepSlot, packed.mist, packed.min, packed.max);
     if (n > 0) {
       this.waiting.set(e, packed);
-      this.kept?.set(e, packed);
+      if (this.keepsOne(key)) this.kept?.set(e, packed);
     }
     return e;
   }
@@ -143,6 +179,7 @@ export class CardPool extends VertexPool {
   /** The card has lost everything: what is kept waits to be sent once more; the rest is gone, to be put here again. */
   again(): void {
     if (!this.kept) return this.clear();
+    for (const e of [...this.entries.values()]) if (e.count > 0 && !this.kept.has(e)) this.remove(e.key);
     this.forget();
     this.lies.clear();
     this.turned.clear();
