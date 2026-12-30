@@ -27,8 +27,8 @@
   try {
     if (pass) localStorage.setItem('lc:empire-beta.pass', '1');
     else pass = localStorage.getItem('lc:empire-beta.pass') === '1';
-  } catch (e) {}
-  ['lang', 'analytics', 'graphics', 'quality'].forEach(function (k) { if (asked.get(k) !== null) kept.set(k, asked.get(k)); });
+  } catch (e) { /* no storage: asked again next time */ }
+  ['lang', 'opening', 'analytics', 'graphics', 'quality'].forEach(function (k) { if (asked.get(k) !== null) kept.set(k, asked.get(k)); });
   kept.set('empire', '1');
   history.replaceState(null, '', location.pathname + '?' + kept);
 

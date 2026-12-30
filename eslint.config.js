@@ -117,4 +117,11 @@ export default tseslint.config(
       globals: { process: 'readonly', console: 'readonly', URL: 'readonly', window: 'readonly', document: 'readonly' },
     },
   },
+  {
+    // The Empire beta's two page scripts and the browser test of it (part of which runs in the page).
+    files: ['tools/empire-beta/*'],
+    languageOptions: {
+      globals: { lcParts: 'readonly', Navigator: 'readonly', setTimeout: 'readonly', requestAnimationFrame: 'readonly', window: 'readonly', document: 'readonly', location: 'readonly', history: 'readonly', navigator: 'readonly', localStorage: 'readonly', indexedDB: 'readonly', Storage: 'readonly', IDBFactory: 'readonly', URLSearchParams: 'readonly' },
+    },
+  },
 );

@@ -1,0 +1,27 @@
+# The Empire beta (tools/build-empire-beta.mjs) built and opened in Chromium on Windows, where its players are: Direct3D, drawn in
+# software (WARP), so it shows that the shaders compile and the game starts there, not how fast it runs. Publishes nothing.
+name: empire-beta
+on:
+  push:
+    branches: ['empire-beta/**']
+  workflow_dispatch:
+concurrency:
+  group: empire-beta-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: node tools/build-empire-beta.mjs beta-dist
+      - run: node tools/empire-beta/smoke.mjs beta-dist beta-shots --use-angle=d3d11-warp --ignore-gpu-blocklist
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: beta-shots, path: beta-shots, retention-days: 3 }

@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// node tools/empire-beta/smoke.mjs <built folder> <folder for pictures> [chromium flags]: the built beta (tools/build-empire-beta.mjs)
+// in a real browser. It is refused off Windows with none of the game fetched; on Windows it opens the player's empire
+// whatever the address asks, never touches the live game's town, sends feedback, says so when it cannot, asks for it once
+// after half an hour, and keeps the empire. (.github/workflows/empire-beta.yml runs it on Windows.) Owner: Interface.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright';
+const [D, shots, ...flags] = process.argv.slice(2);
+fs.mkdirSync(shots, { recursive: true });
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.wasm':'application/wasm'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);
+ if(p==='/'){r.setHeader('content-type','text/html');return r.end('<title>LIVE</title>live');}
+ if(p.startsWith('/empire'))p=p.slice(7); if(p.endsWith('/')||!p)p='/index.html';
+ const f=path.join(D,p); if(!fs.existsSync(f)){r.statusCode=404;return r.end();}
+ r.setHeader('content-type',T[path.extname(f)]||'application/octet-stream'); fs.createReadStream(f).pipe(r);});
+await new Promise((r)=>server.listen(0,'127.0.0.1',r));
+const base=`http://127.0.0.1:${server.address().port}`;
+
+const real = process.platform === 'win32', SLOW = real ? 420_000 : 120_000;
+const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+const b=await chromium.launch({headless:true,args:flags});
+const log=(...a)=>console.log(...a);
+// 1. blocked on Mac/phone
+{const c=await b.newContext({viewport:{width:1280,height:720}});const p=await c.newPage();const reqs=[];p.on('request',r=>reqs.push(r.url()));
+ await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'userAgentData',{get:()=>({platform:'macOS'})}));
+ await p.goto(base+'/empire/');await p.waitForTimeout(600);log('mac:',(await p.innerText('.lc-loading')).replace(/\n+/g,' | '),'js fetched',reqs.filter(u=>u.endsWith('.js')).length);assert.equal(reqs.filter(u=>u.endsWith('.js')).length,0);assert.match(await p.innerText('.lc-loading'),/Windows/);await p.screenshot({path:shots+'/blocked.png'});await c.close();}
+// 2. plays on Windows
+{const c=await b.newContext({viewport:{width:1440,height:900},...(real?{}:{userAgent:WIN})});const p=await c.newPage();
+ const errs=[],bad=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push('console: '+m.text()));p.on('response',r=>r.status()>=400&&bad.push(r.status()+' '+r.url()));
+ p.setDefaultTimeout(real?120_000:30_000);
+ if(!real)await p.addInitScript(()=>Object.defineProperty(Navigator.prototype,'userAgentData',{get:()=>({platform:'Windows'})}));
+ let sent=null,ok=false;await p.route('**/i/v0/e/**',r=>{if(!ok)return r.abort();sent=JSON.parse(r.request().postData());return r.fulfill({status:200,body:'{}'});});
+ // a live town already in this browser
+ await p.goto(base+'/');await p.evaluate(async()=>{localStorage.setItem('little-city.town.v1','NEWER-TOWN');localStorage.setItem('lc:dots','live');await new Promise(r=>{const o=indexedDB.open('little-city',1);o.onupgradeneeded=()=>o.result.createObjectStore('towns',{keyPath:'id'});o.onsuccess=()=>{const t=o.result.transaction('towns','readwrite');t.objectStore('towns').put({id:'a',code:'X',name:'mine'});t.oncomplete=()=>{o.result.close();r();};};});});
+ const t0=Date.now();await p.goto(base+'/empire/?opening=0&free=1&debug=1&ready=colossus#t=abc');
+ log('address',p.url());
+ await p.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});await p.waitForFunction(()=>{const l=document.querySelector('.lc-loading');return !l||l.dataset.state==='done'},null,{timeout:SLOW});log('up in',Date.now()-t0,'ms');
+ await p.waitForTimeout(4000);await p.screenshot({path:shots+'/start.png'});
+ // out of the opening
+ for(let i=0;i<30&&await p.evaluate(()=>!!document.querySelector('.lc-film')||document.documentElement.classList.contains('lc-filming'));i++){const s=p.locator('.lc-film-skip');if(await s.count())await s.first().click({force:true,timeout:1000}).catch(()=>{});await p.waitForTimeout(1000);}
+ await p.waitForTimeout(3000);
+ for(let i=0;i<6&&!(await p.locator('[data-menu="feedback"]').count());i++){await p.locator('[data-ui="menu-button"]').click({timeout:3000,force:i>2}).catch(()=>{});await p.waitForTimeout(700);}
+ await p.screenshot({path:shots+'/menu.png'});
+ log('menu:',(await p.locator('[role=menuitem]:visible').allInnerTexts()).join(' | '));
+ await p.locator('[data-menu="feedback"]').click();await p.waitForSelector('[data-ui=beta-form]');
+ const camera = () => p.evaluate(() => JSON.stringify(window.__lc.view.getCamera()));
+ const before = await camera();
+ await p.keyboard.type('was we me fhq');
+ assert.equal(await p.inputValue('#lc-beta-fun'), 'was we me fhq');
+ assert.equal(await camera(), before, 'typing moved the view');
+ await p.screenshot({ path: shots + '/form.png' });
+ await p.click('[data-ui=beta-send]');
+ await p.waitForFunction(() => /ad blocker/.test(document.querySelector('.lc-beta-form small').textContent));
+ ok = true;
+ await p.click('[data-ui=beta-send]');
+ await p.waitForSelector('[data-ui=beta-form]', { state: 'detached' });
+ assert.equal(sent.event, 'empire_feedback');
+ assert.equal(sent.properties.fun, 'was we me fhq');
+ log('sent', JSON.stringify(sent.properties));
+ await p.waitForTimeout(3000);
+
+ // The empire is kept; half an hour in, the question comes once.
+ const db = (name, store, how) => p.evaluate(([name, store, how]) => new Promise((done, bad) => {
+   const o = indexedDB.open(name);
+   o.onerror = () => bad(o.error);
+   o.onsuccess = () => {
+     const s = o.result.transaction(store, 'readwrite').objectStore(store), q = s.getAll();
+     q.onsuccess = () => {
+       if (how === 'later') for (const r of q.result) if (r.id === 'main') { r.state.play = r.state.empire.played = 1860; s.put(r); }
+       s.transaction.oncomplete = () => { o.result.close(); done(JSON.parse(JSON.stringify(q.result.map((r) => ({ id: r.id, code: r.code, play: r.state?.play }))))); };
+     };
+   };
+ }), [name, store, how]);
+ await p.goto(base + '/');
+ const kept = await db('little-city-lights', 'empires', 'later');
+ assert.ok(kept.some((r) => r.id === 'main'), 'the empire was not kept');
+ await p.goto(base + '/empire/');
+ await p.waitForSelector('.lc-banner', { timeout: SLOW });
+ await p.screenshot({ path: shots + '/asked.png' });
+ log('asked:', (await p.innerText('.lc-banner')).replace(/\n/g, ' | '));
+ await p.locator('.lc-banner button').last().click();
+ assert.equal(await p.evaluate(() => localStorage.getItem('lc:empire-beta.asked')), '1');
+
+ // Back to the live game, whose town and choices are as they were.
+ await p.locator('[data-ui="menu-button"]').click();
+ await p.locator('[data-menu="mode"]').click();
+ await p.waitForURL(base + '/');
+ assert.equal(await p.evaluate(() => localStorage['little-city.town.v1'] + localStorage['lc:dots']), 'NEWER-TOWNlive');
+ assert.deepEqual((await db('little-city', 'towns')).map((r) => r.id + r.code), ['aX']);
+ assert.deepEqual(bad, []);
+ assert.deepEqual(errs.filter((e) => !/ERR_FAILED/.test(e)), []); // (the send that was stopped)
+ await c.close();
+}
+await b.close();
+server.close();
+log('the beta holds');

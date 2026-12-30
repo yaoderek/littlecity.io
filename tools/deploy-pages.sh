@@ -42,6 +42,12 @@ echo littlecity.io > "$OUT/CNAME"
 cp "$ROOT/README.md" "$ROOT/LICENSE" "$OUT/"
 mkdir -p "$OUT/docs/readme"
 cp "$ROOT"/docs/readme/*.jpg "$OUT/docs/readme/"
+# The Empire beta at /empire/ is published on its own (tools/publish-empire-beta.sh): it goes along as it is.
+git fetch -q --no-tags "https://github.com/$SITE.git" gh-pages
+if git cat-file -e FETCH_HEAD:empire 2>/dev/null; then
+  git archive FETCH_HEAD empire | tar -x -C "$OUT"
+  [ -f "$OUT/empire/index.html" ] || { echo "the Empire beta was not carried along: not publishing"; exit 1; }
+fi
 cd "$OUT"
 git init -q -b gh-pages
 git add -A
