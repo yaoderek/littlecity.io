@@ -15,7 +15,7 @@ export const GUARD: Readonly<Record<GuardKind, { hull: 'cog' | 'frigate'; armed:
   brig: { hull: 'frigate', armed: { reach: 15, volley: 3, lay: 2, wait: 6, reload: 7.5 }, speed: 2 },
 };
 /** Hits each takes, by its water: home's, the middle's, the far. */
-const HITS: Readonly<Record<GuardKind | 'gun', readonly [number, number, number]>> = { gun: [3, 6, 8], cog: [6, 12, 16], brig: [14, 28, 38] };
+const HITS: Readonly<Record<GuardKind | 'gun', readonly [number, number, number]>> = { gun: [3, 6, 8], cog: [6, 12, 16], brig: [14, 28, 32] };
 
 /** A town's cannons: how many, or where each stands (columns from its berth); its ships. */
 interface Garrison { guns: number | readonly (readonly [number, number])[]; ships: readonly GuardKind[]; /** Columns along the front its ships lie from the berth. */ lies?: number }
@@ -28,9 +28,9 @@ const GARRISONS: Readonly<Record<string, Garrison>> = {
   // Both moles, and the ends of the quay. (Its ships lie to the west, clear of the waters it fights its games in: ../ports/deeds.rules.ts.)
   marmora: { guns: [[-14, 5], [12, 7], [-13, -7], [12, -7]], ships: ['brig', 'cog', 'cog'], lies: -24 },
   // The gate's two sides, and both shores of its bay.
-  longwatch: { guns: [[1, -7], [-22, -8], [19, 3], [15, -6], [-29, -7]], ships: ['brig', 'cog', 'cog'] },
+  longwatch: { guns: [[1, -7], [-22, -8], [19, 3], [15, -6], [-29, -7]], ships: ['brig', 'cog', 'cog', 'cog'] },
   // The ends of its long front, and the islet before it.
-  'saint-maren': { guns: [[-14, -4], [14, -4], [-21, 6]], ships: ['brig', 'cog', 'cog', 'cog'] },
+  'saint-maren': { guns: [[-14, -4], [14, -4], [-21, 6]], ships: ['brig', 'cog', 'cog'] },
   drumhill: { guns: [[-14, -4], [-6, -4], [8, -4], [18, -4]], ships: ['brig', 'cog'] },
 };
 
