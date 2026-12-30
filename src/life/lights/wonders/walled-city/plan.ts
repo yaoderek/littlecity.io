@@ -57,7 +57,7 @@ export const BASIN = { x0: 62, z0: 24, x1: 92, z1: 37 } as const;
 export const PORT = 68;
 export const ROW = 3.1;
 /** The canal's south and east banks before they bend. */
-const BANK = { z: 53, x: 42.5 } as const;
+const BANK = { z: 53, x: 41.5 } as const;
 /** The bridge from the cove's row over the canal. */
 export const BRIDGE = { x0: 52, x1: 53, z0: 43 } as const;
 
@@ -65,7 +65,7 @@ export const BRIDGE = { x0: 52, x1: 53, z0: 43 } as const;
 export const DOME = { x: 66, z: 66, r: 8.4, land: 5 } as const;
 export const SQUARE = { x0: 69, z0: 50, x1: 79, z1: 55, land: 3 } as const;
 /** The old town's hill: its middle and its top's level; a level lower every STEP columns out. */
-export const HILL = { x: 52, z: 71, top: 9, step: 2.3 } as const;
+export const HILL = { x: 52, z: 71, top: 9, step: 3.1 } as const;
 
 /** Bars of sand off the wall, never against it: [x, z, along x, along z]. */
 export const BARS: readonly (readonly [number, number, number, number])[] = [
@@ -73,10 +73,10 @@ export const BARS: readonly (readonly [number, number, number, number])[] = [
 ];
 /** Rocks off the open shores, a house or two on each: [x, z, radius]. */
 export const ROCKS: readonly (readonly [number, number, number])[] = [
-  [39, 74, 2.7], [42, 84, 3.2], [36.5, 81, 1.9], [54, 90.5, 2.6], [91, 52, 2.4], [89.5, 45, 1.8], [70, 91, 2.2],
+  [36.5, 74, 2.7], [38, 86, 3.2], [33.5, 81, 1.9], [91, 52, 2.4], [89.5, 45, 1.8], [70, 91, 2.2],
 ];
 /** Small coves bitten out of the shores: [x, z, radius]. */
-const COVES: readonly (readonly [number, number, number])[] = [[45, 63, 3.6], [49, 85, 4.4], [64, 88, 4.6], [85, 58, 3.8], [59, 55, 2.6]];
+const COVES: readonly (readonly [number, number, number])[] = [[43, 63, 3.4], [47, 88, 4.4], [64, 90, 4.6], [85, 58, 3.8], [59, 55, 2.6]];
 
 const wave = (x: number, z: number): number => 0.9 * Math.sin(x * 0.42 + 0.7) * Math.cos(z * 0.36) + 0.5 * Math.sin((x + z) * 0.31);
 /** A shore's bends along it, about 3 columns either way. */
@@ -86,8 +86,8 @@ const within = (v: number, a: number, b: number): number => Math.max(a, Math.min
 function ashore(x: number, z: number, far: number): number {
   const bank = z - BANK.z - within(1.4 + bend(x, 1), 0, 3.6);
   const north = Math.max(Math.min(z - 44, x - PORT + 1), bank);
-  const west = x - BANK.x - within(1.6 + bend(z, 4), 0, 4.6);
-  let edge = Math.min(north, west, 84 + 1.4 * bend(x, 2.2) - z, 85 + 1.2 * bend(z, 5.1) - x, far - 43 + 0.8 * bend(x - z, 0.4));
+  const west = x - BANK.x - within(1 + bend(z, 4), 0, 3.4);
+  let edge = Math.min(north, west, 87 + 1.2 * bend(x, 2.2) - z, 85 + 1.2 * bend(z, 5.1) - x, far - 43 + 0.8 * bend(x - z, 0.4));
   for (const [cx, cz, r] of COVES) edge = Math.min(edge, hyp(x - cx, z - cz) - r + 1);
   return edge;
 }
@@ -106,7 +106,7 @@ export function cornerLand(x: number, z: number, far: number): number {
   // It climbs from the quays toward the dome in low terraces, and the old town over them on its hill.
   const terrace = within(1 + Math.floor((edge + wave(x, z)) / 3.2), 1, DOME.land + 1);
   const hill = HILL.top - Math.floor((hyp(x - HILL.x, z - HILL.z) + wave(z, x)) / HILL.step);
-  return Math.max(terrace, Math.min(hill, 1 + Math.floor(edge / 1.6)));
+  return Math.max(terrace, Math.min(hill, 1 + Math.floor((edge + wave(x, z)) / 2.3)));
 }
 
 /** (Derek 2026-12-29: "i want to blast through any part of the wall if i so please") How many times its own power a ball, a shell or a bomb of
