@@ -28,7 +28,7 @@ import { onCannonTap } from '@/life/cannon/guns';
 import { lightsRaidsOf } from '@/life/lights/raid/raid.system';
 import { mendQuote } from '@/life/lights/raid/defence.system';
 import type { TownView } from '@/render/api';
-import { columnIndex, inColumnBounds, keyX, keyZ, setMapSize } from '@/core/grid';
+import { columnIndex, inColumnBounds, keyX, keyZ, setMapSize, SIZE_X } from '@/core/grid';
 import type { Terrain, World } from '@/core/world';
 import { allyLight, FIRE_REACH, lightsOf, maskOf, mayBuild, townLights, type Light, type LightField, type LightMask } from '@/empire/light';
 import { harbourWash, isleWash } from '@/empire/wash';
@@ -52,6 +52,10 @@ import { debugAsked, surveyAsked } from './debug';
 import { applyGround, groundOf, mineOf, outerHash, relayRecord } from '@/world/big/relay';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
+import { ORIGIN, ACROSS as CITY_ACROSS } from '@/life/lights/wonders/great-lighthouse.plan';
+import { stretchOf } from '@/life/lights/wonders/walled-city/whole';
+import { setDistrictCuts } from '@/resolve/districts';
+import { CHART_SIZE } from '@/world/big/chart';
 import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { cellsOfKind, keptCells } from '@/world/standing';
@@ -164,6 +168,8 @@ async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shap
 }
 
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
+  // (World 27) The walled city is worked out stretch by stretch, quarter by quarter.
+  setDistrictCuts({ size: CHART_SIZE, box: [ORIGIN.x, ORIGIN.z, ORIGIN.x + CITY_ACROSS, ORIGIN.z + CITY_ACROSS], at: (x, z) => stretchOf(x - ORIGIN.x, z - ORIGIN.z) });
   const boot = await bootOf(params, now, open, save);
   // (Lighthouses 10) The old chain's lights that are no goal and that she never lit do not stand.
   if (boot) boot.plan = standingLights(boot.plan, relitIn(boot.state.empire));
@@ -171,6 +177,9 @@ export async function bootLights(params: URLSearchParams, now: number, open: () 
   if (boot) Object.assign(boot, layRuins(boot));
   return boot;
 }
+
+/** (World 27) At the walled city, or coming near it. */
+export const atWalledCity = (x: number, z: number): boolean => SIZE_X === CHART_SIZE && Math.hypot(x - ORIGIN.x - CITY_ACROSS / 2, z - ORIGIN.z - CITY_ACROSS / 2) < 220;
 
 /** The ids of the lights a saved Empire has lit (its `relit`, each `{ id, x, z }`). */
 export const relitIn = (empire: unknown): string[] => {

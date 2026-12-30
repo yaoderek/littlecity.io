@@ -38,3 +38,17 @@ The save, the fleets, the light, the outposts, the shield and the last stand of 
 ## Limits
 
 Frames and memory at the Iron City's or better on Auto. The whole city is several times the Iron City's blocks: far parts must be cheap, and step 1 says in numbers what one quarter costs, so the whole is known before it is built. Old saves and those of v203 to v207 open with her towns kept. Free's digest unchanged.
+
+## The whole city, as built (World 27): the doors for Fighting
+
+All of it is in `src/life/lights/wonders/walled-city/whole.ts`, in the slot's own columns (chart = column + `ORIGIN`). The corner is `plan.ts`, as Derek played it in v211.
+
+- **Towers.** `TOWERS`: 58 on the outer wall, `tower-0` to `tower-57` (0 to 10 the corner's, as saved in v211). `INNER_TOWERS`: 21 on the inner wall, `keep-0` to `keep-20`. One gun each, a work of its own in `LAST_WORKS` (parts `tower`, `keep`). A tower falls with its gun by itself.
+- **What holds the light, till the battle moves in:** the 21 `keep` guns, not all 79 (`last-battle.rules.ts`, `keep`). Yours to change.
+- **Outposts.** `POSTS`, the ten ids kept, each with its middle, its ground and `guns` (columns, and the level they stand on): flak-1 (111,40), mirror-1 (132,38), mortar-1 (168,55), prison-1 (180,104), flak-2 (183,152), mirror-2 (156,170), foundry-1 (108,173), flak-3 (70,178), mirror-3 (60,126), mortar-2 (48,98). Their guns fire already. A mirror's lens is the `lighthouse` blocks in its open top.
+- **Generator.** Under the greatest dome, `GREATEST` (137,137), on land level 4, inside the inner wall. It has the lagoon on three sides.
+- **Where fleets sail.** Water runs all the way round behind the outer wall, wide enough for the carrier (checked over the real blocks). Room to turn: `BASINS` (99,34), (171,128), (56,150), about 22 columns across, and the lagoon east of the hill, round (148,110). `CANALS` are the ways between quarters.
+- **Inside.** `sideOf(x, z)`: 0 outside, 1 in the city, 2 within the inner wall.
+- **The old numbers** (`great-lighthouse.plan.ts`: rings, gates, `OUTPOSTS`' and `GENERATOR`'s places, the shield's middle) still say where the ring's things were. Nothing of the city reads them.
+- **Never one district.** `stretchOf` cuts the walls into stretches for the resolver (`setDistrictCuts`), or every shot would work out 36,000 blocks again.
+

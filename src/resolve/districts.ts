@@ -55,6 +55,27 @@ import { deltaBetween, type WorldDelta } from '@/world/delta';
 
 /** Land or built columns this close (Chebyshev) are one district. */
 export const DISTRICT_JOIN = 4;
+/**
+ * (World 27) Great works that would be one district however long they are (the walled city's wall is seven hundred columns round, and
+ * whatever stood within it was dressed, held and worked out again with it at every shot): cut in stretches. Solid columns of unlike
+ * number are never joined; 0 everywhere else. Within `box` only (x0 ≤ x < x1, z0 ≤ z < z1), on a map `size` columns a side.
+ */
+export interface DistrictCuts {
+  size: number;
+  box: readonly [number, number, number, number];
+  at(x: number, z: number): number;
+}
+let cuts: DistrictCuts | null = null;
+export function setDistrictCuts(c: DistrictCuts | null): void {
+  cuts = c;
+  lastSolid = lastParts = null;
+}
+const cutAt = (x: number, z: number): number => (cuts && cuts.size === SIZE_X && x >= cuts.box[0] && x < cuts.box[2] && z >= cuts.box[1] && z < cuts.box[3] ? cuts.at(x, z) : 0);
+const inCuts = (col: number): boolean => {
+  const x = col % SIZE_X, z = (col / SIZE_X) | 0;
+  return !!cuts && cuts.size === SIZE_X && x >= cuts.box[0] - DISTRICT_JOIN && x < cuts.box[2] + DISTRICT_JOIN && z >= cuts.box[1] - DISTRICT_JOIN && z < cuts.box[3] + DISTRICT_JOIN;
+};
+
 /** Water a district owns round its land and pieces (steps), the nearest district's where two meet. */
 export const DISTRICT_REACH = 8;
 
@@ -202,15 +223,16 @@ export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner
 export function solidParts(solid: Uint8Array, owner: Int32Array): number {
   const J = DISTRICT_JOIN;
   // The runs, row by row: start x, end x (inclusive), row.
-  const rs: number[] = [], re: number[] = [], rz: number[] = [];
+  const rs: number[] = [], re: number[] = [], rz: number[] = [], rc: number[] = [];
   const rowFirst = new Int32Array(SIZE_Z + 1);
   for (let z = 0; z < SIZE_Z; z++) {
     rowFirst[z] = rs.length;
     const row = z * SIZE_X;
     for (let x = 0; x < SIZE_X; x++) {
       if (!solid[row + x]) continue;
-      const x0 = x;
-      while (x + 1 < SIZE_X && solid[row + x + 1]) x++;
+      const x0 = x, cut = cutAt(x, z);
+      while (x + 1 < SIZE_X && solid[row + x + 1] && cutAt(x + 1, z) === cut) x++;
+      rc.push(cut);
       rs.push(x0);
       re.push(x);
       rz.push(z);
@@ -234,12 +256,12 @@ export function solidParts(solid: Uint8Array, owner: Int32Array): number {
   for (let r = 0; r < runs; r++) {
     const z = rz[r]!, a0 = rs[r]! - J, a1 = re[r]! + J;
     // This row's next run, and the runs of the JOIN rows above whose spans come within JOIN.
-    if (r + 1 < rowFirst[z + 1]! && rs[r + 1]! <= a1) join(r, r + 1);
+    for (let q = r + 1; q < rowFirst[z + 1]! && rs[q]! <= a1; q++) if (rc[q] === rc[r]) join(r, q);
     for (let zz = Math.max(0, z - J); zz < z; zz++) {
       for (let q = rowFirst[zz]!; q < rowFirst[zz + 1]!; q++) {
         if (re[q]! < a0) continue;
         if (rs[q]! > a1) break;
-        join(r, q);
+        if (rc[q] === rc[r]) join(r, q);
       }
     }
   }
@@ -575,7 +597,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     // (Only a column touched may be another now: the rest of the water round it is known, not looked through level by level.)
     const turned = [...touchedCols].filter((col) => (solid[col] === 1) !== (island.height[col]! > 0 || builtOn(world, col % SIZE_X, Math.floor(col / SIZE_X))));
     if (turned.length > MOST_TURNED) return null;
-    const shift = turned.length ? shiftDistricts(list, owner, turned, (col) => (solid[col] === 1) !== turned.includes(col), DISTRICT_JOIN, DISTRICT_REACH, !!later) : null;
+    const shift = turned.length && !turned.some(inCuts) ? shiftDistricts(list, owner, turned, (col) => (solid[col] === 1) !== turned.includes(col), DISTRICT_JOIN, DISTRICT_REACH, !!later) : null;
     if (turned.length && !shift) return null;
     /** The district a piece is given to, or taken from (`there`: it stands in the world now). */
     const of = (c: CellKey, there: boolean): PiecesMoved | null => {

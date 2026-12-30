@@ -1196,6 +1196,8 @@ const START_DRESS_NEAR = 24;
 const START_LIT_NEAR = 96;
 /** (Platform 36) Districts are dressed this far past what is drawn in full (72 columns at High, dressed to 120). */
 const DRESS_PAST = 48;
+/** (World 27) At the walled city, where as many houses stand within that as on all the Iron City twice over; and one she leaves lets its dressing go sooner. */
+const CITY_DRESS_PAST = 12, CITY_DRESS_DROP = 112;
 /** (Look 04) The Empire on a phone: a small screen and a finger. Drawn at a pixel ratio of 2 at most, and dressed nearer. */
 // (Platform 14.) Empire's world is dressed round her, not all at once: a district far from where the world
 // streams in stays undressed until she comes near it, unless the rules read it wherever she is (the player's
@@ -1207,6 +1209,10 @@ if (lightsBoot && mineNow) {
   view.setPieces?.(helper?.pieces ?? null);
   // (Platform 31) The far districts worked out after the start are only those that can be seen (src/app/seeable.ts).
   const seeable = L!.seeableDistricts(survey || !lightsRun ? null : lightsRun.field, () => performance.now());
+  const atCity = (): boolean => {
+    const f = view.streamFocus?.();
+    return !!f && L!.atWalledCity(f[0], f[1]);
+  };
   setDressFocus({
     wanted: (box) => seeable.wanted(box),
     wantedVersion: () => seeable.version(),
@@ -1221,7 +1227,10 @@ if (lightsBoot && mineNow) {
       warm: () => !view.getEyeCamera(),
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
-    ...(phoneEmpire ? { shapeNear: PHONE_NEAR, dressDrop: 2 * PHONE_NEAR } : {}),
+    ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
+    get dressDrop() {
+      return phoneEmpire ? 2 * PHONE_NEAR : atCity() ? CITY_DRESS_DROP : undefined;
+    },
     // (Platform 14b) A district she comes near is dressed a few milliseconds a frame.
     slice: { get ms() { return dressMs; }, now: () => performance.now() },
     at: () => {
@@ -1232,7 +1241,7 @@ if (lightsBoot && mineNow) {
     // dressed stays until the eye is far from it, as ever).
     get dressNear() {
       // (Platform 31) Nor for the builder's view zoomed out to the world's tiles (view.tiled): it dresses as it zooms in.
-      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : Math.min(phoneEmpire ? PHONE_NEAR : DRESS_NEAR, (detail()?.near ?? DRESS_NEAR) + DRESS_PAST);
+      return eyeLift() > 0 || view.tiled?.() ? 0 : !loaderGoneAt ? START_DRESS_NEAR : Math.min(phoneEmpire ? PHONE_NEAR : DRESS_NEAR, (detail()?.near ?? DRESS_NEAR) + (atCity() ? CITY_DRESS_PAST : DRESS_PAST));
     },
     // (Platform 31) Zoomed out to the world's tiles, nothing dressed lets its dressing go (life, the rules and the view
     // would all follow a new dressing as the view pans across the chart); they go once it zooms back in.

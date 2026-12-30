@@ -62,6 +62,23 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
   }
 }, 60_000);
 
+// (World 27) v211 had the walled city's corner alone: a save of it opens with the whole city, and what she had shot of the corner is down.
+test('what she had shot of the walled city in v211 stays shot', async () => {
+  const save = structuredClone(saved);
+  setMapSize(save.size);
+  const { world } = generateEmpireWorld(save.seed, { landing: 7 }), [x0, z0] = slotBox(slotOf('great-lighthouse')!);
+  const shot = [0, 1, 2].map((y) => key(x0 + 66, y, z0 + 22));
+  save.blocks = save.blocks.filter((b: number[]) => !shot.includes(b[0] as CellKey));
+  for (const c of shot) save.blocks.push([c, world.blocks.get(c)!.kind, world.blocks.get(c)!.color, 0, world.blocks.get(c)!.seq, 7, 0]);
+  save.state.outer = outerHash(7, { 'great-lighthouse': 6 });
+  const seen = new Uint8Array(save.size * save.size);
+  const rows = new Map<string, unknown>([['main', { ...save, seen }]]);
+  const shelf: Shelf = { get: async (id) => structuredClone(rows.get(id) ?? null), put: async (r) => (rows.set(r.id, structuredClone(r)), true) };
+  const boot = (await bootLights(new URLSearchParams('empire=1'), 1_800_000_000_000, async () => shelf))!;
+  for (const c of shot) expect(boot.world.blocks.get(c)).toMatchObject({ kind: 'marble', ruin: 7 });
+  expect(boot.world.blocks.get(key(x0 + 66, 5, z0 + 22))?.ruin ?? 0).toBe(0);
+}, 60_000);
+
 test.each([['before both', null], ['between the two', { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 }]] as const)('a save of %s opens with the new giant, all she had seen kept', async (_, was) => {
   const save = structuredClone(saved);
   if (was) save.state.outer = outerHash(7, was);

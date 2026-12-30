@@ -31,32 +31,14 @@ export interface Tower extends P {
   readonly id: string;
   readonly ring: RingId;
 }
-/** Points about `step` columns apart along a closed line, from arc length `from` to `to`, at its bends where one is near. */
-function spaced(line: readonly P[], from: number, step: number): P[] {
-  const corners: { s: number; p: P }[] = [];
-  let s = 0;
-  for (let i = 0; i <= line.length; i++) {
-    const p = line[i % line.length]!;
-    corners.push({ s, p });
-    const n = line[(i + 1) % line.length]!;
-    s += hyp(n.x - p.x, n.z - p.z);
-  }
-  const all = corners[line.length]!.s, on = (d: number): P => {
-    const i = Math.max(0, corners.findIndex((c) => c.s > d) - 1), a = corners[i]!, b = corners[i + 1]!, t = (d - a.s) / (b.s - a.s);
-    return at(a.p.x + (b.p.x - a.p.x) * t, a.p.z + (b.p.z - a.p.z) * t);
-  };
-  const out: P[] = [], n = Math.round((all - from) / step), gap = (all - from) / n;
-  for (let k = 1; k < n; k++) {
-    const d = from + k * gap, near = corners.find((c) => Math.abs(c.s - d) < 3.2), p = near ? near.p : on(d);
-    out.push(at(Math.floor(p.x), Math.floor(p.z)));
-  }
-  return out;
-}
-const cornerLong = CORNER.slice(1).reduce((n, p, i) => n + hyp(p.x - CORNER[i]!.x, p.z - CORNER[i]!.z), 0);
-/** The outer wall's towers: the corner's eleven first, then on round. The save knows a tower by its number: only ever added to at the end. */
-export const TOWERS: readonly Tower[] = [...CORNER_TOWERS, ...spaced(LINE, cornerLong, 12.6)].map((p, i) => ({ ...p, id: `tower-${i}`, ring: 'outer' }));
+/** The outer wall's towers: the corner's eleven first, then on round, about a dozen columns apart. The save knows a tower by its number: only
+ * ever add to the end. */
+export const TOWERS: readonly Tower[] = [
+  ...CORNER_TOWERS,
+  ...list(24, 78, 22, 90, 26, 101, 23, 112, 19, 123, 24, 133, 38, 141, 36, 148, 30, 162, 38, 170, 48, 173, 54, 186, 62, 192, 74, 192, 84, 180, 94, 179, 99, 189, 107, 200, 120, 200, 128, 194, 132, 182, 146, 181, 152, 187, 166, 185, 176, 177, 186, 169, 193, 159, 196, 147, 189, 137, 181, 129, 187, 118, 198, 114, 202, 104, 200, 92, 192, 84, 178, 74, 179, 64, 184, 56, 178, 42, 168, 36, 157, 40, 148, 33, 140, 21, 129, 18, 117, 17, 108, 22, 94, 22),
+].map((p, i) => ({ ...p, id: `tower-${i}`, ring: 'outer' }));
 /** The inner wall's, numbered as they stand round it. */
-export const INNER_TOWERS: readonly Tower[] = spaced(INNER_LINE, 0, 13).map((p, i) => ({ ...p, id: `keep-${i}`, ring: 'inner' }));
+export const INNER_TOWERS: readonly Tower[] = list(74, 94, 72, 104, 75, 121, 79, 129, 87, 139, 96, 147, 108, 155, 119, 159, 132, 160, 143, 156, 153, 148, 158, 136, 162, 126, 162, 110, 157, 99, 150, 89, 141, 80, 129, 74, 120, 71, 106, 72, 94, 74).map((p, i) => ({ ...p, id: `keep-${i}`, ring: 'inner' }));
 export const ALL_TOWERS: readonly Tower[] = [...TOWERS, ...INNER_TOWERS];
 
 // ── how far each column lies from either wall, worked out once ──
@@ -145,7 +127,8 @@ export const HILLS: readonly Hill[] = [
   { x: 178, z: 65, top: 6, step: 3.2 }, { x: 186, z: 112, top: 5, step: 3 }, { x: 72, z: 168, top: 5, step: 3 }, { x: 52, z: 166, top: 9, step: 2.6, garden: true }, { x: 154, z: 64, top: 9, step: 2.8, garden: true },
   { x: 158, z: 160, top: 7, step: 3 }, { x: 108, z: 178, top: 5, step: 3 }, { x: 60, z: 104, top: 7, step: 3 },
 ];
-const COVES: readonly (readonly [number, number, number])[] = [[128, 66, 3], [108, 160, 3.2], [192, 96, 5], [36, 118, 4], [150, 178, 3.4], [118, 190, 4]];
+/** (The first three widen the ways past the corner's rocks, for her largest ship.) */
+const COVES: readonly (readonly [number, number, number])[] = [[97, 50, 6], [96, 58, 5], [70, 97, 4.6], [128, 66, 3], [108, 160, 3.2], [192, 96, 5], [36, 118, 4], [150, 178, 3.4], [118, 190, 4]];
 /** Rocks in the waters and off the walls, a house or two on each, and bars of sand off the outer wall: palms. */
 export const ROCKS: readonly (readonly [number, number, number])[] = [[62, 146, 2], [148, 47, 1.9], [174, 134, 2.2], [150, 118, 2.4], [122, 150, 2.6], [210, 122, 2.4], [11, 110, 2.2]];
 export const BARS: readonly (readonly [number, number, number, number])[] = [
@@ -154,7 +137,7 @@ export const BARS: readonly (readonly [number, number, number, number])[] = [
 
 /** How far a column is in from the shores of the city beyond the corner (below 1: water). */
 function shoreIn(x: number, z: number): number {
-  let edge = Math.min(fromWall('outer', x, z) - 7.6 - clamp(0.5 + bend(x - z, 0.9), 0, 2), fromWall('inner', x, z) - 7.6 - clamp(0.4 + bend(x + z, 3.3), 0, 1.8));
+  let edge = Math.min(fromWall('outer', x, z) - 8.8 - clamp(0.4 + bend(x - z, 0.9), 0, 2), fromWall('inner', x, z) - 7.8 - clamp(0.4 + bend(x + z, 3.3), 0, 1.8));
   // (Across the water from the corner's own shores.)
   edge = Math.min(edge, hyp(Math.max(0, x - 87), Math.max(0, z - 89)) - 8.6 - clamp(0.6 + bend(x + z, 1.7), 0, 2.4));
   if (edge < 1) return edge;
@@ -206,6 +189,27 @@ export const STANDS_ON = 5;
 /** A column of a wall goes to the water once no more than this many of its levels stand: a bomb on the walk leaves no sill in her way. */
 export const STUB = 3;
 const underTower = (x: number, z: number): boolean => ALL_TOWERS.some((t) => Math.abs(t.x - x) <= 1 && Math.abs(t.z - z) <= 1);
+/** Which stretch of a wall a column is in, towers and rows of houses with it: three towers' lengths each, numbered from 1; 255: the corner's shores; 0: none. The game
+ * works the city out stretch by stretch (@/resolve/districts `setDistrictCuts`); they part where the stone changes its shade. */
+const STRETCH = 3;
+let stretches: Uint8Array | null = null;
+export function stretchOf(x: number, z: number): number {
+  if (!inSlot(x, z)) return 0;
+  if (!stretches) {
+    stretches = new Uint8Array(ACROSS * ACROSS);
+    for (let j = 0; j < ACROSS; j++) for (let i = 0; i < ACROSS; i++) {
+      const ring = wallAt(i, j) ?? (rowAt(i, j) ? 'outer' : (ALL_TOWERS.find((t) => Math.abs(t.x - i) <= 1 && Math.abs(t.z - j) <= 1)?.ring ?? null));
+      if (!ring) {
+        // (The corner's own shores too: its rocks lie near the next quarter's.)
+        if (inside(i, j)) stretches[col(i, j)] = 255;
+        continue;
+      }
+      const of = ring === 'outer' ? TOWERS : INNER_TOWERS;
+      stretches[col(i, j)] = 1 + (ring === 'outer' ? 0 : Math.ceil(TOWERS.length / STRETCH)) + Math.floor(of.reduce((a, t, k) => (hyp(t.x - i, t.z - j) < hyp(of[a]!.x - i, of[a]!.z - j) ? k : a), 0) / STRETCH);
+    }
+  }
+  return stretches[col(x, z)]!;
+}
 /** The walls' columns between their towers. */
 export function wallColumns(): (P & { ring: RingId })[] {
   const out: (P & { ring: RingId })[] = [];
