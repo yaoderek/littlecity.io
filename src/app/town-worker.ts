@@ -66,8 +66,11 @@ function workerPort(): TownPort | null {
   };
 }
 
+/** Why the worker was given up: a plan otherwise than the page's, an answer that could not be taken, or a failure of its own. */
+export type GivenUp = 'shape' | 'answer' | 'failed';
+
 /** The town worker, or null where there is none (an old browser). `districtOf`: the district a structure stands in. */
-export function createTownWorker(districtOf: (id: StructureId) => District | null, openPort: () => TownPort | null = workerPort): TownWorker | null {
+export function createTownWorker(districtOf: (id: StructureId) => District | null, openPort: () => TownPort | null = workerPort, onGivenUp?: (kind: GivenUp) => void): TownWorker | null {
   const first = openPort();
   if (!first) return null;
   let port = first;
@@ -101,6 +104,7 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
     here.clear();
     sent.clear();
     console.warn(`towns are worked out and drawn on the page: ${why}`);
+    onGivenUp?.(why.startsWith('another shape') ? 'shape' : why.startsWith('an answer') ? 'answer' : 'failed');
   };
   const listen = (p: TownPort): void => {
     p.onAnswer((read) => {
