@@ -9,7 +9,7 @@ last-inside | NEW: the final battle, inside the city | Outposts strike at you: b
 last-stand&shield | NEW: the shield generator | Bring down the greatest dome.
 last-stand | NEW: the last stand | Sink the flagship.
 last-light | NEW: the ending | Sound on. Press E. 52 seconds.
-city-corner | The whole walled city | Blow open any wall and sail in.
+city-corner | NEW: wider canals in the walled city | Your whole fleet fits. Blow open any wall and sail in.
 marmora-arena | NEW: a crowd in the colosseum | Press E and fight. They cheer when you win.
 drumhill-match | NEW: watch the match | Press E, sound on. The village fills the stands.
 saint-maren | NEW: Saint Maren, the tidal abbey | The trader sells the Pilgrim's lantern.
