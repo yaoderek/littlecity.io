@@ -6,6 +6,7 @@ import { SEA_Y } from '@/core/grid';
 import { contentOf } from '@/empire/lights/shared/content';
 import { empireOf } from '@/life/lights/empire';
 import { defineSystem, type LifeStage } from '@/life/api';
+import { sayKept } from '@/life/lights/sea/acts/gun.show';
 import { seaOf } from '@/life/lights/sea/show';
 import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { townsAtSea } from '../hail';
