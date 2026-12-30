@@ -143,7 +143,8 @@ export class Lanes {
   }
   private down(c: number, size: Size): number {
     const way = this.ways[size];
-    let best = c, x = c % G, z = Math.floor(c / G);
+    const x = c % G, z = Math.floor(c / G);
+    let best = c;
     if (x < 1 || z < 1 || x >= G - 1 || z >= G - 1) return c;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (way[c + i + j * G]! < way[best]!) best = c + i + j * G;
     return best;

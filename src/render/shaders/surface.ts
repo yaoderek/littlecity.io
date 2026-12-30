@@ -726,7 +726,23 @@ ${STORM_UNDER}
   if (pat != 28 && vParams.z < -0.5) {
     float k = max(vParams.x, 0.0), e = clamp(1.0 - vEdge, 0.0, 1.0);
     vec3 warm = mix(vec3(1.0, 0.83, 0.47), vec3(1.0, 0.95, 0.78), e * e);
-    if (vParams.z < -1.5) {
+    if (vParams.z < -2.5) {
+      // (Fighting 55) c < -2.5: the shield over the Great Lighthouse's inner city, a bubble of amber light: clear where it faces
+      // the eye, bright along its rim and at its foot on the water, slow veins of light climbing it. Param b: how squat it is, squared.
+      vec3 sp = vW - vOrigin;
+#ifdef PERSP
+      float rim = 1.0 - abs(dot(normalize(vec3(sp.x, sp.y * vParams.y, sp.z)), normalize(vW - uZOrigin)));
+#else
+      float rim = 1.0 - abs(vn.z);
+#endif
+      vec2 way = normalize(sp.xz + 1e-4) * 7.0;
+      float vein = n2(way * 1.2 + vec2(sp.y * 0.1 - uTime * 0.22, sp.y * 0.06)) + 0.5 * n2(way * 2.9 + vec2(sp.y * 0.07, uTime * 0.35 - sp.y * 0.2));
+      vein = smoothstep(0.09, 0.0, abs(vein - 0.75));
+      float foot = exp(-max(sp.y, 0.0) * 0.16);
+      float a = min(0.88, (0.09 + 0.72 * rim * rim * rim + 0.5 * foot + vein * (0.16 + 0.3 * rim)) * k);
+      vec3 amber = mix(vec3(1.0, 0.72, 0.26), vec3(1.0, 0.95, 0.72), clamp(0.7 * foot + 0.6 * vein + 0.35 * rim * rim * rim * rim, 0.0, 1.0)) * mix(uTint, vec3(1.0), 0.5);
+      oColor = vec4(amber * a, a * mix(1.0, 0.4, uGlow));
+    } else if (vParams.z < -1.5) {
       float halo = e * e * 0.55, core = smoothstep(0.62, 0.95, e);
       float a = min(0.95, (halo + core) * k);
       oColor = vec4(warm * a, a * mix(1.0, 0.45, uGlow));

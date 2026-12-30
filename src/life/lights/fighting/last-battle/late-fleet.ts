@@ -73,7 +73,7 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: LastSceneOptio
   }
   const b = contentOf(st.e, lastBattle)!, gone = o.broken ?? [];
   if (o.lie) {
-    const f = contentOf(st.e, fleet), rest = st.e.ships().filter((q) => q.kind !== 'dinghy').slice(1);
+    const f = contentOf(st.e, fleet), rest = st.e.ships().slice(1);
     rest.forEach((q, i) => {
       const l = o.lie![i];
       if (l) f?.lay(q.id, onChart({ x: l[0], z: l[1] }).x, onChart({ x: l[0], z: l[1] }).z, r.her.heading);

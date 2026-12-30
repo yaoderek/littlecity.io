@@ -1,7 +1,7 @@
 // The shield over the inner city as it is seen (Fighting 52, 55), drawn from ../blast/shield.ts and the battle's rules (./last-battle.rules.ts):
 //
-//   the dome    the lighthouse's own light held over all within the inner wall: brightest where it meets the water, thin above; seen from far
-//               off, from the first minute, breathing a little
+//   the dome    the lighthouse's own light held over all within the inner wall: bright along its rim and where it meets the water, clear between;
+//               seen from far off, from the first minute, breathing a little
 //   its root    a shaft of the same light up out of the greatest dome to the crown of it: where the generator is
 //   a shimmer   where something of hers flies at it, before it is there: rings running in on the skin ahead of it
 //   a ripple    where something bursts on it: rings of light running out over its skin, and the whole of it lit up a moment
@@ -32,6 +32,8 @@ import lastBattle, { type LastTold } from './last-battle.rules';
 const GOLD = '#ffb52e';
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 const D = SHIELD, TAU = Math.PI * 2;
+/** How squat it is, squared: the page works out its rim by it (../../../../render/shaders/surface.ts, param c -3). */
+const SQUAT = (D.r / D.high) ** 2;
 /** Columns from where she looks within which it is drawn. */
 const NEAR = 420;
 /** Columns ahead of what she flies in which it answers. */
@@ -39,7 +41,7 @@ const SHY = 60;
 /** Its panes as it breaks: so many round, so many rows up; seconds the crack runs across it, and a pane falls. */
 const PANES = { round: 27, rows: 8, runs: 1.7, falls: 4.4 } as const;
 
-/** The dome, a unit wide and high; `inside`: its faces look in. Its foot is bright, its height thin. */
+/** The dome, a unit wide and high; `inside`: its faces look in. How bright it is where, the page works out. */
 const domeMesh = (inside: boolean): MeshData => cached(`last-dome-${inside}`, () => {
   const b = new MeshBuilder({ ink: 'last-dome' }), n = 40, rows = 10;
   b.setColor(GOLD).setPattern(PATTERN.beam).setInk('dome');
@@ -204,13 +206,13 @@ export default defineSystem<State>({
     }
     if (st.out && st.in) {
       const m = [D.r, 0, 0, 0, 0, D.high, 0, 0, 0, 0, D.r, 0, SHIELD.x, 0, SHIELD.z, 1];
-      const a = st.up * (0.5 + 0.04 * Math.sin(st.time * 0.9) + 0.5 * Math.max(st.lit, st.shy));
+      const a = st.up * (0.85 + 0.05 * Math.sin(st.time * 0.9) + 0.5 * Math.max(st.lit, st.shy));
       // (Its far side is seen through its near one: one of the two is enough, but for under it.)
       const under = d < D.r;
       st.out.setMatrix(st.up > 0 && !under ? m : HIDDEN);
-      st.out.setParams(a, 0, -1);
+      st.out.setParams(a, SQUAT, -3);
       st.in.setMatrix(st.up > 0 && under ? m : HIDDEN);
-      st.in.setParams(a * 0.7, 0, -1);
+      st.in.setParams(a * 0.8, SQUAT, -3);
     }
     st.fx.step(dt);
   },
