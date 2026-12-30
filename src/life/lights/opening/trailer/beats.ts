@@ -39,7 +39,7 @@ export function shore(t: number): number {
 export const OUT = { from: FILM.hers + 0.15, each: 0.45, long: 0.6 } as const;
 export const LEAVE = FILM.hers + 1.2;
 /** The title is written from… to…; all of it is gone by. */
-export const TITLE = { from: bar(15), to: bar(15) + 1.15, go: FILM.down, gone: FILM.down + 0.75 } as const;
+export const TITLE = { from: bar(15), to: bar(15) + 1.15, go: FILM.down + 0.05, gone: FILM.down + 0.75 } as const;
 
 /** Reduced motion: the night, and no storm: it goes softly over (`paper` seconds) to the beach (from `on`). Where the film stands `s` seconds in; `white`: how far it has gone over. */
 export const CALM = { hold: AT.wind - 0.1, out: AT.wind + 0.1, paper: 1.6, on: FILM.sand - 0.2 } as const;
