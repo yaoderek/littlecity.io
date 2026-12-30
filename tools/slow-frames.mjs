@@ -149,6 +149,91 @@ const MOMENTS = {
   raid: { q: 'ready=raid-steals', settle: 1, run: () => wait(45000) },
 };
 
+/**
+ * (Home 43) build:<scene>:<piece>: the piece in hand as a player holds it, a real mouse all along. Swept over the town, set down
+ * wherever it goes, a row drawn with Shift, taken back one by one, then --many of them set down and all taken back (the page's
+ * memory before, after and at the end). What each part cost is told apart (the marks that begin with @).
+ */
+const buildMoment = (scene, item) => ({
+  q: `ready=${scene}${flags.keep ? "&keep=1" : ""}${flags.q ? `&${flags.q}` : ""}`, settle: 6,
+  async run(p, cdp) {
+    const W = Number(flags.width ?? 2560), H = Number(flags.height ?? 1440), part = (s) => say(p, `@${s}`);
+    const heap = async () => {
+      await say(p, '@-');
+      await cdp.send('HeapProfiler.collectGarbage');
+      const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
+      return `${(m.JSHeapUsedSize / 1e6).toFixed(0)} MB, ${execSync(`ps -Ao rss,command | grep -- --type=renderer | grep headless | grep -v grep | sort -nr | head -1`).toString().trim().split(' ')[0] / 1024 | 0} MB the page's process`;
+    };
+    await cdp.send('Performance.enable');
+    await p.evaluate(() => { const e = window.__lc.lights; e.debug?.topUp?.(200000, 2000); e.debug?.openAll?.(); });
+    if (flags.zoom) { await p.evaluate((z) => window.__lc.view.setCamera({ ...window.__lc.view.getCamera(), zoom: z }), Number(flags.zoom)); await wait(1500); }
+    const laid = () => p.evaluate(() => { const w = window.__lc.world(); return w.blocks.size + w.floors.size; });
+    await part('hand empty, pointer moving');
+    const sweep = async (ms, r = 0.3) => {
+      const t0 = Date.now();
+      for (let t = 0; t < ms; t = Date.now() - t0) {
+        await p.mouse.move(W / 2 + W * r * Math.cos(t / 610), H / 2 + H * r * Math.sin(t / 370));
+        await wait(12);
+      }
+    };
+    await p.evaluate(() => window.__lc.ui.tray.setIdle(true));
+    await sweep(3000);
+    const was = await heap(), n0 = await laid();
+    await p.evaluate((i) => { window.__lc.ui.tray.select(i); window.__lc.ui.tray.setIdle(false); }, item);
+    await part('held and moved');
+    await sweep(5000);
+    await part('laid');
+    // (Where it goes: tried over the view, from the middle out.)
+    const spots = [];
+    for (let r = 1; r < 14; r++) for (let k = 0; k < 6 + r * 2; k++) { const a = (k / (6 + r * 2)) * Math.PI * 2 + r; spots.push([W / 2 + r * 0.03 * W * Math.cos(a), H / 2 + r * 0.029 * H * Math.sin(a)]); }
+    let done = 0;
+    const lay = async (many) => {
+      for (let got = 0; got < many && spots.length; ) {
+        const [x, y] = spots.shift(), b = await laid();
+        await p.mouse.move(x, y, { steps: 4 });
+        await wait(60);
+        if (!(await p.evaluate(() => { const g = window.__lc.ui.debug().ghost; return g && g.show.length && g.refuse === null; }))) continue;
+        await p.mouse.down(); await wait(20); await p.mouse.up();
+        await wait(250);
+        if ((await laid()) !== b) (got++, done++);
+      }
+    };
+    await lay(6);
+    if (flags.shots) await p.screenshot({ path: path.join(String(flags.shots), `build-${scene}-${item}.png`) });
+    await part('a row drawn');
+    for (const f of [-0.12, 0.1]) {
+      await p.keyboard.down('Shift');
+      await p.mouse.move(W * 0.32, H * (0.5 + f)); await p.mouse.down();
+      await p.mouse.move(W * 0.66, H * (0.5 + f * 1.6), { steps: 70 });
+      await p.mouse.up(); await p.keyboard.up('Shift');
+      await wait(400);
+    }
+    await part('taken back');
+    for (let i = 0; i < 8; i++) { await p.keyboard.press('Meta+z'); await wait(250); }
+    if (Number(flags.many ?? 0)) {
+      await part('many laid');
+      await lay(Number(flags.many));
+      const mid = await heap();
+      await part('many taken back');
+      for (let i = 0; i < 90; i++) { await p.keyboard.press('Meta+z'); await wait(50); }
+      await wait(1500);
+      console.log(`  memory: ${was}; ${done} laid ${mid}; taken back ${await heap()}`);
+    }
+    console.log(`  squares more than at first: ${(await laid()) - n0}; set down ${done}`);
+    await part('-');
+  },
+});
+/** The frames by the marks that begin with @. */
+const tellParts = (seen, said) => {
+  const marks = said.filter(([, s]) => s.startsWith('@'));
+  marks.forEach(([from, s], i) => {
+    const f = seen.filter((x) => x.at >= from + 100 && x.at < (marks[i + 1]?.[0] ?? Infinity)), n = f.length;
+    if (s === '@-' || !n) return;
+    const q = (k, p) => f.map((x) => x[k]).sort((a, b) => a - b)[Math.min(n - 1, Math.floor(n * p))].toFixed(1);
+    console.log(`  ${s.slice(1).padEnd(28)} ${String(n).padStart(4)} frames; gap mean ${(f.reduce((a, x) => a + x.gap, 0) / n).toFixed(1)} p95 ${q('gap', 0.95)} longest ${q('gap', 1)}; the page's work mean ${(f.reduce((a, x) => a + x.page, 0) / n).toFixed(1)} p95 ${q('page', 0.95)} longest ${q('page', 1)}; over 33 ms: ${f.filter((x) => x.gap > 34).length}`);
+  });
+};
+
 const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 await wait(1000);
@@ -250,7 +335,7 @@ const shiftOf = (profile, mark) => {
 try {
   for (const name of (positional[0] ?? Object.keys(MOMENTS).join(',')).split(','))
     for (let run = 0; run < Number(flags.runs ?? 1); run++) {
-      const m = MOMENTS[name];
+      const m = MOMENTS[name] ?? (name.startsWith('build:') ? buildMoment(...name.split(':').slice(1)) : null);
       if (!m) throw new Error(`no moment ${name} (${Object.keys(MOMENTS).join(', ')})`);
       const ctx = await browser.newContext(flags.phone ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: Number(flags.width ?? 2560), height: Number(flags.height ?? 1440) } }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), errors = [];
       page.on('pageerror', (e) => errors.push(String(e?.stack ?? e).slice(0, 400)));
@@ -347,6 +432,7 @@ try {
       const all = seen.filter((f) => f.at >= from + Number(flags.mid ?? 0) * 1000), at = (key, q) => all.map((f) => f[key]).sort((a, b) => a - b)[Math.floor(all.length * q)]?.toFixed(1), long = all.reduce((n, f) => n + f.gap, 0) / 1000;
       console.log(`  from ${flags.mid ?? 0} s: ${(all.length / long).toFixed(1)} a second; gap median ${at('gap', 0.5)}, p95 ${at('gap', 0.95)}, p99 ${at('gap', 0.99)}; page's work median ${at('page', 0.5)}, p95 ${at('page', 0.95)}, p99 ${at('page', 0.99)}, longest ${at('page', 0.99999)}`);
       for (const e of new Set(errors)) console.log(`  THREW ${e}`);
+      tellParts(seen, said);
       console.log(`  ${said.filter(([t]) => t >= from - 1500).map(([t, s]) => `${((t - from) / 1000).toFixed(1)} ${s}`).join(' | ')}`);
       console.log(`  the town another at: ${towns.filter((t) => t >= from).map((t) => ((t - from) / 1000).toFixed(1)).join(' ')}`);
       if (lines.length) console.log(`  each second (fps/late/page/card/sharp): ${lines.map(([t, ...x]) => `${t.toFixed(0)}: ${x[0]}/${x[1]}/${x[2]}/${x[3]}/${x[5]}x ${x[4]}`).join(' | ')}`);

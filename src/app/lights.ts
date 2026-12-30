@@ -227,7 +227,9 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   // (A prepared scene makes its world in one go: the geography made meanwhile is waited for, as the content was.)
   if (ready) {
     await geographySoon(landOf(LANDING));
-    return (await import('./lights-ready')).readyBoot(params, now, say);
+    const boot = (await import('./lights-ready')).readyBoot(params, now, say);
+    // (Home 43) `keep=1`: written as a played game is, under an id of its own: a scene kept nothing, so what saving costs was never seen in one.
+    return params.has('keep') ? { ...boot, keeps: true, shelf: await openShelf(), save: 'scene' } : boot;
   }
   if (asked === 'new') {
     const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
