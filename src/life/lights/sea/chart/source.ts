@@ -63,7 +63,7 @@ export function chartSource(h: ChartHost): ChartSource {
     dots() {
       const out: ChartDot[] = [];
       const target = contentOf(empire, fleetRules)?.focused ?? null;
-      const watched = new Set(watchedFoes(empire, voyage.boat).map((f) => f.id));
+      const watched = new Set(watchedFoes(empire, voyage.boat, contentOf(empire, shopRules)?.bag).map((f) => f.id));
       for (const f of empire.foes()) {
         if (f.taken >= f.hits || (!seen(f.x, f.z) && !watched.has(f.id)) || f.town !== undefined) continue; // (Fighting 19: a town's ship is no foe's red dot)
         out.push({ x: f.x, z: f.z, tone: 'red', ...(f.id === target ? { ringed: true } : {}), ...(watched.has(f.id) ? { rim: true } : {}) });

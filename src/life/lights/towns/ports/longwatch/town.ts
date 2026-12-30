@@ -71,8 +71,9 @@ export function beacons(p: Pick<NearPlace, 'blocks'>): { x: number; y: number; z
   };
   const out: { x: number; y: number; z: number; from: number }[] = [];
   for (const at of high.keys()) {
+    // (Never on the roof of the hall over the gate.)
     const [x, z] = at.split(',').map(Number) as [number, number], hs = [tall(x, z), tall(x + 1, z), tall(x, z + 1), tall(x + 1, z + 1)];
-    if (hs.some((h) => h === null) || out.some((o) => Math.hypot(o.x - x - 1, o.z - z - 1) < 4)) continue;
+    if (hs.some((h) => h === null) || (x > 56 && x < 62 && z > 72 && z < 79) || out.some((o) => Math.hypot(o.x - x - 1, o.z - z - 1) < 4)) continue;
     out.push({ x: x + 1, y: Math.max(...(hs as number[])) + 1, z: z + 1, from: 0 });
   }
   // Each is lit by the nearest one lit before it.
@@ -80,12 +81,11 @@ export function beacons(p: Pick<NearPlace, 'blocks'>): { x: number; y: number; z
   const first = left.sort((a, b) => Math.hypot(a.x - 63, a.z - 75) - Math.hypot(b.x - 63, b.z - 75)).shift();
   if (first) lit.push(first);
   while (left.length) {
-    let best = 0, by = 0, d = Infinity;
-    left.forEach((q, i) => lit.forEach((l, j) => {
+    let best = 0, d = Infinity;
+    left.forEach((q, i) => lit.forEach((l) => {
       const e = l.from + Math.hypot(q.x - l.x, q.z - l.z);
-      if (e < d) [best, by, d] = [i, j, e];
+      if (e < d) [best, d] = [i, e];
     }));
-    void by;
     const q = left.splice(best, 1)[0]!;
     q.from = d;
     lit.push(q);

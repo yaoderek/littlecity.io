@@ -4,6 +4,7 @@
 // (src/render/mapmarks.ts); the interface of the finds (src/ui/lights/finds.ts) lays these over it. Pure.
 
 import type { Empire } from '@/empire/lights-api';
+import { signalReach } from '@/empire/lights/sea/gear';
 import { nameOf } from './chain';
 import { towerLook } from './towers';
 
@@ -56,11 +57,11 @@ export function lightMarks(empire: Reads, known: (id: string) => boolean): Light
 
 /**
  * Wreckers' Rock's power: the enemy ships afloat within its reach of her ship, on water she never saw too (none while
- * it is dark). On the big map a red dot each; on the helm's small chart those past its rim stand on the rim.
+ * it is dark). (World 26) Longwatch's signal fires show them too, that much further. On the big map a red dot each; on the helm's small chart those past its rim stand on the rim.
  */
-export function watchedFoes(empire: Pick<Empire, 'foes' | 'lightPower'>, her: { x: number; z: number }): { id: string; x: number; z: number }[] {
-  const n = empire.lightPower('watch');
-  if (n === null) return [];
+export function watchedFoes(empire: Pick<Empire, 'foes' | 'lightPower'>, her: { x: number; z: number }, bag?: unknown): { id: string; x: number; z: number }[] {
+  const n = (empire.lightPower('watch') ?? 0) + signalReach(bag);
+  if (n <= 0) return [];
   return empire.foes().filter((f) => f.afloat && f.taken < f.hits && f.town === undefined && Math.hypot(f.x - her.x, f.z - her.z) <= n);
 }
 

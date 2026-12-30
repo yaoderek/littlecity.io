@@ -3,6 +3,7 @@
 //   kalliste   stay for the evening: the whole white town lights its lamps for her
 //   goldacre   the harvest run: its grain taken aboard, and unloaded at another port (RUNS)
 //   marmora    the arena's challenge: three ships fought off its harbour, each greater than the last (FIGHTS)
+//   longwatch  light its first beacon: the fire goes from tower to tower, and the waters they see are lit for good (SEES)
 //
 // Offered once she has talked to the town, on the water where its recipe says (`deed`, src/world/big/near-places.ts), by E
 // (src/life/lights/sea/acts/deed.act.ts). All but a run and a fight are seen as a film of their own (./<port>/<port>.film.ts), again whenever she
@@ -18,11 +19,15 @@ export const DEEDS: Readonly<Record<string, { gold: number }>> = {
   goldacre: { gold: 1600 },
   // (The last of its fights; the two before it: FIGHTS.)
   marmora: { gold: 3500 },
+  longwatch: { gold: 1500 },
 };
 /** Those that are a load for another port: which, the first of these there is (none of them: her first town). */
 export const RUNS: Readonly<Record<string, readonly string[]>> = {
   goldacre: ['kalliste'],
 };
+
+/** Those that show her the waters about: how far, round the port's middle. */
+export const SEES: Readonly<Record<string, number>> = { longwatch: 125 };
 
 /** Those that are fought: a ship for each round (its tier: ../../fighting/foes/warship) and what the rounds before the last pay. */
 export const FIGHTS: Readonly<Record<string, { tiers: readonly number[]; gold: readonly number[] }>> = {
@@ -87,6 +92,8 @@ export default defineRules<DeedsBag, Deeds>({
     const pay = (id: string, x: number, z: number): void => {
       if (bag.done.includes(id)) return;
       bag.done.push(id);
+      const t = SEES[id] && ctx.townList.find((q) => q.id === id), lit = `deed:${id}`;
+      if (t) ctx.s.sea.seaLights = [...ctx.s.sea.seaLights.filter((l) => l.id !== lit), { id: lit, x: Math.floor(t.x), z: Math.floor(t.z), reach: SEES[id]! }];
       ctx.payGold(DEEDS[id]!.gold, key(Math.round(x), 0, Math.round(z)), 'discovery');
       ctx.emit('changed', null);
     };

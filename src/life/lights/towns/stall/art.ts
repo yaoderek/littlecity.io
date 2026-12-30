@@ -52,6 +52,11 @@ const OWN_ART: Readonly<Record<OwnId, string>> = {
     `<path d="M8 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M8 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/><circle cx="8" cy="4.500" r="2.800" fill="#f2c04a" ${INK}/>` +
     `<path d="M9 8h35l-8 11 8 11H9z" fill="#f4bf3a" ${INK}/><path d="M9.900 11h29l-1.500 2H9.900zM9.900 25h27.500l1.500 2h-29z" fill="#e2553f"/>` +
     `<path d="M19 14c-3 3-2 9 4 10M29 14c3 3 2 9-4 10" fill="none" stroke="#3f8f72" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 1.800"/>`,
+  // A fire in an iron basket on a stone tower, a second one small and far off.
+  signalfires:
+    `<path d="M11 46l2-20h18l2 20z" fill="#d9d2c2" ${INK}/><path d="M12 38h20M12.700 32h18.600M19 32v6M26 26v6M24 38v8M16 38v0" fill="none" stroke="#a39a88" stroke-width="1.500"/><path d="M10 26v-5h4v2.500h3.500V21h9v2.500H30V21h4v5z" fill="#eae3d3" ${INK}/>` +
+    `<path d="M22 3c1 5 8 7 6.500 13.500C27.500 20 25 21 22 21s-6-1.500-6.500-5C15 12 18 11.500 18 8c2 .5 2.500 2 2.700 3.500C22 9 22.500 6 22 3z" fill="#f28a35" ${INK}/><path d="M22 12c.5 2.500 3 3.500 2.500 6-.4 1.700-4.600 1.700-5 0-.4-2 2-3 2.500-6z" fill="#ffe28a"/>` +
+    `<path d="M39 46l1-12h5l1 12z" fill="#d9d2c2" ${INK}/><path d="M42.500 25c.4 2.500 3 3.500 2.500 6-.4 2-4.600 2-5 0-.4-2.300 2-3.500 2.500-6z" fill="#f28a35" ${INK}/>`,
   // A blue sail, white seams, the wind in it.
   bluesails:
     `<path d="M9 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M9 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/>` +

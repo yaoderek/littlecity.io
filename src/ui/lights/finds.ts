@@ -43,6 +43,8 @@ import { soundAt } from '@/life/lights/sound/hooks';
 import { el, iconButton } from '../dom';
 import { MAP_MARK_EVENT } from '../nav';
 import { LIGHT_ID } from './guide/next-light';
+import { contentOf } from '@/empire/lights/shared/content';
+import shopRules from '@/life/lights/sea/shop/shop.rules';
 import { sizeOf } from '@/life/lights/boxes';
 import type { Empire } from './api';
 import '@/life/lights/sea/sea.css';
@@ -432,7 +434,7 @@ export function createFindsUi(o: {
   const foeDots: HTMLElement[] = [];
   const drawFoes = (): void => {
     const her = seaOf(o.stage)?.voyage.boat;
-    const list = her ? watchedFoes(e, her) : [];
+    const list = her ? watchedFoes(e, her, contentOf(e, shopRules)?.bag) : [];
     while (foeDots.length < list.length) foeDots.push(chain.appendChild(el('i', { class: 'lc-chain-foe', attrs: { 'data-ui': 'chain-foe' } })));
     foeDots.forEach((dot, i) => {
       const f = list[i];
