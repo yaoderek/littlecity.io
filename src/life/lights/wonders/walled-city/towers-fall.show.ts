@@ -1,7 +1,8 @@
 // A tower of the walled city whose foot is shot away goes down, cap, gun and all (World 25, Derek 2026-12-29: "native blocks so you can
 // actually feel like you're destroying something"). By the world's own rule (@/world/stands) stone holds on by the stone beside it, so a
 // tower on three of its nine columns would stand cracked for ever: here what is left of that level goes too, and the rest comes down by
-// that rule. Owner: World.
+// that rule. So with the wall: a stub of it left standing in the water crumbles, for a bomb on its walk must open it as a ball at its foot
+// does. Owner: World.
 
 import { key, SIZE_X, type CellKey } from '@/core/grid';
 import type { World } from '@/core/world';
@@ -10,7 +11,7 @@ import { mischiefOf } from '@/life/mischief/director';
 import { ruinStage } from '@/world/damage';
 import { CHART_SIZE } from '@/world/big/chart';
 import { ORIGIN } from '../great-lighthouse.plan';
-import { STANDS_ON, TOWERS, WALL, WALLED } from './plan';
+import { STANDS_ON, STUB, TOWERS, WALL, wallColumns, WALLED } from './plan';
 
 /** Seconds a tower stands on too little before it goes: seen to crack, then down. */
 const CRACK = 0.45;
@@ -18,7 +19,7 @@ const CRACK = 0.45;
 interface State {
   stage: LifeStage;
   world: World | null;
-  /** Towers about to go: what is left of the level that gave, and the seconds till it does. */
+  /** Towers and stubs of wall about to go: what is left of the level that gave, and the seconds till it does. */
   going: { left: CellKey[]; in: number }[];
 }
 
@@ -41,6 +42,18 @@ export function givesWay(w: World, t: { x: number; z: number }): CellKey[] | nul
   return null;
 }
 
+/** What still stands of a column of the wall, if that is a stub; null: it stands, or is down already. */
+export function stubOf(w: World, c: { x: number; z: number }): CellKey[] | null {
+  const left: CellKey[] = [];
+  for (let y = 0; y < WALL.top; y++) {
+    const cell = key(ORIGIN.x + c.x, y, ORIGIN.z + c.z), b = w.blocks.get(cell);
+    if (b?.kind !== 'marble') return null;
+    if (ruinStage(b.ruin) < 3) left.push(cell);
+  }
+  return left.length && left.length <= STUB ? left : null;
+}
+let columns: readonly { x: number; z: number }[] | null = null;
+
 export default defineSystem<State>({
   id: 'lights.wonders.walled-city.towers',
   order: 45,
@@ -48,12 +61,9 @@ export default defineSystem<State>({
   sync(st, next) {
     const w = next.shape.world;
     if (!WALLED || SIZE_X !== CHART_SIZE || w === st.world) return;
-    // (Broken before she came: it lies as the save has it.)
     st.world = w;
-    st.going = TOWERS.flatMap((t, i) => {
-      const left = givesWay(w, t);
-      return left ? [{ left, in: st.going.find((g) => g.left[0] === left[0])?.in ?? CRACK + (i % 3) * 0.05 }] : [];
-    });
+    const was = new Map(st.going.map((g) => [g.left[0]!, g.in]));
+    st.going = [...TOWERS.map((t) => givesWay(w, t)), ...(columns ??= wallColumns()).map((c) => stubOf(w, c))].flatMap((left) => (left ? [{ left, in: was.get(left[0]!) ?? CRACK }] : []));
   },
   update(st, dt) {
     if (!st.going.length) return;

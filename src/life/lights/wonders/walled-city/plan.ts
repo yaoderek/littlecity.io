@@ -114,5 +114,13 @@ export function cornerLand(x: number, z: number, far: number): number {
 export const BITE = 1.6;
 /** A tower goes, whole, once a level of it has no more than this many of its nine columns standing. */
 export const STANDS_ON = 5;
+/** A column of the wall goes to the water once no more than this many of its levels stand: a bomb on the walk leaves no sill in her way. */
+export const STUB = 3;
+/** The wall's columns between its towers. */
+export function wallColumns(): P[] {
+  const out: P[] = [];
+  for (let z = 16; z < 72; z++) for (let x = 24; x < 86; x++) if (fromLine(x, z) < WALL.half && !TOWERS.some((t) => Math.abs(t.x - x) <= 1 && Math.abs(t.z - z) <= 1)) out.push({ x, z });
+  return out;
+}
 /** In the city, its wall and towers (chart columns; `ox`, `oz`: the slot's corner). */
 export const inCity = (x: number, z: number): boolean => WALLED && x > 24 && z > 16 && x < 94 && z < 94;
