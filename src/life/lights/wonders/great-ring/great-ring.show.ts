@@ -84,7 +84,10 @@ export function cutFor(her: { x: number; z: number }, eye: { x: number; z: numbe
   // (An ironclad's eye is up to 58 behind her.)
   if (h > OUTER.out + EYE.far || Math.hypot(eye.x - her.x, eye.z - her.z) > EYE.far) return null;
   // How far the eye is from each wall's stone, on her side of it (below 0: in it, or beyond); in a gate's opening it is in it.
-  const off = (w: typeof OUTER): number => (h >= w.out ? e - w.out : h <= w.in ? w.in - e : 0);
+  // (Fighting 53: from outside a ring the way between them may cross it though both are clear of it, for it is round: the nearest that way comes to its middle.)
+  const dx = her.x - eye.x, dz = her.z - eye.z, t = Math.max(0, Math.min(1, ((MID.x - eye.x) * dx + (MID.z - eye.z) * dz) / (dx * dx + dz * dz || 1)));
+  const least = Math.hypot(eye.x + dx * t - MID.x, eye.z + dz * t - MID.z);
+  const off = (w: typeof OUTER): number => (h >= w.out ? least - w.out : h <= w.in ? w.in - e : 0);
   const o = off(OUTER), i = off(INNER), near = Math.min(o, i), much = Math.max(0, Math.min(1, (EYE.near - near) / (EYE.near - EYE.whole)));
   return much > 0 ? { ring: o < i ? 'outer' : 'inner', much } : null;
 }
