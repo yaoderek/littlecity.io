@@ -3,6 +3,8 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+drumhill-match | NEW: watch the match | Press E, sound on. The village fills the stands.
+drumhill | NEW: Drumhill, the football village | The trader sells the war drum.
 city-corner | NEW: the whole walled city | Blow open any wall and sail in. Its light waits for the inner wall's 21 towers.
 city-corner&b=263&r=74 | NEW: inside the city's harbour | Canals, domes and the inner wall ahead.
 saint-maren | NEW: Saint Maren, the tidal abbey | The trader sells the Pilgrim's lantern.
