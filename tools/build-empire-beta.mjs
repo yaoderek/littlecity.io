@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// node tools/build-empire-beta.mjs <out>: builds the Empire beta, the page served at littlecity.io/empire/, into the folder <out>.
+// Publishes nothing (tools/publish-empire-beta.sh does). What differs from the game's own build:
+//   VITE_EMPIRE_BETA=1 (src/app/beta.ts), no Global Village, tools/empire-beta/head.js first in the page and start.js last,
+//   which fetches the game only where it may be played; no gallery, moving page, promo film or search engine files.
+// Owner: Interface.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const out = path.resolve(process.argv[2] ?? '');
+if (!process.argv[2]) throw new Error('usage: node tools/build-empire-beta.mjs <out>');
+const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim();
+execFileSync('npx', ['vite', 'build', '--base=/empire/', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], {
+  cwd: root,
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+  env: { ...process.env, VITE_EMPIRE_BETA: '1', VITE_FORUM_URL: '', VITE_BUILD: `empire-${sha}` },
+});
+for (const f of ['CNAME', 'gallery', 'move.html', 'preview.mp4', 'sitemap.xml', 'robots.txt', 'llms.txt']) fs.rmSync(path.join(out, f), { recursive: true, force: true });
+
+const page = path.join(out, 'index.html');
+let html = fs.readFileSync(page, 'utf8');
+/** Takes every match out of the page; there must be as many as said. */
+const take = (what, re, least = 1, most = Infinity) => {
+  const found = [...html.matchAll(re)];
+  if (found.length < least || found.length > most) throw new Error(`${what}: ${found.length} in the built page`);
+  html = html.replace(re, '');
+  return found.map((m) => m[1]);
+};
+const [main] = take('the game’s script', /[ \t]*<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>\n?/g, 1, 1);
+const preload = take('preloads', /[ \t]*<link rel="modulepreload"[^>]*href="([^"]+)"[^>]*>\n?/g, 0);
+take('robots', /[ \t]*<meta name="robots"[^>]*>\n?/g, 1, 1);
+take('the canonical address', /[ \t]*<link rel="canonical"[^>]*>\n?/g, 1, 1);
+take('the promo film', /[ \t]*<meta property="og:video[^>]*>\n?/g, 0);
+const js = (name) => fs.readFileSync(path.join(root, 'tools/empire-beta', name), 'utf8');
+const put = (at, text) => {
+  if (html.split(at).length !== 2) throw new Error(`${at}: not once in the built page`);
+  html = html.replace(at, () => text);
+};
+put('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />\n    <script>\n${js('head.js')}</script>`);
+put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload })};\n${js('start.js')}</script>\n  </body>`);
+html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
+fs.writeFileSync(page, html);
+console.log(`built the Empire beta from ${sha} into ${out}`);

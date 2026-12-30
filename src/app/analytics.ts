@@ -45,6 +45,7 @@
 //                       won:<wonder or place>, ship:<kind> launched, boss:<name> beaten; and sunk, each tenth ship lost.
 //                       minutes: of play in this game
 //   empire_ship_unlocked, empire_plane_built {kind}: once a kind
+//   empire_feedback     {fun, confusing, from: menu | asked, and how far she has come}: the beta's form (src/ui/beta/form.ts)
 //   playtime            every 5 minutes there, with how far she has come (minutes, gold, blocks, lights, won, ships, best,
 //                       sunk), and what is frequent counted into it: n_<event> for every other empire_* event the code tells
 //                       (n_bought, n_refused, n_gear_fitted, n_dock_card …). No $autocapture clicks.
@@ -83,6 +84,8 @@ let ph: PostHog | null = null;
 const queue: [string, Props | undefined][] = [];
 const tallies = new Map<string, number>();
 let growing: () => boolean = () => false;
+/** What draws the town (`chip`). */
+let gpuName = '';
 /** 'empire' while an empire is played (every event says so); null: never set, as Free build always was. */
 let mode: 'free' | 'empire' | null = null;
 
@@ -117,8 +120,9 @@ export function tally(name: string, n = 1): void {
 
 /** The way of playing, carried on every event from now on (called by the interface in Empire, and when it is left). */
 export function playMode(m: 'free' | 'empire'): void {
+  // (Put on each event as it goes, in `scrub`, never registered: PostHog keeps what is registered in the browser, and the
+  // beta's page would leave 'empire' on every event of the live game after it.)
   mode = m;
-  ph?.register({ mode: m });
 }
 
 /** Lets the town's changes say whether "grow a town" made them. */
@@ -183,6 +187,7 @@ export function refused(reason: string, item: string): void {
 
 /** Turns analytics on for this page, if it should be. Call once, after the town is set up. */
 export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void {
+  gpuName = chip(opts.gpu ?? '');
   const asked = new URLSearchParams(location.search).get('analytics');
   const automated = (navigator as { webdriver?: boolean }).webdriver === true;
   if (on || !KEY || asked === 'off' || opts.scenario) return;
@@ -214,15 +219,15 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
           before_send: scrub,
           // PostHog drops browsers that look automated; a test that asked for analytics wants its events.
           opt_out_useragent_filter: asked === 'on',
-          disable_session_recording: !desktop || slow,
+          // (Nor in an empire: two pictures of its canvas a second, for hours, is memory it has not got.)
+          disable_session_recording: !desktop || slow || mode === 'empire',
           session_recording: {
             maskAllInputs: true,
             captureCanvas: { recordCanvas: true, canvasFps: 2, canvasQuality: '0.4' },
           },
         });
         const nav = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
-        posthog.register({ build: BUILD, lang: currentLang(), touch: !desktop, gpu: chip(opts.gpu ?? ''), cores: nav.hardwareConcurrency ?? 0, memory: nav.deviceMemory ?? 0 });
-        if (mode) posthog.register({ mode });
+        posthog.register({ build: BUILD, lang: currentLang(), touch: !desktop, gpu: gpuName, cores: nav.hardwareConcurrency ?? 0, memory: nav.deviceMemory ?? 0 });
         ph = posthog;
         for (const [event, props] of queue.splice(0)) posthog.capture(event, props);
       })
@@ -248,6 +253,7 @@ export function scrub(r: CaptureResult | null): CaptureResult | null {
   if (!r) return r;
   // (An empire is hours of clicks: PostHog's own event for each is left out of it.)
   if (mode === 'empire' && (r.event === '$autocapture' || r.event === '$rageclick' || r.event === '$dead_click')) return null;
+  if (mode && r.properties) r.properties.mode = mode;
   for (const bag of [r.properties, r.$set, r.$set_once]) {
     if (!bag) continue;
     for (const k of Object.keys(bag)) bag[k] = cut(bag[k]);
@@ -288,6 +294,33 @@ function startClock(): void {
 let standing: (() => Props) | null = null;
 export function empireStands(read: () => Props): void {
   standing = read;
+}
+
+/** How far she has come, now. */
+export const standsNow = (): Props => standing?.() ?? {};
+
+/**
+ * The beta's feedback form (src/ui/beta/form.ts): sent on its own and answered for, so the player knows whether it went (PostHog's
+ * own sending says nothing of an ad blocker). Asked for by the player: it goes whether or not the page's analytics is on.
+ */
+export async function sendFeedback(said: Props): Promise<boolean> {
+  if (!KEY) return false;
+  const nav = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
+  try {
+    const answer = await fetch(`${HOST}/i/v0/e/`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({
+        api_key: KEY,
+        event: 'empire_feedback',
+        distinct_id: ph?.get_distinct_id() ?? `feedback-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+        properties: { ...standsNow(), ...said, mode: 'empire', build: BUILD, lang: currentLang(), browser: navigator.userAgent, gpu: gpuName, cores: nav.hardwareConcurrency ?? 0, memory: nav.deviceMemory ?? 0 },
+      }),
+    });
+    return answer.ok;
+  } catch {
+    return false;
+  }
 }
 
 function ping(leaving: boolean): void {

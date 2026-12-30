@@ -1,0 +1,22 @@
+/* The beta's feedback form (./form.ts): the welcome card, with two boxes to write in. */
+.lc-ui .lc-welcome.lc-beta-form { display: block; width: 300px; z-index: 40; }
+.lc-beta-form label { display: block; margin: 7px 0 3px; font-size: 13px; font-weight: 600; }
+.lc-beta-form textarea {
+  display: block;
+  width: calc(100% + 21px);
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1.5px solid var(--lc-ink);
+  border-radius: 10px 8px 11px 8px / 8px 11px 8px 10px;
+  background: #fff;
+  color: var(--lc-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.lc-beta-form textarea:focus { outline: 2px dashed var(--lc-ink); outline-offset: 1px; }
+.lc-beta-form small { display: block; margin: 7px 0 8px; font-size: 11.5px; line-height: 1.3; opacity: 0.75; }
+.lc-beta-form .lc-text-btn:disabled { opacity: 0.5; }

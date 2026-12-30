@@ -85,6 +85,8 @@ export interface MenuActions {
   empire?: {
     /** The menu is Empire's. */
     playing: boolean;
+    /** The Empire beta's feedback form. Left out when absent. */
+    feedback?(): void;
     /** The row that switches: "Start an empire", "Back to your empire", or (in Empire) "Free build". */
     switchLabel(): string;
     switchMode(): void;
@@ -360,6 +362,7 @@ export function createMenu(actions: MenuActions): Menu {
       panel.replaceChildren(
         ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
         ...switchRow,
+        ...(empire.feedback ? [item('feedback', 'talk', t('Send feedback'), empire.feedback)] : []),
         ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
         item('postcard', 'postcard', t('Postcard'), actions.postcard),
         ...(empire.fly ? [item('fly', 'wings', isPhone() ? t('Fly') : `${t('Fly')} (F)`, empire.fly)] : []),

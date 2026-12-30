@@ -97,6 +97,7 @@ import { createGame, type GameStart } from './game';
 import { createTownWorker } from './town-worker';
 import { createMusic } from './music';
 import { hearGesturesEarly } from '@/life/sound/gesture';
+import { EMPIRE_BETA } from './beta';
 import { browserLibrary } from './library';
 import { followsAnother, makeRoom } from './room';
 import { createKeeper, ID_KEY } from './towns';
@@ -166,7 +167,7 @@ await loadLanguage(pickLang({ param: new URLSearchParams(location.search).get('l
 // The festival the winter brings follows the language: the Spring Festival for Chinese speakers.
 setFestivalStyle(festivalStyleFor(currentLang()));
 // The tab's name in the player's language (a link shared in another opens with that language's title).
-document.title = t('Little City: A hand-drawn city builder in your browser');
+document.title = EMPIRE_BETA ? t('Little City: Empire (beta)') : t('Little City: A hand-drawn city builder in your browser');
 
 // ── which town ───────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);

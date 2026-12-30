@@ -26,7 +26,8 @@ import { partPhases } from '@/life/signals';
 import { createSlider, type SliderStop } from './slider';
 import { FrameShare } from '@/render/frame-work';
 import type { CameraPose, Ghost, TownView } from '@/render/api';
-import { builtByHand, playMode, refused, tally, track, watchGrowth } from '@/app/analytics';
+import { builtByHand, playMode, refused, standsNow, tally, track, watchGrowth } from '@/app/analytics';
+import { EMPIRE_BETA, LIVE_GAME } from '@/app/beta';
 import type { Game } from '@/app/game';
 import { brushAt, copyLook, landColumn, levelSteps, lineCells, planErase, planUse, treeSwap, type ActionContext, type Plan, type ToolState } from './actions';
 import { el, iconButton, installTheme, isCoarsePointer, isPhone, PHONE_QUERY, setIcon } from './dom';
@@ -529,7 +530,8 @@ export function createInterface(host: InterfaceHost): Interface {
     growth.stop();
     host.newIsland(seed);
   };
-  const townsHost = host.towns;
+  // (The Empire beta's page has no towns of the player's: they are the live game's.)
+  const townsHost = EMPIRE_BETA ? undefined : host.towns;
   const towns = townsHost
     ? createTownsSheet(
         {
@@ -575,14 +577,35 @@ export function createInterface(host: InterfaceHost): Interface {
   const leaveEmpire = (): void => {
     track('empire_left', { rank: 0 });
     // Empire is left by opening the plain page (it is saved as the page goes).
-    location.assign(location.pathname);
+    location.assign(EMPIRE_BETA ? LIVE_GAME : location.pathname);
   };
   const backLabel = (): string => t('Start an empire');
+  /** (The Empire beta) Its feedback form, and the one time it is offered: after half an hour of play, at a quiet moment in town. */
+  const tellUs = (from: 'menu' | 'asked'): void => void import('./beta/form').then((m) => m.openFeedback(root, from, (text) => feedback.toast(text)));
+  const ASKED_KEY = 'lc:empire-beta.asked', ASK_AFTER = 30;
+  let asked = !EMPIRE_BETA || !lightsUi, askIn = 0;
+  const askFrame = (): void => {
+    if (asked || ++askIn % 120) return;
+    if (hudHidden || fly.active || menu.isOpen || document.documentElement.classList.contains('lc-filming') || document.querySelector('.lc-film, .lc-banner, .lc-beta-form, .lc-lights-card:not([hidden])')) return;
+    if (Number(standsNow().minutes ?? 0) < ASK_AFTER) return;
+    asked = true;
+    try {
+      if (localStorage.getItem(ASKED_KEY)) return;
+      localStorage.setItem(ASKED_KEY, '1');
+    } catch {
+      // No storage: asked once a visit.
+    }
+    feedback.banner(t('How is the Empire beta?'), [
+      { label: t('Send feedback'), primary: true, run: () => tellUs('asked') },
+      { label: t('Not now'), run() {} },
+    ]);
+  };
   /** The menu's Empire rows, as things now are (design 9.2, 11). */
   const empireMenu = (): NonNullable<MenuActions['empire']> => ({
     playing: lightsUi !== null,
-    switchLabel: () => (lightsUi ? t('Free build') : backLabel()),
+    switchLabel: () => (EMPIRE_BETA ? t('Back to Little City') : lightsUi ? t('Free build') : backLabel()),
     switchMode: () => (lightsUi ? leaveEmpire() : startEmpire('menu')),
+    ...(EMPIRE_BETA ? { feedback: () => tellUs('menu') } : {}),
     // The guide's two switches (./lights/guide, marked).
     // (Home 42) What had a button of its own on the screen, and is seldom asked for.
     // (Fighting 48) To fly is to take a plane off her runway: no row without one.
@@ -2406,6 +2429,7 @@ export function createInterface(host: InterfaceHost): Interface {
       forum?.frame();
       unlockNotes.frame();
       lightsUi?.frame();
+      if (EMPIRE_BETA) askFrame();
     },
     sync() {
       worldVersion++;
