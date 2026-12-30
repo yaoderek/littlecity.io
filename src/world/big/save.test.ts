@@ -42,7 +42,7 @@ describe('the empire record', () => {
     expect(took).toBeGreaterThan(5);
     expect(ground).toEqual(groundOf(w, state, terrain, S));
     const out = unpackRecord(structuredClone({ v: versionOf(state), id: 'main', seed: w.seed, size: S, nextSeq: w.nextSeq, lists: r.value, land: [...w.terrainEdits], seen, state, ...(ground.length ? { ground } : {}), saved: 9 }));
-    expect(JSON.stringify({ ...out, seen: 0 }) === JSON.stringify({ ...toRecord('main', w, S, seen, state, 9, ground), seen: 0 })).toBe(true);
+    expect(out).toEqual(toRecord('main', w, S, seen, state, 9, ground));
   });
   test('a hand-edited record opens repaired: its impossible pieces are dropped', () => {
     const { world } = generateEmpireWorld(4);

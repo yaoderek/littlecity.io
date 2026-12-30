@@ -61,7 +61,7 @@ const shelf = (page, id = 'main') => page.evaluate((id) => new Promise((ok) => {
 await ctx.addInitScript(() => { window.__key = (x, y, z) => (x & 63) | ((z & 63) << 6) | (y << 12) | (((x >> 6) & 3) << 18) | (((z >> 6) & 3) << 20) | (((x >> 8) & 1) << 22) | (((z >> 8) & 1) << 23) | ((x >> 9) << 24) | ((z >> 9) << 25); });
 // What was under way as the page went: kept in the page's own storage, which outlives it.
 await ctx.addInitScript(() => {
-  if (location.pathname.includes('__shelf')) return;
+  if (!location.protocol.startsWith('http') || location.pathname.includes('__shelf')) return;
   const t0 = performance.now(), line = [], note = (w) => { line.push(`${Math.round(performance.now() - t0)} ${w}`); localStorage.setItem('__trace', JSON.stringify(line.slice(-14))); };
   window.__note = note;
   const W = window.Worker;

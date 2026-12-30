@@ -72,6 +72,8 @@ const TAB_CHANNEL = 'little-city-lights-tabs';
 const SAVE_DELAY = 1000, SAVE_LATEST = 8000;
 /** (Home 43) What a frame gives the record being made (ms). */
 const PACK_MS = 1;
+/** (Home 43) A page left while the worker is writing stays this long for its own write to be taken in (ms): nobody sees it wait. */
+const LEAVE_HOLD = 400;
 /** Gold rises by itself: the empire is written at least this often while it changes (ms). */
 const SAVE_EVERY = 15_000;
 
@@ -645,10 +647,12 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     const shelf = boot.shelf;
     if (!boot.keeps || takenOver || !shelf) return;
     const prev = `${id}.prev`;
+    let held = 0;
     if (packing || keeping) {
       if (!leaving) return void (timer = setTimeout(write, SAVE_DELAY));
       // (This one is newer than the one under way.)
       packing = null;
+      if (keeping) held = performance.now() + LEAVE_HOLD;
       keeping?.stop();
       keeping = null;
     }
@@ -668,7 +672,13 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       }
       return;
     }
-    if (leaving || !shelf.copy) return put(shelf, leaving ? undefined : prev);
+    if (leaving) {
+      put(shelf, undefined);
+      // (The worker given up holds the shelf a moment yet, and what waits behind it is lost with a page that is gone: she stays for it.)
+      while (performance.now() < held);
+      return;
+    }
+    if (!shelf.copy) return put(shelf, prev);
     // (What is written is of the moment it is handed over: the record is made only once the older copy stands.)
     lastWrite = now();
     void shelf.copy(id, prev).then((copied) => {
