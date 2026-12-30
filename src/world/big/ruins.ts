@@ -73,6 +73,16 @@ function fits(g: Ground, x: number, z: number): number | null {
   return free ? hi - lo : null;
 }
 
+/** Nothing the world has laid since stands on the kept place at (x, z): a port of a later version may be laid over it. */
+const clearOf = (g: Ground, x: number, z: number): boolean =>
+  each(x, z, RUIN_FOOT, (a, b) => {
+    for (let y = 0; y < TALL; y++) {
+      const c = key(a, y, b), at = g.world.blocks.get(c);
+      if (at && at.kind !== 'tree' && !g.hers(at) && !g.old.has(c)) return false;
+    }
+    return true;
+  });
+
 /** The way to the nearest open water within 12 columns, of the three that show its front in the town's view; straight toward that eye if none. */
 function toWater(g: Ground, x: number, z: number): number {
   let best = Infinity, face = Math.PI / 4;
@@ -126,8 +136,8 @@ export function layRuins<P extends { finds: Find[] }>(boot: RuinsOf<P>): { world
   const finds = new Map<string, Find>();
   for (const f of mine) {
     const k = readKept(was[f.id]) ?? (f.what ? ([f.x, f.z, f.face ?? 0] as Kept) : null);
-    // (Kept where it stood, unless the sea was laid anew under it.)
-    let at = k && each(k[0], k[1], RUIN_FOOT, (x, z) => level(g, x, z) > 0) ? k : null;
+    // (Kept where it stood, unless the sea was laid anew under it, or a town over it.)
+    let at = k && each(k[0], k[1], RUIN_FOOT, (x, z) => level(g, x, z) > 0) && clearOf(g, k[0], k[1]) ? k : null;
     if (!at) {
       at = siteNear(g, k?.[0] ?? f.x, k?.[1] ?? f.z, Object.values(kept));
       // (No ground for it: the old ruin stays as it was.)

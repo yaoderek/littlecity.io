@@ -25,11 +25,10 @@ export default defineSystem<{ stage: LifeStage; off: (() => void) | null; said: 
   create: (ctx) => ({ stage: ctx.stage, off: null, said: 0, back: [] }),
   update(st) {
     const e = empireOf(st.stage) as Empire | null, d = e && contentOf(e, deeds);
+    const boat = seaOf(st.stage)?.voyage?.boat;
     const nameOf = (id: string): string => townsAtSea()?.towns.find((t) => t.id === id)?.name ?? '';
-    for (; d && st.said < d.brought.length; st.said++) {
-      const t = townsAtSea()?.towns.find((q) => q.id === d.brought[st.said]);
-      if (t) sayKept(st.back, st.stage, { ui: 'deeds-brought', text: jobs.line('jobs.delivered'), x: t.berth.x, y: SEA_Y + 3, z: t.berth.z, life: 4 });
-    }
+    // (Over her ship: the town's own tag stands at its berth.)
+    for (; d && boat && st.said < d.brought.length; st.said++) sayKept(st.back, st.stage, { ui: 'deeds-brought', text: jobs.line('jobs.delivered'), x: boat.x, y: SEA_Y + 3.4, z: boat.z, life: 4 });
     st.off ??= addTodos(st.stage, () => {
       const e = empireOf(st.stage) as Empire | null, d = e && contentOf(e, deeds), b = seaOf(st.stage)?.voyage?.boat, towns = townsAtSea()?.towns ?? [];
       if (!e || !d || !b) return [];
