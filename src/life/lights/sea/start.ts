@@ -1101,7 +1101,7 @@ export function startSea(host: SeaHost): Sea {
    * ship too), as a box on the water her hull's rectangle and about its freeboard high. Where it meets it, drawn in a
    * little toward her middle so the ball falls inside her; null: none.
    */
-  const hullOnRay = (o: readonly number[], d: readonly number[], far: number): { x: number; z: number; y: number; t: number } | null => {
+  const hullOnRay = (o: readonly number[], d: readonly number[], far: number, from = 0): { x: number; z: number; y: number; t: number } | null => {
     let best: { x: number; z: number; y: number; t: number } | null = null;
     for (const f of empire.foes()) {
       if (!f.afloat || f.taken >= f.hits) continue;
@@ -1111,7 +1111,7 @@ export function startSea(host: SeaHost): Sea {
       // The ray in her own frame: along her keel (u), across her (v), up (y).
       const ox = o[0]! - h.x, oz = o[2]! - h.z;
       const ou = ox * fx + oz * fz, ov = -ox * fz + oz * fx, du = d[0]! * fx + d[2]! * fz, dv = -d[0]! * fz + d[2]! * fx;
-      let t0 = 0, t1 = Math.min(far, best ? best.t : Infinity);
+      let t0 = from, t1 = Math.min(far, best ? best.t : Infinity);
       const slab = (p: number, q: number, lo: number, hi: number): boolean => {
         if (Math.abs(q) < 1e-9) return p >= lo && p <= hi;
         let a = (lo - p) / q, c = (hi - p) / q;
@@ -1126,19 +1126,24 @@ export function startSea(host: SeaHost): Sea {
     }
     return best;
   };
+  /**
+   * (Derek 2026-12-29: "something will enter your fov and your aiming reticle will bloom massively") How far from the eye the
+   * aim first looks for anything: what passes between the eye and her (a wall, a mast, a ship close astern) is looked past.
+   */
+  const pastEye = (o: readonly number[]): number => 0.7 * Math.hypot(voyage.boat.x - o[0]!, SEA_Y - o[1]!, voyage.boat.z - o[2]!);
   const aimTarget = (ray: Ray): { x: number; z: number; y?: number } | null => {
     const sea = waterAt(ray);
     const o = ray.origin as readonly number[], d = ray.dir as readonly number[];
-    const len = Math.hypot(d[0]!, d[1]!, d[2]!);
+    const len = Math.hypot(d[0]!, d[1]!, d[2]!), clear = pastEye(o);
     const b = voyage.boat, g = contentOf(empire, gun);
     const reach = (g?.reach(voyage.craft as Parameters<Gun['reach']>[0]) ?? 0) + 1;
     // (Fighting 35) A gun up on a tower or a wall first of all, at any height: looked up at over the horizon too.
     const high = gunOnRay(empire.foes(), o, d, b, reach - 1);
-    if (high) return high;
+    if (high && Math.hypot(high.x - o[0]!, high.y - o[1]!, high.z - o[2]!) >= clear) return high;
     if (len < 1e-9) return sea;
     // (Lighthouses 11) Looked up at over the horizon, the first drawn tower within reach stops the aim.
     if (!sea || d[1]! >= 0) {
-      for (let q = 0, far = reach + 30; q < far; q += 0.15) {
+      for (let q = clear, far = reach + 30; q < far; q += 0.15) {
         const x = o[0]! + (d[0]! * q) / len, y = o[1]! + (d[1]! * q) / len, z = o[2]! + (d[2]! * q) / len, off = hyp(x - b.x, z - b.z);
         if (off <= reach && off >= 2 && inSolid(x, y, z)) return { x, z, y };
       }
@@ -1150,14 +1155,14 @@ export function startSea(host: SeaHost): Sea {
     // (Fighting 18) The kraken as drawn: the aim stops on an arm or its head where the ray meets it, within her reach.
     // (Fighting 23) And so on a ship's hull (a foe's, a town's trader): aimed at her side, the ball falls on her, not
     // on the water past her.
-    const fl = fleshOnRay(view.stage, o, d, k);
-    const hl = hullOnRay(o, d, k);
+    const met = fleshOnRay(view.stage, o, d, k), fl = met && met.t * len >= clear ? met : null;
+    const hl = hullOnRay(o, d, k, clear / len);
     const near = fl && hl ? (fl.t <= hl.t ? fl : hl) : (fl ?? hl);
     const flesh = near && hyp(near.x - b.x, near.z - b.z) <= reach && hyp(near.x - b.x, near.z - b.z) >= 2 ? { x: near.x, z: near.z, y: near.y, t: near.t } : null;
     // (Fighting 52: walked only over the ground within her reach; the eye hangs well back, and most of the ray lies outside it.)
     const across = d[0]! * d[0]! + d[2]! * d[2]!, mid = across > 1e-12 ? ((b.x - o[0]!) * d[0]! + (b.z - o[2]!) * d[2]!) / across : 0;
     const past = hyp(o[0]! + d[0]! * mid - b.x, o[2]! + d[2]! * mid - b.z), half = across > 1e-12 ? Math.sqrt(Math.max(0, reach * reach - past * past) / across) : past <= reach ? Infinity : 0;
-    const from = Math.max(0, mid - half - step), till = Math.min(k, mid + half + step);
+    const from = Math.max(clear / len, mid - half - step), till = Math.min(k, mid + half + step);
     for (let t = from; t < till; t += step) {
       if (flesh && t >= flesh.t) return { x: flesh.x, z: flesh.z, y: flesh.y };
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
@@ -1186,7 +1191,7 @@ export function startSea(host: SeaHost): Sea {
     const b = voyage.boat, w = host.world();
     const k = (0.5 * CELL_H - o[1]!) / d[1]!;
     const step = 0.25 / len;
-    for (let t = 0; t < k; t += step) {
+    for (let t = pastEye(o) / len; t < k; t += step) {
       const x = o[0]! + d[0]! * t, y = o[1]! + d[1]! * t, z = o[2]! + d[2]! * t;
       if (hyp(x - b.x, z - b.z) > MORTAR.reach + 2 || hyp(x - b.x, z - b.z) < 3) continue;
       const cx = Math.floor(x), cy = Math.floor(y / CELL_H), cz = Math.floor(z);
@@ -1612,11 +1617,12 @@ export function startSea(host: SeaHost): Sea {
   aimSvg.append(aimReach, aimUnder, aimEmpty, aimLine, aimFresh, aimCross, aimDot, aimPulse);
   layer.appendChild(aimSvg);
   /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. `grow` (Fighting 29, Derek: "bigger and bolder"): drawn this many times wider than the balls fall, for the eye alone. `growEach` (Fighting 51): the same where she lays several guns, each its own reticle side by side (the ironclad's three). */
-  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55, grow: 1.6, growEach: 0.7 } as const;
+  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55, grow: 1.6, growEach: 0.7, ease: 10 } as const;
   /** (Sea 39) An aim this many times past her guns' reach is a look, not a shot. */
   const LOOKS_FAR = 1.5;
   /** The reticle's clock (seconds), the ticks filled last frame, when the newest filled and when it was last loaded. */
-  const reticle = { t: 0, filled: -1, freshAt: -9, readyAt: -9 };
+  /** `size`: how large it is on the screen (its radius over how far it is from the eye); 0: not drawn. */
+  const reticle = { t: 0, filled: -1, freshAt: -9, readyAt: -9, size: 0 };
   // (Fighting 17) The helm's crosshair: where the mouse aims (the circle follows it, held inside her reach).
   const cross = document.createElement('div');
   cross.className = 'lc-sea-cross';
@@ -1674,6 +1680,7 @@ export function startSea(host: SeaHost): Sea {
       aimDrawn = null;
       show.aim = null;
       reticle.filled = -1;
+      reticle.size = 0;
     };
     if (!g || !eye || !want || !a || !a.gun) return hide();
     const kind = g.kinds.find((k) => k.name === a.gun);
@@ -1697,7 +1704,11 @@ export function startSea(host: SeaHost): Sea {
     }
     reticle.filled = filled;
     const each = a.each ?? [a];
-    const shown = a.r * (a.each ? RETICLE.growEach : RETICLE.grow);
+    // (On the screen it is never larger than it would be at her own side, and it goes from one size to another, never jumps.)
+    const away = Math.max(1, Math.hypot(a.x - eye.eye[0], ringY - eye.eye[1], a.z - eye.eye[2])), hers = Math.hypot(b.x - eye.eye[0], SEA_Y - eye.eye[1], b.z - eye.eye[2]);
+    const size = (a.r * (a.each ? RETICLE.growEach : RETICLE.grow)) / Math.max(away, hers);
+    reticle.size = reticle.size > 0 ? reticle.size + (size - reticle.size) * (1 - Math.exp(-RETICLE.ease * dt)) : size;
+    const shown = reticle.size * away;
     /** The same line round every gun's own point (null: one is behind the eye). */
     const round = (line: (p: { x: number; z: number }) => string | null): string | null => {
       let d = '';
