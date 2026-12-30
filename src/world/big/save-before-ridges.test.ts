@@ -105,6 +105,7 @@ describe('an Empire saved before the mountains had ridges', () => {
       if (laid === undefined) delete was.empire.laid;
       else was.empire.laid = laid;
       delete (was as { ruins?: unknown }).ruins;
+      delete (was as { ports?: unknown }).ports;
       expect(sha(JSON.stringify(was))).toBe(state);
       // Saved as the game saves it, and opened once more.
       const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => NOW + 1000);
