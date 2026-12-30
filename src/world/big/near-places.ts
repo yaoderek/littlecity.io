@@ -33,8 +33,8 @@ export interface NearPlace extends Place {
   /** Rounds of its own light: what of it lies past a town's own clearing (a rock over a footbridge), or a whole island. */
   lit?: readonly { x: number; z: number; r: number }[];
   things?: readonly NearThing[];
-  /** Lamplight on the water by night: a road of light from (x, z) out to the north, so long and so wide. */
-  gleams?: readonly { x: number; z: number; long: number; wide: number }[];
+  /** Lamplight on the water by night: a road of light from (x, z) out to the north (or `south`), so long and so wide. */
+  gleams?: readonly { x: number; z: number; long: number; wide: number; south?: true }[];
   /** Sheep, each about a column. */
   flock?: readonly (readonly [number, number])[];
   /** Where the shepherd stands among them. */
@@ -45,6 +45,15 @@ export interface NearPlace extends Place {
   middle: { x: number; z: number };
   /** (A town) Where its banner's pole stands: a column and the level of its foot. */
   banner?: { x: number; y: number; z: number };
+  /** (World 26, a port of the far sea: ./ports.ts) Where a boat lies at its pier; and which of the game's five roof colours a temple's or a tower's tiles have, by its first piece. */
+  berth?: { x: number; z: number };
+  /** ...and where its own trader lies at anchor, always. */
+  trader?: { x: number; z: number; heading: number };
+  /** (World 26) Where on the water she lies for the one thing there is to do there (src/life/lights/towns/ports/deeds.rules.ts). */
+  deed?: { x: number; z: number };
+  /** (World 26) Set into a coast: 1 where its harbour is open water, whatever lay there (as `height` is indexed). */
+  clear?: Uint8Array;
+  roofs?: readonly (readonly [CellKey, number])[];
 }
 
 const makers = new Map<string, () => NearPlace>();

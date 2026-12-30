@@ -21,6 +21,7 @@ import shopLines from '@/life/lights/sea/shop/shop.lines';
 import treasure from '@/life/lights/sea/treasure/treasure.rules';
 import { GREAT } from '@/life/lights/sea/treasure/maps';
 import { ownPicture, planPicture } from '@/life/lights/towns/stall/art';
+import deeds from '@/life/lights/towns/ports/deeds.rules';
 import stallLines from '@/life/lights/towns/stall/stall.lines';
 import stallRules, { type Good } from '@/life/lights/towns/stall/stall.rules';
 import { icon } from '../../icons';
@@ -88,6 +89,7 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
   if (/^town-.*:join$/.test(id)) return [{ rate: reachGain(e) }];
   if (id.startsWith('wreck-chart-') || id.startsWith('waters:')) return [{ gold: ofStage(AREA, water()) }];
   if (id.startsWith('trader:')) return traderHas(e, id);
+  if (id.startsWith('deed-')) return [{ gold: contentOf(e, deeds)?.pays(id.slice('deed-'.length)) ?? 0 }];
   switch (id) {
     case 'realm-charter':
     case 'realm-great':

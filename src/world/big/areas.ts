@@ -82,7 +82,7 @@ type Plan = Pick<WorldPlan, 'landing' | 'lands' | 'towns' | 'nations' | 'capital
 /** The middles of the near sea's areas. */
 function nearAreas(plan: Plan): Area[] {
   const out: Area[] = [{ id: 'home', name: null, x: plan.landing.fire.x, z: plan.landing.fire.z }];
-  for (const t of plan.towns ?? []) out.push({ id: t.id, name: t.name, x: t.x, z: t.z });
+  for (const t of plan.towns ?? []) if (!t.port) out.push({ id: t.id, name: t.name, x: t.x, z: t.z });
   for (const n of plan.nations ?? []) out.push({ id: `fort:${n.id}`, name: null, x: n.x, z: n.z });
   if (out.every((a) => Math.hypot(a.x - plan.capital.x, a.z - plan.capital.z) > NEAR.apart / 2)) out.push({ id: 'capital', name: 'Oldcourt', x: plan.capital.x, z: plan.capital.z });
   const free = plan.lands.filter((l) => l.area >= NEAR.land && l.id !== plan.landing.land);
@@ -103,6 +103,8 @@ function nearAreas(plan: Plan): Area[] {
 export function areasOf(plan: Plan): AreaMap {
   const near = nearAreas(plan), fire = plan.landing.fire, whole = (plan.wonders?.length ?? 0) > 0;
   const far: Area[] = whole ? FAR.map(([id, x, z, name]) => { const [ax, az] = inNear(fire.x, fire.z) ? [x, z] : designed(x, z); return { id, name: name ?? null, x: ax, z: az }; }) : [];
+  // (World 26) And the ports of the far sea, each an area of its own.
+  for (const t of plan.towns ?? []) if (t.port) far.push({ id: t.id, name: t.name, x: t.x, z: t.z });
   const list = [...near, ...far], cell = new Uint8Array(N * N).fill(NONE);
   const nearest = (x: number, z: number): number => {
     let best = 0, d = Infinity;

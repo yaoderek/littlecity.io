@@ -200,6 +200,8 @@ export function installNeighbours(ctx: Ctx): void {
   /** What asking a town to join costs now: 800 for the first town asked, 1,200 after. */
   function joinPrice(id: string): number | null {
     if (!ctx.townList.some((t) => t.id === id) || townOf(id).joined) return null;
+    const own = ctx.townList.find((t) => t.id === id)!.joins;
+    if (own !== undefined) return own;
     return JOIN.prices[Math.min(neighboursBag(s).joins, JOIN.prices.length - 1)]!;
   }
   function joinWhy(id: string): ReturnType<Neighbours['joinWhy']> {
@@ -308,7 +310,7 @@ export function neighboursApi(ctx: Ctx): Partial<Empire> & Neighbours {
       const t = ctx.townList.find((x) => x.id === id);
       if (!t || !ctx.canJoin(id)) return false;
       s.gold -= my.joinPrice(id)!;
-      neighboursBag(s).joins++;
+      if (t.joins === undefined) neighboursBag(s).joins++;
       return joinTown(ctx, id);
     },
     setTowns(list_) {

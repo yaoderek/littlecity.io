@@ -139,7 +139,7 @@ type Worn = Exclude<Keepsake, Cloth>;
 const WORN = KEEPSAKES.filter((k): k is Worn => !isCloth(k));
 const isWorn = (id: Fitting): id is Worn => (WORN as readonly Fitting[]).includes(id);
 /** (Sea 54) What a trader sold her that shows: the pennant on every ship, the dragon's head and the admiral's flag on the one she steers. */
-const OWN_WORN: readonly OwnWorn[] = ['pennant', 'dragonhead', 'admiral'];
+const OWN_WORN: readonly OwnWorn[] = ['pennant', 'champion', 'dragonhead', 'admiral'];
 const isOwnWorn = (id: Fitting): id is OwnWorn => (OWN_WORN as readonly Fitting[]).includes(id);
 const FITTINGS: readonly Fitting[] = [...GEAR_IDS, 'figurehead', ...WORN, ...RARE, ...OWN_WORN];
 /** Each town's figurehead (and, Sea 42, treasures) put up already: each has its moment once, not again as it goes over to the next ship she steers. */
@@ -158,7 +158,7 @@ function gearOf(e: object, ship: 'first' | number, stage: LifeStage): readonly F
   const steered = craftUpKey(seaOf(stage)?.voyage.craft) === shipKey(ship);
   // (One head on a stem: a golden figurehead or the serpent reared there keeps its place; hers and the maiden give way.)
   const taken = list.includes('goldhead') || (typeof ship === 'number' && contentOf(e, giftRules)?.worn(ship) === 'serpents-crest');
-  const own = OWN_WORN.filter((k) => hasOwn(bag, k) && (k === 'pennant' || steered) && !(k === 'dragonhead' && taken));
+  const own = OWN_WORN.filter((k) => hasOwn(bag, k) && (k === 'pennant' || k === 'champion' || steered) && !(k === 'dragonhead' && taken) && !(k === 'pennant' && hasOwn(bag, 'champion')));
   return own.length ? [...list.filter((k) => !(own.includes('dragonhead') && (k === 'figurehead' || k === 'maiden'))), ...own] : list;
 }
 function fittedOf(e: object, ship: 'first' | number, stage: LifeStage): readonly Fitting[] {
@@ -364,6 +364,8 @@ const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number;
   wheel: { t: 0.2, side: 0, size: 0.95, deck: true, dx: 0.05 },
   // (Sea 54)
   pennant: { t: 0.5, side: 0, size: 1.1 },
+  // (World 26) Marmora's gold one, in its place.
+  champion: { t: 0.5, side: 0, size: 1.3 },
   dragonhead: { t: 1, side: 0, size: 1.05 },
   admiral: { t: 0.05, side: 0, size: 1, dx: 0.5 },
 };
@@ -384,7 +386,7 @@ export function gearSpot(h: DressHull, id: Fitting): GearSpot {
     return { x: yd[0], y: yd[1] + h.halfBeam * 0.9, z: yd[2], fz, size: h.small ? 0.9 : 1.1 };
   }
   // (Sea 54) The racing pennant flies above all else at her masthead.
-  if (id === 'pennant' && h.yard) return { x: h.yard[0], y: h.yard[1] + h.halfBeam * 0.9, z: h.yard[2], fz, size: a.size * (h.small ? 0.85 : 1) };
+  if ((id === 'pennant' || id === 'champion') && h.yard) return { x: h.yard[0], y: h.yard[1] + h.halfBeam * 0.9, z: h.yard[2], fz, size: a.size * (h.small ? 0.85 : 1) };
   if (id === 'rudder') {
     const t0 = 0.01, st = h.top(t0);
     return { x: 0, y: st, z: h.z(t0, st * 0.5), fz, size: (st + h.keel(t0) * 0.5) / h.halfBeam / 2 };
@@ -757,7 +759,7 @@ export class Dress {
     for (const id of list) {
       if (this.gear.has(id) || !FITTINGS.includes(id)) continue;
       this.gear.set(id, this.stage.spawnMesh(HULL_GEAR.has(id) ? hullGearMesh(this.hull, id) : gearMesh(id), HIDDEN));
-      const once = id === 'figurehead' || isWorn(id) || isRare(id) || (isOwnWorn(id) && id !== 'pennant');
+      const once = id === 'figurehead' || isWorn(id) || isRare(id) || (isOwnWorn(id) && id !== 'pennant' && id !== 'champion');
       let put = headed.get(this.stage);
       if (!put) headed.set(this.stage, (put = new Set()));
       const again = once && put.has(id);

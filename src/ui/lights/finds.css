@@ -29,7 +29,7 @@
 /* (Sea 48: not the rows on a card, or they lie behind the card's own box and take no click.) */
 .lc-ui.lc-lights .lc-sea-bubble:not(.lc-act-row), .lc-ui.lc-lights .lc-find-pin,
 /* (Platform 37: nor anything else that hangs in the world: her fleet's fight over its ship, names, small bars, arrows.) */
-.lc-ui.lc-lights :is(.lc-fight-mark-here, .lc-gun-mark, .lc-small-bar, .lc-ship-plate, .lc-loot-tag, .lc-sea-name, .lc-mortar-word,
+.lc-ui.lc-lights :is(.lc-fight-mark-here, .lc-gun-mark, .lc-small-bar, .lc-over-bar, .lc-ship-plate, .lc-loot-tag, .lc-sea-name, .lc-mortar-word,
   .lc-rack, .lc-goal-arrow, .lc-race-next, .lc-fired, .lc-pays-said, .lc-target-cross, .lc-ground-name,
   .lc-chain-marks, .lc-chain-mark, .lc-her-marks, .lc-map-pin) { z-index: -1; }
 .lc-find-pill.lc-sea-icon-only { padding: 5px; min-height: 30px; }

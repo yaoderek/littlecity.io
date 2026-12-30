@@ -11,6 +11,9 @@
 //   clear     she sets out for no port with a fight by it, leaves one where a fight comes, and lies still while one is
 //             ahead of her. No enemy (`town`: nobody's), so nothing fires on her by itself; ROUNDS.hits of her own balls sink her
 //
+//   resident  (World 26) a port of the far sea has a trader of its own who never sails: she lies where the port says from the first,
+//             joined or not, lays out her stall anew every RESIDENT.every seconds, and no other calls there
+//
 // Always sailed here, in view or not: a few sums a tick. Her stall is ../stall's, by the port's id. Drawn by ./rounds.show.ts.
 // The bag keeps where each lies and when each port was last called at; ways are laid anew on loading.
 
@@ -49,6 +52,9 @@ export const ROUNDS = {
   under: 5,
   mourns: 240,
 } as const;
+
+/** (World 26) A port's own trader lays out her stall anew this often (seconds of play). */
+export const RESIDENT = { every: 900 } as const;
 
 /** Wonders whose own walls stand in the water: she lies outside them. */
 const WALLED: ReadonlySet<string> = new Set(['sea-wall', 'colossus', 'floating-isles', 'iron-city']);
@@ -90,7 +96,7 @@ export interface Lying {
 }
 /** What the shell knows of where towns and forts stand (their berths): asked for once. */
 export interface PortsKnown {
-  towns: readonly { id: string; x: number; z: number }[];
+  towns: readonly { id: string; x: number; z: number; trader?: { x: number; z: number; heading: number } }[];
   forts: readonly { id: string; x: number; z: number }[];
 }
 
@@ -166,7 +172,7 @@ export function mooringOf(sea: (x: number, z: number) => boolean, p: Port, room:
 /** Her ports now, by what she has won. */
 export function portsNow(ctx: Ctx, known: PortsKnown): Port[] {
   const s = ctx.s, won = rec(s.content.conquest).won, out: Port[] = [];
-  for (const t of known.towns) if (s.towns[t.id]?.joined) out.push({ id: `town:${t.id}`, x: t.x, z: t.z, half: 0 });
+  for (const t of known.towns) if (!t.trader && s.towns[t.id]?.joined) out.push({ id: `town:${t.id}`, x: t.x, z: t.z, half: 0 });
   for (const q of SLOTS) if (Array.isArray(won) && won.includes(q.id)) out.push({ id: q.id, x: q.x, z: q.z, half: WALLED.has(q.id) ? Math.ceil(q.across / 2) : 0 });
   for (const f of known.forts) if (s.nations[f.id as keyof typeof s.nations]?.beaten) out.push({ id: `fort:${f.id}`, x: f.x, z: f.z, half: 0 });
   for (const p of takenOf(ctx)) if (!out.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < ROUNDS.apart)) out.push({ id: `place:${p.id}`, x: p.x, z: p.z, half: 0 });
@@ -192,7 +198,13 @@ export default defineRules<RoundsBag, Rounds>({
     let mourns = 0, named = 0;
     const nameOf = (r: Rover): string => names.get(r) ?? (names.set(r, `rover-${++named}`), names.get(r)!);
     // (Derek: "You should be able to shoot anything".) No enemy: nothing fires on her by itself.
-    ctx.claimFoes(ROVERS, () => bag.rovers.filter((r) => r.sunk === undefined).map((r) => ({ id: nameOf(r), x: r.x, z: r.z, heading: r.heading, hits: ROUNDS.hits, taken: r.taken ?? 0, afloat: true, long, beam, r: beam / 2, town: '' })), (id) => {
+    const target = (id: string, r: { x: number; z: number; heading: number; taken?: number }) => ({ id, x: r.x, z: r.z, heading: r.heading, hits: ROUNDS.hits, taken: r.taken ?? 0, afloat: true, long, beam, r: beam / 2, town: '' });
+    ctx.claimFoes(ROVERS, () => [...residents.filter(here).map((r) => target(r.port, r)), ...bag.rovers.filter((r) => r.sunk === undefined).map((r) => target(nameOf(r), r))], (id) => {
+      const own = residentAt(id);
+      if (own) {
+        if (here(own) && ++own.taken >= ROUNDS.hits) own.sunk = s.played;
+        return ctx.emit('changed', null);
+      }
       const r = bag.rovers.find((q) => names.get(q) === id && q.sunk === undefined);
       if (!r) return;
       if ((r.taken = (r.taken ?? 0) + 1) >= ROUNDS.hits) {
@@ -213,7 +225,7 @@ export default defineRules<RoundsBag, Rounds>({
     /** Where she may go: her ports, and with one alone a town besides. */
     const stops = (): Port[] => {
       if (ports.length !== 1) return ports;
-      const p = ports[0]!, o = known.towns.filter((t) => !s.towns[t.id]?.joined).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      const p = ports[0]!, o = known.towns.filter((t) => !t.trader && !s.towns[t.id]?.joined).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       return o ? [p, { id: `town:${o.id}`, x: o.x, z: o.z, half: 0, other: true }] : ports;
     };
     const portOf = (id: string | null): Port | undefined => (id === null ? undefined : stops().find((p) => p.id === id));
@@ -237,7 +249,7 @@ export default defineRules<RoundsBag, Rounds>({
     const come = (): void => {
       const p = next({ x: 0, z: 0, heading: 0, at: null, leaves: 0, to: null }), sea = craftSea(ctx.isWater, ctx.world);
       if (!p || !sea) return;
-      const from = known.towns.filter((t) => `town:${t.id}` !== p.id && Math.hypot(t.x - p.x, t.z - p.z) > ROUNDS.apart).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      const from = known.towns.filter((t) => !t.trader && `town:${t.id}` !== p.id && Math.hypot(t.x - p.x, t.z - p.z) > ROUNDS.apart).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       const q = (from && mooringOf(sea, { id: '', x: from.x, z: from.z, half: 0 })) ?? mooringOf(sea, p);
       if (!q) return void barred.set(p.id, s.played + 600);
       bag.rovers.push({ x: q.x, z: q.z, heading: 0, at: null, leaves: 0, to: null });
@@ -291,19 +303,48 @@ export default defineRules<RoundsBag, Rounds>({
     /** Another trader close ahead: the one behind waits. */
     const shipAhead = (r: Rover, fx: number, fz: number): boolean => bag.rovers.some((q) => q !== r && q.at === null && (q.x - r.x) * fx + (q.z - r.z) * fz > 0 && Math.hypot(q.x - r.x, q.z - r.z) < 6 && bag.rovers.indexOf(q) < bag.rovers.indexOf(r));
 
+    // (World 26) The ports' own traders: hits on each and when she was sunk (not saved: she is there again as the game opens); the call her open card holds.
+    interface Resident {
+      port: string;
+      x: number;
+      z: number;
+      heading: number;
+      taken: number;
+      sunk: number | null;
+      held: { n: number; till: number } | null;
+    }
+    let residents: Resident[] = [];
+    const residentAt = (id: string): Resident | undefined => residents.find((r) => r.port === id);
+    const here = (r: Resident): boolean => r.sunk === null;
+    const callOf = (r: Resident): number => (r.held && r.held.till > s.played ? r.held.n : 1 + Math.floor(s.played / RESIDENT.every));
+    const drawnNow = (): Rounds['rovers'] => [
+      ...residents.map((r) => ({ x: r.x, z: r.z, heading: r.heading, at: r.port, leaves: 0, to: null, pace: 0, ...(r.sunk === null ? {} : { sunk: r.sunk, under: Math.min(1, (s.played - r.sunk) / ROUNDS.under) }) })),
+      ...bag.rovers.map((r) => ({ ...r, pace: paces.get(r) ?? 0, ...(r.sunk === undefined ? {} : { under: Math.min(1, (s.played - r.sunk) / ROUNDS.under) }) })),
+    ];
+
     const api: Rounds = {
-      know: (p) => void ([known, since] = [p, Infinity]),
+      know(p) {
+        [known, since] = [p, Infinity];
+        residents = p.towns.flatMap((t) => (t.trader ? [{ port: `town:${t.id}`, ...t.trader, taken: 0, sunk: null, held: null }] : []));
+        hers = drawnNow();
+      },
       ports: () => ports,
       get rovers() {
         return hers;
       },
-      lying: () => bag.rovers.filter((r) => r.at !== null && ports.some((p) => p.id === r.at)).map((r) => ({ port: r.at!, x: r.x, z: r.z, left: Math.max(0, r.leaves - s.played) })),
-      call: (id) => (ports.some((p) => p.id === id) && bag.rovers.some((r) => r.at === id) ? (bag.calls[id]?.n ?? 1) : null),
+      lying: () => [...residents.filter(here).map((r) => ({ port: r.port, x: r.x, z: r.z, left: RESIDENT.every - (s.played % RESIDENT.every) })), ...bag.rovers.filter((r) => r.at !== null && ports.some((p) => p.id === r.at)).map((r) => ({ port: r.at!, x: r.x, z: r.z, left: Math.max(0, r.leaves - s.played) }))],
+      call(id) {
+        const own = residentAt(id);
+        if (own) return here(own) ? callOf(own) : null;
+        return ports.some((p) => p.id === id) && bag.rovers.some((r) => r.at === id) ? (bag.calls[id]?.n ?? 1) : null;
+      },
       water(id) {
-        const p = ports.find((q) => q.id === id);
+        const p = ports.find((q) => q.id === id) ?? residentAt(id);
         return !p || s.fire.x === null || s.fire.z === null ? 1 : waterAt(Math.hypot(p.x - s.fire.x, p.z - s.fire.z));
       },
       stays(id, seconds) {
+        const own = residentAt(id);
+        if (own) own.held = { n: callOf(own), till: s.played + seconds };
         const r = bag.rovers.find((q) => q.at === id);
         if (r) r.leaves = Math.max(r.leaves, s.played + seconds);
       },
@@ -326,7 +367,9 @@ export default defineRules<RoundsBag, Rounds>({
         const under = bag.rovers.findIndex((r) => r.sunk !== undefined && s.played - r.sunk > ROUNDS.under);
         if (under >= 0) names.delete(bag.rovers.splice(under, 1)[0]!);
         for (const r of bag.rovers) if (r.to !== null) sail(r, Math.min(dt, 0.5));
-        hers = bag.rovers.map((r) => ({ ...r, pace: paces.get(r) ?? 0, ...(r.sunk === undefined ? {} : { under: Math.min(1, (s.played - r.sunk) / ROUNDS.under) }) }));
+        // (Another comes for one that was sunk.)
+        for (const r of residents) if (r.sunk !== null && s.played - r.sunk >= ROUNDS.mourns) [r.sunk, r.taken] = [null, 0];
+        hers = drawnNow();
         return false;
       },
     };

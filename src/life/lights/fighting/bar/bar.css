@@ -118,13 +118,28 @@
 .lc-bar-pip > i { position: absolute; inset: 0; transform-origin: 0 50%; background: #c8362f; transition: transform 0.3s ease; }
 .lc-bar-pip-on { width: 26px; height: 11px; }
 .lc-bar-pip-sunk { background: var(--lc-ink); opacity: 0.55; }
-/* A second foe: a thin one under it. */
-.lc-foe-bar-thin { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin: 5px 12% 0; }
-.lc-foe-bar-thin .lc-bar-name { font-size: 12px; line-height: 16px; }
-.lc-foe-bar-thin .lc-bar-track { height: 8px; gap: 3px; }
-.lc-foe-bar-thin .lc-bar-seg { border-width: 1.4px; border-radius: 4px; }
-.lc-foe-bar-thin .lc-bar-fill::after { display: none; }
-.lc-foe-bar-thin .lc-bar-pips { display: none; }
+/* A ship's own, small, over it (./over.ts): a little painted board under a red pennant, the cards' paper, ink and shadow, its
+   corners cut by hand, the red as a brush leaves it: light along the top, darker below. */
+.lc-over-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  height: 13px;
+  box-sizing: border-box;
+  padding: 1.6px;
+  border: 1.8px solid var(--lc-ink);
+  border-radius: 7px 5px 8px 5px / 6px 8px 5px 7px;
+  background: var(--lc-card);
+  box-shadow: 1.2px 2px 0 var(--lc-shadow);
+  pointer-events: none;
+  will-change: transform;
+}
+.lc-over-track { position: relative; display: block; height: 100%; border-radius: 4px 3px 4px 3px / 3px 4px 3px 4px; background: #d9cab4; overflow: hidden; }
+.lc-over-track > i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.lc-over-track > .lc-bar-chip { background: #fff; transition: transform 0.35s ease-in 0.4s; }
+.lc-over-track > .lc-bar-fill { background: linear-gradient(#e8735a 0 32%, #cf4636 32% 74%, #ab3029 74%); border-right: 1.4px solid var(--lc-ink); }
+.lc-over-flag { position: absolute; left: -4px; top: -13px; width: 15px; height: 23px; overflow: visible; }
 
 /* Hers. */
 .lc-own-bar {
@@ -210,7 +225,7 @@
 @media (max-height: 480px) {
   .lc-foe-bars { top: calc(8px + env(safe-area-inset-top)); }
   .lc-bar-name { font-size: 13px; line-height: 17px; }
-  .lc-foe-bar:not(.lc-foe-bar-thin) .lc-bar-track { height: 14px; }
+  .lc-foe-bar .lc-bar-track { height: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lc-bar-hit, .lc-bar-refill .lc-bar-seg { animation: none; }

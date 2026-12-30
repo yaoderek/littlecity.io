@@ -23,6 +23,7 @@ import { offered, type OfferFacts } from './offer';
 import { ideasOf, type Ideas } from './ideas';
 import { type Reach, reachOf } from './reach';
 import { FLOOR } from '@/style/ground';
+import { fieldShare } from '../sea/gear';
 import { FIRST_DUSK, IN_BLOCKS, PIER_MORE, SERVES, SIZE, STEP } from './tuning';
 import { IDLE } from '../shared/tuning';
 import { joinedOf, roadTimes, sells, wouldJoin } from './roads';
@@ -167,7 +168,7 @@ export function installHome(ctx: Ctx): void {
       const nth = nths.get(p.key)!;
       const share = shareOf(p.kind, nth);
       // (Home 18) Her settlement's charter: its buildings' gold, or its works' Blocks.
-      const more = ctx.realm.share(p.kind, ctx.homeTownsAt[ctx.producerTown.get(p.key) ?? 0]?.id ?? '');
+      const more = ctx.realm.share(p.kind, ctx.homeTownsAt[ctx.producerTown.get(p.key) ?? 0]?.id ?? '') * fieldShare(ctx.s.content.shop, p.kind);
       const r = isWork(p.kind) ? 0 : paidAt(rateOf(p.kind) * worth.get(p.key)!, share * more * world);
       ctx.rate += r;
       const out: Producer = { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: true, share };
@@ -520,7 +521,7 @@ export function installHome(ctx: Ctx): void {
     // All of the kind as they would be, the biggest paid in full.
     const all = (sizes: number[]): number => sizes.sort((a, b) => b - a).reduce((n, x, i) => n + Math.max(1, x / SIZE[kind!]!) * shareOf(kind!, i), 0);
     const rest = ctx.found.filter((p) => p.kind === kind && !met.includes(p)).map((p) => p.cells.length), was = ctx.found.filter((p) => p.kind === kind).map((p) => p.cells.length);
-    const at = met[0]?.key ?? '', more = ctx.realm.share(kind, ctx.homeTownsAt[ctx.producerTown.get(at) ?? 0]?.id ?? '');
+    const at = met[0]?.key ?? '', more = ctx.realm.share(kind, ctx.homeTownsAt[ctx.producerTown.get(at) ?? 0]?.id ?? '') * fieldShare(ctx.s.content.shop, kind);
     return Math.max(0, all([...rest, size]) - all(was)) * RATE[kind] * more * times();
   }
   homeOf.set(ctx, { wouldGrow, ideas, joins, offered: offeredNow, reach, prizeTown, reached, shownRate, works });
@@ -596,7 +597,7 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     // (Home 18) The works, the falling pay, the market post (./works.ts).
     paysNext(kind, at, good = false) {
       const n = ctx.found.filter((p) => p.kind === kind).length;
-      const share = shareOf(kind, n), more = ctx.realm.share(kind, townAt(at ?? null));
+      const share = shareOf(kind, n), more = ctx.realm.share(kind, townAt(at ?? null)) * fieldShare(ctx.s.content.shop, kind);
       if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share * more), share };
       const kinds = ctx.found.map((p) => p.kind);
       return { gold: paidAt(plainRates([...kinds, kind])(kind), share * more * reachTimes(home.reached().towns + home.reached().lights, home.reached().areas)), blocks: 0, share };

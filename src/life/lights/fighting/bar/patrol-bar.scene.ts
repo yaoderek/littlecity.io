@@ -1,4 +1,4 @@
-// `?empire=new&ready=patrol-bar` (Fighting 24): the one health bar on a group. Her frigate, a galleon and a frigate of hers
+// `?empire=new&ready=patrol-bar` (Fighting 24): the small bars over a group. Her frigate, a galleon and a frigate of hers
 // close on a Grey Court patrol already fought: one frigate hurt, the ship of the line hurt, all in reach.
 
 import { defineScene } from '@/app/ready/scene';
@@ -7,7 +7,7 @@ import { layPatrol, patrolScene } from '../foes/grey-navy/grey-patrol.scene';
 export default defineScene({
   id: 'patrol-bar',
   name: 'The health bar: a patrol',
-  sees: 'At the helm of her frigate, two ships of hers with her, a Grey Court patrol close ahead. Top middle one bar: the ship under her aim (turn the view: it goes to another), a pip a ship under it, dark when sunk. T marks one: the bar stays on it. Bottom middle her own hull, her fleet a pip each beside it.',
+  sees: 'At the helm of her frigate, two ships of hers with her, a Grey Court patrol close ahead. Each enemy ship has a small red bar over it, two of them hurt; her own have none, and nothing stands at the top.',
   from: 'launch',
   make(kit) {
     const r = patrolScene(kit, ['frigate', 'galleon', 'frigate']);

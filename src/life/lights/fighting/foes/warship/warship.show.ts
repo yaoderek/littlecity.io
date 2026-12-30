@@ -3,6 +3,7 @@
 // ball it settles by the stern, lists and goes under in DOWN seconds. Caps: four. (Look 02) Drawn in the Empire's ship
 // style in its war livery (tar black, oxblood, a gilt wale), its canvas filling as hers does.
 
+import { addFoeBar } from '../../bar/bar';
 import { SEA_Y } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -40,6 +41,8 @@ interface Drawn {
 interface State {
   stage: LifeStage;
   ships: Map<string, Drawn>;
+  /** (World 26) The small bar over each, taken back. */
+  unbar?: () => void;
 }
 
 export default defineSystem<State>({
@@ -50,6 +53,10 @@ export default defineSystem<State>({
     const empire = empireOf(st.stage);
     const ws = empire ? contentOf(empire, warship) : null;
     const t = signals.time.seconds;
+    st.unbar ??= addFoeBar(st.stage, () => {
+      const e = empireOf(st.stage), all = Object.entries((e && contentOf(e, warship)?.ships) ?? {}).filter(([, s]) => !s.sunk);
+      return all.length ? { id: 'warship', ships: all.map(([id, s]) => ({ id: `warship-${id}`, name: '', x: s.x, z: s.z, left: buildOf(s).hits - s.taken, of: buildOf(s).hits, sunk: false })) } : null;
+    });
     const live = new Set<string>();
     for (const [id, s] of Object.entries(ws?.ships ?? {})) {
       if (live.size >= CAP) break;
@@ -103,5 +110,6 @@ export default defineSystem<State>({
   dispose(st) {
     for (const d of st.ships.values()) d.body.release();
     st.ships.clear();
+    st.unbar?.();
   },
 });

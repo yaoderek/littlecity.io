@@ -23,7 +23,7 @@ import { hullOf } from '@/empire/voyage/sailing';
 import { sweep } from '@/empire/voyage/voyage';
 import { landingFor } from '@/life/lights/towns/landing';
 import { SHIP_SIGHT } from '@/life/lights/ships/start';
-import { traderWay } from '@/world/big/towns';
+import { ofTown, traderWay } from '@/world/big/towns';
 import { setBuildGate } from '@/world/world';
 import type { Ready, Scene, Stage } from '../lights-ready';
 import { raidFrom } from '../lights-ready';
@@ -237,7 +237,7 @@ function exploreRoute(st: Stage, town: string): boolean {
   for (const [c, b] of st.b.world.blocks) {
     if (keyY(c) !== 0) continue;
     atSea.add(keyX(c) + keyZ(c) * size);
-    if (b.kind === 'dock' && !(plan.towns ?? []).some((o) => Math.hypot(keyX(c) - o.x, keyZ(c) - o.z) <= 14)) docks.add(keyX(c) + keyZ(c) * size);
+    if (b.kind === 'dock' && !(plan.towns ?? []).some((o) => ofTown(o, keyX(c), keyZ(c)))) docks.add(keyX(c) + keyZ(c) * size);
   }
   const q = landingFor(plan, st.g.terrain.height, atSea, (x, z) => st.field.clear(x, z), docks);
   if (!q) return false;
@@ -405,7 +405,7 @@ export function quayPlace(st: Stage): { x: number; z: number; dx: number; dz: nu
   for (const [c, b] of st.b.world.blocks) {
     if (keyY(c) !== 0) continue;
     atSea.add(keyX(c) + keyZ(c) * size);
-    if (b.kind === 'dock' && !(plan.towns ?? []).some((o) => Math.hypot(keyX(c) - o.x, keyZ(c) - o.z) <= 14)) docks.add(keyX(c) + keyZ(c) * size);
+    if (b.kind === 'dock' && !(plan.towns ?? []).some((o) => ofTown(o, keyX(c), keyZ(c)))) docks.add(keyX(c) + keyZ(c) * size);
   }
   const q = landingFor(plan, st.g.terrain.height, atSea, (x, z) => st.field.clear(x, z), docks);
   if (!q) return null;

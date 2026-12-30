@@ -304,34 +304,38 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   for (let z = NEAR_AT.z; z < NEAR_AT.z + NEAR_SIZE; z++) seen.set(read.seen.subarray(z * size + NEAR_AT.x, z * size + NEAR_AT.x + NEAR_SIZE), z * size + NEAR_AT.x);
 
   // 7. Ships beyond the near sea open at her home berth.
-  const voyage = rec(state.voyage);
-  if (voyage) {
-    const v: Record<string, unknown> = { ...voyage };
-    const away = (p: unknown): boolean => {
-      const o = rec(p);
-      return !!o && isNum(o.x) && isNum(o.z) && !stays(Math.floor(o.x), Math.floor(o.z));
-    };
-    if (away(v)) {
-      delete v.x;
-      delete v.z;
-      delete v.heading;
-    }
-    const ships = rec(v.ships);
-    if (ships) {
-      const kept: Record<string, unknown> = {};
-      for (const [id, p] of Object.entries(ships)) if (!away(p)) kept[id] = p;
-      v.ships = kept;
-      if (typeof v.craft === 'number' && !(String(v.craft) in kept)) delete v.craft;
-    }
-    if (away(v.dinghy)) {
-      delete v.dinghy;
-      if (v.craft === 'dinghy') delete v.craft;
-    }
-    state.voyage = v;
-  }
+  sentHome(state, (x, z) => !stays(x, z));
 
   const world: World = { ...w, nextSeq: seq, blocks, floors, edges };
   if (land.size) world.terrainEdits = land;
   else delete world.terrainEdits;
   return { world, seen, state, ground };
+}
+
+/** The ships that lie where `gone` says open at her home berth: their pose is forgotten (`state.voyage`, a copy of it). */
+export function sentHome(state: Record<string, unknown>, gone: (x: number, z: number) => boolean): void {
+  const voyage = rec(state.voyage);
+  if (!voyage) return;
+  const v: Record<string, unknown> = { ...voyage };
+  const away = (p: unknown): boolean => {
+    const o = rec(p);
+    return !!o && isNum(o.x) && isNum(o.z) && gone(Math.floor(o.x), Math.floor(o.z));
+  };
+  if (away(v)) {
+    delete v.x;
+    delete v.z;
+    delete v.heading;
+  }
+  const ships = rec(v.ships);
+  if (ships) {
+    const kept: Record<string, unknown> = {};
+    for (const [id, p] of Object.entries(ships)) if (!away(p)) kept[id] = p;
+    v.ships = kept;
+    if (typeof v.craft === 'number' && !(String(v.craft) in kept)) delete v.craft;
+  }
+  if (away(v.dinghy)) {
+    delete v.dinghy;
+    if (v.craft === 'dinghy') delete v.craft;
+  }
+  state.voyage = v;
 }

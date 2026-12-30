@@ -17,6 +17,7 @@ import { generateEmpireWorld, LANDING } from './empire-world';
 import { geography } from './geography/geography';
 import { onlyRecipes, outerHash } from './relay';
 import { RUIN_FOOT } from './ruins';
+import { PORTS } from './ports';
 import { toRecord, type EmpireRecord } from './save';
 
 afterAll(() => {
@@ -29,6 +30,8 @@ type Saved = {
   opened: Record<'height' | 'material' | 'shelf' | 'blocks' | 'floors' | 'edges' | 'land' | 'seen' | 'state' | 'plan', string>;
 };
 const { rec, opened } = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/before-ridges.json.gz', import.meta.url))).toString()) as Saved;
+// (World 26) The ports of the far sea are left out of it: the land and the sea are then as they were (src/world/big/ports.test.ts has them).
+Object.assign(rec.state, { ports: Object.fromEntries(PORTS.map((p) => [p.id, 0])) });
 const seen = new Uint8Array(rec.size * rec.size);
 for (const [from, n] of rec.seen.runs) seen.fill(1, from, from + n);
 const sha = (x: string | Uint8Array): string => createHash('sha1').update(x).digest('hex');
@@ -102,6 +105,7 @@ describe('an Empire saved before the mountains had ridges', () => {
       if (laid === undefined) delete was.empire.laid;
       else was.empire.laid = laid;
       delete (was as { ruins?: unknown }).ruins;
+      delete (was as { ports?: unknown }).ports;
       expect(sha(JSON.stringify(was))).toBe(state);
       // Saved as the game saves it, and opened once more.
       const run = runLights(b, b.world, resolveShape(b.world, b.terrain), () => {}, () => NOW + 1000);

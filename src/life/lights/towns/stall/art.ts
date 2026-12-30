@@ -42,6 +42,26 @@ const OWN_ART: Readonly<Record<OwnId, string>> = {
     `<path d="M14 27c-2.500-9 2-17 11-17 5 0 8 2.500 11 5l6 2.500-1 4.500-12 1.500 9.500 3-2 4.500C28 32 21 33 14 27z" fill="#4fae86" ${INK}/>` +
     `<path d="M29 23.500l1.500 2.700 1.700-2.900 1.600 2.300 1.500-2.600" fill="#fff" stroke="#3a2f2a" stroke-width="1.100" stroke-linejoin="round"/><circle cx="26" cy="16.500" r="2.600" fill="#ffe28a" ${INK}/><path d="M26 15.300v2.600" stroke="#3a2f2a" stroke-width="1.500"/><circle cx="38" cy="17.700" r=".9" fill="#3a2f2a"/>` +
     `<path d="M39 25c3-.5 4 1.500 7 .5-1 2.300-.5 3.500 0 5-2.300-.4-3 1.500-5.500 1.500 1 1.500 0 3 0 4.500-3-1.500-5.500-5.500-1.500-11.500z" fill="#f28a35" ${INK}/><path d="M40.500 27.500c1.500 0 2 .8 3 .8-.8 1-2.300 1.600-3.700 2.200z" fill="#ffe28a"/>`,
+  // A little sack, open, golden grain heaped in it and an ear of wheat over it.
+  goldenseed:
+    `<path d="M12 22c-6 8-6 21 1 23h22c7-2 7-15 1-23z" fill="#d9b98a" ${INK}/><path d="M11 22c4-9 22-9 26 0-4 4-22 4-26 0z" fill="#f4bf3a" ${INK}/><path d="M14 27c6 3 14 3 20 0" fill="none" stroke="#a8713f" stroke-width="2" stroke-linecap="round"/>` +
+    `<path d="M25 18V4" fill="none" stroke="#3a2f2a" stroke-width="3.600" stroke-linecap="round"/><path d="M25 18V4" fill="none" stroke="#c98a2a" stroke-width="1.500" stroke-linecap="round"/><path d="M25 7c-5 0-6-3-6-5 4 0 6 2 6 5zM25 7c5 0 6-3 6-5-4 0-6 2-6 5zM25 13c-5 0-6-3-6-5 4 0 6 2 6 5zM25 13c5 0 6-3 6-5-4 0-6 2-6 5z" fill="#ffd75e" stroke="#3a2f2a" stroke-width="1.500" stroke-linejoin="round"/>` +
+    `<circle cx="24" cy="35" r="4.200" fill="#f4bf3a" stroke="#a8713f" stroke-width="1.600"/>`,
+  // A gold pennant with a laurel wreath on it.
+  champion:
+    `<path d="M8 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M8 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/><circle cx="8" cy="4.500" r="2.800" fill="#f2c04a" ${INK}/>` +
+    `<path d="M9 8h35l-8 11 8 11H9z" fill="#f4bf3a" ${INK}/><path d="M9.900 11h29l-1.500 2H9.900zM9.900 25h27.500l1.500 2h-29z" fill="#e2553f"/>` +
+    `<path d="M19 14c-3 3-2 9 4 10M29 14c3 3 2 9-4 10" fill="none" stroke="#3f8f72" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 1.800"/>`,
+  // A fire in an iron basket on a stone tower, a second one small and far off.
+  signalfires:
+    `<path d="M11 46l2-20h18l2 20z" fill="#d9d2c2" ${INK}/><path d="M12 38h20M12.700 32h18.600M19 32v6M26 26v6M24 38v8M16 38v0" fill="none" stroke="#a39a88" stroke-width="1.500"/><path d="M10 26v-5h4v2.500h3.500V21h9v2.500H30V21h4v5z" fill="#eae3d3" ${INK}/>` +
+    `<path d="M22 3c1 5 8 7 6.500 13.500C27.500 20 25 21 22 21s-6-1.500-6.500-5C15 12 18 11.500 18 8c2 .5 2.500 2 2.700 3.500C22 9 22.500 6 22 3z" fill="#f28a35" ${INK}/><path d="M22 12c.5 2.500 3 3.500 2.500 6-.4 1.700-4.600 1.700-5 0-.4-2 2-3 2.500-6z" fill="#ffe28a"/>` +
+    `<path d="M39 46l1-12h5l1 12z" fill="#d9d2c2" ${INK}/><path d="M42.500 25c.4 2.500 3 3.500 2.500 6-.4 2-4.600 2-5 0-.4-2.300 2-3.500 2.500-6z" fill="#f28a35" ${INK}/>`,
+  // A blue sail, white seams, the wind in it.
+  bluesails:
+    `<path d="M9 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M9 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/>` +
+    `<path d="M11 6c18 3 29 13 31 31-10-4-20-4-31 0z" fill="#2f62c9" ${INK}/><path d="M11 16c10 .5 18 2.500 25 7M11 26c11-1 20 0 29 4" fill="none" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>` +
+    `<path d="M11 37c11-4 21-4 31 0" fill="none" stroke="#3a2f2a" stroke-width="4.400" stroke-linecap="round"/><path d="M11 37c11-4 21-4 31 0" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/><circle cx="22" cy="21.500" r="3.200" fill="#fff"/>`,
   // A deep blue flag with a gold anchor and fringe.
   admiral:
     `<path d="M7 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M7 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/><circle cx="7" cy="4.500" r="2.800" fill="#f2c04a" ${INK}/>` +

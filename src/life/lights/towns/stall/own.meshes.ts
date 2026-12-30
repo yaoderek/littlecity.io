@@ -13,7 +13,7 @@ import { RAMPS } from '@/style/palette';
 
 const WOOD = RAMPS.wood[5]!, GOLD = '#f2c04a', DEEP = '#cf8f32', RED = '#e2553f', CREAM = '#fdf3df', BLUE = '#34559c', DARK = '#33303a';
 const GREEN = '#4fae86', GREEN_DEEP = '#3f8f72', BELLY = '#f3dca0';
-export type OwnWorn = 'pennant' | 'dragonhead' | 'admiral';
+export type OwnWorn = 'pennant' | 'champion' | 'dragonhead' | 'admiral';
 
 /** A cloth streaming from a staff along `dir` (+1 or −1 on Z): its top and foot at each step along it, both faces. */
 function cloth(b: MeshBuilder, n: number, at: (u: number) => readonly [top: Vec3, foot: Vec3]): void {
@@ -24,7 +24,7 @@ function cloth(b: MeshBuilder, n: number, at: (u: number) => readonly [top: Vec3
   }
 }
 
-function pennant(b: MeshBuilder): void {
+function pennant(b: MeshBuilder, field = RED, stripe = CREAM): void {
   b.with({ color: WOOD, pattern: PATTERN.none, ink: 'staff' }, () => tube(b, [[0, 0, 0], [0, 1.02, 0]], [0.045, 0.03], { seg: 7, capEnd: true }));
   b.with({ color: GOLD, pattern: PATTERN.metal, ink: 'truck' }, () => ball(b, 0, 1.06, 0, 0.075, 0.075, 0.075, 8, 6));
   // Long and narrow, streaming aft in two waves; a cream stripe down its middle, its end a swallowtail.
@@ -33,7 +33,7 @@ function pennant(b: MeshBuilder): void {
     const v = u * end, half = 0.26 * (1 - 0.45 * v), y = sag(v);
     return [[wave(v) + off, y + half * from, -v * long], [wave(v) + off, y + half * to, -v * long]];
   };
-  b.with({ color: RED, pattern: PATTERN.none, ink: 'cloth' }, () => {
+  b.with({ color: field, pattern: PATTERN.none, ink: 'cloth' }, () => {
     cloth(b, 9, strip(1, -1, 0, 0.8));
     // The two tails.
     for (const s of [1, -1]) {
@@ -43,7 +43,7 @@ function pennant(b: MeshBuilder): void {
       b.tri(p[2]!, p[1]!, p[0]!);
     }
   });
-  b.with({ color: CREAM, pattern: PATTERN.none, ink: 'stripe' }, () => {
+  b.with({ color: stripe, pattern: PATTERN.none, ink: 'stripe' }, () => {
     for (const off of [0.012, -0.012]) cloth(b, 9, strip(0.32, -0.32, off, 0.78));
   });
 }
@@ -138,6 +138,7 @@ export function ownMesh(id: OwnWorn): MeshData {
   return cached(`stall-own:1:${id}`, () => {
     const b = new MeshBuilder({ ink: `own-${id}` });
     if (id === 'pennant') pennant(b);
+    else if (id === 'champion') pennant(b, GOLD, RED);
     else if (id === 'admiral') admiral(b);
     else dragonhead(b);
     return b.build();
