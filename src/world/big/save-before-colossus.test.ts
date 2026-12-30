@@ -64,7 +64,7 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
 
 // (World 27) v211 had the walled city's corner alone: a save of it opens with the whole city, and what she had shot of the corner is down.
 // (Or with other places new as well, as the six ports are: another number.)
-test.each([['only the city', () => outerHash(7, { 'great-lighthouse': 6 })], ['more', () => 12345]] as const)('what she had shot of the walled city in v211 stays shot, %s changed since', async (_, outer) => {
+test.each([['only the city', (): number => outerHash(7, { 'great-lighthouse': 6 })], ['more', (): number => 12345]] as const)('what she had shot of the walled city in v211 stays shot, %s changed since', async (_, outer) => {
   const save = structuredClone(saved);
   setMapSize(save.size);
   const { world } = generateEmpireWorld(save.seed, { landing: 7 }), [x0, z0] = slotBox(slotOf('great-lighthouse')!);
