@@ -46,7 +46,7 @@ export function startMaw(m: Maw): MawRun {
   const z = m.size, { head } = m;
   const arms: Arm[] = m.limbs.map((l, i) => ({ i, x: l.foot.x, z: l.foot.z, phase: 'wait', pt: 0, taken: 0, hitAt: -Infinity, yaw: 0, aim: null, sweep: null, fresh: false, moved: false, holds: null }));
   const k: KrakenNow = {
-    n: -44, t: 0, arms, armOf: 3, severs: 1, size: z, ending: null, endAt: 0, attacks: 0, attack: null, last: null, ink: null, turning: null, angry: null, echo: null, shore: false, spear: null, speared: false,
+    n: -44, t: 0, arms, armOf: 3, severs: 1, size: z, ending: null, endAt: 0, attacks: 0, attack: null, last: null, ink: null, turning: null, angry: null, echo: null, shore: false, stuck: 0, spear: null, speared: false,
     head: { x: head.x, z: head.z, phase: 'under', pt: 0, taken: 0, of: 10, hitAt: -Infinity, yaw: 0, lane: null, next: null, roamed: 0, sated: false, more: false, ducks: 0, ballAt: -Infinity },
   };
   const next = m.limbs.map(() => 0), lies = m.limbs.map((): number => KRAKEN.lie), was = new Map<Arm, Set<number>>();

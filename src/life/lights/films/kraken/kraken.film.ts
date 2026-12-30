@@ -109,7 +109,7 @@ function cast(z: number, f: Frame, c: number): KrakenNow {
     return { i, x: p.x, z: p.z, phase: i < 4 ? 'up' : 'gone', pt: 0, taken: i < 4 ? 1 : 3, hitAt: -Infinity, yaw: Math.atan2(f.x - p.x, f.z - p.z), aim: null, sweep: null, fresh: false, moved: false, holds: null };
   });
   return {
-    n: -1, t: 5, arms, armOf: 3, severs: 1, size: z, ending: 'won', endAt: 0, attacks: 1, attack: null, last: null, ink: null, turning: null, angry: 0, echo: null, shore: false, spear: null, speared: false,
+    n: -1, t: 5, arms, armOf: 3, severs: 1, size: z, ending: 'won', endAt: 0, attacks: 1, attack: null, last: null, ink: null, turning: null, angry: 0, echo: null, shore: false, stuck: 0, spear: null, speared: false,
     head: { x: head.x, z: head.z, phase: 'lurk', pt: 0, taken: 9, of: 10, hitAt: -Infinity, yaw, lane: null, next: null, roamed: 0, sated: false, more: false, ducks: 0, ballAt: -Infinity },
   };
 }

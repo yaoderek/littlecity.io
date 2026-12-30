@@ -482,6 +482,21 @@ describe('the kraken', () => {
     expect(contentOf(s.e, wreckage)!.afloat.length).toBe(0);
   });
 
+  test('she slips into a strait too narrow for it: it does not stay under unseen for good, it gives up', () => {
+    const s = sea();
+    standing(s);
+    const x0 = Math.floor(s.her.x), z0 = s.her.z;
+    s.e.setWater((x, z) => z > z0 - 3 || Math.floor(x) === x0 || Math.floor(x) === x0 + 1);
+    s.run(8.5, s.sail(2.4));
+    s.run(30);
+    expect(s.k.now).toBeNull();
+    expect(s.k.won).toBe(0);
+    // Nor does one rise while she lies there.
+    s.run(1200);
+    expect(s.k.now).toBeNull();
+    expect(s.k.met).toBe(1);
+  });
+
   test('a broken or missing bag never throws', () => {
     const none = { sails: 0, met: 0, won: 0, last: null, since: null, warned: false, spearTold: false };
     expect(kraken.read(undefined)).toEqual(none);

@@ -289,6 +289,9 @@ function sayTold(st: State, kr: Kraken, k: KrakenNow | null): void {
         caption(st, lines.line('kraken.shore'));
         wakeRing(st.stage, tl.x, tl.z, 1.4, 3.6, 2.6);
         break;
+      case 'narrow':
+        caption(st, lines.line('kraken.narrow'));
+        break;
       case 'open':
         sayAtSea({ ui: 'kraken-waters', text: lines.line('kraken.open'), x: 0, y: 0, z: 0, life: 3 }, st.stage);
         break;

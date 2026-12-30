@@ -222,8 +222,11 @@ export const KRAKEN = {
   spread: 2.2,
   /** Hull levels each ship of hers that fought takes the first time it is driven off (the kraken's hide). */
   hull: 1,
-  /** Open water this many columns round her for it to rise (sampled on rings). */
+  /** Open water this many columns round her for it to rise (sampled on rings), this share of it at least. */
   room: 7,
+  open: 0.8,
+  /** (Derek, 2026-12-30: "genuinely invisible" in a strait) None of it can come up where she is for this many seconds: it gives up. */
+  stuck: 4,
   tries: 24,
   /** Seconds a told thing stays readable for the drawing. */
   kept: 8,
@@ -333,6 +336,8 @@ export interface KrakenNow {
   echo: number | null;
   /** (Fighting 23) It gave up at the line of home waters (its ending is 'fled'). */
   shore: boolean;
+  /** Seconds none of it has found water to come up in (KRAKEN.stuck). */
+  stuck: number;
   /** (Fighting 23) A spear in the air: thrown when (seconds of the fight), from her bow to where, landing when; struck: driven off by it. */
   spear: { at: number; x0: number; z0: number; x1: number; z1: number; lands: number; head: boolean } | null;
   speared: boolean;
@@ -340,7 +345,7 @@ export interface KrakenNow {
 
 /** What the drawing says. */
 export interface KrakenTold {
-  what: 'up' | 'blow' | 'miss' | 'hit' | 'sever' | 'head' | 'won' | 'fled' | 'hide' | 'swept' | 'grab' | 'loose' | 'squeeze' | 'ink' | 'bite' | 'duck' | 'shore' | 'open' | 'safe' | 'fleet' | 'spear' | 'speared' | 'nospear' | 'half' | 'angry';
+  what: 'up' | 'blow' | 'miss' | 'hit' | 'sever' | 'head' | 'won' | 'fled' | 'hide' | 'swept' | 'grab' | 'loose' | 'squeeze' | 'ink' | 'bite' | 'duck' | 'shore' | 'open' | 'safe' | 'fleet' | 'spear' | 'speared' | 'nospear' | 'half' | 'angry' | 'narrow';
   /** Seconds of play. */
   at: number;
   x: number;
@@ -659,6 +664,12 @@ export default defineRules<KrakenBag, Kraken>({
       if (w.rough > 0.4) return 'rough';
       return Math.hypot(her.x - her.home.x, her.z - her.home.z) >= KRAKEN.deep ? 'deep' : null;
     };
+    /** Open sea round her, and no strait or cove: KRAKEN.open of it out to KRAKEN.room. */
+    const roomy = (her: Readonly<Her>): boolean => {
+      let n = 0, of = 0;
+      for (const r of [KRAKEN.room * 0.5, KRAKEN.room, KRAKEN.room * 1.5]) for (let i = 0; i < 12; i++, of++) if (wet(her.x + Math.cos((i * Math.PI) / 6) * r, her.z + Math.sin((i * Math.PI) / 6) * r, 1)) n++;
+      return n >= of * KRAKEN.open;
+    };
     const may = (her: Readonly<Her>, prepared = false): boolean => {
       if (bag.sails < KRAKEN.sails || her.kind === 'dinghy') return false;
       // (Fighting 23) Never in home waters; only against a fleet strong enough, its rest passed since the last one
@@ -669,7 +680,7 @@ export default defineRules<KrakenBag, Kraken>({
       if (!Number.isFinite(rest)) return false;
       const from = bag.last ?? bag.since;
       if (from !== null && s.played - from < rest) return false;
-      if (!armed(her)) return false;
+      if (!armed(her) || !roomy(her)) return false;
       return layOut(her, armsFor(her), bag.met + 1) !== null;
     };
 
@@ -1025,6 +1036,25 @@ export default defineRules<KrakenBag, Kraken>({
         for (const a of k.arms) if (a.phase === 'under' || a.phase === 'wait') setArm(a, 'gone');
         setHead(h, 'dive');
         tell('fled', h.x, h.z);
+        return true;
+      }
+
+      // In a strait or a cove its arms go under to follow her and find no water to come up in, and its head cannot swim to her:
+      // the fight went on with nothing of it to see by her. It gives up.
+      const reach = KRAKEN.long * k.size + 3, off = (p: { x: number; z: number }): number => Math.hypot(p.x - her.x, p.z - her.z);
+      const living = k.arms.some((a) => a.phase !== 'beaten' && a.phase !== 'gone' && !a.fresh);
+      const by = living ? k.arms.some((a) => a.phase === 'hold' || ((armStands(a) || a.phase === 'rise' || (a.phase === 'wait' && !a.fresh)) && off(a) <= reach)) : off(h) <= headOff(k.size) + 4;
+      const lost = !by && k.turning === null && !k.omen && !roomy(her);
+      k.stuck = lost ? k.stuck + dt : 0;
+      if (k.stuck >= KRAKEN.stuck) {
+        k.ending = 'fled';
+        k.endAt = k.t;
+        k.attack = null;
+        k.spear = null;
+        const up = h.phase !== 'under' && h.phase !== 'dive' && h.phase !== 'duck' && h.phase !== 'gone';
+        for (const a of k.arms) setArm(a, 'gone');
+        setHead(h, up ? 'dive' : 'gone');
+        tell('narrow', her.x, her.z);
         return true;
       }
 
@@ -1532,6 +1562,7 @@ export default defineRules<KrakenBag, Kraken>({
           last: null,
           ink: null,
           shore: false,
+          stuck: 0,
           spear: null,
           speared: false,
         };

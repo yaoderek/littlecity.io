@@ -9,7 +9,9 @@
 // A name asks for a few places beside its mark (`at`, in order: right of it, then left, …); the first that covers no
 // mark and no name laid before it is taken. Names are laid by rank: the areas, home, then the wonders and lighthouses, then the
 // towns and the foes' homes, then the rest: when the map is crowded, the least of them hides first.
-// Nothing is moved about by the frame: the same view lays the same names.
+// Nothing is moved about by the frame: the same view lays the same names. Nor by the zoom (Derek, 2026-12-30: "keep the names
+// in roughly the same spot, dont have weird rearranging"): a name keeps the side of its mark it was first laid on. Crowded out
+// there it hides, it does not jump round its mark; among names of one rank those showing stay (`steadyAsks`).
 //
 // `seenNear` is the one rule for what she has found (the light field's explored ground: the mist's own record).
 // Pure but for the board (a module's map of what was published), which is the frame's only.
@@ -113,6 +115,38 @@ export function publishLabels(source: string, asks: readonly LabelAsk[], marks: 
   else published.set(source, { asks, marks });
 }
 
+/** Each name's side of its mark, and since when it has been hidden (ms; null: it shows). Kept from one opening of the map to the next. */
+export type Sides = Map<string, { k: number; hidden: number | null }>;
+/** A name hidden this long (ms) may come back on another side of its mark: nobody sees it move. */
+export const RETURNS = 900;
+
+/** What each name may ask for now, by where it was: the names showing first (within a rank), each only its own side. */
+export function steadyAsks(asks: readonly LabelAsk[], sides: Sides, now: number): { ask: LabelAsk; ks: number[] }[] {
+  const shows = (a: LabelAsk): number => (sides.get(a.id)?.hidden === null ? 0 : 1);
+  return [...asks]
+    .sort((p, q) => p.rank - q.rank || shows(p) - shows(q))
+    .map((a) => {
+      const s = sides.get(a.id), all = a.at.map((_b, i) => i);
+      const ks = !s || s.k >= a.at.length ? all : s.hidden === null || now - s.hidden < RETURNS ? [s.k] : [s.k, ...all.filter((i) => i !== s.k)];
+      return { ask: { ...a, at: ks.map((i) => a.at[i]!) }, ks };
+    });
+}
+
+/** Lays the names so, and keeps where each went. */
+export function placeSteady(asks: readonly LabelAsk[], marks: readonly Box[], screen: { w: number; h: number }, sides: Sides, now: number): Map<string, number> {
+  const asked = steadyAsks(asks, sides, now), laid = placeLabels(asked.map((q) => q.ask), marks, screen), out = new Map<string, number>();
+  for (const { ask, ks } of asked) {
+    const i = laid.get(ask.id), was = sides.get(ask.id);
+    if (i !== undefined) {
+      out.set(ask.id, ks[i]!);
+      sides.set(ask.id, { k: ks[i]!, hidden: null });
+    } else if (was && was.hidden === null) was.hidden = now;
+  }
+  return out;
+}
+
+const sides: Sides = new Map();
+
 /** Lays every writer's names with the view's own (called by the view once a frame the map shows). */
 export function resolveLabels(asks: readonly LabelAsk[], marks: readonly Box[], screen: { w: number; h: number }): Map<string, number> {
   const all = [...asks], boxes = [...marks];
@@ -120,8 +154,8 @@ export function resolveLabels(asks: readonly LabelAsk[], marks: readonly Box[], 
     for (const a of p.asks) all.push(a);
     for (const m of p.marks) boxes.push(m);
   }
-  chosen = placeLabels(all, boxes, screen);
   laidAt = nowMs();
+  chosen = placeSteady(all, boxes, screen, sides, laidAt);
   return chosen;
 }
 
@@ -135,5 +169,6 @@ export function labelChoice(id: string): number | undefined {
 export function clearLabels(): void {
   published.clear();
   chosen = new Map();
+  sides.clear();
   laidAt = -Infinity;
 }
