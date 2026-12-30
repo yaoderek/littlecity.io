@@ -52,3 +52,17 @@ All of it is in `src/life/lights/wonders/walled-city/whole.ts`, in the slot's ow
 - **The old numbers** (`great-lighthouse.plan.ts`: rings, gates, `OUTPOSTS`' and `GENERATOR`'s places, the shield's middle) still say where the ring's things were. Nothing of the city reads them.
 - **Never one district.** `stretchOf` cuts the walls into stretches for the resolver (`setDistrictCuts`), or every shot would work out 36,000 blocks again.
 
+
+## Result: the battle on it (Fighting 55)
+
+All in `src/life/lights/fighting/last-battle/`; every place is `city.ts`'s, over World's `whole.ts`.
+
+- **One fight, no acts** (`last-battle.rules.ts`). Outside, the fleets of three nations come one on the heels of another. Inside, 19 ships lie moored in seven waters: those she comes upon cast off, and while no more than two of his are at her the next do, from another side each time; then what is left of the fleets outside comes in through her hole. Never more than about ten of his sail at once (`TIDE.most`), none comes or goes where she sees it.
+- **Ways in** (`lanes.ts`): the city's water is looked over again whenever something comes down, so a hole anywhere is a way for her, her fleet and his.
+- **The outposts** (`last-field.ts`) work till they are rubble, and are nothing but blocks: a mirror's light is stopped by what stands (a wall, a row of houses), the mortars find who lies still, the flak forts own the sky, the foundry sends a gunboat a minute, the prison's three ships are hers once its guns are down. No strike counts: a storey with less than half of it left gives way.
+- **The shield** lies over all within the inner wall till the greatest dome falls in. A shaft of its light shows where it comes from.
+- **The last stand**: the flagship lies in the widest water inside, before the greatest dome; the tower throws its own light. Generator rubble and flagship sunk, it is over: the guns fall silent and E lights it. No towers to count; `keep` holds nothing any more.
+- **The Missions** say one thing, with one mark: the wall, the hole, the inner wall, an outpost that strikes her within 50 columns, the generator, the flagship.
+- **The save**: `broken` holds every gun, ship and outpost by name, and `won`. Bags of v208 to v217 are read into it.
+- **Scenes**: `last-outside`, `last-inside`, `last-stand`, `last-light` (the first three take `&broken=mirror-1,flak-2`); `last-stand&shield` is the moment before, the greatest dome still standing. `last-wall`, `last-drowned` and `last-shield` are gone.
+- **Numbers** (World 27's way, dev server, High): `last-inside` 18.4 ms mean, `last-stand` 19.9 ms, phone size inside 16.7 ms. Memory at one spot within the inner wall (`city-corner&b=100&r=39`): v217 889 to 988 MB, now 855 to 897; the late fleet's `last-stand` 988 to 1,023. What grows as she nears the middle is the city's own trees and furniture, each a mesh of its own (over 20,000).

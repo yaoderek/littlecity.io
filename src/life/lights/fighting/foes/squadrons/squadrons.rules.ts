@@ -124,8 +124,10 @@ export interface War extends Steered<WarshipKind> {
   aboutAt: number;
   out: number;
   after: string | null;
-  /** (Fighting 54) The berth it lay asleep at. */
+  /** (Fighting 54, 55) Its name in the save of the battle it is of: the berth it lay asleep at, its place in the fleet sent. */
   berth?: string;
+  /** (Fighting 55) Those it lies asleep with: struck, it wakes them all. */
+  with?: string;
 }
 /** (Fighting 54) A warship lying asleep at a place's own pier: which berth, its middle and its bow. */
 export interface Berth {
@@ -135,6 +137,8 @@ export interface Berth {
   x: number;
   z: number;
   heading: number;
+  /** (Fighting 55) Those of one water wake together (left out: all that lie asleep). */
+  with?: string;
 }
 export interface Squadron {
   n: number;
@@ -158,7 +162,13 @@ export interface Sent {
   z: number;
   heading: number;
   /** The place it is of: its middle, the way round it (columns from the middle), and how far from the middle it follows her. */
-  round: { x: number; z: number; r: number; water: number };
+  round: {
+    x: number; z: number; r: number; water: number;
+    /** (Fighting 55) The way to her through the place's own water, for one of theirs at `p`: where it steers now; 'shut': there is none, it keeps to its way round; null: straight at her. */
+    lane?(p: Readonly<War>): { x: number; z: number } | 'shut' | null;
+  };
+  /** (Fighting 55) Each ship's name in the save (its `berth`), in their order. */
+  names?: readonly string[];
 }
 export interface WarTold {
   what: 'sail' | 'horn' | 'blow' | 'gun' | 'ball' | 'splash' | 'part' | 'hit' | 'sunk' | 'won' | 'fled';
@@ -208,7 +218,12 @@ export interface Warships {
   recall(): boolean;
   /** (Fighting 54) These lie asleep at their berths till one of them is struck or they are woken (`wake`): then they fight as ships sent out, beside any that are out already. In place of any that lay there. */
   berth(list: readonly Berth[], round: Sent['round']): void;
-  wake(): void;
+  /** (Fighting 55) `who`: those of that water alone (Berth.with). */
+  wake(who?: string): void;
+  /** (Fighting 55) One more lies asleep at its berth, with those that do. */
+  moor(b: Berth): void;
+  /** (Fighting 55) The squadron sent out has lost what it fought for: what is left of it turns away. */
+  yields(): void;
   /** Those that lie there still. */
   readonly asleep: readonly War[];
 }
@@ -220,6 +235,8 @@ export const WAR_PREFIX = 'warships-';
 /** A gun of her fleet's counts this many of one she fires by hand. */
 const FLEET_GUNS = 1.4;
 /** Armed, so her fleet engages it; the duel never fires for it. */
+/** (Fighting 55) In a city's canals: how much of its length must lie on water. */
+const keelOf = (p: { kind: WarshipKind }): number => (BIG.has(p.kind) ? 0.55 : 1);
 const ARMS = { reach: 0.01, lay: 99, wait: 1e9, reload: 99 } as const;
 
 interface Mark extends Pick<Ship, 'x' | 'z' | 'heading' | 'key'> {
@@ -264,7 +281,8 @@ export default defineRules<Bag, Warships>({
     };
     let now: Squadron | null = null, sent: Sent | null = null, joins = 20;
     /** Those asleep at their berths, what they are of, and whether they are to cast off. */
-    let asleep: War[] = [], home: Sent['round'] | null = null, stirred = false;
+    let asleep: War[] = [], home: Sent['round'] | null = null;
+    const stirred = new Set<string>();
     let claims: FoeClaim[] = [];
     let marks: Mark[] = [];
     /** Nothing more is laid on a ship before this (seconds of play), by its key. */
@@ -435,6 +453,15 @@ export default defineRules<Bag, Warships>({
       const k = KINDS[p.kind], pace = paceNow(p);
       // (Fighting 48: come upon from out of her sight, they make for her.)
       if (now?.sent && p.phase !== 'run' && comesRound(p, m ?? her, now.sent, pace, dt)) return void (p.way = toward(p.way, helm.ways.get(p.id) ?? 0, 3, dt));
+      // (Fighting 55: down the place's own water, round its walls; no way in yet, it keeps on round it outside.)
+      const lane = p.phase !== 'run' && now?.sent?.round.lane?.(p);
+      if (lane) {
+        const c = now!.sent!.round, a = Math.atan2(p.z - c.z, p.x - c.x) + p.round * 0.12, d = Math.hypot(p.x - c.x, p.z - c.z);
+        if (lane !== 'shut') helm.steer(p.id, p, headingOf(lane.x - p.x, lane.z - p.z), pace * (BIG.has(p.kind) ? 1.5 : 1.15), k.turn * (BIG.has(p.kind) ? 2 : 1.3), dt, keelOf(p));
+        else if (d > c.r - 12) helm.steer(p.id, p, headingOf(c.x + Math.cos(a) * c.r - p.x, c.z + Math.sin(a) * c.r - p.z), pace, k.turn, dt);
+        else helm.steer(p.id, p, p.heading, 0.2, k.turn, dt, keelOf(p));
+        return void (p.way = toward(p.way, helm.ways.get(p.id) ?? 0, 3, dt));
+      }
       if (p.phase === 'come') helm.steer(p.id, p, now?.met ? p.heading : headingOf(her.x - p.x, her.z - p.z), now?.met ? pace * 0.7 : pace, k.turn, dt);
       else if (!m) helm.steer(p.id, p, p.heading, pace * 0.7, k.turn, dt);
       else if (p.phase === 'run') helm.steer(p.id, p, headingOf(p.x - her.x, p.z - her.z), pace, k.turn, dt);
@@ -460,7 +487,7 @@ export default defineRules<Bag, Warships>({
           // Round her at its own distance: nearer it opens out, farther it closes.
           want = to + p.round * Math.max(18, Math.min(150, 90 - (D - k.stands) * (BIG.has(p.kind) ? 9 : 13))) + swing;
         }
-        helm.steer(p.id, p, want, pace, k.turn, dt);
+        helm.steer(p.id, p, want, pace, k.turn, dt, now?.sent?.round.lane ? keelOf(p) : 1);
       }
       p.way = toward(p.way, helm.ways.get(p.id) ?? 0, 3, dt);
     };
@@ -493,24 +520,30 @@ export default defineRules<Bag, Warships>({
     };
     /** They cast off: into the squadron that is out, or as one of their own. False: something else is on yet. */
     const castOff = (): boolean => {
-      const h = now;
+      const h = now, go = asleep.filter((p) => stirred.has(p.with ?? ''));
+      if (!go.length) {
+        stirred.clear();
+        return false;
+      }
       if (!h) {
-        const p = asleep[0]!;
+        const p = go[0]!;
         sent ??= { side: p.side, ships: [], x: p.x, z: p.z, heading: p.heading, round: home! };
         return false;
       }
       // (The last of one just sunk: its reckoning is made first.)
       if (!h.sent || h.ending === 'fled' || (h.ending && h.t - h.endAt < 3)) return false;
       h.ending = null;
-      for (const p of asleep) {
+      for (const p of go) {
         const of = hitsOf(p.kind, ballsOf());
         [p.of, p.parts, p.taken] = [of, partsOf(p.kind, of), Math.min(p.taken, of - 1)];
         if (h.roused) set(p, 'fight');
         h.ships.push(p);
       }
-      const p = asleep[0]!;
+      const p = go[0]!;
       if (h.roused) tell('horn', p, { id: p.id, kind: p.kind });
-      [asleep, stirred] = [[], false];
+      h.ships = h.ships.filter((q) => q.phase !== 'sunk' || q.pt < 14);
+      asleep = asleep.filter((q) => !go.includes(q));
+      stirred.clear();
       joinSiege(ctx, h.ships.map((q) => q.id));
       reclaim();
       return true;
@@ -518,7 +551,7 @@ export default defineRules<Bag, Warships>({
     const struck = (id: string): void => {
       const lying = asleep.find((q) => q.id === id);
       if (lying) {
-        stirred = true;
+        stirred.add(lying.with ?? '');
         if (!castOff()) {
           lying.taken = Math.min(lying.taken + 1, lying.of - 1);
           lying.hitAt = s.played;
@@ -689,9 +722,9 @@ export default defineRules<Bag, Warships>({
         const lead = quick ? 2 - Math.floor(i / 2) * 3 : -back;
         const own = by && i === 0 && helm.fits(kind, place.x, place.z, course);
         const q = own ? place : (helm.openNear(place.x - cz * side + cx * lead, place.z + cx * side + cz * lead, quick ? 2 : 6) ?? place);
-        h.ships.push(make(h.n, i, kind, who.side, q.x, q.z, course));
+        h.ships.push(Object.assign(make(h.n, i, kind, who.side, q.x, q.z, course), by?.names?.[i] ? { berth: by.names[i] } : {}));
       });
-      if (stirred && asleep.length) castOff();
+      if (stirred.size) castOff();
       if (by) joinSiege(ctx, h.ships.map((p) => p.id));
       if (!prep && !by) tell('sail', h.ships[0]!, { id: h.ships[0]!.id, kind: h.ships[0]!.kind });
       reclaim();
@@ -712,7 +745,7 @@ export default defineRules<Bag, Warships>({
       step,
       cut: end,
       always(dt, her) {
-        if (stirred && asleep.length) castOff();
+        if (stirred.size) castOff();
         if (sent && !now && her.helm) return void dealNow(ctx, 'warships', sent, her);
         if (now || !her.helm || !(dt > 0) || !wildWater(ctx, her.x, her.z, her, MEET.home)) return;
         bag.clock += dt;
@@ -726,6 +759,8 @@ export default defineRules<Bag, Warships>({
       },
     });
 
+    // (Of one berth, one after another: each its own ship.)
+    const moored = (b: Berth, i: number): War => Object.assign(make(0, i, b.kind, b.side, b.x, b.z, b.heading), { id: `${WAR_PREFIX}${b.kind}-${b.id}${i > 20 ? `~${i}` : ''}`, berth: b.id, way: 0, ...(b.with ? { with: b.with } : {}) });
     const api: Warships = {
       get now() {
         return now;
@@ -760,11 +795,18 @@ export default defineRules<Bag, Warships>({
           sent = what;
           return true;
         }
-        if (!h.sent || h.ending) return false;
+        // (Fighting 55: the last of it just sunk, once its reckoning is made, these are its next.)
+        if (!h.sent || h.ending === 'fled' || (h.ending && h.t - h.endAt < 3)) return false;
+        h.ending = null;
         h.ships = h.ships.filter((p) => p.phase !== 'sunk' || p.pt < 14);
-        what.ships.forEach((kind) => {
-          const q = helm.fits(kind, what.x, what.z, what.heading) ? what : (helm.openNear(what.x, what.z, 2) ?? what);
+        const [cx, cz] = directionOf(what.heading);
+        let back = 0;
+        what.ships.forEach((kind, i) => {
+          // (One astern of another.)
+          back += i ? (dims[what.ships[i - 1]!].long + dims[kind].long) / 2 + 3 : 0;
+          const x = what.x - cx * back, z = what.z - cz * back, q = helm.fits(kind, x, z, what.heading) ? { x, z } : (helm.openNear(x, z, BIG.has(kind) ? 5 : 2) ?? what);
           const p = make(h.n, ++joins, kind, what.side, q.x, q.z, what.heading);
+          if (what.names?.[i]) p.berth = what.names[i];
           if (h.roused) set(p, 'fight');
           h.ships.push(p);
         });
@@ -778,11 +820,20 @@ export default defineRules<Bag, Warships>({
         return true;
       },
       berth(list, round) {
-        [asleep, home, stirred] = [list.map((b, i) => Object.assign(make(0, i, b.kind, b.side, b.x, b.z, b.heading), { id: `${WAR_PREFIX}${b.kind}-${b.id}`, berth: b.id, way: 0 })), round, false];
+        [asleep, home] = [list.map(moored), round];
+        stirred.clear();
         reclaim();
       },
-      wake() {
-        stirred ||= asleep.length > 0;
+      wake(who) {
+        for (const p of asleep) if (who === undefined || p.with === who) stirred.add(p.with ?? '');
+      },
+      moor(b) {
+        asleep = [...asleep, moored(b, ++joins)];
+        reclaim();
+      },
+      yields() {
+        if (now?.sent && afloat().length) giveUp();
+        sent = null;
       },
       get asleep() {
         return asleep;

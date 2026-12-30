@@ -2,7 +2,7 @@
 /* global setTimeout, localStorage */
 // (Platform 41) What one battle holds while it runs, in a BUILT game, headless Chromium: the footprints of the page and of the card's process (macOS's
 // own number) every 5 s, the sound files fetched, and what lives at the end.
-//   tools/turn.sh gpu node --import ./tools/lib/no-copies.mjs tools/memory-battle.mjs --scene last-drowned --dist <dir> [--secs 60] [--phone] [--parts] [--rest 60] [--snap file]
+//   tools/turn.sh gpu node --import ./tools/lib/no-copies.mjs tools/memory-battle.mjs --scene last-inside --dist <dir> [--secs 60] [--phone] [--parts] [--rest 60] [--snap file]
 // (A worker's "arrays" count the untouched 64 MB buffers of src/core/rest.ts too: they are no memory.)
 // --parts: what the page's process is made of (./lib/page-parts.mjs) as the fight ends, and again after --rest seconds with no hand on the ship.
 // --snap: a snapshot of the page's heap as the fight ends, for tools/heap-paths.mjs (it is memory of its own: not in a run whose numbers count).
@@ -13,7 +13,7 @@ import { launchBrowser } from './lib/browser.mjs';
 import { partsOf } from './lib/page-parts.mjs';
 import { parseArgs, ROOT } from './lib/vite.mjs';
 
-const { flags } = parseArgs(process.argv.slice(2)), scene = String(flags.scene ?? 'last-drowned'), port = Number(flags.port ?? 5497), secs = Number(flags.secs ?? 60), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const { flags } = parseArgs(process.argv.slice(2)), scene = String(flags.scene ?? 'last-inside'), port = Number(flags.port ?? 5497), secs = Number(flags.secs ?? 60), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--outDir', path.resolve(String(flags.dist)), '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 process.on('exit', () => server.kill());
 await wait(900);

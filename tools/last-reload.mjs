@@ -2,7 +2,7 @@
 /* global performance, setTimeout */
 // (Fighting 52) A real save of the last battle, headless: the scene kept as a played Empire is, things of the ring broken by her guns' own
 // strikes, the page left, and the game opened again from what the shelf holds.
-//   tools/turn.sh gpu node tools/last-reload.mjs [--ready last-drowned] [--break mirror-1,flak-1] [--gates inner-west] [--label reload]
+//   tools/turn.sh gpu node tools/last-reload.mjs [--ready last-inside] [--break mirror-1,flak-1] [--gates inner-west] [--label reload]
 import fs from 'node:fs';
 import path from 'node:path';
 import { openCtx } from './angler-captain.mjs';
@@ -20,7 +20,7 @@ const say = (page) => page.evaluate(async (ids) => {
 let kept = false;
 const server = await startServer(), browser = await launchBrowser([]);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-drowned'}${flags.q ? `&${flags.q}` : ''}`, {
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-inside'}${flags.q ? `&${flags.q}` : ''}`, {
     width: 1440, height: 900,
     before: async (p) => {
       await openCtx(p);

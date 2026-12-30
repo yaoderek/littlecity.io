@@ -174,8 +174,8 @@ export default defineSystem<State>({
     const g = steering ? st.goal : null, d = g ? Math.hypot(g.x - v!.boat.x, g.z - v!.boat.z) : 0, at = g ? stand() : null;
     // (Wonders 02: a wonder she may light from here is reached, however far in its light hangs.)
     const there = !!g && ((!!g.first && !!v!.light) || (st.find ? d < FIND_REACH || isAt(v!.reached, g) : d < ARROW.there));
-    // (Wonders 02: in the view its targets wear their own marks.)
-    if (!g || !at || there || (g.first && at.on)) {
+    // (Wonders 02: in the view its targets wear their own marks. Fighting 55: also where the way there goes round.)
+    if (!g || !at || there || (g.first && (at.on || pinOver(eye!, g.x, g.z, w, h)))) {
       st.at = null;
       if (st.el && !st.el.hidden) st.el.hidden = true;
       return;

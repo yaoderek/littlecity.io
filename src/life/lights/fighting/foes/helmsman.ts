@@ -62,10 +62,11 @@ export interface Helmsman<K extends string> {
   /** The chart's sea is known (the world is in). */
   known(): boolean;
   wet(x: number, z: number): boolean;
-  fits(kind: K, x: number, z: number, h: number): boolean;
+  /** `keel`: the share of its length that must lie on water (Fighting 55: a great ship in a narrow canal swings its bow over the bank). */
+  fits(kind: K, x: number, z: number, h: number, keel?: number): boolean;
   openNear(x: number, z: number, r?: number): { x: number; z: number } | null;
   boxOf(sh: Steered<K>, x?: number, z?: number, heading?: number): HullBox;
-  steer(id: string, sh: Steered<K>, want: number, pace: number, turn: number, dt: number): void;
+  steer(id: string, sh: Steered<K>, want: number, pace: number, turn: number, dt: number, keel?: number): void;
   sailTo(id: string, sh: Steered<K>, to: { x: number; z: number }, pace: number, turn: number, dt: number): number;
   /** Each ship's way this tick (columns a second). */
   readonly ways: Map<string, number>;
@@ -83,8 +84,8 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
     return !!w && w(Math.floor(x), Math.floor(z));
   };
   const boxOf = (sh: Steered<K>, x = sh.x, z = sh.z, heading = sh.heading): HullBox => ({ x, z, heading, long: dims[sh.kind].long, beam: dims[sh.kind].beam });
-  const fits = (kind: K, x: number, z: number, h: number): boolean => {
-    const { long, beam } = dims[kind], w = sea();
+  const fits = (kind: K, x: number, z: number, h: number, keel = 1): boolean => {
+    const { beam } = dims[kind], long = dims[kind].long * keel, w = sea();
     if (!w) return false;
     const [fx, fz] = directionOf(h);
     for (const a of alongOf(long))
@@ -108,10 +109,10 @@ export function helmsman<K extends string>(ctx: Ctx, dims: Record<K, { long: num
   };
   // (Sea 37) The way every raider sails (`sailClear`, src/empire/lights/fighting/hulls.ts): round land and every hull on
   // the water (hers at the helm, moored and on routes, a trader, a caller, its mates), never into one.
-  const steer = (id: string, sh: Steered<K>, want: number, pace0: number, turn: number, dt: number): void => {
+  const steer = (id: string, sh: Steered<K>, want: number, pace0: number, turn: number, dt: number, keel = 1): void => {
     // (Sea 29) Her chain shot tore its sails: it sails slower for a while.
     const pace = pace0 * paceOf(ctx, foeId(id));
-    const at = sailClear(ctx, { what: `foe:${foeId(id)}`, me: boxOf(sh), want, pace, turn, dt, room, fits: (x, z, h) => fits(sh.kind, x, z, h) });
+    const at = sailClear(ctx, { what: `foe:${foeId(id)}`, me: boxOf(sh), want, pace, turn, dt, room, fits: (x, z, h) => fits(sh.kind, x, z, h, keel) });
     Object.assign(sh, { x: at.x, z: at.z, heading: at.heading });
     ways.set(id, at.way);
   };
