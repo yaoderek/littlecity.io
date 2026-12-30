@@ -45,7 +45,7 @@ export type Ground = [number, number, number];
  * named here built otherwise. No other land moved, so only the changed wonder's own water is laid anew.
  */
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
-  // (World 29: its canals and moats wider, its quarters drawn back.)
+  // (World 29, Fighting 56: its canals and moats wider, the lighthouse's hill drawn in from the inner wall; v220 had them close. What she shot of the city stays shot.)
   { 'great-lighthouse': 7 },
   // (World 27: the walled city whole; v211 had its corner alone, and what is built there is as it was.)
   { 'great-lighthouse': 6 },

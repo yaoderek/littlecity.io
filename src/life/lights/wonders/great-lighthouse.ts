@@ -18,7 +18,7 @@ import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { ACROSS } from './great-lighthouse.plan';
-import { cityLand } from './walled-city/whole';
+import { cityLand, fromWall, GREATEST } from './walled-city/whole';
 import { walledCity } from './walled-city/walled-city';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
@@ -34,12 +34,28 @@ const TOP_R = 10.5, SHORE = 29;
 const HOME = Math.PI * 1.25;
 
 /** The island's edge at a bearing, a little ragged. */
-const shoreAt = (a: number): number => SHORE + 1.2 * Math.sin(a * 5 + 0.7) + 0.7 * Math.sin(a * 9 + 2);
+const ragged = (a: number): number => SHORE + 1.2 * Math.sin(a * 5 + 0.7) + 0.7 * Math.sin(a * 9 + 2);
+/** (Fighting 56) Water kept between the island and the inner wall's line, and the greatest dome's rock (its radius with it): her largest ship sails all the way round. */
+const CLEAR = { wall: 11, dome: 19.5 } as const;
+const BEARINGS = 360;
+let shores: Float32Array | null = null;
+/** The island's edge in the walled city: drawn in where the wall or the dome's rock lies close. */
+function shoreAt(a: number): number {
+  shores ??= Float32Array.from({ length: BEARINGS }, (_, i) => {
+    const b = (i / BEARINGS) * Math.PI * 2, most = ragged(b);
+    for (let r = PLATEAU + 2; r < most; r += 0.25) {
+      const x = C + Math.cos(b) * r, z = C + Math.sin(b) * r;
+      if (fromWall('inner', Math.round(x), Math.round(z)) < CLEAR.wall || Math.hypot(x - GREATEST.x, z - GREATEST.z) < CLEAR.dome) return r;
+    }
+    return most;
+  });
+  return shores[((Math.round((a / (Math.PI * 2)) * BEARINGS) % BEARINGS) + BEARINGS) % BEARINGS]!;
+}
 /** The land's level: sea, a beach, then terraces two levels a step up to the plateau. */
-function levelOf(x: number, z: number): number {
+function levelOf(x: number, z: number, ring = true): number {
   const d = dist(x, z), a = Math.atan2(z - C, x - C);
   if (d > SHORE + 2) return cityLand(x, z, d);
-  const edge = shoreAt(a);
+  const edge = ring ? shoreAt(a) : ragged(a);
   if (d > edge) return 0;
   if (d > edge - 1.6) return 1;
   if (d < TOP_R) return PLATEAU;
@@ -65,7 +81,7 @@ export function makeGreatLighthouse(ring = true): Wonder {
 
 function build(ring: boolean): Wonder {
   const roll = dice(8048);
-  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z) : 0), (x, z, h) => dist(x, z) <= SHORE + 2 && h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
+  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z, ring) : 0), (x, z, h) => dist(x, z) <= SHORE + 2 && h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz, ring) < h - 1));
   const b = builder(terrain, 'great-lighthouse');
   const taken = (x: number, y: number, z: number): boolean => b.world.blocks.has(b.cell(x, y, z));
 
@@ -101,7 +117,8 @@ function build(ring: boolean): Wonder {
   // The harbour toward home: landing stages out from the beach, palms along the shore.
   for (const side of [-0.1, 0.1]) {
     const a = HOME + side;
-    for (let r = shoreAt(a) - 0.5; r < shoreAt(a) + 5; r += 0.7) {
+    const shore = ring ? shoreAt(a) : ragged(a);
+    for (let r = shore - 0.5; r < shore + (ring ? 2 : 5); r += 0.7) {
       const x = Math.round(C + Math.cos(a) * r), z = Math.round(C + Math.sin(a) * r);
       if (b.ground(x, z) === 0) attempt(() => b.block('dock', x, 0, z));
     }
