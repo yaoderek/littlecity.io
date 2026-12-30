@@ -12,7 +12,7 @@ import { packRuin } from '@/world/damage';
 import { deltaBetween } from '@/world/delta';
 import { layerEdits } from '@/world/over';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
-import { createDistrictResolver, districtsShaped } from './districts';
+import { createDistrictResolver, districtsShaped, worldsWalked } from './districts';
 import { shapeParts } from './parts';
 import type { ShapePlan } from './plan';
 
@@ -192,4 +192,36 @@ test('a preview a step at a time, left, or taken up half done by the click: the 
       tried++;
     }
   expect(tried).toBeGreaterThan(0);
+});
+
+test('(Home 43) a field, many floors at once, held and laid: the same shapes, and the whole world is not walked for it', () => {
+  layerEdits(true);
+  const r = createDistrictResolver(ow.terrain), at = createDistrictResolver(ow.terrain), { height } = ow.terrain;
+  let w: World = ow.world, laid = 0;
+  r.update(w);
+  for (let i = 0; i < 400 && laid < 6; i++) {
+    const x = 8 + ((i * 37) % 108), z = 8 + ((i * 53) % 108), y = height[x + z * 128]!;
+    let next = w, n = 0;
+    // (Not in the order of their numbers: from the far corner.)
+    for (const [dx, dz] of [[2, 1], [0, 0], [1, 1], [2, 0], [0, 1], [1, 0]] as const) {
+      const e = { type: 'placeFloor', cell: key(x + dx, y, z + dz), floor: laid % 2 ? 'path' : 'garden' } as const;
+      if (y > 0 && !next.floors.has(e.cell) && canApply(next, ow.terrain, e).ok) [next, n] = [applyEdit(next, ow.terrain, e), n + 1];
+    }
+    if (n < 4) continue;
+    const walked = worldsWalked();
+    const seen = r.preview(next), done = r.update(next), mine = worldsWalked() - walked;
+    expect(mine).toBe(0);
+    expect(seen.hash).toBe(done.hash);
+    expect(done.hash).toBe(at.update({ ...next }).hash);
+    if (laid % 3 === 2) {
+      // Taken back, and laid again.
+      const back = r.update(w), slow = at.update({ ...w });
+      expect(worldsWalked() - walked).toBe(2); // (the slow one, twice)
+      shapeParts(back).forEach((x, k) => expect([...x.world.floors]).toEqual([...shapeParts(slow)[k]!.world.floors]));
+      r.update(next);
+    }
+    w = next;
+    laid++;
+  }
+  expect(laid).toBe(6);
 });

@@ -1561,7 +1561,26 @@ export function createInterface(host: InterfaceHost): Interface {
     /** The first cell's colour, used for the rest of the run. */
     color: number | 'auto';
     done: Set<number>;
+    /** (Home 43) Empire: what the pointer has crossed and is not laid yet, and the frames since the last were. */
+    wait: Edit[];
+    rest: number;
   } | null = null;
+  /**
+   * (Home 43) Empire: the squares crossed are laid together, every third frame. One at a time, each was a whole town worked out, and the
+   * next had to have the rules look at it first: two or three late frames for each few squares of a row in a big town.
+   */
+  const RUN_REST = 3;
+  const lays = (edits: readonly Edit[]): void => {
+    if (lightsUi) run!.wait.push(...edits);
+    else if (edits.length > 1) handGame.editAll(edits);
+    else handGame.edit(edits[0]!);
+  };
+  const flushRun = (end = false): void => {
+    if (!run || (++run.rest < RUN_REST && !end) || !run.wait.length) return;
+    const edits = run.wait.splice(0);
+    run.rest = 0;
+    collector.hand(() => handGame.editRun(edits) > 0);
+  };
 
   const runStep = (x: number, y: number): void => {
     if (!run) return;
@@ -1574,7 +1593,7 @@ export function createInterface(host: InterfaceHost): Interface {
       const edge = edgeOf(seen.pick.target, side);
       if (edge === NO_CELL || run.done.has(edge)) return;
       run.done.add(edge);
-      handGame.edit({ type: 'placeEdge', edge, kind: first.kind });
+      lays([{ type: 'placeEdge', edge, kind: first.kind }]);
       return;
     }
     const sample = planUse(tool(), seen.pick, { ...seen.ctx, world: run.world0 }).tries[0];
@@ -1583,13 +1602,11 @@ export function createInterface(host: InterfaceHost): Interface {
     for (const c of lineCells(run.last, cell)) {
       if (run.done.has(c)) continue;
       run.done.add(c);
-      if (first.type === 'placeFloor') handGame.edit({ type: 'placeFloor', cell: c, floor: first.floor });
+      if (first.type === 'placeFloor') lays([{ type: 'placeFloor', cell: c, floor: first.floor }]);
       else if (first.type === 'placeBlock') {
         const place: Edit = { type: 'placeBlock', cell: c, kind: first.kind, color: run.color, from: null };
         // A run through trees takes their places.
-        const swap = treeSwap(game.world, game.terrain, place);
-        if (swap) handGame.editAll(swap);
-        else handGame.edit(place);
+        lays(treeSwap(game.world, game.terrain, place) ?? [place]);
       }
     }
     run.last = cell;
@@ -1928,6 +1945,8 @@ export function createInterface(host: InterfaceHost): Interface {
         last: cell,
         color: (placed && first.type === 'placeBlock' ? game.world.blocks.get(cell)?.color : undefined) ?? tray.state.swatch,
         done: new Set(first.type === 'placeEdge' ? [first.edge] : [cell]),
+        wait: [],
+        rest: 0,
       };
       return true;
     },
@@ -1954,6 +1973,7 @@ export function createInterface(host: InterfaceHost): Interface {
         return;
       }
       if (stroke) return strokeEnd();
+      flushRun(true);
       run = null;
       game.end();
       lightsUi?.works?.painting(null);
@@ -2395,6 +2415,7 @@ export function createInterface(host: InterfaceHost): Interface {
       nav?.frame();
       for (const s of sliders) s.refresh();
       flushStroke();
+      flushRun();
       // One heavy job per frame: a frame that carried a whole-town dressing leaves growth's edit for the
       // next one, which picks up the elapsed time, so the growth rate holds.
       if (!dressedThisFrame) growth.tick(performance.now());

@@ -526,18 +526,20 @@ const game = createGame(tiered(start), {
   // CONTRACTS section 12: setTown before life.sync, so the instances exist.
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]) {
     const t = performance.now();
+    // (Home 43) Empire: a large building laid whole is an edit of hers as a House is: drawn at once, and life told over the next frames.
+    const placed = landed !== null || (lightsBoot !== null && more !== undefined);
     if (!fromMischief) herEdit = true;
     busyFrames = BUSY_FRAMES;
     pace.shown();
     // Mischief's edits are spread over frames. The player's own (a click, a growth piece) draws what it
     // changed and leaves mischief's waiting rebuilds waiting. Undo, redo, abort and a new town draw all now.
-    view.setTown(shape, null, { spread: fromMischief || (landed !== null ? 'waiting' : false) });
+    view.setTown(shape, null, { spread: fromMischief || (placed ? 'waiting' : false) });
     // (Platform 31) Empire: a piece placed is drawn at once and life follows it over the next frames, a few systems a
     // frame (as a district handed on does), not all in the click (its whole sync was a fifth of an edit's freeze).
     leaveFollowing();
     // (The landing is told now, in the first step: the piece falls from its first frame on. So is mischief: a blast, and
     // every step of the mending after it, twice a second, told all of life in the frame that worked the town out.)
-    if (lightsBoot && (landed !== null || fromMischief) && !(untold && t - untold > UNTOLD)) {
+    if (lightsBoot && (placed || fromMischief) && !(untold && t - untold > UNTOLD)) {
       untold ||= t;
       (editLife = life.syncSteps({ shape, dressing: null })).next();
     } else {

@@ -42,7 +42,7 @@ export interface GameStart {
 export interface GameEvents {
   /**
    * The town to draw changed. `landed` is the edit that changed it (null for
-   * undo, redo, a new island or a restyle); `more`, the others of a run that
+   * undo, redo, a new island or a restyle, or several placed as one: those are in `more`); `more`, the others of a run that
    * landed with it. Called once at creation too.
    */
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]): void;
@@ -221,7 +221,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
   const step = (next: History): boolean => {
     if (next === history) return false;
     history = lasting ? { ...next, present: since(next.present) } : next;
-    show(history.present, null);
+    show(history.present, null, []);
     return true;
   };
 
@@ -254,7 +254,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
       const { world: next, applied: n } = applyEdits(world, terrain, edits);
       if (n === 0) return 0;
       if (batch === null) history = pushHistory(history, next);
-      show(next, null);
+      show(next, null, edits);
       return n;
     },
     editRun(edits) {

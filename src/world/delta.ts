@@ -92,9 +92,9 @@ export function sinceKnown<T>(w: World, known: { get(w: World): T | undefined })
   return null;
 }
 
-/** The world an edit, or the whole step, before `w`. */
-const before = (w: World): { note: Note; was: World } | null => {
-  for (const note of [notes.get(w), spans.get(w)]) {
+/** The world an edit, or the whole step, before `w` (`whole`: the step first, for the worlds inside it are many and soon gone). */
+const before = (w: World, whole = false): { note: Note; was: World } | null => {
+  for (const note of whole ? [spans.get(w), notes.get(w)] : [notes.get(w), spans.get(w)]) {
     const was = note?.was.deref();
     if (note && was) return { note, was };
   }
@@ -109,7 +109,7 @@ function aside(a: World, b: World): WorldDelta | null {
   };
   for (let w = a; ; ) {
     seen.set(w, way.length);
-    const p = way.length < MOST ? before(w) : null;
+    const p = way.length < MOST ? before(w, true) : null;
     if (!p) break;
     way.push(p.note);
     w = p.was;
@@ -120,7 +120,7 @@ function aside(a: World, b: World): WorldDelta | null {
       way.slice(0, at).forEach(add);
       return { cells: [...cells], edges: [...edges], edits: -(at + n) };
     }
-    const p = before(w);
+    const p = before(w, true);
     if (!p) return null;
     add(p.note);
     w = p.was;

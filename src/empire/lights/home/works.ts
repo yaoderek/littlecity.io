@@ -65,6 +65,15 @@ export function shareOf(kind: ProducerKind, n: number): number {
 
 /** Gold a second at that share, as it is said and paid: never nothing. (Home 39: a house more is felt in it; never under the whole hundredths it once was.) */
 export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : share === 1 ? full : Math.max(0.01, cents(full * share), Math.round(full * share * 1e4) / 1e4));
+/**
+ * (Home 43) The same with `n` customers, each a `step` more: every one of them adds at least what it is worth, for the rounding let a
+ * house beside a shop bring nothing and the next one double. Never less than `paidAt` of the whole, and with no customer the same.
+ */
+export function paidWith(plain: number, share: number, step: number, n: number): number {
+  let pays = paidAt(plain, share);
+  for (let i = 1; i <= n; i++) pays = Math.max(pays + plain * step * share, paidAt(plain * (1 + step * i), share));
+  return pays;
+}
 
 /** (Home 39) A shape's outline: the sides of its squares that look out of it. */
 function outline(cells: readonly CellKey[]): number {

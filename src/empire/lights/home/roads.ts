@@ -20,6 +20,7 @@ import { cellsOfKind, laidCells } from '@/world/standing';
 import type { ProducerKind } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { NEAR, SERVES, STEP } from './tuning';
+import { paidWith } from './works';
 
 /** Road squares walked at the most from her buildings: a big town has a thousand. */
 const FARTHEST = 12_000;
@@ -51,6 +52,9 @@ const NONE: Joined = { roads: [], by: new Map() };
 export const sells = (kind: string): kind is ProducerKind => (SERVES as Readonly<Record<string, number>>)[kind] !== undefined;
 /** How many times its own pay so many houses by road make it. */
 export const roadTimes = (kind: ProducerKind, houses: number): number => 1 + STEP * Math.min(houses, SERVES[kind] ?? 0);
+
+/** (Home 43) What a building pays with so many customers: `plain` its own gold a second, `share` what it is paid of it. */
+export const paidTo = (kind: ProducerKind, plain: number, share: number, houses: number): number => paidWith(plain, share, STEP, Math.min(houses, SERVES[kind] ?? 0));
 
 /** She walks here on a road: Path or Plaza, steps, or the top of a Dock or an Arch. */
 export function isRoad(w: World, c: CellKey): boolean {
