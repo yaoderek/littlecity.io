@@ -66,6 +66,12 @@ describe('the last battle', () => {
     }
   });
 
+  test('within the inner wall the water leads all the way round the hill, for her largest ship: from any hole in it to the generator', () => {
+    const s = lastSea(['ironclad'], [80, 112], [80, 130]);
+    s.run(0.3);
+    for (const [x, z] of [[152, 128], [124, 148], [100, 137], [79, 104]] as const) expect(s.b.lanes.toHer(onChart({ x, z }), 'great'), `${x},${z}`).not.toBe('shut');
+  });
+
   test('inside, they come from more than one water and reach her, never too many; one sunk is gone from the save', () => {
     const s = lastSea(['ironclad'], IN, SOUTH), from = new Set<string>(), near = new Set<string>();
     s.hole(...HOLE);
