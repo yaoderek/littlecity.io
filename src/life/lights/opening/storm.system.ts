@@ -54,7 +54,7 @@ import { boltMesh } from './sea-art';
 import { chaseOf, type CHASE, type Chase } from './chase';
 import { HELD } from './trailer/crew';
 import type { Shore } from './trailer/landing';
-import { shoreAway, voyageOf, WASH, type Afloat, type Voyage, wakeSide } from './voyage';
+import { shoreAway, voyageOf, WASH, type Afloat, type Voyage } from './voyage';
 
 /** How far her lantern's light reaches over the water (columns), and how strong. */
 const LANTERN = { reach: 7, strength: 1.25 } as const;
@@ -411,7 +411,10 @@ function frame(st: State, dt: number, signals: Signals): void {
     st.wrecked = false;
     st.shown = 0;
     film.wreck(false);
-    st.side = wakeSide(st.voyage.dir, st.home!.yaw);
+    // The side of her wake the eye stands on: the side it will come round to (toward where the builder's view stands),
+    // so its move up to the beach carries on the way it already leans.
+    const D = st.voyage.dir, hy = (st.home!.yaw * Math.PI) / 180;
+    st.side = D.z * Math.sin(hy) - D.x * Math.cos(hy) >= 0 ? 1 : -1;
   }
   const t = st.t, b = stormAt(Math.max(t, CLEARED)), voyage = st.voyage, told = st.told;
   st.seen = performance.now();
