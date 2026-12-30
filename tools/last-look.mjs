@@ -3,7 +3,7 @@
 // (Fighting 52) The last battle in the game's own page, headless: pictures at set moments, and every frame's length.
 // `--from`: the frames are counted from so many seconds on (what a scene draws as it opens left out).
 // `--track`: a line of script read every two seconds (`@file`: from a file; `war`, `navy`, `plan`: the fleets' and the ring's modules). `--profile`: frames.cpuprofile beside the pictures (tools/profile-frames.mjs).
-//   tools/turn.sh gpu node tools/last-look.mjs --ready last-wall [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w@20,-w@30] [--size 844x390] [--label a]
+//   tools/turn.sh gpu node tools/last-look.mjs --ready last-outside [--q broken=citadel-195] --shots 1,4,8 [--do "__lc.lastBattle…@3;…@6"] [--keys w@20,-w@30] [--size 844x390] [--label a]
 // `--do`: a line of script so many seconds in (`foes` is the foes' list module, `ctx` the Empire's context).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,7 +64,7 @@ const sample = async (p) => {
 };
 const server = await startServer(), browser = await launchBrowser([]);
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-wall'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: async (p) => { await openCtx(p); if (flags.calls) await watchCalls(p); if (flags.live) await sample(p); } });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'last-outside'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: async (p) => { await openCtx(p); if (flags.calls) await watchCalls(p); if (flags.live) await sample(p); } });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
   await page.evaluate(async (act) => {
     window.foes = await import(/* @vite-ignore */ '/src/empire/lights/fighting/foes.ts');
