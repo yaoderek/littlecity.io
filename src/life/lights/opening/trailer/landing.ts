@@ -127,5 +127,5 @@ export function run(t: number, shore: Shore | null, l: Laid | null, rock = 0): O
     pitch: lerp(c.pitch, -lies.pitch, k) + 0.2 * Math.exp(-3.4 * u) * Math.sin(7.5 * u) * struck, roll: lerp(c.roll, lies.roll * m, k) + m * 0.34 * Math.exp(-2.6 * u) * Math.sin(5.4 * u) * struck,
     up: false, fill: lerp(b0.fill ?? 0.6, 0.4, smooth(0, 1, s)),
   };
-  return { her, sands: sands(t), clear: { at: [touch[0], touch[2] + 6], far: LAND.far + OPEN + 1e4 * smooth(1.8, 2.3, s) ** 3, sky: lerp(LAND.sky + 0.26, 1, smooth(0.5, 2.25, s)) }, day: lerp(DAWN, 1, smooth(0.2, 2.3, s)) };
+  return { her, sands: sands(t), clear: { at: [touch[0], touch[2] + 6], far: LAND.far + OPEN + 1e4 * smooth(TOUCH - 0.6, TOUCH - 0.15, s) ** 3, sky: lerp(LAND.sky + 0.26, 1, smooth(0.4, TOUCH - 0.2, s)) }, day: lerp(DAWN, 1, smooth(0.2, TOUCH - 0.15, s)) };
 }

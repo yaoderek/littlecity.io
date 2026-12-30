@@ -1,4 +1,5 @@
-"""The storm of the opening film (Look 06): water, wind, wood and what lives in it, on the film's own clock, mixed for the score.
+"""The storm of the opening film (Look 06): water, wind, wood and what lives in it, on the film's own clock, mixed for the score. It carries
+what strikes (Look 13): the music leans on none of it.
 
 Recordings: Joseph Sardin, BigSoundBank (CC0 1.0, https://bigsoundbank.com/licenses.html), by number, and NOAA's humpback (public
 domain), all fetched by `node tools/empire-sound.mjs --fetch`. What is only noise or a falling tone is made here.
@@ -75,7 +76,7 @@ def storm(AT, FILM, LONG):
     whole = LONG
     # ── what goes on ─────────────────────────────────────────────────────────────────────────────
     # Wind: one low body, and two voices that rise and fall by themselves and with the film.
-    gust = line([(0, 0), (1.2, .10), (AT.falter, .14), (AT.out, .2), (AT.wind, .55), (AT.sail, 1), (AT.bolt, .95), (AT.under - .3, .35), (AT.eye - .4, .42), (AT.eye, .7), (AT.blow, .95), (AT.grip, .9), (AT.hang - .05, 1), (AT.hang + .12, .16), (AT.draw, .16), (AT.thrown, 1.1), (AT.lands, 1.1), (AT.top - .2, .85), (AT.over, .9), (AT.falls, 1.3), (AT.broke, .7), (FILM.touch, .25), (FILM.sand, .05), (FILM.length, .02), (LONG, 0)], n)
+    gust = line([(0, 0), (1.2, .10), (AT.falter, .14), (AT.out, .2), (AT.wind, .55), (AT.sail, 1), (AT.bolt, .95), (AT.under - .1, .4), (AT.eye - .3, .45), (AT.eye, .7), (AT.blow, .95), (AT.grip, .9), (AT.thrown, 1.1), (AT.lands, 1.1), (AT.top - .2, .85), (AT.over, .9), (AT.falls, 1.3), (AT.broke, .7), (FILM.touch, .25), (FILM.sand, .05), (FILM.length, .02), (LONG, 0)], n)
     w = bed('0146', 5, whole, .8, lp=1100, hp=50)
     put(w * (gust ** 1.3)[:, None], 0, 1.0, 0, .2, 'wind')
     t = np.arange(n) / SR
@@ -93,9 +94,9 @@ def storm(AT, FILM, LONG):
             c = f[i + B // 2]
             y[i:i + B] += np.fft.irfft(np.fft.rfft(x[i:i + B] * win, axis=0) * np.exp(-((q - c) / (c * .13)) ** 2 / 2)[:, None], B, axis=0)
         put(y * (gust ** 2.2)[:, None] * 1.5, 0, 1.0, (-.4, .45)[k], .45, 'howl')
-    rain = line([(AT.wind, 0), (AT.sail, .7), (AT.bolt, .8), (AT.under, .25), (AT.eye, .35), (AT.blow, .7), (AT.hang, .6), (AT.hang + .15, .12), (AT.draw, .12), (AT.thrown, .7), (AT.top, .5), (AT.broke, .6), (AT.broke + .6, 0)], n)
+    rain = line([(AT.wind, 0), (AT.sail, .7), (AT.bolt, .8), (AT.under, .25), (AT.eye, .35), (AT.blow, .7), (AT.thrown, .7), (AT.top, .5), (AT.broke, .6), (AT.broke + .6, 0)], n)
     put(bed('0740', 60, whole, 1, hp=500, lp=9000) * rain[:, None], 0, .42, 0, .1, 'rain')
-    rough = line([(AT.out, 0), (AT.wind, .35), (AT.sail, .8), (AT.bolt, .8), (AT.under - .2, .3), (AT.eye, .4), (AT.blow, .9), (AT.hang, .7), (AT.hang + .15, .15), (AT.draw, .2), (AT.thrown, .8), (AT.lands, 1.3), (AT.top, 1.1), (AT.falls, 1.2), (AT.broke, 1.5), (AT.broke + 1, 1.4), (FILM.touch, .7), (FILM.sand, .25), (FILM.sand + 2, 0)], n)
+    rough = line([(AT.out, 0), (AT.wind, .35), (AT.sail, .8), (AT.bolt, .8), (AT.under - .2, .3), (AT.eye, .4), (AT.blow, .9), (AT.thrown, .8), (AT.lands, 1.3), (AT.top, 1.1), (AT.falls, 1.2), (AT.broke, 1.5), (AT.broke + 1, 1.4), (FILM.touch, .7), (FILM.sand, .25), (FILM.sand + 2, 0)], n)
     put(bed('2570', 60, whole, .85, lp=3000, hp=45) * rough[:, None], 0, .9, 0, .12, 'sea')
     # ── her, in the night ────────────────────────────────────────────────────────────────────────
     creak = lambda a, d, rate, **k: rec('0306', a, d, rate, hp=70, lp=k.get('lp', 1700), fade=(.06, .3))
@@ -135,7 +136,7 @@ def storm(AT, FILM, LONG):
     put(rec('1521', .06, 2.2, .42, lp=700, fade=(.5, 2.2)), AT.under - .5, .6, 0, .3, 'water')
     put(rec('whale', 41.85, 1.9, .3, hp=30, lp=420, fade=(.7, 2))[:int(2 * SR)] * np.linspace(1, 0, int(2 * SR))[:, None].astype(np.float32), AT.under - .1, .7, .15, .7, 'beast')
     deep = noise(AT.eye - AT.under + .5, 25, 90, 21)
-    put(shaped(deep, fade=(1.4, .2)), AT.under, 1.0, 0, .1, 'beast')
+    put(shaped(deep, fade=(.9, .2)), AT.under, 1.0, 0, .1, 'beast')
     def roar(at, size, rate=1.0, part='beast'):
         """Its voice: a whale's, far too slow, with a rough edge that opens and shuts."""
         x = rec('whale', 25.75, 1.6, .33 * rate, hp=40, lp=1400, fade=(.05, 1.3))
@@ -166,12 +167,8 @@ def storm(AT, FILM, LONG):
         put(creak(a, d, r, lp=2600), AT.coil + .1 + .28 * i, .5 + .1 * i, (-.2, .25, 0)[i], .3, 'wood')
     smash(AT.grip, .7, .6)
     roar(AT.grip + .1, .55, 1.25)
-    whoosh(AT.grip + .1, AT.hang - AT.grip - .05, 1.3, 180, 2200, 42)
+    whoosh(AT.grip + .1, AT.thrown - AT.grip, 1.8, 140, 2000, 42)   # one swing of the arm
     put(bed('1519', 0, 2.6, .8, hp=700, lp=7000)[:int(1.5 * SR)] * np.linspace(.7, 0, int(1.5 * SR))[:, None].astype(np.float32), AT.grip + .25, .8, .2, .2, 'water')   # the sea pouring off her
-    # Held: a timber, drops, its breath.
-    put(creak(4.6, 1.4, .62), AT.hang + .12, .22, .1, .5, 'wood')
-    put(shaped(noise(.75, 90, 520, 61), fade=(.35, .35)), AT.hang + .1, .45, .2, .5, 'beast')
-    put(shaped(noise(AT.thrown - AT.draw, 110, 900, 62), fade=(AT.thrown - AT.draw - .05, .04)), AT.draw, 2.6, .1, .4, 'beast')
     # ── thrown ───────────────────────────────────────────────────────────────────────────────────
     roar(AT.thrown - .02, .8, 1.1)
     whoosh(AT.thrown, .85, 3.2, 200, 3000, 43, -.2)
@@ -204,8 +201,8 @@ def storm(AT, FILM, LONG):
     put(creak(.3, 1.5, .5), FILM.touch + .35, .25, 0, .25, 'wood')
     put(noise(2.4, 900, 8000, 82, -.3) * line([(0, 0), (.7, .5), (2.4, 0)], int(2.4 * SR))[:, None], FILM.touch + .9, .35, 0, .1, 'shore')
     # Morning: water on sand, twice, and gulls, far.
-    for at, z in ((FILM.sand + 1.2, .55), (FILM.sand + 4.1, .45)):
+    for at, z in ((FILM.sand + .6, .55), (FILM.sand + 3.1, .45)):
         put(noise(3.6, 300, 5000, int(at * 10), -.5) * line([(0, 0), (1.3, 1), (1.7, .7), (3.6, 0)], int(3.6 * SR))[:, None], at, .36 * z, .1, .15, 'shore')
-    for a, d, at, pan, z in ((15.45, .5, FILM.sand - .2, .5, .10), (44.0, 2.6, FILM.sand + 1.1, -.5, .08), (25.2, .5, FILM.sand + 3.1, .3, .06)):
+    for a, d, at, pan, z in ((15.45, .5, FILM.sand - .2, .5, .10), (44.0, 2.6, FILM.sand + 1.1, -.5, .08), (25.2, .5, FILM.sand + 2.6, .3, .06)):
         put(rec('2573', a, d, 1, hp=550, lp=4200, fade=(.03, .2)), at, z, pan, .55, 'gull')
     return st

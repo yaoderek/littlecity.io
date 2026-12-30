@@ -6,10 +6,10 @@ import { AT } from './way';
 import { beamOff, burns } from './world';
 
 describe('the opening film', () => {
-  test('its moments follow one another, and it is over within 48 seconds', () => {
+  test('its moments follow one another, and it is over within 30 seconds', () => {
     const all = [AT.out, AT.wind, AT.sail, AT.bow, AT.bolt, AT.speck, AT.under, AT.eye, AT.arm, AT.blow, AT.coil, AT.grip, AT.hang, AT.draw, AT.thrown, AT.lands, FILM.under, AT.top, AT.over, AT.falls, FILM.touch, FILM.hers, FILM.sand, FILM.down, TITLE.go, TITLE.gone, FILM.length];
     all.forEach((t, i) => expect(t).toBeGreaterThan(all[i - 1] ?? 0));
-    expect(FILM.length).toBeLessThan(48);
+    expect(FILM.length).toBeLessThan(30);
   });
   test('the beam is on her at each of its passes, and has stopped there when it goes out', () => {
     for (const p of AT.pass.slice(0, 2)) expect(Math.abs(beamOff(p))).toBeLessThan(0.02);

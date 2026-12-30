@@ -4,13 +4,14 @@
 import { mixSection, sectionAt, type Section } from '../../films/ink/breaker';
 import { clamp, lerp, smooth, type V3 } from '../../films/ink/maths';
 import { back, profile, wallAt, type Wall } from '../../films/ink/water';
+import { FILM } from './beats';
 import { flow, type Points } from './flow';
 import { AT, ridden, tide, turned } from './way';
 
 /** From here on it is this wave (it is the other, till then), and wholly so a second later. */
 export const COMES = { from: AT.top + 0.2, whole: AT.over + 0.55 } as const;
 /** The lip strikes the water; she is on the sand; the last of its body is only a sheet of water. */
-export const BREAKS = AT.broke, SANDS = AT.falls + 2.5, SPENT = SANDS + 1.15;
+export const BREAKS = AT.broke, SANDS = FILM.touch, SPENT = SANDS + 0.95;
 
 const say = (p: Points, t: number): number => flow(p, t, 0.12);
 /** How old it is at her (./../../films/ink/breaker.ts sectionAt), how high it stands, how far out for that. */
@@ -18,9 +19,9 @@ const AGE: Points = [[AT.falls - 0.3, -1], [AT.falls + 0.08, -0.5], [AT.falls + 
 const TALL: Points = [[AT.over, 38], [AT.falls - 0.4, 23], [AT.falls, 16], [BREAKS - 0.2, 12.5], [BREAKS + 0.4, 9.2], [SANDS - 0.4, 3.2], [SANDS, 1.4], [SANDS + 0.5, 0.95], [SPENT, 0.16], [SPENT + 0.4, 0.02]];
 const LONG: Points = [[BREAKS, 1], [SANDS - 0.4, 1.4], [SANDS, 2], [SPENT, 6]];
 /** How far up its face she is, or on what of its front. */
-const UP: Points = [[AT.over, 0.92], [AT.over + 0.35, 0.74], [AT.over + 0.7, 0.56], [AT.falls - 0.1, 0.43], [AT.falls + 0.25, 0.35], [BREAKS - 0.4, 0.23], [BREAKS - 0.04, 0.06], [BREAKS + 0.35, 0.17], [SANDS, 0.2]];
+const UP: Points = [[AT.over, 0.92], [AT.over + 0.4, 0.71], [AT.falls - 0.15, 0.49], [AT.falls + 0.25, 0.36], [BREAKS - 0.4, 0.23], [BREAKS - 0.04, 0.06], [BREAKS + 0.35, 0.17], [SANDS, 0.2]];
 /** Her own way in: over the water toward the land, and across it. */
-const WAY: Points = [[AT.top, -36], [AT.over, -30.8], [AT.over + 0.4, -22.8], [AT.over + 0.8, -15.6], [AT.falls, -10.6], [AT.falls + 0.5, -3.4], [BREAKS, 8], [BREAKS + 0.42, 14.8], [SANDS - 0.4, 19.4], [SANDS - 0.05, 22.9], [SANDS + 0.3, 23.4], [SANDS + 6, 23.4]];
+const WAY: Points = [[AT.top, -36], [AT.over, -30.8], [AT.over + 0.45, -21.6], [AT.falls, -11.8], [AT.falls + 0.5, -2.8], [BREAKS, 8], [BREAKS + 0.42, 14.8], [SANDS - 0.4, 19.4], [SANDS - 0.05, 22.9], [SANDS + 0.3, 23.4], [SANDS + 6, 23.4]];
 const ACROSS: Points = [[AT.over, 54.4], [AT.falls, 56.6], [SANDS, 56.8], [SANDS + 6, 56.8]];
 /** Once she is aground it runs on past her, and stops. */
 const ON: Points = [[SANDS - 0.1, 0], [SANDS + 0.5, 1.6], [SPENT, 2.2], [SPENT + 1, 2]];
@@ -68,12 +69,12 @@ export function carried(t: number): { at: V3; yaw: number; pitch: number; roll: 
 
 /** The bay and the beach: how far up the sand the sheet stands, how far out the bay is drawn off, how far up it has been wet, how much of the sheet there is; how much foam lies where it was, how wet, how torn its edge is. */
 export interface Sands { up: number; back: number; wet: number; sheet: number; foam: number; damp: number; torn: number }
-export const LAST = AT.falls + 6.1;
+export const LAST = FILM.sand;
 export function sands(t: number): Sands | null {
   if (t < AT.top - 0.4 || t >= LAST) return null;
-  const s = SANDS, up = say([[s - 0.9, -9], [s - 0.35, -1], [s + 0.15, 2.2], [s + 0.75, 2.8], [s + 1.1, 3], [s + 1.5, 2.8], [s + 2.3, 1.9], [s + 3.1, -0.4], [s + 3.6, -1.6]], t);
+  const s = SANDS, up = say([[s - 0.9, -9], [s - 0.35, -1], [s + 0.15, 2.2], [s + 0.65, 2.8], [s + 0.9, 3], [s + 1.15, 2.8], [s + 1.6, 1.9], [s + 2.1, -0.4], [s + 2.45, -1.6]], t);
   return {
-    up, back: 13 * smooth(AT.top - 0.4, AT.over + 0.5, t) * (1 - smooth(s - 0.9, s - 0.2, t)), wet: say([[s - 1, 0.6], [s - 0.35, 0.8], [s + 0.15, 2.4], [s + 0.75, 2.9], [s + 1.1, 3.1], [s + 6, 3.1]], t),
-    sheet: smooth(s - 0.8, s - 0.1, t) * (1 - smooth(LAST - 0.9, LAST - 0.1, t)), foam: smooth(s + 1, s + 1.5, t) * (1 - smooth(s + 1.8, LAST - 0.1, t)), damp: 1, torn: smooth(s - 0.4, s + 0.6, t) * 0.8 + 0.2,
+    up, back: 13 * smooth(AT.top - 0.4, AT.over + 0.5, t) * (1 - smooth(s - 0.9, s - 0.2, t)), wet: say([[s - 1, 0.6], [s - 0.35, 0.8], [s + 0.15, 2.4], [s + 0.65, 2.9], [s + 0.9, 3.1], [s + 6, 3.1]], t),
+    sheet: smooth(s - 0.8, s - 0.1, t) * (1 - smooth(LAST - 0.75, LAST - 0.1, t)), foam: smooth(s + 0.8, s + 1.2, t) * (1 - smooth(s + 1.4, LAST - 0.1, t)), damp: 1, torn: smooth(s - 0.4, s + 0.6, t) * 0.8 + 0.2,
   };
 }

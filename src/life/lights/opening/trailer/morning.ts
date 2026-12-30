@@ -10,7 +10,7 @@ import { dropTitle, writeTitle } from './title';
 const DEG = Math.PI / 180;
 
 /** What is painted on the morning's sky is there from here. */
-const MORNING = TITLE.from - 0.7;
+const MORNING = TITLE.from - 0.3;
 export class Morning {
   readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D | null;

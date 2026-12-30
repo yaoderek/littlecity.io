@@ -20,15 +20,15 @@ const KEYS: readonly Stop[] = ([
   // The night: it comes slowly down to her over the water, as the beam finds one thing after another.
   [0, 26, 37, 4.4, -0.1, -0.44, 50, 0], [AT.pass[0], 21.5, 33, 4, -0.06, -0.48, 53, 0], [AT.pass[1], 17.5, 28.5, 3.6, 0, -0.5, 57, -1], [AT.pass[2], 13.5, 24, 3.4, 0.03, -0.5, 62, -2], [AT.out, 9.5, 19, 3.1, -0.02, -0.48, 64, -4],
   // The wind has it, and it is at her side; up the great swell with her; and as she leaves its top it is flung on, up, and sees how small she is.
-  [AT.sail - 0.6, 6.5, 11.5, 2, -0.06, -0.4, 64, -7], [AT.sail, 3.5, 6.9, 1.2, -0.08, -0.32, 65, -11], [AT.sail + 0.8, 0.5, 6.4, 2.2, -0.05, -0.22, 67, -4], [AT.bow, -2.5, 7.2, 3, 0.02, -0.12, 70, 5], [AT.bow + 0.6, -5, 10, 6, 0.04, -0.22, 71, 6],
-  [AT.bolt, -6.5, 16, 12, 0.04, -0.4, 70, 4], [AT.speck, -9.5, 21, 30, 0, -0.24, 62, 0], [AT.under - 0.3, -15, 17, 38, -0.04, -0.12, 57, 5],
+  [AT.sail - 0.6, 6.5, 11.5, 2, -0.06, -0.4, 64, -7], [AT.sail, 3.5, 6.9, 1.2, -0.08, -0.32, 65, -11], [AT.sail + 0.75, 0.5, 7, 3.4, -0.05, -0.22, 67, -4], [AT.bow, -2.5, 7.8, 4, 0.02, -0.12, 70, 5], [AT.bow + 0.45, -5, 10, 6, 0.04, -0.22, 71, 6],
+  [AT.bolt, -6.5, 16, 12, 0.04, -0.4, 70, 4], [AT.speck, -9.5, 20, 27, 0, -0.24, 62, 0], [AT.under - 0.3, -13.5, 17.5, 31, -0.03, -0.14, 58, 4],
   // What passes under her leads it down again to the water, and before the eye.
-  [AT.under + 0.9, -20, 16, 31, -0.09, -0.26, 57, 7], [AT.eye - 0.7, -22.5, 16, 12, -0.13, -0.46, 60, 2], [AT.eye, -24, 15, 3.6, -0.15, -0.5, 62, -3], [AT.arm, -27.5, 12.6, 1.7, -0.16, -0.46, 66, -3], [AT.blow - 0.35, -31, 10, 1.2, -0.16, -0.44, 74, 2],
+  [AT.under + 0.25, -17.5, 16.5, 25, -0.07, -0.24, 58, 6], [AT.eye - 0.45, -22, 16, 10, -0.13, -0.44, 60, 2], [AT.eye, -24, 15, 3.6, -0.15, -0.5, 62, -3], [AT.arm, -27.5, 12.6, 1.7, -0.16, -0.46, 66, -3], [AT.blow - 0.35, -31, 10, 1.2, -0.16, -0.44, 74, 2],
   [AT.blow, -33.5, 8.6, 1.2, -0.155, -0.34, 74, -1], [AT.blow + 0.5, -37, 6.6, 1.3, -0.14, -0.24, 69, 3], [AT.grip, -41.5, 6, 0.6, -0.125, -0.13, 65, -2],
-  // Up with her; the hush, in which it still comes nearer; back; and away.
-  [AT.grip + 0.8, -46, 8.4, -2.4, -0.1, -0.12, 63, -4], [AT.hang, -51, 9.6, -2.8, -0.09, -0.12, 58, 3], [AT.draw, -55.5, 8.2, -2.4, -0.08, -0.1, 55, 6], [AT.thrown, -58.5, 8, -1.8, -0.05, -0.04, 63, -7], [AT.thrown + 0.4, -60.5, 8, -1.2, -0.02, 0, 68, -13],
+  // It stands off as she is swung up over it, and sees all of the throw; and is torn away after her.
+  [AT.grip + 0.4, -45, 9.5, -2, -0.11, -0.08, 66, 2], [AT.draw + 0.05, -51, 11.5, -3.4, -0.08, 0, 67, 4], [AT.thrown, -56, 11, -3, -0.05, 0.04, 68, -6], [AT.thrown + 0.35, -60, 8.8, -1.4, -0.02, 0, 69, -13],
   // Up the wave at her rail; over its top, and round behind her; down with it, and in.
-  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.8, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.9, -72, 7.2, 3, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -95, 8.8, 8.4, -0.08, -0.16, 78, -4], [AT.over, -110, 9.6, 9.6, -0.2, -0.06, 77, 0], [AT.over + 0.25, -100, 11, 7.6, -0.16, -0.12, 77, 1], [AT.over + 0.62, -60, 14.5, 2, -0.05, -0.42, 76, 1], [AT.falls - 0.1, -46, 18, -2, 0, -0.5, 73, 2], [AT.falls + 0.35, -42, 20, 0, 0.08, -0.6, 70, 1],
+  [AT.lands, -61.5, 7, 0, 0, -0.1, 70, -16], [AT.lands + 0.5, -66.5, 5.7, 1.7, 0, -0.2, 72, -17], [AT.top - 0.8, -72, 7.4, 4.4, 0, -0.22, 74, -14], [AT.top - 0.25, -76, 8.2, 6.6, 0, -0.28, 77, -9], [AT.top + 0.2, -95, 8.8, 8.4, -0.08, -0.16, 78, -4], [AT.over, -110, 9.6, 9.6, -0.2, -0.06, 77, 0], [AT.over + 0.25, -100, 11, 7.6, -0.16, -0.12, 77, 1], [AT.over + 0.55, -60, 14.5, 2, -0.05, -0.42, 76, 1], [AT.falls - 0.1, -46, 18, -2, 0, -0.5, 73, 2], [AT.falls + 0.35, -42, 20, 0, 0.08, -0.6, 70, 1],
   [BREAKS, -45, 14, 0, 0.12, -0.55, 62, 0], [BREAKS + 0.7, -70, 10, 0, 0.05, -0.4, 60, 0], [FILM.touch, -118, 8.8, 3, 0, -0.3, 56, 0], [FILM.sand, -120, 9, 3, 0, -0.24, 54, 0],
 ] as const).map(([t, round, far, ...v]) => ({ t, v: [round, Math.log(far), ...v] }));
 
@@ -60,11 +60,11 @@ function crest(t: number, e: V3): number {
   let y = 0, k = 0;
   for (let i = -4; i <= 4; i++) {
     const g = breaking(t + i * 0.09) ?? tide(t + i * 0.09), h = g ? overAt(g, e[0], e[2]) : -1e3, m = Math.exp(-0.5 * (i / 2) ** 2);
-    if (h < -100) continue;
-    y += m * h;
+    // (Where it does not reach yet, or no more, it lifts nothing.)
+    y += m * (h < -100 ? e[1] - 8 : h);
     k += m;
   }
-  return k ? y / k : -20;
+  return y / k;
 }
 
 export class Way {
@@ -123,13 +123,19 @@ export class Way {
     const face = smooth(AT.lands - 0.35, AT.lands, t) * (1 - smooth(AT.top, AT.over, t));
     if (face > 0) {
       const o = faceUp(t), off = dot(sub(e, p), o);
-      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.5, 2.8], [AT.top - 0.45, 9], [AT.top + 0.2, 3.4]], t, 0.28) - off, 0.8));
+      e = add(e, o, face * over(0, flow([[AT.lands, 1.6], [AT.top - 1.5, 2.8], [AT.top - 0.45, 10], [AT.top + 0.2, 3.4]], t, 0.28) - off, 0.8));
     }
     // Never under the water: the sea's, the foot of the wave, the top of the great one, what is left of it.
     let y = e[1];
     const w = wall(t), g = tide(t);
-    let sea = 0;
-    for (let i = -4; i <= 4; i++) sea += seaAt(seas(t + i * 0.08, this.rock), lived(t + i * 0.08) + this.rock, e[0], e[2]) / 9;
+    let sea = 0, most = -1e3;
+    for (let i = -4; i <= 4; i++) {
+      const s = seaAt(seas(t + i * 0.08, this.rock), lived(t + i * 0.08) + this.rock, e[0], e[2]);
+      sea += s / 9;
+      most = over(most, s, 0.12);
+    }
+    // (The great swell comes up faster than a mean of it.)
+    sea = lerp(sea, most, smooth(AT.sail - 0.1, AT.bow - 0.35, t) * (1 - smooth(AT.bow + 0.2, AT.bow + 0.8, t)));
     if (own > 0 && t < AT.falls + 0.6) y = lerp(y, over(y, sea + 1, 1.6), own * (1 - smooth(AT.falls - 0.6, AT.falls, t)));
     if (w && t < AT.thrown) y = over(y, Math.max(0, onWall(w, profile(w.curl), e[0], e[2]).y) * smooth(2, 20, w.tall) + 0.6, 0.7);
     if (g && t > AT.top - 0.7 && t < AT.falls + 0.3) y = lerp(y, over(y, crest(t, e) + 3.2 + 4 * smooth(AT.top, AT.over, t), 1.6), smooth(AT.top - 0.7, AT.top - 0.15, t) * (1 - smooth(AT.over + 0.35, AT.over + 0.8, t)));
