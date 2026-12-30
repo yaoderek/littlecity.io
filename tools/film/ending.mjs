@@ -40,12 +40,18 @@ try {
     await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
     await cdp.send('Profiler.start');
   }
+  // `--trace`: the graphics process's long jobs from the press to four seconds on.
+  if (flags.trace) await browser.startTracing(page, { categories: ['gpu', 'viz', 'toplevel', 'disabled-by-default-gpu.service', 'disabled-by-default-gpu.angle', 'devtools.timeline', 'blink.user_timing'] });
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__lcFilm.now()?.id === 'ending', null, { timeout: 8000 });
   if (cdp) {
     await page.waitForTimeout(3500);
     const { profile } = await cdp.send('Profiler.stop');
     fs.writeFileSync(path.join(OUT, 'start.cpuprofile'), JSON.stringify(profile));
+  }
+  if (flags.trace) {
+    await page.waitForTimeout(4500);
+    fs.writeFileSync(path.join(OUT, 'trace.json'), await browser.stopTracing());
   }
   if (live) {
     if (flags.skip) {

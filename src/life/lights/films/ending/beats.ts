@@ -2,7 +2,7 @@
 //
 //   night     the day goes down as the view climbs the tower: nobody fires, every window goes out
 //   spark     the lamp: a breath of dark, the spark, the lamp catching (../../lighthouses/towers.ts LIGHTING is told from here)
-//   ring      one ring of light leaves it: over the drowned field, over both walls, and on over the whole chart
+//   ring      one ring of light leaves it: over the water round it, and on over the whole chart
 //   home      it comes to her own beach, and her town's windows light as it passes
 //   dawn      the morning comes up over the beach the game began on, the lit tower on the horizon
 

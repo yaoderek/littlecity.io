@@ -1405,7 +1405,13 @@ export function startSea(host: SeaHost): Sea {
 
   show.homecoming = () => {
     const b = voyage.berth, at = show.wreck ?? b;
-    if (host.jobs.frame.active === 'helm' && arrive({ x: b.x, z: b.z, heading: b.heading })) spreadOut(at);
+    if (host.jobs.frame.active === 'helm' && arrive({ x: b.x, z: b.z, heading: b.heading })) {
+      // (Her own ship is laid there by her fleet's word too: her helm is left this very frame, and that word, a frame old, took her
+      // back to where she had been.)
+      const fleet = contentOf(empire, fleetRules), hers = fleet?.ships().find((q) => q.helm), now = voyage.boat;
+      if (hers) fleet!.lay(hers.ship, now.x, now.z, now.heading);
+      spreadOut(at);
+    }
     view.setCamera({ target: [at.x, 0.5, at.z], zoom: Math.min(1.5, Math.max(1, view.getCamera().zoom)) });
     if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
     keepNow();

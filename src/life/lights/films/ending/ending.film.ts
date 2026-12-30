@@ -1,7 +1,7 @@
 // The light is back (Look 12): the end of the game, as its beginning was. Owner: Look.
 //
 // She presses E at the tower's foot and nothing is said. The day goes down, the guns are silent and every window goes dark; the
-// lamp takes; one ring of light goes out over the drowned field, over both walls, over the whole chart, and each town and
+// lamp takes; one ring of light goes out over the water round it, over the whole chart, and each town and
 // lighthouse of hers lights as it passes; and the view comes down with it to the beach the game began on, in the morning,
 // the light on the horizon. There play goes on: she is home, her ships at her pier (`lands`).
 //
@@ -58,6 +58,8 @@ export default defineFilm({
   shots: () => [],
   path: (k, _at, again) => {
     const b = k.voyage.boat, near = !again && spotOf(b.x, b.z).r < 70, home = beachOf(k), h = spotOf(home.x, home.z).bearing;
+    const eye = near ? (appView()?.getEyeCamera?.() as { eye: readonly number[] } | null | undefined)?.eye : null;
+    if (eye && spotOf(eye[0]!, eye[2]!).r < 90) return eyePath({ x: eye[0]!, y: eye[1]!, z: eye[2]! }, { x: home.x, z: home.z });
     const from = near ? b : { x: MID.x + Math.cos((h * Math.PI) / 180) * 34, z: MID.z + Math.sin((h * Math.PI) / 180) * 34 };
     return eyePath({ x: from.x, z: from.z }, { x: home.x, z: home.z });
   },
