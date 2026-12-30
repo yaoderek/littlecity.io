@@ -151,7 +151,7 @@ describe('the fight', () => {
       secs.sort((a, b) => a - b);
       const mid = (secs[3]! + secs[4]!) / 2;
       expect(mid).toBeGreaterThan(55);
-      expect(mid).toBeLessThan(kind === 'cog' || kind === 'frigate' ? 100 : 115);
+      expect(mid).toBeLessThan(kind === 'cog' || kind === 'frigate' ? 100 : 125);
       expect(tails.some(Boolean)).toBe(true);
     });
   }

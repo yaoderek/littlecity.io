@@ -628,6 +628,9 @@ void main(){
 #endif
 #endif
   vec4 town = pageGround(vUv, whole);
+#ifndef OWN_LIGHT
+#define OWN_LIGHT 0.985   // (no mist over the world: the survey)
+#endif
   whole = whole && town.a < OWN_LIGHT;   // (what is wholly its own light is drawn over the cloud, its lines with it)
 #endif
 
