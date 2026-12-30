@@ -9,7 +9,7 @@ import type { EyePose } from '@/render/api';
 import type { BarFoe } from './bar';
 
 /** Columns from her within which an enemy has one; how wide it is, by its hull's points (CSS pixels). */
-const OVER = { near: 60, wide: [34, 120] as const, point: 1.2 };
+const OVER = { near: 60, wide: [34, 90] as const, point: 0.45 };
 /** Over its masts, by its length on the water; over a gun of a tower. */
 const highOf = (f: Foe | undefined): number =>
   f?.muzzle !== undefined && f.long === undefined ? f.muzzle + 1.2 : SEA_Y + Math.max(2.6, Math.min(8.5, (f?.long ?? 4) * 0.8));
