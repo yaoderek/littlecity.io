@@ -808,16 +808,6 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
     return shape;
   };
 
-  /** What the rules worked out of a few districts let go; with one just dressed (`by`), of others that are dressed. */
-  const spend = (by: Part | null, most: number): void => {
-    for (const p of order) {
-      if (!p.full || (by && (p === by || !p.dressing))) continue;
-      letFactsGo(p.shape);
-      p.full = undefined;
-      if (--most === 0) return;
-    }
-  };
-
   /**
    * (Platform 14d) Works the waiting districts' shapes out within the slice (or one whole, without a slice), the
    * nearest to the focus first. Hands them on, as a new shape of the same world with the same dressing, once
@@ -1068,8 +1058,6 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
               dressCalls++;
               p.full = changed = true;
               working = null;
-              // (Platform 42) Where the page dresses them all, a hundred districts' tables (a gigabyte) lay waiting for the last.
-              spend(p, 2);
               break;
             }
             if (slice.now() >= until) break;
@@ -1083,7 +1071,11 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       }
       if (!fresh && !changed) {
         // (Platform 33) What a district's rules worked out is let go once they have run, a district a poll.
-        if (!near && !next && !working) spend(null, 1);
+        const spent = near || next || working ? undefined : order.find((p) => p.full);
+        if (spent) {
+          letFactsGo(spent.shape);
+          spent.full = undefined;
+        }
         if (!warmed && focus && !near && !working && (waiting.size === 0 || shapesSettled) && grown.length === 0) {
           if (!warming && (df?.warm?.() === false || (df?.turn && !df.turn(true, 0)))) return null;
           warming ??= warmIslandSteps(shape.world, base);
