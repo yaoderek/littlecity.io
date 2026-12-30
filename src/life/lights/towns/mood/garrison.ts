@@ -11,8 +11,8 @@ import { drawnHullOf, headingOf } from '@/empire/voyage/sailing';
 export type GuardKind = 'cog' | 'brig';
 /** A town's ships: the hull each is drawn with, its guns, its pace. A brig is the frigate's hull with three guns a side. */
 export const GUARD: Readonly<Record<GuardKind, { hull: 'cog' | 'frigate'; armed: FoeArms; speed: number }>> = {
-  cog: { hull: 'cog', armed: { reach: 13, lay: 2, wait: 6, reload: 8 }, speed: 2 },
-  brig: { hull: 'frigate', armed: { reach: 15, volley: 3, lay: 2, wait: 9, reload: 10 }, speed: 2 },
+  cog: { hull: 'cog', armed: { reach: 14, lay: 2, wait: 4, reload: 6 }, speed: 2 },
+  brig: { hull: 'frigate', armed: { reach: 15, volley: 3, lay: 2, wait: 6, reload: 7.5 }, speed: 2 },
 };
 /** Hits each takes, by its water: home's, the middle's, the far. */
 const HITS: Readonly<Record<GuardKind | 'gun', readonly [number, number, number]>> = { gun: [3, 6, 8], cog: [6, 12, 16], brig: [14, 28, 38] };

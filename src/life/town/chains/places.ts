@@ -207,7 +207,7 @@ export function showChain(): ShowChain {
       venues = ids.map((id) => {
         const had = before.find((v) => v.id === id);
         const stage = posts.filter((p) => p.role === 'stage' && p.structure === id);
-        const players = [0, 1, 2].map((i) => (i < stage.length + 1 ? keepHand(board, chain, had?.players[i] ?? null, stage[0]!.cell, (p) => p.work === null) : null));
+        const players = [0, 1, 2].map((i) => (stage[0] && i < stage.length + 1 ? keepHand(board, chain, had?.players[i] ?? null, stage[0].cell, (p) => p.work === null) : null));
         return { id, stage, seats: posts.filter((p) => p.role === 'seat' && p.structure === id), players, taken: had?.taken ?? new Set() };
       });
     },

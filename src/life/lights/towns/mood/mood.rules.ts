@@ -25,8 +25,8 @@ import { GUARD, garrisonOf, hullOfGuard, type Garrisoned, type Guarded, type Gua
 export const MOOD = {
   /** Its gun: how far it fires, how slowly it is laid and loaded (townspeople, not gunners), what it takes. */
   reach: 28, lay: 2.4, wait: 6, reload: 7,
-  /** (World 30) A town with several: each reaches less far, and is loaded slower, so that one end of its front can be fought at a time. */
-  many: { reach: 19, reload: 9 },
+  /** (World 30) A town with several: each reaches less far, so that one end of its front can be fought at a time. */
+  many: { reach: 23, wait: 4, reload: 6.5 },
   /** Seconds of play before a guard lost is made good; columns off she must be then, and for its ships to lie at anchor again; past which they are nobody's concern. */
   back: 1200, away: 110, asleep: 120,
   /** Gold for a town taken, for each of its guards and each stage of its water (none for one cannon alone). */
@@ -131,7 +131,7 @@ export default defineRules<MoodBag, Mood>({
           (g): FoeClaim => ({
             ...(g.since === null ? { town: g.town } : {}),
             id: g.id, x: g.x, z: g.z, r: 0.8, hits: g.hits, taken: g.taken, afloat: true, heading: null, moves: 'drift', muzzle: g.y + MOOD.high + MOOD.mouth,
-            ...(mans(g.since) ? { armed: { reach: g.reach, lay: MOOD.lay, wait: MOOD.wait, reload: g.reach === MOOD.reach ? MOOD.reload : MOOD.many.reload, round: true, ...crew(g.town) } } : {}),
+            ...(mans(g.since) ? { armed: { reach: g.reach, lay: MOOD.lay, ...(g.reach === MOOD.reach ? { wait: MOOD.wait, reload: MOOD.reload } : { wait: MOOD.many.wait, reload: MOOD.many.reload }), round: true, ...crew(g.town) } } : {}),
           }),
         ),
       (id) => hit(guns.find((q) => q.id === id), false),
