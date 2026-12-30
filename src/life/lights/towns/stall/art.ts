@@ -62,6 +62,11 @@ const OWN_ART: Readonly<Record<OwnId, string>> = {
     `<path d="M10 46V12c0-9 15-9 15 0" fill="none" stroke="#3a2f2a" stroke-width="4.800" stroke-linecap="round"/><path d="M10 46V12c0-9 15-9 15 0" fill="none" stroke="#a8713f" stroke-width="2" stroke-linecap="round"/>` +
     `<path d="M20 20l5-6 5 6z" fill="#5b6b86" ${INK}/><path d="M18.500 20h13l2 15h-17z" fill="#ffd975" ${INK}/><path d="M25 23c.5 2.500 3 4 2.500 6.500-.4 2-4.600 2-5 0-.4-2.500 2-4 2.500-6.500z" fill="#f28a35"/><path d="M16 35h18v4H16z" fill="#5b6b86" ${INK}/>` +
     `<path d="M40 24c4 0 6 3.500 5.500 7L42 35h-4l-3.500-4c-.5-3.500 1.500-7 5.500-7z" fill="#fdf3df" ${INK}/><path d="M40 25.500V34M37.300 27l1.500 7M42.700 27l-1.500 7" fill="none" stroke="#a39a88" stroke-width="1.300"/>`,
+  // A red drum on its stand, gold studs round its skin, two sticks over it.
+  wardrum:
+    `<path d="M13 45l5-9M35 45l-5-9" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M13 45l5-9M35 45l-5-9" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/>` +
+    `<path d="M8 20c-2 6-2 12 1 17 8 5 22 5 30 0 3-5 3-11 1-17z" fill="#d94a3d" ${INK}/><ellipse cx="24" cy="19.500" rx="16.500" ry="6.500" fill="#fdf0d2" ${INK}/><path d="M8.500 26c9 5.500 22 5.500 31 0" fill="none" stroke="#f2c04a" stroke-width="2.200" stroke-dasharray=".1 4.200" stroke-linecap="round"/>` +
+    `<path d="M20 18L9 5M29 18L40 5" fill="none" stroke="#3a2f2a" stroke-width="4.200" stroke-linecap="round"/><path d="M20 18L9 5M29 18L40 5" fill="none" stroke="#c98a4a" stroke-width="1.700" stroke-linecap="round"/><circle cx="20" cy="18" r="2.300" fill="#f2c04a" ${INK}/><circle cx="29" cy="18" r="2.300" fill="#f2c04a" ${INK}/>`,
   // A blue sail, white seams, the wind in it.
   bluesails:
     `<path d="M9 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M9 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/>` +

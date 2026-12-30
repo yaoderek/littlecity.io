@@ -47,7 +47,8 @@ export interface Whirlpool {
  */
 export const WHIRLPOOLS: readonly Whirlpool[] = [
   { id: 'maw', x: 700, z: 520, r: 18 },
-  { id: 'kettle', x: 240, z: 792, r: 15 },
+  // (World 26: further west than it was, for the port of Drumhill.)
+  { id: 'kettle', x: 154, z: 786, r: 15 },
   { id: 'spindle', x: 560, z: 612, r: 13 },
   { id: 'throat', x: 40, z: 174, r: 10 },
 ];
