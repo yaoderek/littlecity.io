@@ -11,7 +11,7 @@ import type { Block, World } from '@/core/world';
 import type { TownBuilder } from '@/scenario/builder';
 import { RAMPS } from '@/style/palette';
 import { islandOf } from '@/terrain/land';
-import { generateTerrain } from '@/terrain/terrain';
+import { generateTerrain, MAT } from '@/terrain/terrain';
 import type { Place } from '@/world/big/places';
 import { decodeTown } from '@/world/save';
 import { builder, dice, handPlace, land, onOwnMap } from '../../wonders/kit';
@@ -61,10 +61,10 @@ export type Around = (x: number, z: number) => number;
 
 /**
  * A port: the post's town with its own column 0, 0 at (ox, oz) of a map `across` a side, and round it the land `around` says
- * (only where the post has none) with what `build` puts there (it answers the roof colours it wants).
+ * (only where the post has none; `sand`: bare all through, not at the water's edge alone) with what `build` puts there (it answers the roof colours it wants).
  */
 export function port(
-  o: { name: string; code: string; across: number; ox: number; oz: number; seed: number; around: Around; rock?: (x: number, z: number, h: number) => boolean },
+  o: { name: string; code: string; across: number; ox: number; oz: number; seed: number; around: Around; rock?: (x: number, z: number, h: number) => boolean; sand?: (x: number, z: number) => boolean },
   build: (b: TownBuilder, roll: () => number, own: (x: number, z: number) => boolean) => readonly (readonly [CellKey, number])[] | void,
 ): Place & { roofs: readonly (readonly [CellKey, number])[] } {
   const h = heartOf(o.code), roofs = onOwnMap(POST, () => roofsOf(h.world));
@@ -86,6 +86,7 @@ export function port(
   return onOwnMap(A, () => {
     const t = land(A, o.seed, (x, z) => post(x, z) || Math.min(o.around(x, z), meets(x, z)), o.rock);
     for (let z = 0; z < POST; z++) for (let x = 0; x < POST; x++) if (h.height[x + z * POST]) t.material[x + o.ox + (z + o.oz) * A] = h.material[x + z * POST]!;
+    if (o.sand) for (let z = 0; z < A; z++) for (let x = 0; x < A; x++) if (t.height[x + z * A] === 1 && !post(x, z) && o.sand(x, z)) t.material[x + z * A] = MAT.sand;
     const b = builder(t, o.name);
     const move = (c: CellKey): CellKey => key(keyX(c) + o.ox, keyY(c), keyZ(c) + o.oz);
     const blocks = b.world.blocks as Map<CellKey, Block>, floors = b.world.floors as Map<CellKey, never>, edges = b.world.edges as Map<number, never>;

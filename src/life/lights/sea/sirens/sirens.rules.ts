@@ -54,7 +54,8 @@ export const SPOTS: readonly { id: string; x: number; z: number }[] = [
   // (World 26: a little on from where it was, for the port of Kalliste.)
   { id: 'north-east', x: 586, z: 242 },
   { id: 'low-south', x: 576, z: 776 },
-  { id: 'corner', x: 944, z: 220 },
+  // (World 26: the other corner of the north, for the port of Saint Maren.)
+  { id: 'corner', x: 130, z: 50 },
   { id: 'west', x: 244, z: 728 },
   { id: 'far-west', x: 100, z: 756 },
   { id: 'south', x: 440, z: 616 },

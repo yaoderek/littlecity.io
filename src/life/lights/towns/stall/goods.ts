@@ -42,6 +42,7 @@ export const OWN = {
   goldenseed: { price: 900, from: 1, at: 'town:goldacre' },
   champion: { price: 3000, from: 3, at: 'town:marmora' },
   signalfires: { price: 1200, from: 2, at: 'town:longwatch' },
+  pilgrim: { price: 9000, from: 4, at: 'town:saint-maren' },
   bluesails: { price: 1200, from: 2, at: 'town:kalliste' },
 } as const satisfies Record<OwnId, { price: number; from: Stage; at?: string }>;
 export type { OwnId };
