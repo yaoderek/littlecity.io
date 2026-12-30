@@ -184,7 +184,7 @@ export const GEAR_FX = {
   /** (World 26) The ports' own (src/world/big/ports.ts): her ships' turning under Kalliste's sails. */
   bluesails: 1.15,
   /** (Goldacre's) What her fields and herb gardens pay. */
-  goldenseed: 2,
+  goldenseed: 4 / 3,
 } as const;
 
 /** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4, (Sea 40) the ironclad 5 (the first boat 1, the pathfinder 2). */
