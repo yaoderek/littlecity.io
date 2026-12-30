@@ -77,7 +77,7 @@ export type RareId = (typeof RARES)[number];
 /** (Sea 50) The patched sails, chosen among her dyes once found: the number after the last dye. */
 export const PATCHED = DYES;
 /** (Sea 54) What only the traders sell (src/life/lights/towns/stall): each once, hers for every ship, in no slot. */
-export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral', 'bluesails', 'goldenseed', 'champion', 'signalfires', 'pilgrim'] as const;
+export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral', 'bluesails', 'goldenseed', 'champion', 'signalfires', 'pilgrim', 'wardrum'] as const;
 export type OwnId = (typeof TRADERS)[number];
 /** (Sea 54) The dragon sails, chosen among her dyes as the patched ones are. */
 export const DRAGON = PATCHED + 1;
@@ -183,6 +183,8 @@ export const GEAR_FX = {
   admiral: 1.25,
   /** (World 26) The ports' own (src/world/big/ports.ts): her ships' turning under Kalliste's sails. */
   bluesails: 1.15,
+  /** (Drumhill's) How long the ships that follow her take to load, of their own time. */
+  wardrum: 0.8,
   /** (Saint Maren's) What it costs to raise a ship of hers off the bottom, of the usual. */
   pilgrim: 0.5,
   /** (Longwatch's) Columns further off that a ship of theirs is shown on her maps. */
@@ -281,7 +283,7 @@ export const hasOwn = (bag: unknown, id: OwnId): boolean => {
   const list = rec(bag).own;
   return Array.isArray(list) && list.includes(id);
 };
-const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral' | 'bluesails' | 'pilgrim' | 'signalfires' | 'champion' | 'goldenseed' | 'pilgrim'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
+const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral' | 'bluesails' | 'wardrum' | 'champion' | 'goldenseed' | 'pilgrim' | 'wardrum'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
 /** (Sea 54) How fast her ships mend at sea, as a share; what a hit of the ships that follow her counts, besides their own shot. */
 /** What a field of hers pays, by its kind (1: no field, or no golden seed). */
 export const fieldShare = (bag: unknown, kind: string): number => (kind === 'wheat-field' || kind === 'herb-garden' ? ownShare(bag, 'goldenseed') : 1);
@@ -291,6 +293,8 @@ export const purseOf = (bag: unknown, hits: number): number => (hasOwn(bag, 'cha
 export const signalReach = (bag: unknown): number => (hasOwn(bag, 'signalfires') ? GEAR_FX.signalfires : 0);
 /** (World 26) What raising a ship of hers costs, of the usual (Saint Maren's lantern). */
 export const raiseShare = (bag: unknown): number => ownShare(bag, 'pilgrim');
+/** (World 26) The loading of the ships that follow her, of their own time (Drumhill's drum). */
+export const drumShare = (bag: unknown): number => ownShare(bag, 'wardrum');
 export const mendShare = (bag: unknown): number => ownShare(bag, 'carpenter');
 export const fleetHitShare = (bag: unknown): number => ownShare(bag, 'admiral');
 
