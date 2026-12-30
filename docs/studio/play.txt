@@ -3,7 +3,10 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
-missions-fleet | FIXED: the sailing keys stay on screen | Bottom right, the whole time you sail.
+ironclad-fleet | NEW: the ironclad has three reticles | One for each gun. Click fires all three.
+rocket-night | NEW: the firework is a burst of stars | Press V, fly it with WASD, click to burst. It hits more than twice as hard.
+shoot-caller | FIXED: merchant ships can be shot | One lies at the dock, ahead on the right. Four hits sink it.
+missions-fleet | NEW: WASD is one key in the list | Bottom right, the whole time you sail.
 last-light | NEW: the ending | Sound on. Press E. 52 seconds.
 last-wall | The old fortress: the outer wall | Being rebuilt as a red-roofed city of real blocks.
 last-drowned | The old fortress: the ten outposts | They move into the new city.
@@ -101,8 +104,7 @@ ruins | NEW: the land round your town | Sleepy green instead of dead grey. Click
 new-area | NEW: discover an area | Hold W for about half a minute. The mist opens, you get gold, your town earns more.
 world-tree | NEW: the World Tree, rebuilt | Move the mouse up to see it all. Homes, rope bridges, lanterns at dusk.
 missile-tree | NEW: bring the World Tree down | Fly the missile into it. It falls, then grows back.
-rocket-first | NEW: your first firework rocket | Press V, then fly it with WASD. Click to burst it.
-rocket-night | NEW: rockets by night | Over a small fleet. Each one has other colours.
+rocket-first | The firework by day | Press V, then fly it with WASD. Click to burst it.
 rocket-home | NEW: a rocket over your own town | People look up and cheer. Nothing breaks.
 send-home | NEW: send her home | On her card, the map or the Fleet list. H at the helm sails you home.
 mending | NEW: ships heal | In seconds in harbour, slowly by themselves at sea.

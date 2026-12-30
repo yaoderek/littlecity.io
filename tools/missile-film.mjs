@@ -82,7 +82,8 @@ try {
   if (flags.key) await page.evaluate(() => void (window.__soon = true)); // (A firework's flight may be under a second.)
   if (flags.key) await page.evaluate(async (shown) => {
     const { contentOf } = await import('/src/empire/lights/shared/content.ts'), f = contentOf(window.__lc.lights, (await import('/src/life/lights/sea/firework/firework.rules.ts')).default);
-    f?.give();
+    const shop = contentOf(window.__lc.lights, (await import('/src/life/lights/sea/shop/shop.rules.ts')).default);
+    for (let i = 0; i <= shown; i++) shop?.buy('firework');
     while (shown > f.flown + 1 && f.light());
   }, Number(flags.shown ?? 0));
   // --profile: who had the page in its long frames.

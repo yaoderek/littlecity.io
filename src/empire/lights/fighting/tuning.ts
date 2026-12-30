@@ -126,6 +126,9 @@ export const SHIP_WAR = {
   further: { ironclad: 6, firecracker: 8 } as Partial<Record<string, number>>,
 } as const;
 
+/** (Fighting 51, Derek: "ironclad should have three reticles, cuz it has three guns") Great guns a side, each laid on its own circle: the ironclad's three ports. Every other ship's guns share one. */
+export const mountsOf = (kind: string): number => (kind === 'ironclad' ? 3 : 1);
+
 /** (Sea 22) A ship with two guns or more carries them half a side, each side loaded on its own (a broadside). */
 export function broadside(kind: string): boolean {
   return (SHIP_WAR.guns[kind as keyof typeof SHIP_WAR.guns] ?? 0) >= 2;

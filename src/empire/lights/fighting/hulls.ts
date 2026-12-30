@@ -104,6 +104,8 @@ export const hullWhat = (c: { kind: string; ship: number | null }): string => (c
 const HERS = ' hers', TOLD = ' told';
 /** (A town's own trader is told of by the shell; a merchant the Harpooners run down is a hull like any foe's.) */
 const TRADERS = 'town-ships', FOE = 'foe:';
+/** (2026-12-29) The harbour's callers and the traders on their rounds, as foes she may shoot: their hulls are told of by the shell already. */
+export const CALLERS = 'callers', ROVERS = 'rovers';
 const hullOfFoe = (f: Foe): string => (f.owner === TRADERS ? 'trader' : FOE + f.id);
 const shipBox = (o: SeenShip): Afloat => {
   const [long, beam] = drawnHullOf(o.craft.kind as Parameters<typeof drawnHullOf>[0]);
@@ -127,7 +129,7 @@ function listHulls(ctx: Ctx, by: string[] = []): Afloat[] {
   const out: Afloat[] = [];
   const had = new Set<string>();
   for (const f of foesOf(ctx)) {
-    if (!f.afloat || f.passes) continue;
+    if (!f.afloat || f.passes || f.owner === CALLERS || f.owner === ROVERS) continue;
     const what = hullOfFoe(f);
     if (what === 'trader' && s.toldList.some((o) => o.what === 'trader')) continue;
     had.add(what);
@@ -191,7 +193,7 @@ export function hullsRound(ctx: Ctx, what: string, me: HullBox, r = 7, but?: (o:
       if (q) now.push(q);
     } else {
       const f = foeBy(ctx, by, by === TRADERS ? null : o.what.slice(FOE.length));
-      if (f?.afloat && !f.passes) now.push({ what: o.what, ...foeBox(f) });
+      if (f?.afloat && !f.passes && f.owner !== CALLERS && f.owner !== ROVERS) now.push({ what: o.what, ...foeBox(f) });
     }
   });
   return hullsNear(now, what, me, r, but);

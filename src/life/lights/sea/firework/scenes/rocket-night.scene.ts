@@ -8,7 +8,6 @@ import { inThe } from '@/life/lights/fighting/day';
 import { helmScene, layPatrol } from '@/life/lights/fighting/foes/grey-navy/grey-patrol.scene';
 import { seaSpot } from '@/life/lights/sea/scenes';
 import shop from '../../shop/shop.rules';
-import firework from '../firework.rules';
 
 /** Rockets she has. */
 const HAS = 9;
@@ -25,9 +24,8 @@ export default defineScene({
     const r = helmScene(kit, 'rocket-night', ['cog'], at, { x: at.x + fx * 20, z: at.z + fz * 20 }, { hull: 2, guns: 2, sails: 1 });
     if (!r) return kit.look;
     inThe(kit.state, 'night', 0.12);
-    contentOf(kit.st.e, firework)?.give();
     kit.st.grant({ gold: GEAR.firework.price * HAS });
-    for (let i = 1; i < HAS; i++) contentOf(kit.st.e, shop)?.buy('firework');
+    for (let i = 0; i < HAS; i++) contentOf(kit.st.e, shop)?.buy('firework');
     layPatrol(kit, r.her, [
       { kind: 'frigate', across: 0, along: 0 },
       { kind: 'frigate', across: -6, along: -4 },

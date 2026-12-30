@@ -43,6 +43,8 @@ import gun, { GUN, type Ball, type Fall, type Gun } from './gun.rules';
 const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
 /** The gun on her deck: its size, its barrel's height over the post's foot and its length (the swivel gun's own, scaled). */
 const DECK = { size: 1.05, barrelY: 0.36 * 1.05, barrel: 0.42 * 1.05, turn: 3.2 } as const;
+/** (Fighting 51) Columns between the ironclad's gun ports along her side (src/parts/actors/ships/ironclad.ts, at the size hers is drawn). */
+const PORTS = 0.68;
 /** Seconds a fall's word stays (fading over its last quarter second). */
 /** The ball: a small dark dot (the cannon's own ball, drawn this many times its size). */
 const BALL = 0.8;
@@ -362,16 +364,28 @@ export default defineSystem<State>({
 
     // ── the balls: each new one is a shot (smoke at her rail, the gun kicks, the crew fall to) ──
     let fired = false;
+    const smoked = new Set<number>();
     for (const b of g.balls) {
       if (st.seenBalls.has(b)) continue;
       st.seenBalls.add(b);
-      const from = muzzle ?? { x: b.fromX, y: SEA_Y + 0.6, z: b.fromZ };
+      let from = muzzle ?? { x: b.fromX, y: SEA_Y + 0.6, z: b.fromZ };
+      if (b.mount && hull) {
+        // (Fighting 51) The ironclad's fore and after guns: each from its own port along her side, its circle's end of her.
+        const ax = Math.sin(hull.yaw), az = Math.cos(hull.yaw), dx = b.x - from.x, dz = b.z - from.z;
+        const k = PORTS * b.mount * (Math.sign(az * dx - ax * dz) || 1);
+        from = { x: from.x + ax * k, y: from.y, z: from.z + az * k };
+      }
       const kit = st.spare.pop() ?? { h: st.stage.spawnMesh(cannonBallMesh(), HIDDEN), trail: st.stage.spawnMesh(trailMesh(), HIDDEN) };
       const gold = b.fx?.golden ? st.stage.spawnMesh(goldBallMesh(), HIDDEN) : null;
       gold?.setParams(1, 0, 0, 2);
       st.flights.push({ ball: b, age: 0, from, gold, ...kit });
       // (A ball of her hand's names no foe: the gun stays laid where she aims.)
       if (b.foe) st.at = b.foe;
+      if (b.mount && fired && !smoked.has(b.mount)) {
+        const d = hyp(b.x - from.x, b.z - from.z) || 1;
+        smoke(st, from, (b.x - from.x) / d, (b.z - from.z) / d, signals);
+      }
+      smoked.add(b.mount ?? 0);
       if (!fired) {
         fired = true;
         const d = hyp(b.x - from.x, b.z - from.z) || 1;

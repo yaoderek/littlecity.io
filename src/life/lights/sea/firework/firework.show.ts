@@ -3,8 +3,8 @@
 //
 //   the fuse     it stands at her rail and spits; everything its shell will want is made ready then
 //   the flight   the paper rocket with a tail of falling sparks and a thread of smoke, its light on what it passes
-//   the shell    a great round of petals, a smaller heart in a second colour, a crackle after them, embers sinking to the
-//                water; its colour on hulls and walls (src/render/blasts.ts `fire`). The colours are the next each time
+//   the shell    a white star at its heart, rays, a great round of turning stars with a smaller one in it, glitter strewn
+//                along their ways and sinking to the water, a crackle after them; its colour on hulls and walls (src/render/blasts.ts `fire`). The colours are the next each time
 //   people       near it on land they look up, wave and cheer
 //
 // One shell's things are a fixed number of each, made once by colour and kept while any is wanted. (Fighting 44) The Firecracker's
@@ -28,14 +28,14 @@ import { rgb } from '@/style/damage';
 import { Fx } from '../acts/gun.show';
 import { noseOf } from '../missile/flight';
 import { flownOn, type Flown } from '../missile/pilot';
-import { petalMesh, rocketMesh, starletMesh } from './art';
+import { petalMesh, rocketMesh, starletMesh, starMesh } from './art';
 import { FIREWORK } from './firework.rules';
 import { takeBursts, takeWanted, type Burst } from './told';
 import { RIDE, SHELLS, TUBE, TUBED } from './tune';
 
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
-/** The shell: how many petals, of its heart, of the crackle; how far each goes (columns); how long it all takes (seconds). */
-const SHELL = { petals: 104, heart: 40, crackle: 84, r: 9.2, inner: 4.4, life: 5.4, embers: 2.6, up: 4, kept: 4 } as const;
+/** The shell: how many stars, rays, of the crackle; how far each goes (columns); how long it all takes (seconds). */
+const SHELL = { petals: 72, heart: 46, crackle: 84, r: 9.2, life: 5.4, embers: 2.6, up: 4, kept: 4 } as const;
 /** Its tail: sparks alive at most, how many a second, how long each lives; puffs of smoke. */
 const TAIL = { most: 150, rate: 210, life: 0.7, puffs: 40, every: 1.1, stay: 2.2 } as const;
 /** How far its light reaches, at the burst and in flight (columns). */
@@ -57,7 +57,7 @@ interface State {
   owed: number;
   puffs: Puff[];
   puffed: number;
-  /** By shell look: its petals, its heart, its crackle and its embers. */
+  /** By shell look: its stars, its rays, its crackle and its glitter. */
   made: Map<number, InstanceHandle[][]>;
   making: { look: number; todo: [number, () => MeshData][] }[];
   /** Open now, the newest last. */
@@ -83,8 +83,8 @@ function wants(st: State, look: number): void {
   if (st.made.has(look)) return;
   const row = (n: number, k: number, mesh: () => MeshData): [number, () => MeshData][] => Array.from({ length: few(n) }, () => [k, mesh]);
   st.made.set(look, [[], [], [], []]);
-  let turn = 0; // (One petal in four is of the third colour.)
-  st.making.push({ look, todo: [...row(SHELL.petals, 0, () => petalMesh(look, turn++ % 4 === 3 ? 2 : 0)), ...row(SHELL.heart, 1, () => petalMesh(look, 1)), ...row(SHELL.crackle, 2, () => starletMesh(look, 2)), ...row(SHELL.petals, 3, () => petalMesh(look, 0))] });
+  let turn = 0; // (Half its stars are of its own colour, the rest of the other two.)
+  st.making.push({ look, todo: [...row(SHELL.petals, 0, () => starMesh(look, [0, 1, 0, 2][turn++ % 4]!)), ...row(SHELL.heart, 1, () => petalMesh(look, 1)), ...row(SHELL.crackle, 2, () => starletMesh(look, 2)), ...row(SHELL.petals, 3, () => starletMesh(look, 1))] });
 }
 function make(st: State, most: number, look?: number): void {
   for (let i = 0; i < most; ) {
@@ -144,6 +144,8 @@ function bursts(st: State, b: Burst): void {
   else if (b.struck === 'hull' || b.foe) hitAt(st.fx, st.stage, b.x, Math.max(b.y, SEA_Y + 0.6), b.z);
   if (b.at) mischiefOf(st.stage).blastNow([b.at.x, b.at.y, b.at.z], b.at.power);
   else if (b.breaks && !inSolid(b.x + b.dir[0] * 0.4, b.y, b.z + b.dir[1] * 0.4) && !inSolid(b.x, b.y, b.z)) mischiefOf(st.stage).blastNow([b.x + b.dir[0] * 0.3, b.y, b.z + b.dir[1] * 0.3], b.power ?? FIREWORK.power);
+  // The star at its heart: there at once, wide, and gone.
+  st.fx.play('firework-heart', () => starMesh(1, 2), 0.42, (t, m) => void fly(b.x, shell.y, b.z, b.n, 0, b.n + t * 1.4, Math.max(0.01, 7.5 * size * Math.sin(Math.PI * Math.sqrt(t)) * (1 - 0.3 * t)), m), 0, () => 1);
   for (let i = 0; i < 4; i++) {
     const a = i * 2.4, late = 0.5 + i * 0.05;
     st.fx.play(`firework-mist${i % 3}`, () => smokeMesh(true, i % 3), 3, (t, m) => {
@@ -189,8 +191,20 @@ function stepShell(st: State, s: Shell, dt: number): void {
     h.setMatrix(drawn(st.m, wide * thin * (0.72 + 0.28 * Math.min(1, t * 2)) * (1 - 0.4 * hangs) * (0.45 + 0.55 * dies) * wink, Math.max(wide, long)));
     h.setParams(1);
   });
-  streaks(petals, SHELL.r, 2.9, 0.3, 0.8, 'petal');
-  streaks(heart, SHELL.inner, 2.3, 0.26, 0.65, 'heart');
+  // The burst's rays: gone almost at once, before they can hang.
+  streaks(heart, SHELL.r * 0.8, 0.55, 0.36, 0.22, 'heart');
+  // The stars: thrown out in a round, big and turning, held by the air; then each winks and is gone.
+  petals.forEach((h, i) => {
+    const until = 2.1 + 0.8 * rand(i, 'ends');
+    if (t > until || t < 0.02 || bare(i)) return h.setMatrix(HIDDEN);
+    // (One in three stops half way: a second, smaller round within the first.)
+    const near = i % 3 === 0, w = spread(i, petals.length), p = at(w, size * SHELL.r * (near ? 0.52 : 1) * (0.94 + 0.12 * rand(i, 'petal')), t);
+    if (p[1] < SEA_Y + 0.2) return h.setMatrix(HIDDEN);
+    const grows = Math.min(1, t / 0.22), dies = Math.min(1, (until - t) / 0.45), beat = 1 + 0.14 * Math.sin(t * 13 + i * 2.1);
+    const k = thin * (near ? 0.75 : 1) * (0.85 + 0.6 * rand(i, 'big')) * (0.35 + 0.65 * grows) * dies * beat;
+    h.setMatrix(fly(p[0], p[1], p[2], i * 1.3 + t * (0.7 + rand(i, 'turn')), 0.5 * Math.sin(i + t * 1.7), i + t * (i % 2 ? 2.6 : -2.6), Math.max(0.01, k), st.m));
+    h.setParams(1);
+  });
   // The crackle: little stars that snap open all through the round, one after another.
   crackle.forEach((h, i) => {
     const q = (t - 1.1 - 1.3 * rand(i, 'when')) / 0.26;
@@ -200,11 +214,11 @@ function stepShell(st: State, s: Shell, dt: number): void {
     h.setMatrix(fly(p[0], p[1], p[2], i, i * 0.7, 0, k, st.m));
     h.setParams(1);
   });
-  // The embers: each petal's end, sinking slowly, swaying, going out over the water or on it.
+  // The glitter: little stars strewn along each star's way, sinking slowly after it, winking, out by the water.
   embers.forEach((h, i) => {
-    const q = t - 2.4, ends = SHELL.embers * (0.65 + 0.5 * rand(i, 'ember'));
-    if (q < 0 || q > ends || i % 3 === 2 || bare(i)) return h.setMatrix(HIDDEN);
-    const p = at(spread(i, embers.length), size * SHELL.r * (0.9 + 0.16 * rand(i, 'petal')), 2.4), down = p[1] - 1.15 * q - 0.35 * q * q;
+    const born = 0.12 + 0.75 * rand(i, 'born'), q = t - born, ends = SHELL.embers * (0.55 + 0.6 * rand(i, 'ember'));
+    if (q < 0 || q > ends || bare(i)) return h.setMatrix(HIDDEN);
+    const p = at(spread(i, embers.length), size * SHELL.r * (i % 3 === 0 ? 0.52 : 1) * (0.94 + 0.12 * rand(i, 'petal')), born), down = p[1] - 0.5 * q - 0.42 * q * q;
     if (down < SEA_Y + 0.03) {
       h.setMatrix(HIDDEN);
       if (s.rings < 7 && down > SEA_Y - 0.12 && i % 4 === 0) {
@@ -213,9 +227,8 @@ function stepShell(st: State, s: Shell, dt: number): void {
       }
       return;
     }
-    const k = Math.min(1, (ends - q) * 1.6) * (0.7 + 0.3 * Math.sin(st.clock * 19 + i * 3));
-    fly(p[0] + 0.16 * Math.sin(q * 3 + i), down, p[2] + 0.16 * Math.cos(q * 2.6 + i), i, -1.5 + 0.2 * Math.sin(q * 3 + i), 0, 1, st.m);
-    h.setMatrix(drawn(st.m, 0.2 * k, 0.5 * k));
+    const k = 0.42 * thin * Math.min(1, q * 8) * Math.min(1, (ends - q) * 1.6) * (0.65 + 0.35 * Math.sin(st.clock * 17 + i * 3));
+    h.setMatrix(fly(p[0] + 0.16 * Math.sin(q * 3 + i), down, p[2] + 0.16 * Math.cos(q * 2.6 + i), i + q * 2, i * 0.7, 0, Math.max(0.01, k), st.m));
     h.setParams(1);
   });
 }

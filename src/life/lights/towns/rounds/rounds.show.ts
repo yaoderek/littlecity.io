@@ -95,7 +95,9 @@ export default defineSystem<State>({
       ship.trim(dt, { lee: w.dirX * cos - w.dirZ * sin, along: w.dirX * sin + w.dirZ * cos, strength: w.strength }, SHIPS.sailTime);
       swellAt(t, 0.37 + i * 0.29, (ship.rig.bow - ship.rig.stern) * 0.35, w.strength * (1 + way), c.swell);
       const heel = -0.05 * Math.min(1, w.strength) * ship.canvas * (w.dirX * cos - w.dirZ * sin);
-      fly(r.x, SEA_Y + c.swell.heave * 0.6, r.z, yaw, c.swell.pitch * 0.5 - way * 0.02, c.swell.roll * 0.5 + heel, SCALE, st.m);
+      // (Sunk, she settles by the head and lists, as any ship.)
+      const gone = r.under ?? 0;
+      fly(r.x, SEA_Y + c.swell.heave * 0.6 - 3.6 * gone * gone, r.z, yaw, c.swell.pitch * 0.5 - way * 0.02 + 0.45 * gone, c.swell.roll * 0.5 + heel + 0.6 * gone, SCALE, st.m);
       ship.pose(st.m, Math.atan2(w.dirX, w.dirZ), SCALE);
       billowSails(ship, st.m, 1, w.dirX * sin + w.dirZ * cos, w.strength, way, dt, t, 5 + i);
       const hull = ship.rig.hull;

@@ -1,7 +1,7 @@
 // The firework rocket (Fighting 41): what early she may fly by hand herself, long before the submersible's missile. Pure.
 //
 //   hers     bought in the Shop beside the other shots, a piece at a time (GEAR.firework), never fitted: any ship of hers
-//            with a cannon lights one from the store (V). The first is given to her, once
+//            with a cannon lights one from the store (V). None is hers until she buys it
 //   burst    what it ran into is struck: a ship FIREWORK.hits and its sails holed (`slowFoe`); a lookout's gun FIREWORK.gun
 //            strikes, a near one's armour; blocks break (`breaks`: ./firework.show.ts sets the blast off); a boss
 //            FIREWORK.boss. A lookout loses its top to one and all of it to the next (`at`: where the blast goes off).
@@ -9,7 +9,7 @@
 //   never    her own ships, home and the towns that joined her: a burst over them is only pretty. Run into a survivor town, it
 //            is a shot at it (`shotLanded`); burst in the air over one it is a present
 //
-// Its bag (`state.content.firework`): whether the first was given, and how many she has flown (the colours go by it).
+// Its bag (`state.content.firework`): how many she has flown (the colours go by it).
 // Owner: Fighting.
 
 import { CELL_H, key, SEA_Y, SIZE_Y } from '@/core/grid';
@@ -25,14 +25,14 @@ import { isBoss } from '../missile/missile.rules';
 import shop from '../shop/shop.rules';
 
 export const FIREWORK = {
-  /** A ship it runs into: three cannonballs, and its sails holed: this share of its pace, for so long (seconds). */
-  hits: 3,
+  /** A ship it runs into: seven cannonballs, and its sails holed: this share of its pace, for so long (seconds). */
+  hits: 7,
   torn: { pace: 0.5, seconds: 8 },
-  /** A boss: about a ball and a half. A gun up on a tower: a near lookout's armour, not the blow after it. */
-  boss: 1.5,
-  gun: 2,
+  /** (2026-12-29, Derek: "should also do more damage") A boss: three balls. A gun up on a tower: a lookout's armour and more. */
+  boss: 3,
+  gun: 4,
   /** Round its burst (columns): each enemy singed this much, and frightened from its guns so long (seconds). */
-  singe: { r: 9, high: 9, hits: 1, daze: 5 },
+  singe: { r: 9, high: 9, hits: 2, daze: 5 },
   /** How near a hull or a gun is what it ran into (columns past its side). */
   on: 1.4,
   gunOn: 3.4,
@@ -40,15 +40,16 @@ export const FIREWORK = {
    * (Fighting 44) From the Firecracker's tubes a stronger one: these hits, or this share of what a great ship stands, never
    * over `most`; and one she sends by herself, not flown by hand, does this share of it and frightens nobody.
    */
-  tubes: { hits: 6, share: 0.15, most: 16, gun: 3, boss: 2.5, power: 2.5, alone: 0.6 },
+  tubes: { hits: 10, share: 0.2, most: 24, gun: 5, boss: 4, power: 3, alone: 0.6 },
   /** Its blast on blocks (a cannonball 1.5, a mortar's shell 3.5): a roof, a tower's top. */
-  power: 2.1,
+  power: 2.6,
   /** A lookout's: this near its tall tower (columns) is on it; the blast that takes its top two storeys, and the one at its foot that brings all of it down. */
   lookout: { on: 4.5, top: 1.7, foot: 2.8 },
 } as const;
 
 export interface FireworkBag {
-  given: boolean;
+  /** An older save's present of one, taken back while she has not flown it. Left out: none. */
+  given?: boolean;
   flown: number;
 }
 export interface FireworkBurst {
@@ -76,8 +77,6 @@ export interface Firework {
   /** How many she has. */
   readonly left: number;
   readonly flown: number;
-  /** The first, given to her: once in a life. False: she has had it. */
-  give(): boolean;
   /** One is lit on the ship she steers. False: none left, or no ship of hers to light it on. */
   light(): boolean;
   /** (Fighting 44) One from a tube of hers goes up: counted, for its colours. */
@@ -96,7 +95,7 @@ export default defineRules<FireworkBag, Firework>({
   name: 'firework',
   read(saved) {
     const o = rec(saved);
-    return { given: o.given === true, flown: typeof o.flown === 'number' && Number.isFinite(o.flown) ? Math.max(0, Math.floor(o.flown)) : 0 };
+    return { ...(o.given === true ? { given: true } : {}), flown: typeof o.flown === 'number' && Number.isFinite(o.flown) ? Math.max(0, Math.floor(o.flown)) : 0 };
   },
   install({ ctx, bag }) {
     const s = ctx.s;
@@ -132,19 +131,15 @@ export default defineRules<FireworkBag, Firework>({
         ? { x: t.x + 0.5, y: top.y * CELL_H, z: t.z + 0.5, power: FIREWORK.lookout.top }
         : { x: t.x + 0.5, y: (foot.y + 0.5) * CELL_H, z: t.z + 0.5, power: FIREWORK.lookout.foot };
     };
+    // (2026-12-29, Derek: "firework shouldnt be a default on the ship") The one an older save was given and never flew.
+    if (bag.given && bag.flown === 0 && left() === 1) delete store().firework;
+    delete bag.given;
     const api: Firework = {
       get left() {
         return left();
       },
       get flown() {
         return bag.flown;
-      },
-      give() {
-        if (bag.given) return false;
-        bag.given = true;
-        store().firework = left() + 1;
-        ctx.emit('changed', null);
-        return true;
       },
       light() {
         const h = atHelmOf(ctx), n = left();

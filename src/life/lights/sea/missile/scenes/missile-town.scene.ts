@@ -5,7 +5,7 @@ import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf, hullFits } from '@/empire/voyage/sailing';
 import { solidOf } from '@/empire/voyage/voyage';
-import firework from '@/life/lights/sea/firework/firework.rules';
+import shop from '../../shop/shop.rules';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { helmLookingOut } from './missile.scene';
 
@@ -23,7 +23,7 @@ export default defineScene({
     const [boat] = writtenBoats(st, ['submersible']), { solid } = solidOf(EMPIRE_SIZE, st.g.terrain.height, []);
     if (boat === undefined) return kit.look;
     st.grant({ gold: 20000 });
-    for (let i = 0; i < 3; i++) contentOf(st.e, firework)?.give();
+    for (let i = 0; i < 3; i++) contentOf(st.e, shop)?.buy('firework');
     st.field.look(Math.round(t.x), Math.round(t.z), 80);
     st.e.addSeaLight({ id: `hail:${t.id}`, x: t.x, z: t.z, reach: 62 });
     const toward = Math.atan2(t.berth.z - t.z, t.berth.x - t.x);

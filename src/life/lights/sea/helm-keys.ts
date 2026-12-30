@@ -11,6 +11,8 @@ export function helmKeys(line: string): HelmKey[] {
     const m = /^(Esc|Échap|[A-Z](?:\/[A-Z])?|click|mouse)(?![a-z])[\s:：で]*(.+)$/u.exec(part) ?? /^([^:：]{1,10}?)\s*[:：]\s*(.+)$/u.exec(part);
     return m ? { cap: m[1]!, does: m[2]! } : { cap: '', does: part };
   });
+  // (Derek: "also combine wasd into one thing") W, S and A/D are one key cap: sail.
+  if (all[0]?.cap === 'W' && all[1]?.cap === 'S' && all[2]?.cap === 'A/D') all.splice(0, 3, { cap: 'WASD', does: all[0].does });
   const leaves = (k: HelmKey): boolean => k.cap === 'Esc' || k.cap === 'Échap';
   return [...all.filter((k) => !leaves(k)), ...all.filter(leaves)];
 }

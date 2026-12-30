@@ -1,4 +1,4 @@
-// What would hurt unseen: a save that no longer loads, a rocket given twice or burnt for nothing, one that breaks what is hers.
+// What would hurt unseen: a save that no longer loads, a rocket burnt for nothing, one that breaks what is hers.
 import { expect, it } from 'vitest';
 import { createEmpire } from '@/empire/lights/empire';
 import { contentOf, defineRules } from '@/empire/lights/shared/content';
@@ -27,19 +27,17 @@ function sea(gold: number, content: Record<string, unknown> = {}) {
   return { e, f: contentOf(e, firework)!, shop: contentOf(e, shop)!, foes, all };
 }
 
-it('broken or missing bags load, and the first is given once in a life', () => {
+it('broken or missing bags load; none is hers until bought, and an older save\'s unflown present is taken back', () => {
   for (const bag of [undefined, null, 7, 'x', [], { given: 'no', flown: 'x' }]) {
     const { f } = sea(0, { firework: bag, shop: bag });
     expect(f.left).toBe(0);
-    expect(f.give()).toBe(true);
-    expect(f.give()).toBe(false);
-    expect(f.left).toBe(1);
   }
-  const { e, f, all } = sea(0);
-  f.give();
+  expect(sea(0, { firework: { given: true, flown: 0 }, shop: { store: { firework: 1 } } }).f.left).toBe(0);
+  expect(sea(0, { firework: { given: true, flown: 0 }, shop: { store: { firework: 3 } } }).f.left).toBe(3);
+  const { e, f, all } = sea(0, { shop: { store: { firework: 1 } } });
   expect(f.light()).toBe(true);
   const again = contentOf(createEmpire(3, JSON.parse(JSON.stringify(e.snapshot())), 0, all), firework)!;
-  expect([again.left, again.flown, again.give()]).toEqual([0, 1, false]);
+  expect([again.left, again.flown]).toEqual([0, 1]);
 });
 
 it('another for its gold, taken once; none is lit that she has not', () => {
@@ -60,8 +58,8 @@ it('a ship it runs into is struck, those near singed, a boss barely, and what is
   const { f, foes } = sea(0);
   const did = f.burst({ x: 130, y: 1.5, z: 100, struck: 'hull' });
   expect(did.foe).toBe('brig-1');
-  expect(foes.brig.taken).toBe(3);
-  expect(foes.near.taken).toBe(1);
-  expect(foes.kraken.taken).toBeLessThanOrEqual(2);
+  expect(foes.brig.taken).toBe(7);
+  expect(foes.near.taken).toBe(2);
+  expect(foes.kraken.taken).toBeLessThanOrEqual(3);
   expect(foes.far.taken).toBe(0);
 });

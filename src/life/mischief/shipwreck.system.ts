@@ -291,6 +291,13 @@ function piece(st: State, kind: number, x: number, y: number, z: number, vx: num
   return { h: st.own.stage.spawnMesh(wreckPieceMesh(kind), HIDDEN), x, y, z, yaw: rand(seed, 'yaw') * 6, vx, vy, vz, air: true, age: 0, spin: (rand(seed, 'spin') - 0.5) * 8, seed };
 }
 
+const states = new WeakMap<LifeStage, State>();
+/** Empire: a ball sank the ship whose middle is here (3), or shot a mast out of her (2): she alone answers, as to a blast. */
+export function shootShip(stage: LifeStage, x: number, z: number, hurt: 2 | 3): void {
+  const st = states.get(stage), harbour = harbourOf(stage);
+  if (st && harbour) for (const h of harbour.strike(x, z, hurt === 3 ? 0 : -1, 0, 0)) hit(st, stage, h, [x, z]);
+}
+
 function strike(st: State, stage: LifeStage, x: number, z: number, power: number): void {
   const r3 = BLAST.rubble * power * 0.9, r2 = BLAST.wreck * power, r1 = BLAST.shake * power;
   const harbour = harbourOf(stage);
@@ -356,6 +363,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = { d: mischiefOf(ctx.stage), own: ownStage(ctx.stage), shape: null, pieces: [], swimmers: [], burning: [], puffs: [], spouts: [], pending: [], time: 0, now: 0, boatFires: [], off: () => {} };
+    states.set(ctx.stage, st);
     st.off = st.d.on((e) => onEvent(st, ctx.stage, e));
     // For tests and watching (like __lcPeople): the harbour on this stage.
     Object.defineProperty(globalThis, '__lcHarbour', { get: () => harbourOf(ctx.stage), configurable: true });

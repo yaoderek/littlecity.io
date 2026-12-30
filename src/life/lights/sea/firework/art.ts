@@ -54,6 +54,26 @@ export function petalMesh(shell: number, part: number): MeshData {
   });
 }
 
+/** (2026-12-29, Derek: "should have some stars coming out") A star of the shell: five points, plump in the middle, 1 across, its facets two shades of its colour. */
+export function starMesh(shell: number, part: number): MeshData {
+  return cached(`firework-big-star-${shell}-${part}`, () => {
+    const b = new MeshBuilder({ ink: 'firework-shell' }), color = SHELLS[shell]![part]!;
+    b.setPattern(airborne(PATTERN.glow)).setInk('petal');
+    const rim = Array.from({ length: 10 }, (_, i): [number, number, number] => {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.235 : 0.52;
+      return [Math.cos(a) * r, Math.sin(a) * r, 0];
+    });
+    // (One way up for all of it: its two shades are its light, no crease is inked across it.)
+    const normals = Array.from({ length: 3 }, (): [number, number, number] => [0, 1, 0]);
+    for (const side of [1, -1]) for (let i = 0; i < 10; i++) {
+      const p = rim[i]!, q = rim[(i + 1) % 10]!, mid: [number, number, number] = [0, 0, 0.2 * side];
+      b.setColor(lighter(color, i % 2 ? 0.05 : 0.42));
+      b.polygon(side > 0 ? [mid, p, q] : [mid, q, p], { normals });
+    }
+    return b.build();
+  });
+}
+
 /** An ember or a star of the crackle: a little six-pointed jack, 1 across. */
 export function starletMesh(shell: number, part: number): MeshData {
   return cached(`firework-star-${shell}-${part}`, () => {

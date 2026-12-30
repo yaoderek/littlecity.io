@@ -7,7 +7,6 @@ import { inThe } from '@/life/lights/fighting/day';
 import { homePier } from '@/life/lights/fighting/fleet/scenes';
 import { helmScene } from '@/life/lights/fighting/foes/grey-navy/grey-patrol.scene';
 import shop from '../../shop/shop.rules';
-import firework from '../firework.rules';
 
 /** Rockets she has. */
 const HAS = 9;
@@ -22,9 +21,8 @@ export default defineScene({
     const r = helmScene(kit, 'rocket-home', [], { x: pier.x + (dx / d) * 14, z: pier.z + (dz / d) * 14 }, fire, { hull: 0, guns: 0, sails: 0 });
     if (!r) return kit.look;
     inThe(kit.state, 'dusk', 0.2);
-    contentOf(st.e, firework)?.give();
     st.grant({ gold: GEAR.firework.price * HAS });
-    for (let i = 1; i < HAS; i++) contentOf(st.e, shop)?.buy('firework');
+    for (let i = 0; i < HAS; i++) contentOf(st.e, shop)?.buy('firework');
     return r.look;
   },
   up: (lc) => void lc.sea?.takeHelm(),

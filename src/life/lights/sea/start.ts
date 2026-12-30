@@ -74,6 +74,7 @@ import type { JobInput } from '@/empire/jobs/types';
 import { setSeaLook, SEA_LIGHTS } from '@/render/cloud';
 import { LAMP_FULL, setLampReach } from '@/render/mist';
 import shopLines from './shop/shop.lines';
+import { CALLERS, ROVERS } from '@/empire/lights/fighting/hulls';
 import fireworkLines from './firework/firework.lines';
 import fireworkRules, { PRICE as FIREWORK_PRICE } from './firework/firework.rules';
 import { burstOn } from './firework/told';
@@ -336,7 +337,7 @@ export function startSea(host: SeaHost): Sea {
     for (const f of empire.foes()) {
       // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
       // (Fighting 24) Nor is what a ship sails over.
-      if (!f.afloat || f.owner === 'town-ships' || f.passes) continue;
+      if (!f.afloat || f.owner === 'town-ships' || f.owner === CALLERS || f.owner === ROVERS || f.passes) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }
@@ -1610,8 +1611,8 @@ export function startSea(host: SeaHost): Sea {
   const aimPulse = aimPath('lc-sea-aim-pulse');
   aimSvg.append(aimReach, aimUnder, aimEmpty, aimLine, aimFresh, aimCross, aimDot, aimPulse);
   layer.appendChild(aimSvg);
-  /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. `grow` (Fighting 29, Derek: "bigger and bolder"): drawn this many times wider than the balls fall, for the eye alone. */
-  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55, grow: 1.6 } as const;
+  /** The reticle's ticks round its ring, the gap between two (radians), the crosshair's ticks (shares of its radius), the centre's, a fresh tick's and the pulse's seconds. `grow` (Fighting 29, Derek: "bigger and bolder"): drawn this many times wider than the balls fall, for the eye alone. `growEach` (Fighting 51): the same where she lays several guns, each its own reticle side by side (the ironclad's three). */
+  const RETICLE = { ticks: 12, gap: 0.16, crossOut: 0.82, crossIn: 0.56, dot: 0.13, fresh: 0.28, pulse: 0.5, pulseGrow: 0.55, grow: 1.6, growEach: 0.7 } as const;
   /** (Sea 39) An aim this many times past her guns' reach is a look, not a shot. */
   const LOOKS_FAR = 1.5;
   /** The reticle's clock (seconds), the ticks filled last frame, when the newest filled and when it was last loaded. */
@@ -1695,8 +1696,19 @@ export function startSea(host: SeaHost): Sea {
       else reticle.freshAt = reticle.t;
     }
     reticle.filled = filled;
-    const shown = a.r * RETICLE.grow;
-    const tick = (i: number, r = shown): string | null => waterLine(eye, arcOf(a.x, a.z, r, far + i * step + RETICLE.gap / 2, step - RETICLE.gap, 6), false, ringY);
+    const each = a.each ?? [a];
+    const shown = a.r * (a.each ? RETICLE.growEach : RETICLE.grow);
+    /** The same line round every gun's own point (null: one is behind the eye). */
+    const round = (line: (p: { x: number; z: number }) => string | null): string | null => {
+      let d = '';
+      for (const p of each) {
+        const one = line(p);
+        if (one === null) return null;
+        d += one;
+      }
+      return d;
+    };
+    const tick = (i: number, r = shown): string | null => round((p) => waterLine(eye, arcOf(p.x, p.z, r, far + i * step + RETICLE.gap / 2, step - RETICLE.gap, 6), false, ringY));
     let loadedD = '', emptyD = '', freshD = '';
     for (let i = 0; i < n; i++) {
       const d = tick(i);
@@ -1710,11 +1722,11 @@ export function startSea(host: SeaHost): Sea {
     for (let k = 0; k < 4; k++) {
       const ang = far + (k * Math.PI) / 2;
       const c = Math.cos(ang), sn = Math.sin(ang);
-      const d = waterLine(eye, [[a.x + c * shown * RETICLE.crossOut, a.z + sn * shown * RETICLE.crossOut], [a.x + c * shown * RETICLE.crossIn, a.z + sn * shown * RETICLE.crossIn]], false, ringY);
+      const d = round((p) => waterLine(eye, [[p.x + c * shown * RETICLE.crossOut, p.z + sn * shown * RETICLE.crossOut], [p.x + c * shown * RETICLE.crossIn, p.z + sn * shown * RETICLE.crossIn]], false, ringY));
       if (d === null) return hide();
       crossD += d;
     }
-    const dot = waterLine(eye, arcOf(a.x, a.z, shown * RETICLE.dot, far, Math.PI * 2, 14), true, ringY);
+    const dot = round((p) => waterLine(eye, arcOf(p.x, p.z, shown * RETICLE.dot, far, Math.PI * 2, 14), true, ringY));
     if (dot === null) return hide();
     const bearing = Math.atan2(a.z - b.z, a.x - b.x);
     const edge = atReach ? waterLine(eye, arcOf(b.x, b.z, reach, bearing - 0.5, 1, 20), false) : null;
@@ -1727,12 +1739,13 @@ export function startSea(host: SeaHost): Sea {
     aimDot.setAttribute('d', dot);
     // Loaded: one ring swells out from it and fades (once), and the centre lights.
     const pu = (reticle.t - reticle.readyAt) / RETICLE.pulse;
-    const pulse = pu >= 0 && pu < 1 && part >= 1 ? waterLine(eye, arcOf(a.x, a.z, shown * (1 + RETICLE.pulseGrow * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 40), true, ringY) : null;
+    const pulse = pu >= 0 && pu < 1 && part >= 1 ? round((p) => waterLine(eye, arcOf(p.x, p.z, shown * (1 + RETICLE.pulseGrow * (1 - (1 - pu) ** 2)), far, Math.PI * 2, 40), true, ringY)) : null;
     aimPulse.setAttribute('d', pulse ?? '');
     if (pulse) aimPulse.style.opacity = (1 - pu).toFixed(2);
     aimSvg.classList.toggle('lc-sea-aim-loading', part < 1);
     aimSvg.classList.toggle('lc-sea-aim-ready', part >= 1);
     aimSvg.classList.toggle('lc-sea-aim-far', atReach);
+    aimSvg.classList.toggle('lc-sea-aim-each', !!a.each);
     if (aimFired) {
       aimFired = false;
       aimSvg.classList.remove('lc-sea-ring-on');
@@ -2414,8 +2427,6 @@ export function startSea(host: SeaHost): Sea {
         for (const q of stepsOf) if (q.at && host.field.seen(q.f.x, q.f.z)) steps.push(q.at);
       }
       stepMissile(!flies && !host.jobs.frame.gliding);
-      // (Fighting 41) The first is a present, once her new cannon has been tried and nobody is at her.
-      if (rocketHere() && !footTaken() && !contentOf(empire, rescueRules)?.trying && !fightFiring.length && contentOf(empire, fireworkRules)?.give()) passing.say({ key: 'firework', text: fireworkLines.line('firework.first'), life: 7 });
       special.step(!flies && atHelm && voyage.helm && !host.jobs.frame.gliding ? { kind: voyage.craft.kind, x: b.x, z: b.z } : null, (p) => seenOnScreen(view, p));
       race?.step(dt, atHelm && voyage.helm ? b : null, voyage.craft.kind);
       belt.step(!flies && atHelm && voyage.helm && !host.jobs.frame.gliding ? b : null);

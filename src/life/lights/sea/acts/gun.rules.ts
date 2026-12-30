@@ -50,7 +50,7 @@ import { GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/li
 import { offHome, type Lying, type PierWhy } from '@/empire/lights/fighting/pier';
 import { meantForFoe, shotLanded } from '@/empire/lights/neighbours/memory';
 import { defineRules } from '@/empire/lights/shared/content';
-import { broadside, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
+import { broadside, furtherOf, mountsOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { hurtShip } from '../../fighting/duel/duel.rules';
 import { craftUpKey, gunsWith, levelsOf } from '@/empire/lights/sea/upgrades';
@@ -83,6 +83,8 @@ export const GUN = {
   /** Under her hand (order 10a): a ball's seconds in the air are `aimFlight + aimFlightPer` × columns to the point. */
   aimFlight: 0.5,
   aimFlightPer: 0.095,
+  /** (Fighting 51) The ironclad's three circles, one a great gun: each this wide (columns), this far apart, middle to middle: a hull with its middle on hers (FOE_HULL) is touched by all three. */
+  each: { r: 1.8, apart: 2.7 },
   /** Seconds to load the long gun again. */
   reload: LONG.reload,
   /** The long gun's price, gold (the first boat's is hers free: Home 32). */
@@ -131,6 +133,8 @@ export interface Ball {
   lands: number;
   /** Fired by her hand at a point (order 10a, `fireAt`; `foe` is then ''): every hull touching this circle when it lands is hit. */
   circle?: { x: number; z: number; r: number };
+  /** (Fighting 51) Which of her several guns fired it, along her side (-1, 0, 1: the drawing's muzzle). Left out: the middle. */
+  mount?: number;
   /** (Slice 02) It comes down on blocks, at this height: a blast there. */
   y?: number;
   /** (Lighthouses 11) What it came down on is a lighthouse's tower: it bursts on this face of it and breaks nothing. */
@@ -165,6 +169,8 @@ export interface GunAim {
   gun: string | null;
   /** Seconds until that weapon is loaded (0: loaded). */
   loaded: number;
+  /** (Fighting 51) Each gun's own point, the middle one's first, where she lays several (the ironclad's three). Left out: the one point. */
+  each?: { x: number; z: number }[];
 }
 
 /** Where a ball came down, when, and whether it hit. */
@@ -378,7 +384,17 @@ export default defineRules<GunBag, Gun>({
       const at = { x: h.x + dx, z: h.z + dz, ...(up !== undefined ? { y: up } : {}) }, d = Math.min(d0, far);
       const reaching = arms.filter((g) => d <= g.reach + more + 1e-9);
       const g = reaching.find((k) => waitOf(k, h, at) <= 1e-6) ?? reaching[0] ?? null;
-      return { ...at, r: (g ?? LONG).circle, gun: g?.name ?? null, loaded: g ? waitOf(g, h, at) : 0, g, d };
+      return { ...at, r: several(g, h) ? GUN.each.r : (g ?? LONG).circle, gun: g?.name ?? null, loaded: g ? waitOf(g, h, at) : 0, g, d };
+    };
+    /** (Fighting 51) She lays several great guns, each on a circle of its own (not boarded: then every gun is in the hull against hers). */
+    const several = (g: GunKind | null, h: GunHer): boolean => g === LONG && mountsOf(h.craft.kind) > 1 && !closeOf(ctx);
+    /** (Fighting 51) Where each of her guns is laid with her hand at `a`: the ironclad's three abreast of the line of fire, the middle one's first. */
+    const eachOf = (a: { x: number; z: number; r: number; g: GunKind | null }): { x: number; z: number; mount: number }[] => {
+      const h = her!, mid = { x: a.x, z: a.z, mount: 0 };
+      const dx = a.x - h.x, dz = a.z - h.z, d = hyp(dx, dz);
+      if (!several(a.g, h) || d < 1e-6) return [mid];
+      const step = GUN.each.apart;
+      return [mid, ...[-1, 1].map((k) => ({ x: a.x - (dz / d) * step * k, z: a.z + (dx / d) * step * k, mount: k }))];
     };
     /** A foe's hull touches a circle: its rectangle where its claim says `long` and `beam` (and it has a heading), else its `r`. */
     const touches = (f: Foe, c: { x: number; z: number; r: number }): boolean => {
@@ -604,7 +620,9 @@ export default defineRules<GunBag, Gun>({
         },
         aim(p) {
           const a = aimAt(p);
-          return a && { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded };
+          if (!a) return null;
+          const each = eachOf(a);
+          return { x: a.x, z: a.z, ...(a.y !== undefined ? { y: a.y } : {}), r: a.r, gun: a.gun, loaded: a.loaded, ...(each.length > 1 ? { each: each.map(({ x, z }) => ({ x, z })) } : {}) };
         },
         fireAt(p) {
           const a = aimAt(p);
@@ -616,10 +634,13 @@ export default defineRules<GunBag, Gun>({
           const n = ballsOf(g, h.craft);
           const fx = fxOf(h.craft);
           const meant = meantForFoe(ctx, a.x, a.z);
+          const each = eachOf(a);
           for (let i = 0; i < n; i++) {
+            // (Fighting 51: her balls dealt round her guns, the middle one's first.)
+            const o = each[i % each.length]!;
             // (One ball lands at the point; a galleon's others spread inside the one circle.)
-            const { dx, dz } = i === 0 ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, a.r);
-            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: a.x + dx, z: a.z + dz, fired: t, lands, circle: { x: a.x, z: a.z, r: a.r }, ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
+            const { dx, dz } = i < each.length ? { dx: 0, dz: 0 } : landing(seed, bag.shots, i, g.circle);
+            balls.push(onBlocks({ foe: '', ...(g === LONG ? {} : { gun: g.name }), fromX: h.x, fromZ: h.z, x: o.x + dx, z: o.z + dz, fired: t, lands, circle: { x: o.x, z: o.z, r: a.r }, ...(o.mount ? { mount: o.mount } : {}), ...(meant ? { meant } : {}), ...(lob ? { lob } : {}), ...(fx ? { fx } : {}) }, a.y, past));
           }
           bag.shots++;
           shotHeard(ctx, h.x, h.z);

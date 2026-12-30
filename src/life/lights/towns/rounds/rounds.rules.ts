@@ -9,13 +9,14 @@
 //             lies off a town that has not joined between two calls. Her way is the fleet's way home (../../fighting/fleet:
 //             round the land and off every gun that stands)
 //   clear     she sets out for no port with a fight by it, leaves one where a fight comes, and lies still while one is
-//             ahead of her. She is no foe and no town's ship: no ball finds her
+//             ahead of her. No enemy (`town`: nobody's), so nothing fires on her by itself; ROUNDS.hits of her own balls sink her
 //
 // Always sailed here, in view or not: a few sums a tick. Her stall is ../stall's, by the port's id. Drawn by ./rounds.show.ts.
 // The bag keeps where each lies and when each port was last called at; ways are laid anew on loading.
 
 import { enemy, foesOf } from '@/empire/lights/fighting/foes';
 import { takenOf } from '@/empire/lights/places/taken';
+import { ROVERS } from '@/empire/lights/fighting/hulls';
 import { waterAt } from '@/empire/lights/sea/pay';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -43,6 +44,10 @@ export const ROUNDS = {
   off: 5,
   /** A fight this near is one to keep clear of. */
   fight: 40,
+  /** Her guns on one: hits that sink her, seconds she takes to go under, and seconds till another comes. */
+  hits: 4,
+  under: 5,
+  mourns: 240,
 } as const;
 
 /** Wonders whose own walls stand in the water: she lies outside them. */
@@ -66,6 +71,9 @@ export interface Rover {
   at: string | null;
   leaves: number;
   to: string | null;
+  /** (2026-12-29) Hits on her, and when she was sunk (seconds of play): she goes under, and another comes in her time. Left out: none. */
+  taken?: number;
+  sunk?: number;
 }
 export interface RoundsBag {
   rovers: Rover[];
@@ -91,7 +99,7 @@ export interface Rounds {
   /** Every port of hers a trader may call at. */
   ports(): readonly Port[];
   /** The traders on their rounds, wherever they are; `under way`: her pace now. */
-  readonly rovers: readonly (Readonly<Rover> & { pace: number })[];
+  readonly rovers: readonly (Readonly<Rover> & { pace: number; /** Sunk: her share of the way under. */ under?: number })[];
   /** Those lying at a port of hers. */
   lying(): readonly Lying[];
   /** The number of the call at this port now, or null: no trader lies there. */
@@ -113,7 +121,7 @@ export function readRounds(saved: unknown): RoundsBag {
   const o = rec(saved), calls: RoundsBag['calls'] = {}, rovers: Rover[] = [];
   for (const v of Array.isArray(o.rovers) ? o.rovers.slice(0, 2) : []) {
     const r = rec(v);
-    if (num(r.x) && num(r.z)) rovers.push({ x: r.x, z: r.z, heading: num(r.heading) ? r.heading : 0, at: port(r.at), leaves: num(r.leaves) ? r.leaves : 0, to: port(r.to) });
+    if (num(r.x) && num(r.z) && !num(r.sunk)) rovers.push({ x: r.x, z: r.z, heading: num(r.heading) ? r.heading : 0, at: port(r.at), leaves: num(r.leaves) ? r.leaves : 0, to: port(r.to) });
   }
   for (const [id, v] of Object.entries(rec(o.calls))) {
     const c = rec(v);
@@ -171,7 +179,7 @@ export default defineRules<RoundsBag, Rounds>({
   read: readRounds,
   install({ ctx, bag }) {
     const s = ctx.s;
-    const [, beam] = hullOf('cog');
+    const [long, beam] = hullOf('cog');
     let known: PortsKnown = { towns: [], forts: [] };
     let ports: Port[] = [], since = Infinity;
     /** (Not saved) By trader: her way there, or the search for it; her pace; and ports no water leads to, till when. */
@@ -179,6 +187,22 @@ export default defineRules<RoundsBag, Rounds>({
     const paces = new Map<Rover, number>();
     const barred = new Map<string, number>();
     let hers: Rounds['rovers'] = [];
+    /** Her name among the foes; and till when no other comes after one was sunk. */
+    const names = new Map<Rover, string>();
+    let mourns = 0, named = 0;
+    const nameOf = (r: Rover): string => names.get(r) ?? (names.set(r, `rover-${++named}`), names.get(r)!);
+    // (Derek: "You should be able to shoot anything".) No enemy: nothing fires on her by itself.
+    ctx.claimFoes(ROVERS, () => bag.rovers.filter((r) => r.sunk === undefined).map((r) => ({ id: nameOf(r), x: r.x, z: r.z, heading: r.heading, hits: ROUNDS.hits, taken: r.taken ?? 0, afloat: true, long, beam, r: beam / 2, town: '' })), (id) => {
+      const r = bag.rovers.find((q) => names.get(q) === id && q.sunk === undefined);
+      if (!r) return;
+      if ((r.taken = (r.taken ?? 0) + 1) >= ROUNDS.hits) {
+        [r.sunk, r.at, r.to] = [s.played, null, null];
+        ways.delete(r);
+        paces.set(r, 0);
+        mourns = s.played + ROUNDS.mourns;
+      }
+      ctx.emit('changed', null);
+    });
 
     /** A fight at (x, z), or one it is no time to come to. */
     const hot = (x: number, z: number, r: number): boolean => {
@@ -292,14 +316,17 @@ export default defineRules<RoundsBag, Rounds>({
           since = 0;
           ports = portsNow(ctx, known);
           const want = ports.length === 0 ? 0 : ports.length >= ROUNDS.second ? 2 : 1;
-          if (bag.rovers.length < want) come();
+          if (bag.rovers.length < want && s.played >= mourns) come();
           for (const r of bag.rovers) {
+            if (r.sunk !== undefined) continue;
             // At a port: she leaves at her time, or as a fight comes to it; where there is nowhere to go she lies on.
             if (r.to === null && (r.at === null || r.leaves <= s.played || hot(r.x, r.z, ROUNDS.fight / 2))) setOut(r);
           }
         }
+        const under = bag.rovers.findIndex((r) => r.sunk !== undefined && s.played - r.sunk > ROUNDS.under);
+        if (under >= 0) names.delete(bag.rovers.splice(under, 1)[0]!);
         for (const r of bag.rovers) if (r.to !== null) sail(r, Math.min(dt, 0.5));
-        hers = bag.rovers.map((r) => ({ ...r, pace: paces.get(r) ?? 0 }));
+        hers = bag.rovers.map((r) => ({ ...r, pace: paces.get(r) ?? 0, ...(r.sunk === undefined ? {} : { under: Math.min(1, (s.played - r.sunk) / ROUNDS.under) }) }));
         return false;
       },
     };

@@ -426,6 +426,18 @@ describe("the ship's gun", () => {
       expect(s.struck).toHaveLength(6);
     });
 
+    it("the ironclad's three guns each have their own circle; a ship under the middle one is struck by all", () => {
+      const s = sea({ craft: { kind: 'ironclad', ship: 4 } });
+      s.put(off(90, 8));
+      const each = s.g.aim(off(90, 8))!.each!;
+      expect(each).toHaveLength(3);
+      expect(s.g.fireAt(off(90, 8))).toBe(true);
+      const circles = new Set(s.g.balls.map((b) => `${b.circle!.x.toFixed(3)},${b.circle!.z.toFixed(3)}`));
+      expect([...circles].sort()).toEqual(each.map((p) => `${p.x.toFixed(3)},${p.z.toFixed(3)}`).sort());
+      s.run(2);
+      expect(s.struck).toHaveLength(8);
+    });
+
     it('of the loaded weapons that reach the point, the longest reach fires; each says its circle', () => {
       const circle = (n: string): number => GUNS.find((g) => g.name === n)!.circle;
       expect([circle('long-gun'), circle('bow-chaser'), circle('swivel')]).toEqual([1.0, 0.8, 1.4]);
