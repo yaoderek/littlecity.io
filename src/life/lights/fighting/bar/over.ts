@@ -14,6 +14,9 @@ const OVER = { near: 60, wide: [34, 90] as const, point: 0.45 };
 const highOf = (f: Foe | undefined): number =>
   f?.muzzle !== undefined && f.long === undefined ? f.muzzle + 1.2 : SEA_Y + Math.max(2.6, Math.min(8.5, (f?.long ?? 4) * 0.8));
 
+/** The red pennant at its end: an enemy's. */
+const FLAG = '<svg class="lc-over-flag" viewBox="0 0 15 23" aria-hidden="true" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M3.2 1.6 Q8 .4 13.6 4.8 Q8.4 6.2 3.3 9.8 Z" fill="#cf4636" stroke-width="1.6"/><path d="M3.1 1 L3.4 21.6" fill="none" stroke-width="2.2"/></svg>';
+
 interface One { el: HTMLElement; fill: HTMLElement; chip: HTMLElement; left: number; of: number }
 
 export class OverShips {
@@ -58,7 +61,11 @@ export class OverShips {
     chip.className = 'lc-bar-chip';
     fill.className = 'lc-bar-fill';
     el.style.width = `${Math.round(Math.max(OVER.wide[0], Math.min(OVER.wide[1], 24 + of * OVER.point)))}px`;
-    el.append(chip, fill);
+    const track = document.createElement('span');
+    track.className = 'lc-over-track';
+    track.append(chip, fill);
+    el.innerHTML = FLAG;
+    el.prepend(track);
     layer.appendChild(el);
     const b = { el, fill, chip, left: -1, of: -1 };
     this.bars.set(id, b);
