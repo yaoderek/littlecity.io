@@ -118,3 +118,26 @@ Now lit land with nothing of the player's on it, more than 96 columns off, is dr
 The same save opened old and new: the same blocks, floors, edges and list of 38 broken things, at once and 6 s later.
 
 The foe's health bar shows only at a helm (src/life/lights/fighting/bar/bar.show.ts): ashore it lay over the gold.
+
+## The inner ring and the last stand on v207 (29 December; stopped, the fortress is to be rebuilt)
+
+**Frames**, twice each by turns, Auto, from 8 s on. Both are level with the field:
+
+| | City | Field | Inner ring | Last stand |
+|---|---|---|---|---|
+| Desktop, a second | 60.0, 59.8 | 59.5, 59.2 | 59.1, 59.2 | 58.8, 57.7 |
+| Desktop, longest of the whole run, ms | 50, 33 | 117, 83 | 67, 67 | 83, 100 |
+| Phone size, a second | 60.0, 60.0 | 60.0, 60.0 | 59.7, 59.7 | 59.8, 59.8 |
+| Phone size, longest of the whole run, ms | 33, 33 | 50, 67 | 67, 50 | 67, 83 |
+
+**Memory**, MB of the page's process, a minute of the fight, "held" after a collection:
+
+| | City | Field | Inner ring | Last stand |
+|---|---|---|---|---|
+| Desktop, the most / held (one run) | 1889 / 1263 | 2326 / 1847 | 3034 / 2096 | 3256 / 2211 |
+| Phone size, the most | 1573 | 2371, 2061, 2222 | 2532 | 2139 |
+| Phone size, held | 978 | 1541, 1307, 1375 | 1619 | 1538 |
+
+**Open: the field holds more on v207 than on 9789990da.** Phone size: the most 1896, 1646 there against 2061, 2371, 2222; 1332, 1336
+against 1741, 1822, 1777 after 5 s already. Not known why. Suspected, not tested: `START_LIT_NEAR` (far lit land now dressed by the
+workers just after the opening), or Fighting's piece 3. The test: v207 with `START_LIT_NEAR = Infinity` beside v207, by turns.
