@@ -43,6 +43,7 @@ import { GATE, gateFoe, holdersOf, INNER_GATES, leafOf, leafStands, OUTER_GATES,
 import { cellsOf, THINGS } from './things';
 import { FIELD, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
 import { WALLED } from '../../wonders/walled-city/plan';
+import { BERTHS, harbourOf, inHarbour } from './city-harbour';
 import { isLastBox, LAST_WORKS, lastBox, quietGuns } from './last-guns';
 
 export const BATTLE = {
@@ -64,6 +65,8 @@ export const BATTLE = {
   /** Seconds inside before the ring's own ships come. */
   ward: 6,
 } as const;
+/** (Fighting 54) Of the wall's fleets, how many come out while only a corner of the walled city stands. */
+const CITY_WAVES = 1;
 const SHIELD_FOE = 'last-shield-generator';
 
 /** The fleets of the wall, in the order they come out: the Red Sails', the Grey Court's, the Iron Fleet's. */
@@ -364,7 +367,7 @@ export default defineRules<LastBag, LastBattle>({
         ctx.emit('changed', null);
         return;
       }
-      if (!her || spotOf(her.x, her.z).r < OUTER.out || bag.waves >= WAVES.length || !ctx.lightsLit().awake || war?.now) return void (quiet = 0);
+      if (!her || spotOf(her.x, her.z).r < OUTER.out || bag.waves >= (WALLED ? CITY_WAVES : WAVES.length) || !ctx.lightsLit().awake || war?.now) return void (quiet = 0);
       if ((quiet += dt) < (bag.waves === 0 ? BATTLE.first : BATTLE.rest) || (tryIn -= dt) > 0) return;
       tryIn = 1;
       comes(her);
@@ -498,6 +501,28 @@ export default defineRules<LastBag, LastBattle>({
     claimSea(ctx, () => on && !ctx.lighthouseLit(GREAT.id));
     ctx.claimLighthouse({ n: GREAT.n, name: 'last-battle', won: () => api.won });
 
+    // ── the walled city (Fighting 54): a fleet of the wall's outside, and the ships in its harbour, asleep till she is in or strikes one ──
+    let laid = false;
+    const city = (dt: number): void => {
+      const war = warshipsOf(ctx), stands = gunsAll(ctx).some((g) => isLastBox(g.wonder));
+      if (!war || !stands || ctx.lighthouseLit(GREAT.id)) {
+        if (laid) war?.berth([], harbourOf());
+        return void (laid = on = false);
+      }
+      const ships = shipsSeen(ctx), far = (o: { x: number; z: number }): number => Math.hypot(o.x - MID.x, o.z - MID.z), d = Math.min(Infinity, ...ships.map(far));
+      on = d <= (on ? BATTLE.off : BATTLE.on);
+      for (const p of war.now?.ships ?? []) if (p.berth && p.phase === 'sunk') breaks(p.berth);
+      if (!laid && d <= BATTLE.off && !war.now?.ships.some((p) => p.berth)) {
+        laid = true;
+        war.berth(BERTHS.filter((b) => !broken.has(b.id)), harbourOf());
+      }
+      if (d > BATTLE.off && !war.now) laid = false;
+      if (ships.some((o) => inHarbour(o.x, o.z))) war.wake();
+      const her = on ? (ships.find((o) => o.helm) ?? ships.reduce((a, o) => (far(o) < far(a) ? o : a))) : null;
+      // (While the harbour's own are out, no other comes.)
+      fleets(her, dt);
+    };
+
     let swept = false;
     return {
       api,
@@ -511,6 +536,7 @@ export default defineRules<LastBag, LastBattle>({
         }
         if (!there) {
           raiseDome(null);
+          if (WALLED) city(dt);
           return false;
         }
         const ships = shipsSeen(ctx), far = (o: { x: number; z: number }): number => Math.hypot(o.x - MID.x, o.z - MID.z), d = Math.min(Infinity, ...ships.map(far));
