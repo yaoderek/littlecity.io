@@ -82,3 +82,4 @@ things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag:
   spar and the ripe crop already play that way and need no new view. Happiness comes from different goods reaching a
   home, which makes layout matter and ends "one green solves it". A till that fills ends gold piling up while away.
 - Orders 02 to 08 are in `home/orders/`. Sea prices the boat (150 gold); the second settlement's boat act is an Ask to Sea.
+- 2026-12-30, building again (Home 43): what changed, the numbers and what is left are in `home/building.md`.
