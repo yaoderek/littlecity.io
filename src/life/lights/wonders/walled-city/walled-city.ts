@@ -122,6 +122,7 @@ export function walledCity(b: TownBuilder): void {
     wall(x: number, z: number): boolean;
     way(x: number, z: number): boolean;
     trees(x: number, z: number): number;
+    garden?(x: number, z: number): boolean;
     looks(x: number, z: number, roll: () => number): readonly Look[];
   }
   const settle = (q: Quarter): void => {
@@ -134,6 +135,14 @@ export function walledCity(b: TownBuilder): void {
       const way = q.way(x, z);
       if (!edge && !way) return;
       used.add(x * 1000 + z);
+      // (On a garden hill every column is an edge: lawns and trees, a flight of steps here and there.)
+      if (q.garden?.(x, z)) {
+        const pick = roll();
+        if (pick < 0.04) put('stairs', x, h - 1, z);
+        else if (pick < 0.5) put('tree', x, h, z);
+        else floor(x, z, pick < 0.85 ? 'garden' : 'path', h);
+        return;
+      }
       if (h > 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => level(x + dx!, z + dz!) === h - 1) && roll() < 0.12) put('stairs', x, h - 1, z);
       if (roll() < 0.14 && !way) put(roll() < 0.75 ? 'tree' : 'stall', x, h, z);
       else floor(x, z, 'path', h);
@@ -247,9 +256,11 @@ export function walledCity(b: TownBuilder): void {
       disc(p.x, p.z, 2.3, (x, z, d) => {
         if (d > 2) for (let q = 0; q < 3; q++) put('pillar', x, y + q, z, 0);
       });
-      disc(p.x, p.z, 2.3, (x, z) => void house(x, y + 3, z, [FARM, 5]));
-      disc(p.x, p.z, 1, (x, z) => void house(x, y + 4, z, [FARM, 5]));
-      house(p.x, y + 5, p.z, [FARM, 5]);
+      // (A slab between: a house on a lighthouse's block takes its red.)
+      disc(p.x, p.z, 2.3, (x, z) => void put('marble', x, y + 3, z, WHITE));
+      disc(p.x, p.z, 2.3, (x, z) => void house(x, y + 4, z, [FARM, 5]));
+      disc(p.x, p.z, 1, (x, z) => void house(x, y + 5, z, [FARM, 5]));
+      house(p.x, y + 6, p.z, [FARM, 5]);
     } else if (p.kind === 'flak') {
       // A square fort: a gun on the turret at each corner, red roofs between them, a tall keep in the middle.
       each(p.x - 3, p.z - 3, p.x + 3, p.z + 3, (x, z) => {
@@ -306,6 +317,7 @@ export function walledCity(b: TownBuilder): void {
     wall: (x, z) => wallAt(x, z) !== null,
     way: () => false,
     trees: (x, z) => (inGarden(x, z) ? 0.62 : 0.12),
+    garden: inGarden,
     looks: (x, z, roll) => (x > 88 && x < 128 && z > 155 && !isQuay.has(x * 1000 + z) ? GREEN : x > 100 && x < 142 && z < 70 && z > 26 && roll() < 0.6 ? WHITES : roll() < 0.1 ? ORANGE : RED),
   });
   // Trees on its bars of sand and its beaches.

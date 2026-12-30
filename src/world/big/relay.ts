@@ -238,13 +238,15 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const inCamp = (c: CellKey): boolean => camps.some(([x0, z0, x1, z1]) => keyX(c) >= x0 && keyX(c) < x1 && keyZ(c) >= z0 && keyZ(c) < z1);
 
   // 3. The outer sea stamped anew, numbered on from the record's.
+  const citySlot = SLOTS.find((q) => q.id === 'great-lighthouse'), city = citySlot && shape >= 7 ? slotBox(citySlot) : null;
+  const inCity = (c: CellKey): boolean => !!city && keyX(c) >= city[0] && keyX(c) < city[2] && keyZ(c) >= city[1] && keyZ(c) < city[3];
   const from = w.nextSeq;
   let seq = from;
   const outer = [...g.world.blocks].filter(([c]) => !keptCell(c)).sort((a, b) => a[1].seq - b[1].seq);
   for (const [c, b] of outer) {
     if (cols.has(colOf(c)) || (b.kind === 'cannon' && inGunless(c))) continue;
-    // (World 27) What a wonder's older recipe had too, and she had shot, stays shot.
-    const old = recipes ? w.blocks.get(c) : undefined;
+    // (World 27) What of a wonder's older recipe stands as it did, and she had shot, stays shot; the walled city's whatever else has changed.
+    const old = recipes || inCity(c) ? w.blocks.get(c) : undefined;
     if (old?.ruin && old.kind === b.kind) {
       blocks.set(c, { ...b, seq: seq++, ruin: old.ruin });
       continue;

@@ -63,14 +63,15 @@ test('pieces of hers on the Great Lighthouse\'s island stay where she put them',
 }, 60_000);
 
 // (World 27) v211 had the walled city's corner alone: a save of it opens with the whole city, and what she had shot of the corner is down.
-test('what she had shot of the walled city in v211 stays shot', async () => {
+// (Or with other places new as well, as the six ports are: another number.)
+test.each([['only the city', () => outerHash(7, { 'great-lighthouse': 6 })], ['more', () => 12345]] as const)('what she had shot of the walled city in v211 stays shot, %s changed since', async (_, outer) => {
   const save = structuredClone(saved);
   setMapSize(save.size);
   const { world } = generateEmpireWorld(save.seed, { landing: 7 }), [x0, z0] = slotBox(slotOf('great-lighthouse')!);
   const shot = [0, 1, 2].map((y) => key(x0 + 66, y, z0 + 22));
   save.blocks = save.blocks.filter((b: number[]) => !shot.includes(b[0] as CellKey));
-  for (const c of shot) save.blocks.push([c, world.blocks.get(c)!.kind, world.blocks.get(c)!.color, 0, world.blocks.get(c)!.seq, 7, 0]);
-  save.state.outer = outerHash(7, { 'great-lighthouse': 6 });
+  for (const c of shot) save.blocks.push([c, world.blocks.get(c)!.kind, world.blocks.get(c)!.color, 0, world.blocks.get(c)!.seq, 0, 7]);
+  save.state.outer = outer();
   const seen = new Uint8Array(save.size * save.size);
   const rows = new Map<string, unknown>([['main', { ...save, seen }]]);
   const shelf: Shelf = { get: async (id) => structuredClone(rows.get(id) ?? null), put: async (r) => (rows.set(r.id, structuredClone(r)), true) };

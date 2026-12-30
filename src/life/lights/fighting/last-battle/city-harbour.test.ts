@@ -9,6 +9,7 @@ import warships from '../foes/squadrons/squadrons.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import { BERTHS } from './city-harbour';
 import lastBattle from './last-battle.rules';
+import { lastBox } from './last-guns';
 import { lastSea } from './last-battle.sea';
 
 const was = SIZE_X;
@@ -44,12 +45,12 @@ describe.skipIf(!WALLED)('the walled city’s corner', () => {
     expect(contentOf(t.e, warships)!.asleep.map((q) => q.berth)).toEqual(BERTHS.slice(1).map((b) => b.id));
   });
 
-  test('its light is held while a tower’s gun stands, and free in the save once the last is gone', () => {
+  test('its light is held while a gun of its inner wall’s towers stands, and free in the save once the last is gone', () => {
     const at = placeOf({ bearing: 232, r: 130 }), s = lastSea(['ironclad'], undefined, at), b = contentOf(s.e, lastBattle)!;
     s.run(0.2);
     const shoot = (n: number): void => {
       const blocks = new Map(s.c.world!.blocks);
-      for (const g of contentOf(s.e, wonderGuns)!.standing().slice(0, n)) blocks.delete(g.cell);
+      for (const g of contentOf(s.e, wonderGuns)!.standing().filter((q) => q.wonder.startsWith(lastBox('keep-'))).slice(0, n)) blocks.delete(g.cell);
       s.c.world = { ...s.c.world!, blocks };
       s.run(0.2);
     };
