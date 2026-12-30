@@ -14,10 +14,10 @@ Asked (Derek, 2026-12-29): every town but Haverstock with at least two cannons a
 | Kalliste | 3 | brig, 2 cogs |
 | Marmora | 4 | brig, 2 cogs, to the west of its arena's waters |
 | Drumhill | 4 | brig, cog |
-| Saint Maren | 3 | brig, 3 cogs |
-| Longwatch | 5 | brig, 2 cogs |
+| Saint Maren | 3 | brig, 2 cogs |
+| Longwatch | 5 | brig, 3 cogs |
 
-Hits each takes, in home, middle and far water: a cannon 3, 6, 8; a cog 6, 12, 16; a brig 14, 28, 38. From the middle's water out their crews are practised (`drilled`): they lead a steady turn, and fire one after another, 1.8 seconds apart.
+Hits each takes, in home, middle and far water: a cannon 3, 6, 8; a cog 6, 12, 16; a brig 14, 28, 32. From the middle's water out their crews are practised (`drilled`): they lead a steady turn, and fire one after another, 1.8 seconds apart.
 
 At peace they are the town's own: no enemy, sails furled, at anchor. Her first hit on any of them turns all of them on her, for as long as she goes on. A guard lost comes back after 20 minutes of play with her at least 110 columns away, out of sight. A town that is hers keeps them, in her blue; they stand there and do not fight raids, which come only to her home.
 
