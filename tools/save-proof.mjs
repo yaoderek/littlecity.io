@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global setTimeout, indexedDB, document */
+/* global fetch, setTimeout, indexedDB */
 // (Home 43) No town is ever lost: two builds of the page share one browser's shelf, each opening what the other saved.
 //   tools/turn.sh gpu node tools/save-proof.mjs --old <v220's build> --new <this one's>
 //   1  the old build saves; the new one opens it: the same pieces

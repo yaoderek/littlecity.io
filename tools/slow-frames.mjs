@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global WebGL2RenderingContext, performance, setTimeout, setInterval, requestAnimationFrame, KeyboardEvent, PointerEvent, indexedDB */
+/* global ErrorEvent, WebGL2RenderingContext, performance, setTimeout, setInterval, requestAnimationFrame, KeyboardEvent, PointerEvent, indexedDB */
 // (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
 //   npx vite build --sourcemap --outDir <dir>
 //   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3] [--whole 0.2: what every frame does, from so many ms up]
@@ -195,7 +195,7 @@ const buildMoment = (scene, item) => ({
         if (!(await p.evaluate(() => { const g = window.__lc.ui.debug().ghost; return g && g.show.length && g.refuse === null; }))) continue;
         await p.mouse.down(); await wait(20); await p.mouse.up();
         await wait(250);
-        if ((await laid()) !== b) (got++, done++);
+        if ((await laid()) !== b) { got++; done++; }
       }
     };
     await lay(6);

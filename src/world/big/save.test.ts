@@ -32,9 +32,12 @@ describe('the empire record', () => {
     const blocks = new Map([...world.blocks].map(([c, b]) => (n++ % 50 === 0 ? [c, { ...b, front: 1 + (n % 3), ruin: n, style: 2 } as typeof b] : [c, b])));
     const w = { ...world, blocks, edges: new Map([[key(3, 1, 3) * 2, 'fence'], [key(1000, 1, 1000) * 2 + 1, 'fence']]) as typeof world.edges, terrainEdits: new Map([[3 + 200 * S, 5]]) };
     const seen = new Uint8Array(S * S), state = { landing: 15, baseSeq: 40, laid: [[60, 70]] }, walk = groundWalk(state, terrain, S);
-    const steps = packSteps(w, walk.each);
+    const steps = packSteps(w, walk.each, 64);
     let r = steps.next(), took = 1;
-    while (!r.done) (r = steps.next()), took++;
+    while (!r.done) {
+      r = steps.next();
+      took++;
+    }
     const ground = walk.ground();
     expect(took).toBeGreaterThan(5);
     expect(ground).toEqual(groundOf(w, state, terrain, S));
