@@ -2,9 +2,13 @@
 // renderer (src/render/air.ts), which strews the rest and drifts them all. Owner: Look.
 
 import { CELL_H, columnIndex, SIZE_X, SIZE_Z } from '@/core/grid';
-import { defineSystem } from '@/life/api';
+import { defineSystem, type LifeStage } from '@/life/api';
 import { fewer } from '@/life/quality';
-import { setAir, type AirTold } from '@/render/air';
+import { empireOf } from '@/life/lights/empire';
+import { filmShown } from '@/life/lights/films/hold';
+import { eyeAway } from '@/life/lights/sea/missile/eye-away';
+import { seaOf } from '@/life/lights/sea/show';
+import { keepSeen, setAir, type AirTold } from '@/render/air';
 import type { ShapePlan } from '@/resolve/plan';
 import { SLOTS } from '@/world/big/chart';
 
@@ -30,16 +34,20 @@ function headsOf(shape: ShapePlan): AirTold['heads'] {
   return [...out, ...tops.sort((a, b) => b.y - a.y).slice(0, PEAK.most)];
 }
 
-export default defineSystem<{ land: ArrayLike<number> | null }>({
+export default defineSystem<{ stage: LifeStage; land: ArrayLike<number> | null }>({
   id: 'lights.air.clouds',
   order: 60,
-  create: () => ({ land: null }),
+  create: (ctx) => ({ stage: ctx.stage, land: null }),
   sync(st, next) {
     // (The land is the same all through a play: looked over once.)
     if (st.land === next.shape.terrain.height) return;
     st.land = next.shape.terrain.height;
     setAir({ heads: headsOf(next.shape), calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, few: fewer() });
   },
-  update() {},
+  update(st) {
+    // (Fighting 53: a great ship's eye hangs as high as they do, and one lay over her whole. In a film the eye goes its own way, and they are as they were.)
+    const empire = empireOf(st.stage), voyage = seaOf(st.stage)?.voyage;
+    keepSeen(voyage?.helm && filmShown() <= 0 && !(empire && eyeAway(empire)) ? { x: voyage.boat.x, z: voyage.boat.z } : null);
+  },
   dispose: () => setAir(null),
 });

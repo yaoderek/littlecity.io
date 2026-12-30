@@ -29,7 +29,7 @@ import { seaOf } from '@/life/lights/sea/show';
 import type { CameraPose, EyePose } from '@/render/api';
 import { eyeMatchingOrbit } from '@/render/eyecam';
 import { eyeFocus } from '@/render/stream';
-import { setEvening } from '@/render/evening';
+import { setEvening, setHour } from '@/render/evening';
 import { appView } from '../view';
 import { Ahead, shownIn, type Asks } from './ahead';
 import type { Film, FilmKit, Place, Playing } from './film';
@@ -48,6 +48,8 @@ import { eyeAt, type Frame, type Shot } from './shots';
 const FADE = 0.6;
 /** (`kept`: seconds one due is kept while she looks at a blast.) Seconds a place seen again is waited for at the most till it is built (she plays on meanwhile), and a still; at the least. */
 const WAIT = { again: 6, least: 0.12, kept: 40 } as const;
+/** (Look 12) Seconds of the way out of a film that ends elsewhere than it began, to the builder's view there. */
+const LAND = { out: 2.6, skipped: 1.6 } as const;
 /** Seconds of the still shown to someone who wants less motion. */
 const STILL = 2.8;
 /** Seconds of the way home the hud takes to come back. */
@@ -101,6 +103,9 @@ interface Reel {
   frame: Frame;
   playing: Playing | null;
   shots: readonly Shot[];
+  path: ((t: number, aspect: number) => EyePose) | null;
+  /** She is where it ends (`Playing.lands`). */
+  landed: boolean;
   /** (Platform 38) The far places its shots show, made ready before they do. */
   ahead: Ahead | null;
   over: Overlay;
@@ -180,8 +185,8 @@ function sideOf(k: FilmKit, shots: readonly Shot[], at: Place): 1 | -1 {
 
 const sizeOf = (view: FilmView | undefined): readonly [number, number] => [Math.max(1, view?.canvas?.clientWidth || window.innerWidth), Math.max(1, view?.canvas?.clientHeight || window.innerHeight)];
 const shotEye = (r: Reel, view: FilmView | undefined): EyePose => {
-  const [w, h] = sizeOf(view);
-  return eyeAt(r.shots, r.way === 'fade' ? r.film.still : r.t, r.frame, w / h);
+  const [w, h] = sizeOf(view), t = r.way === 'fade' ? r.film.still : r.t;
+  return r.path ? r.path(t, w / h) : eyeAt(r.shots, t, r.frame, w / h);
 };
 
 /** Its set laid: its shots, the side they are seen from, what plays in them. */
@@ -195,6 +200,7 @@ function lay(st: State, r: Reel, k: FilmKit): boolean {
     if (r.way === 'fade') k = { ...k, still: true };
     r.kit = k;
     r.shots = r.film.shots(k, r.place);
+    r.path = r.film.path?.(k, r.place, r.again) ?? null;
     Object.assign(r.frame, r.place, { side: r.film.sided === false ? 1 : (r.film.side?.(k, r.place) ?? sideOf(k, r.shots, r.place)) });
     r.playing = r.film.open(k, r.frame, r.again);
     const [w, h] = sizeOf(appView() as FilmView | undefined);
@@ -212,7 +218,7 @@ function begin(st: State, films: Films, film: Film, place: Place, again: HerCraf
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, helm = atHelm();
   const reel: Reel = {
     film, place: { ...place }, again: !!again, way: lessMotion() ? 'fade' : 'flight', phase: 'in', pt: 0, t: 0, in: 0, out: 0, from: 1, town: null, map: false, far: false, drift: null,
-    frame: { ...place, side: 1 }, playing: null, shots: [], ahead: null, over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, touch ? lines.line('films.skip-tap') : t('Skip')),
+    frame: { ...place, side: 1 }, playing: null, shots: [], path: null, landed: false, ahead: null, over: mountOverlay(document.body, getComputedStyle(ui).fontFamily, touch ? lines.line('films.skip-tap') : t('Skip')),
     free: null, skipped: false, title: '', camera: null, eye: false, craft: again, her: null, kit: null,
   };
   if (!again) films.begin(film.id, { ...place, ...craftNow(k.voyage) });
@@ -266,6 +272,7 @@ function letGo(r: Reel): void {
   setFilmShown(0);
   r.over.shade(0, 0);
   setEvening(0);
+  setHour(null);
   if (r.eye && !atHelm()) (appView() as FilmView | undefined)?.setEyeCamera?.(null);
   r.eye = false;
   document.documentElement.classList.remove('lc-filming');
@@ -275,7 +282,7 @@ function letGo(r: Reel): void {
 function look(r: Reel, s: number): void {
   const view = appView() as FilmView | undefined;
   if (!r.playing || !view?.setEyeCamera) return;
-  const film = shotEye(r, view), play = r.way === 'flight' && atHelm() ? view.getEyeCamera?.() : null, town = r.town;
+  const film = shotEye(r, view), play = r.way === 'flight' && !r.landed && atHelm() ? view.getEyeCamera?.() : null, town = r.town;
   let e = film;
   const [w, h] = sizeOf(view);
   if (r.far && (play || town)) {
@@ -299,6 +306,7 @@ function look(r: Reel, s: number): void {
   const t = r.way === 'fade' ? r.film.still : r.t, dark = r.playing.shade?.(t);
   if (dark) r.over.shade(dark[0] * s, dark[1]);
   setEvening((r.playing.evening?.(t) ?? 0) * s);
+  setHour(r.playing.hour?.(t) ?? null, s);
 }
 
 /**
@@ -323,11 +331,22 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
     r.pt = 0;
   };
   const flies = r.way === 'flight';
+  /** It ends elsewhere than it began: she is there, and the view goes home to the builder's. */
+  const land = (): void => {
+    if (r.landed || !r.playing?.lands) return;
+    r.landed = true;
+    r.playing.lands(signals);
+    // (Her helm may still be easing out under the picture: the builder's view is where it goes.)
+    r.town = flies ? (view?.getCamera?.() ?? null) : null;
+    r.map = false;
+    if (r.town) r.far = Math.hypot(r.town.target[0] - shotEye(r, view).eye[0], r.town.target[2] - shotEye(r, view).eye[2]) > FAR_OFF;
+  };
   /** Turns for home, from a picture `s` the film's. */
   const home = (s: number): void => {
     r.from = s;
-    const play = flies && atHelm() ? view?.getEyeCamera?.() : null;
-    r.out = !flies ? 0 : Math.min(r.film.way?.out ?? Infinity, play ? flightSeconds(play, shotEye(r, view), r.skipped) : r.skipped ? FLIGHT.skipped + 0.15 : FLIGHT.most - 0.4);
+    land();
+    const play = flies && !r.landed && atHelm() ? view?.getEyeCamera?.() : null;
+    r.out = !flies ? 0 : r.landed ? (r.skipped ? LAND.skipped : LAND.out) : Math.min(r.film.way?.out ?? Infinity, play ? flightSeconds(play, shotEye(r, view), r.skipped) : r.skipped ? FLIGHT.skipped + 0.15 : FLIGHT.most - 0.4);
     r.playing?.leave?.(r.skipped);
     if (r.way === 'fade' && view?.canvas) r.over.hold(view.canvas);
     go('out');
@@ -336,7 +355,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
   const play = (said: number): void => {
     r.t += dt;
     r.playing!.step(r.way === 'fade' ? r.film.still : r.t, dt, signals);
-    const named = r.way === 'fade' ? 0.2 : r.film.named;
+    const named = r.way === 'fade' && r.film.named < Infinity ? 0.2 : r.film.named;
     r.over.name(r.title, smooth((r.t - named) / 0.5) * said);
     r.over.skip(0.85 * smooth((r.t - 0.5) / 0.5) * said);
   };
@@ -377,6 +396,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
     }
     case 'playing': {
       play(1);
+      if (r.t >= (r.playing!.landsAt ?? Infinity)) land();
       look(r, 1);
       if (!flies) r.over.fade(1 - r.pt / FADE);
       if (r.skipped || r.t >= (r.way === 'fade' ? STILL : r.film.seconds)) home(1);
@@ -534,6 +554,11 @@ export default defineSystem<State>({
       return;
     }
     if (st.kept && (st.kept.t += dt) > WAIT.kept) st.kept = null;
+    for (const film of FILM_LIST) {
+      if (!film.owed || !film.due) continue;
+      const at = film.due(k);
+      if (at && open()) return begin(st, films, film, at, null, k);
+    }
     if (!films.may) return;
     // (Platform 37) Nor while she flies something herself, a missile, a rocket or a plane: a film took the view from her
     // in mid-flight. Nor over an explosion, till it has been looked at. It comes after, if it is still to come then.

@@ -13,8 +13,18 @@ export function setEvening(k: number): void {
   told = Math.min(1, Math.max(0, k));
 }
 
-/** The hour the picture is drawn at. The same object back when no evening is told. Never lighter than it is. */
+let hour: { phase: number; k: number } | null = null;
+/** (Look 12) The ending's: the picture is at an hour of its own (a phase of the day's loop), `k` of the way to it from the hour it is. Null: none. */
+export function setHour(phase: number | null, k = 1): void {
+  hour = phase === null || k <= 0 ? null : { phase, k: Math.min(1, k) };
+}
+
+/** The hour the picture is drawn at. The same object back when no evening is told. Never lighter than it is (but at an hour of its own: `setHour`). */
 export function eveningOf(time: TimeSignal, k = told): TimeSignal {
+  if (hour) {
+    const by = ((((hour.phase - time.phase) % 1) + 1.5) % 1) - 0.5;
+    return timeAt((((time.phase + by * hour.k) % 1) + 1) % 1, time.seconds);
+  }
   if (k <= 0 || time.part === 'night') return time;
   const { dusk, dawn } = partPhases(), end = dusk.end - 1e-6;
   if (time.part === 'day') return timeAt(dusk.start + (end - dusk.start) * k, time.seconds);

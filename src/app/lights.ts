@@ -514,7 +514,9 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   empire.on('mended', (p) => void (p.sight && setTimeout(() => field.look(p.shows.x, p.shows.z, p.sight), RUIN_UP_MS)));
   // A beacon relit (from the boat's bubble or the find's card): its light joins the field once the lamp is
   // burning (the Finds owner's lamp: a spark, a flare, then settled), never before. Saved at once by the rules.
-  empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), RELIT_SPREAD_MS));
+  // (Look 12) The Great Lighthouse's at once: its light goes out with the ending's ring (src/render/light-ring.ts holds its front till
+  // then), and what it costs to work out the whole chart's light is spent as the key is pressed, not while the view flies.
+  empire.on('relit', (p) => void setTimeout(() => addGreat(p.light), p.id === 'great' ? 0 : RELIT_SPREAD_MS));
   const setBoat = (at: { x: number; z: number } | null): void => {
     if (!at && !boat) return;
     if (at && boat && Math.hypot(at.x - boat.x, at.z - boat.z) < 1) return;
