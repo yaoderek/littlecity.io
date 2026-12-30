@@ -7,12 +7,12 @@ import { defineFilm, type Film, type FilmKit, type Playing } from '@/life/lights
 import type { Look, V3 } from '@/life/lights/films/shots';
 import { partPhases } from '@/life/signals';
 import { PORTS } from '@/world/big/ports';
-import { townsAtSea } from '../hail';
+import { ringOf, townsAtSea } from '../hail';
 import lines from './deeds.lines';
 import deeds from './deeds.rules';
 
 /** Columns off, she has changed her mind. */
-const GONE = 16;
+const GONE = 24;
 
 export interface PortFilm {
   id: string;
@@ -42,8 +42,8 @@ export function defineDeed(f: PortFilm): Film {
     due(k) {
       const d = contentOf(k.empire, deeds);
       if (d?.asked !== f.id) return null;
-      const t = townsAtSea()?.towns.find((q) => q.id === f.id)?.deed, b = k.voyage.boat;
-      if (!k.voyage.helm || !t || Math.hypot(b.x - t.x, b.z - t.z) > GONE) return d.drop(), null;
+      const town = townsAtSea()?.towns.find((q) => q.id === f.id), b = k.voyage.boat;
+      if (!k.voyage.helm || !town?.deed || [town.deed, ringOf(town)].every((t) => Math.hypot(b.x - t.x, b.z - t.z) > GONE)) return d.drop(), null;
       return calm(k) ? { x: def.x, z: def.z, heading: 0 } : null;
     },
     shots: () => shots,
