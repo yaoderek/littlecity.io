@@ -3,11 +3,15 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+last-outside | NEW: the final battle, from the start | Break any part of the wall and sail in. Then fight on to the light.
+last-inside | NEW: the final battle, inside the city | Outposts strike at you: blow them to rubble.
+last-stand&shield | NEW: the shield generator | Bring down the greatest dome.
+last-stand | NEW: the last stand | Sink the flagship.
+last-light | NEW: the ending | Sound on. Press E. 52 seconds.
+city-corner | The whole walled city | Blow open any wall and sail in.
 marmora-arena | NEW: a crowd in the colosseum | Press E and fight. They cheer when you win.
 drumhill-match | NEW: watch the match | Press E, sound on. The village fills the stands.
 drumhill | NEW: Drumhill, the football village | The trader sells the war drum.
-city-corner | NEW: the whole walled city | Blow open any wall and sail in. Its light waits for the inner wall's 21 towers.
-city-corner&b=263&r=74 | NEW: inside the city's harbour | Canals, domes and the inner wall ahead.
 saint-maren | NEW: Saint Maren, the tidal abbey | The trader sells the Pilgrim's lantern.
 saint-maren-bell | NEW: ring the abbey bell | Press E: every ship of yours near it is mended.
 marmora | NEW: Marmora, the colosseum | Sail in. The trader sells the Champion's pennant.
@@ -23,7 +27,6 @@ ironclad-fleet | NEW: the ironclad has three reticles | One for each gun. Click 
 rocket-night | NEW: the firework is a burst of stars | Press V, fly it with WASD, click to burst. It hits more than twice as hard.
 shoot-caller | FIXED: merchant ships can be shot | One lies at the dock, ahead on the right. Four hits sink it.
 missions-fleet | NEW: WASD is one key in the list | Bottom right, the whole time you sail.
-last-light | NEW: the ending | Sound on. Press E. 52 seconds.
 angler-boat | NEW: a stranded boat | Help them. Then see who it was. Now big enough to see.
 angler-bait | NEW: the Angler sits lower in the water | Press E on Claim. The sea cuts it at the chin now.
 angler-late | NEW: the Angler, already angry, lower too | It bites twice and hits harder. In the dark there is one light: its lamp.
