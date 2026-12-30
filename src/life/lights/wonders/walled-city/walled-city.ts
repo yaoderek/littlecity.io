@@ -89,7 +89,7 @@ export function walledCity(b: TownBuilder): void {
     for (let q = 1; q < 6; q++) house(x, q, z, TIMBER);
     if (x === fx && z === fz) for (let q = 6; q < 8; q++) house(x, q, z, TIMBER);
   });
-  for (const px of [73, 81]) each(px, BASIN.z1 - 8, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
+  for (const px of [69, 79]) each(px, BASIN.z1 - 8, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
 
   // ── the houses: small ones without number, wall to wall and at all angles, lanes and trees between them ──
   const used = new Set<number>();
