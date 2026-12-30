@@ -1,108 +1,125 @@
-// The last battle (Fighting 52): what she broke is broken for good, in any save; a gate falls three ways and no other, and the light
-// waits for it; and a fleet of galleons does not get past the wall.
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+// The last battle on the walled city (Fighting 55): what fell stays fallen, in any save; his ships find their way to her and are never
+// too many; an outpost does its work while its blocks stand; and the light waits for the generator and the flagship, no more.
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { setMapSize, SIZE_X } from '@/core/grid';
-import { blowFoe, foesOf, strikeFoe, type FoeClaim } from '@/empire/lights/fighting/foes';
+import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
-import { contentOf } from '@/empire/lights/shared/content';
-import { OUTPOSTS, placeOf, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
-import { WALLED } from '../../wonders/walled-city/plan';
-import grey from '../foes/grey-navy/grey-navy.rules';
-import warships from '../foes/squadrons/squadrons.rules';
-import { GATE, gateFoe, leafOf, OUTER_GATES, winchFoe } from './gate';
-import { lastBox, LAST_WORKS } from './last-guns';
-import lastBattle, { type LastBag } from './last-battle.rules';
+import { domeParts, meetsDome, raiseDome } from '../blast/shield';
+import { BIG } from '../foes/squadrons/plan';
+import { BERTHS, GENERATOR, onChart, SHIELD, waterOf, WATERS } from './city';
+import { NEEDS } from './lanes';
+import lastBattle, { FLAGSHIP, TIDE } from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
-import { FIELD } from './last-field';
+import { litAlong, MIRRORS } from './last-field';
 import { gunsOfWorks } from './late-fleet';
 
-const was = SIZE_X, GATE_HOME = OUTER_GATES.find((g) => g.id === 'gate-home')!;
+const was = SIZE_X;
 beforeAll(() => setMapSize(1024));
 afterAll(() => setMapSize(was));
+afterEach(() => raiseDome(null));
+const HOLE = [98, 22] as const, IN = [99, 33] as const, SOUTH = [95, 60] as const;
 
-const xz = (p: { x: number; z: number }): [number, number] => [p.x, p.z];
-
-// (World 25: the ring's battle sleeps while the walled city stands in its place.)
-describe.skipIf(WALLED)('the last battle', () => {
-  test('a broken bag, and an old save’s, read as nothing done', () => {
-    for (const junk of [undefined, null, 4, [], { act: 9, broken: 3, hurt: { a: 'x' }, waves: -2 }]) expect(lastBattle.read(junk)).toEqual({ act: 1, broken: [], hurt: {}, waves: 0, wards: 0 });
-    expect(lastBattle.read({ broken: ['gate-east'], waves: 7 })).toEqual({ act: 2, broken: ['gate-east'], hurt: {}, waves: 3, wards: 0 });
-    expect(lastBattle.read({ act: 2, broken: [...OUTPOSTS.map((o) => o.id), 'gate-east'], hurt: { 'mirror-1': 9999, 'gate-home': 7, 'flak-1': 3 } })).toMatchObject({ act: 3, hurt: { 'mirror-1': FIELD.mirror - 1, 'gate-home': 7 } });
+describe('the last battle', () => {
+  test('an older save keeps the guns, the ships and the victory it had', () => {
+    for (const junk of [undefined, 4, { act: 9, broken: 3, waves: -2 }]) expect(lastBattle.read(junk)).toEqual({ v: 2, broken: [] });
+    const old = lastBattle.read({ act: 1, broken: ['tower-3-0', 'harbour-great', 'gate-home', 'mirror-1', 'generator'], hurt: {}, waves: 1, wards: 0 });
+    expect(old.won).toBeUndefined();
+    expect(old.broken).toEqual(['tower-3-0', 'harbour-great', ...[0, 1, 2, 3, 4].map((i) => `wave-0-${i}`)]);
+    expect(lastBattle.read(JSON.parse(JSON.stringify(old)))).toEqual(old);
+    expect(lastBattle.read({ act: 4, broken: ['gate-home'], waves: 3, wards: 2 }).won).toBe(true);
+    expect(lastBattle.read({ broken: gunsOfWorks(Array.from({ length: 21 }, (_, i) => `keep-${i}`)) }).won).toBe(true);
   });
 
-  test('a gate falls to a bomb on its winch, to shells, or to guns once its two citadels are silent; the light waits for it; and it is down in the save for good', () => {
-    const s = lastSea(['ironclad']), foe = gateFoe(GATE_HOME);
-    s.run(4);
-    expect(s.wg.all.length).toBe(54);
-    expect(s.e.relightBlock(GREAT.id)).toBe('held');
-    for (let i = 0; i < 30; i++) strikeFoe(s.c, foe);
-    expect(s.b.gates()[0]).toMatchObject({ taken: 0, open: false, down: false });
-    blowFoe(s.c, foe, 60);
-    expect(s.b.gates()[0]!.taken).toBe(60);
-    s.b.down(gunsOfWorks(GATE_HOME.citadels));
-    s.run(0.2);
-    for (let i = 0; i < GATE.hits - 61; i++) strikeFoe(s.c, foe);
-    expect(s.b.broken('gate-home')).toBe(false);
-    strikeFoe(s.c, foe);
-    expect(s.b.broken('gate-home')).toBe(true);
-    s.run(0.2);
-    expect(foesOf(s.c).some((f) => f.id === foe)).toBe(false);
-    // (The field is between her and the light yet: ./last-field.test.ts.)
-    expect(s.e.relightBlock(GREAT.id)).toBe('held');
-    // (The save again, its ring laid anew: what is down is given back to be taken out.)
-    const bag = lastBattle.read(JSON.parse(JSON.stringify((s.e.snapshot() as { content: Record<string, unknown> }).content['last-battle'])));
-    const t = lastSea(['ironclad'], bag);
-    t.run(4);
-    expect(t.b.act).toBe(2);
-    expect(t.b.again().things).toEqual(['gate-home']);
-    expect(t.b.again().guns.length).toBe(6);
-    const u = lastSea(['carrier']);
-    u.run(4);
-    blowFoe(u.c, winchFoe(GATE_HOME), 1);
-    expect(u.b.broken('gate-home')).toBe(true);
-  });
-
-  test('four galleons do not get past the wall, and its fleets come out one at a time', () => {
-    const s = lastSea(['galleon', 'galleon', 'galleon', 'galleon']);
-    s.player();
-    let most = 0;
-    const lost = (): number => s.ships.length - s.left();
-    s.run(420, s.falls, () => {
-      most = Math.max(most, (contentOf(s.e, warships)!.now?.sent ? 1 : 0) + (contentOf(s.e, grey)!.ships().some((q) => !q.sunk) ? 1 : 0));
-      return lost() > 0;
-    });
-    expect(most).toBe(1);
-    expect(lost()).toBeGreaterThan(0);
-    expect(s.b.act).toBe(1);
-  }, 120_000);
-
-  test('a middling captain with a full late fleet: sunk at the wall at first, through it in the end, in five minutes to twelve', () => {
-    const KINDS = ['ironclad', 'ironclad', 'ironclad', 'galleon', 'galleon', 'frigate', 'frigate'] as const;
-    let bag: LastBag | undefined, time = 0, sorties = 0;
-    while (sorties < 6 && bag?.act !== 2) {
-      sorties++;
-      const s = lastSea(KINDS, bag, placeOf({ bearing: 205, r: 134 }), { hull: 3, guns: 3, sails: 3 });
-      s.run(3.2);
-      s.gone(s.b.again().guns);
-      // (What comes at her first, then the gate's two citadels, then the gate; round the wall to what sleeps yet.)
-      s.player((all) => {
-        const at = GATE_HOME.citadels.find((q) => gunsOfWorks([q]).some((g) => !s.b.broken(g)));
-        const to = spotOf(...(at ? xz(LAST_WORKS.find((w) => w.id === at)!) : xz(leafOf(GATE_HOME)))).bearing, from = spotOf(s.boat.x, s.boat.z).bearing, by = turnTo(from, to);
-        const way = { ...placeOf({ bearing: from + Math.sign(by) * Math.min(Math.abs(by), 16), r: 122 }), id: 'way', hits: 1, taken: 0 } as unknown as FoeClaim;
-        return all.find((f) => f.afloat && f.armed && Math.hypot(f.x - s.boat.x, f.z - s.boat.z) < 26) ?? all.find((f) => !f.waits && GATE_HOME.citadels.some((q) => f.id.startsWith(`wgun-${lastBox(q)}`))) ?? all.find((f) => f.id === gateFoe(GATE_HOME) && !f.waits) ?? way;
-      });
-      s.run(500, s.falls, () => {
-        s.unwedge();
-        if (s.lost.has(s.craft.ship)) s.next();
-        return s.b.act === 2 || s.lost.size === KINDS.length;
-      });
-      time += s.now() - 5000;
-      bag = lastBattle.read(JSON.parse(JSON.stringify((s.e.snapshot() as unknown as { content: Record<string, unknown> }).content['last-battle'])));
-      if (process.env.LC_SAY) console.log('wall', sorties, Math.round(s.now() - 5000), bag.waves, 'lost', s.lost.size);
+  test('a hole anywhere is a way in, for her and for them; before it there is none', () => {
+    const s = lastSea(['ironclad'], [98, 6], IN);
+    s.run(0.3);
+    expect(s.b.now(s.boat).word).toBe('wall');
+    for (const w of WATERS) for (const b of BERTHS[w]) {
+      expect(s.b.lanes.roomAt(b.x, b.z), b.id).toBeGreaterThan(1.5);
+      expect(s.b.lanes.reaches(b), b.id).toBe(false);
     }
-    expect(bag!.act).toBe(2);
-    expect(sorties).toBeGreaterThan(1);
-    expect(time / 60).toBeGreaterThan(5);
-    expect(time / 60).toBeLessThan(12);
-  }, 240_000);
+    s.hole(...HOLE);
+    s.run(3);
+    expect(s.b.now(s.boat).word).toBe('through');
+    const mark = s.b.now(s.boat).mark!, h = onChart({ x: HOLE[0], z: HOLE[1] });
+    expect(Math.hypot(mark.x - h.x, mark.z - h.z)).toBeLessThan(7);
+    for (const w of WATERS) if (w !== 'guard') for (const b of BERTHS[w]) expect(s.b.lanes.toHer(b, BIG.has(b.kind) ? 'great' : 'small'), b.id).not.toBe('shut');
+    expect(s.b.lanes.reaches(BERTHS.guard[0]!)).toBe(false);
+    expect(NEEDS.small).toBeLessThan(NEEDS.great);
+  });
+
+  test('inside, they come from more than one water and reach her, never too many; one sunk is gone from the save', () => {
+    const s = lastSea(['ironclad'], IN, SOUTH), from = new Set<string>(), near = new Set<string>();
+    s.hole(...HOLE);
+    let most = 0;
+    s.run(150, () => {
+      const up = s.war.now?.ships.filter((p) => p.phase !== 'sunk' && p.phase !== 'run') ?? [];
+      most = Math.max(most, up.length);
+      for (const p of up) {
+        if (!p.berth) continue;
+        from.add(waterOf(p.berth));
+        if (Math.hypot(p.x - s.boat.x, p.z - s.boat.z) > 24) continue;
+        near.add(waterOf(p.berth));
+        // (Whatever comes at her is sunk there.)
+        for (let i = 0; i < 12; i++) strikeFoe(s.c, p.id);
+      }
+      const h = s.du.hull(s.craft as never);
+      if (h.hits > h.of * 0.5) (s.e.snapshot() as unknown as { hulls?: unknown }).hulls = {};
+    });
+    expect(most).toBeGreaterThan(2);
+    expect(most).toBeLessThanOrEqual(TIDE.most + 1);
+    expect([...from].filter((w) => w !== 'foundry' && w !== 'wave').length).toBeGreaterThan(2);
+    expect(near.size).toBeGreaterThan(1);
+    const gone = s.saved().broken.filter((q) => q.startsWith('harbour-'));
+    expect(gone.length).toBeGreaterThan(0);
+    const t = lastSea(['ironclad'], [98, 6], IN, s.saved());
+    t.run(0.3);
+    expect(t.war.asleep.some((p) => gone.includes(p.berth!))).toBe(false);
+  });
+
+  test('the light lies on open water and not behind what stands; a mirror down stays dark, the prison’s ships are hers', () => {
+    const s = lastSea(['ironclad'], IN, SOUTH), m = MIRRORS[0]!;
+    // (A wall fourteen columns off, half as high as the lens: dark for as far again.)
+    const wall = (x: number, z: number): number => (Math.abs(Math.hypot(x + 0.5 - m.x, z + 0.5 - m.z) - 14) < 1 ? 7 : 0), lit = litAlong(m, 0, wall);
+    expect(lit.length).toBe(2);
+    expect(lit[0]![1]).toBeLessThan(15);
+    expect(lit[1]![0]).toBeGreaterThan(26);
+    s.run(1);
+    expect(s.b.field.beam?.lens.id).toBe('mirror-1');
+    expect(s.b.field.sky().length).toBe(3);
+    s.raze('mirror-1');
+    s.ruin(s.wg.standing().filter((g) => /-(prison|flak)-/.test(g.wonder)).map((g) => g.cell));
+    const lay = { ...s.b.field.freed[0]! };
+    s.run(6);
+    expect(['mirror-1', 'prison-1', 'flak-2'].map((id) => s.b.broken(id))).toEqual([true, true, true]);
+    expect(s.b.field.sky()).toEqual([]);
+    expect(Math.hypot(s.b.field.freed[0]!.x - lay.x, s.b.field.freed[0]!.z - lay.z)).toBeGreaterThan(3);
+  });
+
+  test('the shield stops what flies in till the generator is rubble; then the flagship, and the light is hers', () => {
+    const s = lastSea(['ironclad'], [152, 128], [143, 98]);
+    s.run(0.3);
+    expect(s.b.shield).toBe(true);
+    const out = { ...onChart({ x: 200, z: 137 }), y: 2 }, core = { x: GENERATOR.x, y: 4, z: GENERATOR.z };
+    expect(domeParts(out, core)).toBe(true);
+    expect(domeParts({ x: s.boat.x, y: 1, z: s.boat.z }, core)).toBe(false);
+    const hit = meetsDome((u) => [out.x + (core.x - out.x) * u, 3, out.z + (core.z - out.z) * u])!;
+    expect(Math.hypot(hit.x - SHIELD.x, hit.z - SHIELD.z)).toBeCloseTo(SHIELD.r, -1);
+    expect(s.b.now(s.boat).word).toBe('shield');
+    expect(foesOf(s.c).some((f) => f.id === 'last-city-generator')).toBe(true);
+    s.raze('generator');
+    s.run(0.2);
+    expect([s.b.shield, s.b.now(s.boat).word, s.e.relightBlock(GREAT.id)]).toEqual([false, 'flagship', 'held']);
+    s.run(6, undefined, () => !!s.war.now?.ships.some((p) => p.berth === FLAGSHIP));
+    const id = s.war.now!.ships.find((p) => p.berth === FLAGSHIP)!.id;
+    for (let i = 0; i < 900 && !s.b.won; i++) {
+      strikeFoe(s.c, id);
+      if (i % 50 === 49) s.run(0.1);
+    }
+    expect(s.b.won).toBe(true);
+    expect(s.e.relightBlock(GREAT.id)).toBeNull();
+    const t = lastSea(['ironclad'], [98, 6], IN, s.saved());
+    t.run(0.3);
+    expect([t.b.won, t.war.asleep.length]).toEqual([true, 0]);
+  });
 });

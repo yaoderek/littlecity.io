@@ -1,64 +1,50 @@
-// The last ring's own blocks and a fleet of hers off it (Fighting 52), on ../mate/goes-on.sea.ts. Tests only.
+// The walled city's own blocks and a fleet of hers off it (Fighting 52, 55), on ../mate/goes-on.sea.ts. Tests only.
 import { key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Block, World } from '@/core/world';
-import { foesOf } from '@/empire/lights/fighting/foes';
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { headingOf } from '@/empire/voyage/sailing';
 import { packRuin } from '@/world/damage';
 import { wonderOf } from '@/world/big/wonders';
-import { GATES, MID, ORIGIN, placeOf, spotOf } from '../../wonders/great-lighthouse.plan';
+import { MID, ORIGIN } from '../../wonders/great-lighthouse.plan';
 import grey from '../foes/grey-navy/grey-navy.rules';
 import warships from '../foes/squadrons/squadrons.rules';
-import { goesOn, type GoesOnOptions } from '../mate/goes-on.sea';
+import { goesOn } from '../mate/goes-on.sea';
+import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import siege from '../siege/siege.rules';
-import wonderGuns, { ARMOUR, type WonderGun } from '../wonder-guns/wonder-guns.rules';
-import { leafOf } from './gate';
+import { buildingAt, levelsOf, onChart, stands } from './city';
 import lastBattle, { type LastBag } from './last-battle.rules';
 
-/** The ring's own blocks on the chart. */
-function ring(): World {
+/** The city's own blocks on the chart. */
+function city(): World {
   const blocks = new Map<CellKey, Block>();
-  for (const [c, b] of wonderOf('great-lighthouse')!.blocks) if (b.kind === 'marble' || b.kind === 'cannon' || b.kind === 'house') blocks.set(key(ORIGIN.x + keyX(c as CellKey), keyY(c as CellKey), ORIGIN.z + keyZ(c as CellKey)), { ...b } as Block);
+  for (const [c, b] of wonderOf('great-lighthouse')!.blocks) blocks.set(key(ORIGIN.x + keyX(c), keyY(c), ORIGIN.z + keyZ(c)), { ...b });
   return { blocks } as unknown as World;
 }
-export function lastSea(kinds: readonly CraftKind[], bag?: LastBag, at = placeOf({ bearing: 225, r: 136 }), up?: GoesOnOptions['up'], heading = headingOf(MID.x - at.x, MID.z - at.z)) {
-  const leaves = new Map(GATES.flatMap((g) => leafOf(g).columns.map((c) => [c.x + c.z * 4096, g.id] as const)));
-  let down: ((id: string) => boolean) | null = null;
-  const shut = (x: number, z: number): boolean => {
-    const g = leaves.get(Math.floor(x) + Math.floor(z) * 4096);
-    return g !== undefined && !(down ? down(g) : bag?.broken.includes(g));
-  };
-  const s = goesOn({ kinds, shut, ...(up ? { up } : {}), at: { ...at, heading }, slot: 'great-lighthouse', more: [siege, warships, grey, lastBattle], content: { 'grey-navy': { laid: true }, ...(bag ? { 'last-battle': bag } : {}) } });
-  s.c.world = ring();
+/** `at`: the city's own columns, and the place there she looks at. */
+export function lastSea(kinds: readonly CraftKind[], at: readonly [number, number], to: readonly [number, number], bag?: LastBag) {
+  const p = onChart({ x: at[0], z: at[1] }), q = onChart({ x: to[0], z: to[1] });
+  const s = goesOn({ kinds, up: { hull: 3, guns: 3, sails: 3 }, at: { ...p, heading: headingOf(q.x - p.x, q.z - p.z) }, slot: 'great-lighthouse', more: [siege, warships, grey, lastBattle], content: { 'grey-navy': { laid: true }, ...(bag ? { 'last-battle': bag } : {}) } });
+  s.c.world = city();
   s.e.setLighthouses([{ n: GREAT.n, id: GREAT.id, x: MID.x, z: MID.z - 30, landmass: -1, kind: 'great', off: { x: MID.x, z: MID.z - 34 } } as never]);
-  const wg = contentOf(s.e, wonderGuns)!, b = contentOf(s.e, lastBattle)!, seen = new WeakSet<object>();
-  down = (id) => b.broken(id);
-  const gone = (guns: readonly WonderGun[]): void => {
-    if (!guns.length) return;
-    const blocks = new Map(s.c.world!.blocks);
-    for (const g of guns) blocks.set(g.cell, { ...blocks.get(g.cell)!, ruin: packRuin({ stage: 3, cause: 'blast' }) });
-    s.c.world = { ...s.c.world!, blocks };
+  const ruin = (cells: Iterable<CellKey>): void => {
+    const w = s.c.world!, blocks = new Map(w.blocks);
+    for (const c of cells) if (stands(w, c)) blocks.set(c, { ...blocks.get(c)!, ruin: packRuin({ stage: 3, cause: 'blast' }) });
+    s.c.world = { ...w, blocks };
   };
-  /** What the page's blasts do to the guns struck down. */
-  const falls = (): void => {
-    for (const q of wg.blasts) {
-      if (seen.has(q)) continue;
-      seen.add(q);
-      if (q.power === ARMOUR.last) gone(wg.standing().filter((g) => Math.hypot(g.x - q.x, g.z - q.z) < 0.5));
-    }
+  return {
+    ...s, wg: contentOf(s.e, wonderGuns)!, b: contentOf(s.e, lastBattle)!, war: contentOf(s.e, warships)!, ruin,
+    /** A hole through whatever stands there, `wide` columns about. */
+    hole(x: number, z: number, wide = 6): void {
+      const m = onChart({ x, z }), cells: CellKey[] = [];
+      for (let j = -wide; j <= wide; j++) for (let i = -wide; i <= wide; i++) if (Math.hypot(i, j) <= wide) for (let y = 0; y < 20; y++) cells.push(key(Math.floor(m.x) + i, y, Math.floor(m.z) + j));
+      ruin(cells);
+    },
+    raze: (id: string): void => ruin(levelsOf(buildingAt(id)!).flat()),
+    put(x: number, z: number): void {
+      Object.assign(s.boat, onChart({ x, z }), { speed: 0 });
+    },
+    saved: (): LastBag => lastBattle.read(JSON.parse(JSON.stringify((s.e.snapshot() as unknown as { content: Record<string, unknown> }).content['last-battle']))),
   };
-  /** The test's captain cannot get itself out from between two hulls and a wall, as a player does: after so long there with nothing done, it is out in the lane. */
-  let lay = { x: 0, z: 0, t: 0, done: 0 }, times = 0;
-  const unwedge = (): void => {
-    const done = foesOf(s.c).reduce((n, f) => n + f.taken, 0), q = s.boat;
-    if (Math.hypot(q.x - lay.x, q.z - lay.z) > 3 || done !== lay.done) lay = { x: q.x, z: q.z, t: s.now(), done };
-    else if (s.now() - lay.t > 20) {
-      const at = spotOf(q.x, q.z), to = placeOf({ bearing: at.bearing + (times++ % 2 ? 10 : -12) * (at.r > 42 ? 1 : 0), r: at.r > 88 ? 122 : at.r > 42 ? 66 : 34.5 });
-      Object.assign(q, to, { speed: 0 });
-      lay = { ...to, t: s.now(), done };
-    }
-  };
-  return { ...s, b, wg, falls, gone, unwedge };
 }

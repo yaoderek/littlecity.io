@@ -28,7 +28,6 @@ import { directionOf, drawnHullOf } from '@/empire/voyage/sailing';
 import { solidTop } from '../../fighting/blast/solid';
 import { meetsDome, strikeDome } from '../../fighting/blast/shield';
 import { hurtShip } from '../../fighting/duel/duel.rules';
-import { GATE } from '../../fighting/last-battle/gate';
 
 export const MORTAR = {
   /** Seconds of play to load it again. (Fighting 23: Derek, 2026-12-19, "the mortar reload is too long": 75 to 30.) */
@@ -173,13 +172,6 @@ export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>
     if (f.owner === 'serpent' || f.owner === 'angler') {
       if (once.has(f.owner)) continue;
       once.add(f.owner);
-    }
-    // (Fighting 52) A gate of the last ring takes so many shells, whatever fires them; what lets it down is for a bomb laid on its crown.
-    if (f.owner === GATE.owner) {
-      if (!GATE.takes(f.id, y, sh.bomb === true)) continue;
-      blowFoe(ctx, f.id, sh.bomb && f.id.startsWith(GATE.winch) ? f.hits : Math.ceil(f.hits / GATE.shells));
-      hurt.push(f.id);
-      continue;
     }
     const n = f.owner === 'wonder-guns' ? MORTAR.gun : shellHurts(f.hits, d / c.r, bossy(f));
     blowFoe(ctx, f.id, n);

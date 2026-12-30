@@ -1,13 +1,14 @@
-// The last ring's shield as it is seen (Fighting 52), drawn from ../blast/shield.ts and the battle's rules (./last-battle.rules.ts):
+// The shield over the inner city as it is seen (Fighting 52, 55), drawn from ../blast/shield.ts and the battle's rules (./last-battle.rules.ts):
 //
-//   the dome    the lighthouse's own light held over ring and tower: brightest where it meets the water, thin above; seen from far
+//   the dome    the lighthouse's own light held over all within the inner wall: brightest where it meets the water, thin above; seen from far
 //               off, from the first minute, breathing a little
+//   its root    a shaft of the same light up out of the greatest dome to the crown of it: where the generator is
 //   a shimmer   where something of hers flies at it, before it is there: rings running in on the skin ahead of it
 //   a ripple    where something bursts on it: rings of light running out over its skin, and the whole of it lit up a moment
 //   it breaks   as the generator goes: from over the generator the dome cracks into panes, a wave of it across the whole sky, and
 //               they turn, fall and go out
 
-import { SEA_Y } from '@/core/grid';
+import { CELL_H, SEA_Y } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { contentOf } from '@/empire/lights/shared/content';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
@@ -19,17 +20,18 @@ import { cached } from '@/parts/lights/art';
 import { lampGlowMesh } from '@/parts/lights/lighthouse';
 import { Fx } from '../../sea/acts/gun.show';
 import { soundAt } from '../../sound/hooks';
-import { GENERATOR, MID, placeOf } from '../../wonders/great-lighthouse.plan';
 import { noseOf } from '../../sea/missile/flight';
 import { flownOn } from '../../sea/missile/pilot';
 import { domeStruck, meetsDome, type DomeStruck } from '../blast/shield';
 import { lookingFrom } from '../sight';
+import { GENERATOR, SHIELD } from './city';
+import { along, shaftMesh } from './light.art';
 import lastBattle, { type LastTold } from './last-battle.rules';
 
 /** Deeper than the lamp's own light: it is seen against a bright sky. */
 const GOLD = '#ffb52e';
 const HIDDEN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
-const D = GENERATOR.dome, TAU = Math.PI * 2;
+const D = SHIELD, TAU = Math.PI * 2;
 /** Columns from where she looks within which it is drawn. */
 const NEAR = 420;
 /** Columns ahead of what she flies in which it answers. */
@@ -86,6 +88,8 @@ interface State {
   fx: Fx;
   out: InstanceHandle | null;
   in: InstanceHandle | null;
+  /** The shaft from the generator up to its crown. */
+  root: InstanceHandle | null;
   seen: number;
   told: WeakSet<LastTold>;
   /** How bright a blow has it now, 0 to 1. */
@@ -100,7 +104,7 @@ interface State {
 
 /** A frame at `at` whose Y is the way out of the skin there, `s` wide. */
 function onSkin(x: number, y: number, z: number, s: number, m: number[]): void {
-  let nx = (x - MID.x) / (D.r * D.r), ny = y / (D.high * D.high), nz = (z - MID.z) / (D.r * D.r);
+  let nx = (x - SHIELD.x) / (D.r * D.r), ny = y / (D.high * D.high), nz = (z - SHIELD.z) / (D.r * D.r);
   const l = Math.hypot(nx, ny, nz) || 1;
   [nx, ny, nz] = [nx / l, ny / l, nz / l];
   // (Along the skin: level, and up it.)
@@ -140,7 +144,7 @@ function shimmer(st: State, dt: number): void {
 }
 
 function breaks(st: State): void {
-  const g = placeOf(GENERATOR), ga = Math.atan2(g.z - MID.z, g.x - MID.x);
+  const g = { x: GENERATOR.x, z: GENERATOR.z }, ga = Math.atan2(g.z - SHIELD.z, g.x - SHIELD.x);
   st.up = 0;
   soundAt(st.stage, 'blast-great', g, { gain: 1.6, rate: 0.6 });
   soundAt(st.stage, 'bell', { ...g, y: 40 }, { gain: 1.8, rate: 0.3, exact: true });
@@ -148,7 +152,7 @@ function breaks(st: State): void {
   for (let j = 0; j < PANES.rows; j++) {
     const u = ((j + 0.5) / PANES.rows) * (Math.PI / 2), n = Math.max(5, Math.round(PANES.round * Math.cos(u)));
     for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5 * (j % 2)) / n) * TAU, x0 = MID.x + Math.cos(a) * Math.cos(u) * D.r, y0 = Math.sin(u) * D.high, z0 = MID.z + Math.sin(a) * Math.cos(u) * D.r;
+      const a = ((i + 0.5 * (j % 2)) / n) * TAU, x0 = SHIELD.x + Math.cos(a) * Math.cos(u) * D.r, y0 = Math.sin(u) * D.high, z0 = SHIELD.z + Math.sin(a) * Math.cos(u) * D.r;
       const wide = (TAU * D.r * Math.cos(u)) / n, high = ((Math.PI / 2) * Math.hypot(D.r * Math.sin(u), D.high * Math.cos(u))) / PANES.rows, look = (i + j) % 3;
       // (The crack runs from over the generator to the far side.)
       const off = Math.acos(Math.max(-1, Math.min(1, Math.cos(a - ga) * Math.cos(u)))) / Math.PI, waits = off * PANES.runs, all = PANES.falls + waits, r = rand(i, j, 'fall'), spin = (r - 0.5) * 3.2, push = 5 + 9 * r;
@@ -173,11 +177,11 @@ function breaks(st: State): void {
 export default defineSystem<State>({
   id: 'lights.fighting.last-shield',
   order: 49,
-  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage, 220), out: null, in: null, seen: domeStruck().at(-1)?.n ?? 0, told: new WeakSet(), lit: 0, up: 0, time: 0, shy: 0, due: 0 }),
+  create: (ctx) => ({ stage: ctx.stage, fx: new Fx(ctx.stage, 220), out: null, in: null, root: null, seen: domeStruck().at(-1)?.n ?? 0, told: new WeakSet(), lit: 0, up: 0, time: 0, shy: 0, due: 0 }),
   update(st, dt) {
     const e = empireOf(st.stage), api = e ? contentOf(e, lastBattle) : null;
-    if (!api?.there) return;
-    const at = lookingFrom(st.stage), d = at ? Math.hypot(at.x - MID.x, at.z - MID.z) : Infinity;
+    if (!api) return;
+    const at = lookingFrom(st.stage), d = at ? Math.hypot(at.x - SHIELD.x, at.z - SHIELD.z) : Infinity;
     st.time += dt;
     for (const t of api.told) {
       if (t.what !== 'shield' || st.told.has(t)) continue;
@@ -193,9 +197,13 @@ export default defineSystem<State>({
     const there = api.shield && d < NEAR;
     st.up = there ? Math.min(1, st.up + dt) : 0;
     if (there) shimmer(st, dt);
-    if (there && !st.out) [st.out, st.in] = [st.stage.spawnMesh(domeMesh(false), HIDDEN), st.stage.spawnMesh(domeMesh(true), HIDDEN)];
+    if (there && !st.out) [st.root, st.out, st.in] = [st.stage.spawnMesh(shaftMesh(), HIDDEN), st.stage.spawnMesh(domeMesh(false), HIDDEN), st.stage.spawnMesh(domeMesh(true), HIDDEN)];
+    if (st.root) {
+      st.root.setMatrix(st.up > 0 ? along([GENERATOR.x, GENERATOR.top * CELL_H, GENERATOR.z], [SHIELD.x, SHIELD.high * 0.99, SHIELD.z], 2.4 + 0.3 * Math.sin(st.time * 2.3)) : HIDDEN);
+      st.root.setParams(st.up * (0.9 + 0.1 * Math.sin(st.time * 5.1)), 0, -1);
+    }
     if (st.out && st.in) {
-      const m = [D.r, 0, 0, 0, 0, D.high, 0, 0, 0, 0, D.r, 0, MID.x, 0, MID.z, 1];
+      const m = [D.r, 0, 0, 0, 0, D.high, 0, 0, 0, 0, D.r, 0, SHIELD.x, 0, SHIELD.z, 1];
       const a = st.up * (0.5 + 0.04 * Math.sin(st.time * 0.9) + 0.5 * Math.max(st.lit, st.shy));
       // (Its far side is seen through its near one: one of the two is enough, but for under it.)
       const under = d < D.r;
@@ -207,6 +215,7 @@ export default defineSystem<State>({
     st.fx.step(dt);
   },
   dispose(st) {
+    st.root?.release();
     st.out?.release();
     st.in?.release();
     st.fx.release();

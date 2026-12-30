@@ -180,8 +180,9 @@ export default defineSystem<State>({
       else bossAt(st.stage, 'warships', null, now?.ending === 'won');
       st.music = up;
     }
+    // (Fighting 55: of ships sent out by a great battle, its own line speaks.)
     st.untodo ??= addTodos(st.stage, () => {
-      const q = h.now, p = q?.roused && !q.ending ? q.ships.find((x) => x.phase !== 'sunk') : undefined;
+      const q = h.now, p = q?.roused && !q.ending && !q.sent ? q.ships.find((x) => x.phase !== 'sunk') : undefined;
       return p ? [{ id: 'warships', text: lines.line('warships.mission'), picture: 'cannon', at: { x: p.x, z: p.z }, hint: lines.line(BIG.has(p.kind) ? 'warships.hint' : 'warships.hint-fast'), lead: true }] : [];
     });
     st.unbar ??= addFoeBar(st.stage, () => {
