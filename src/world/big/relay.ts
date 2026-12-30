@@ -23,7 +23,7 @@
 // Nothing of the world's is stamped on a column where a piece of hers stands. Floors and edges beyond the near sea
 // carry no number: those on a column of hers are kept, the rest are the world's and go.
 
-import { keyX, keyZ, type CellKey } from '@/core/grid';
+import { keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { MAT, type Block, type Terrain, type World } from '@/core/world';
 import { packRuin } from '@/world/damage';
@@ -45,6 +45,8 @@ export type Ground = [number, number, number];
  * named here built otherwise. No other land moved, so only the changed wonder's own water is laid anew.
  */
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  // (World 29, Fighting 56: its canals and moats wider, the lighthouse's hill drawn in from the inner wall; v220 had them close. What she shot of the city stays shot.)
+  { 'great-lighthouse': 7 },
   // (World 27: the walled city whole; v211 had its corner alone, and what is built there is as it was.)
   { 'great-lighthouse': 6 },
   // (World 24: the last ring round the Great Lighthouse, its slot widened: SMALLER.)
@@ -240,6 +242,11 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   // 3. The outer sea stamped anew, numbered on from the record's.
   const citySlot = SLOTS.find((q) => q.id === 'great-lighthouse'), city = citySlot && shape >= 7 ? slotBox(citySlot) : null;
   const inCity = (c: CellKey): boolean => !!city && keyX(c) >= city[0] && keyX(c) < city[2] && keyZ(c) >= city[1] && keyZ(c) < city[3];
+  // (World 29) How far down each column of the city she had shot was broken away: what is built there otherwise now lies in rubble as well.
+  const shotTo = new Map<number, { y: number; ruin: number }>();
+  const stood = new Map<number, number>();
+  for (const [c, b] of w.blocks) if (inCity(c) && !b.ruin) stood.set(colOf(c), Math.max(stood.get(colOf(c)) ?? -1, keyY(c)));
+  for (const [c, b] of w.blocks) if (b.ruin && inCity(c) && keyY(c) > (stood.get(colOf(c)) ?? -1) && keyY(c) < (shotTo.get(colOf(c))?.y ?? Infinity)) shotTo.set(colOf(c), { y: keyY(c), ruin: b.ruin });
   const from = w.nextSeq;
   let seq = from;
   const outer = [...g.world.blocks].filter(([c]) => !keptCell(c)).sort((a, b) => a[1].seq - b[1].seq);
@@ -247,8 +254,9 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
     if (cols.has(colOf(c)) || (b.kind === 'cannon' && inGunless(c))) continue;
     // (World 27) What of a wonder's older recipe stands as it did, and she had shot, stays shot; the walled city's whatever else has changed.
     const old = recipes || inCity(c) ? w.blocks.get(c) : undefined;
-    if (old?.ruin && old.kind === b.kind) {
-      blocks.set(c, { ...b, seq: seq++, ruin: old.ruin });
+    const shot = shotTo.get(colOf(c)), ruin = old?.ruin && (old.kind === b.kind || inCity(c)) ? old.ruin : shot && keyY(c) >= shot.y ? shot.ruin : 0;
+    if (ruin) {
+      blocks.set(c, { ...b, seq: seq++, ruin });
       continue;
     }
     // (World 08) A done raider camp's tents lie as its blast left them.

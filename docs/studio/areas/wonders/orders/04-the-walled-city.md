@@ -21,7 +21,7 @@ Their picture: `/Users/yaoderek/conductor/workspaces/littlecity/prague/.context/
 
 ## The place
 
-The same slot, 216 across, and the same middle. Land and sea both: a broad low city island cut by **canals and basins her ships can sail and fight in** (8 columns wide at least, basins 20 and more), so that a hole in the wall always leads on to water within a few columns. Where the wall crosses water it stands in it.
+The same slot, 216 across, and the same middle. Land and sea both: a broad low city island cut by **canals and basins her ships can sail and fight in** (8 columns wide at least, about 12 since World 29, basins 20 and more), so that a hole in the wall always leads on to water within a few columns. Where the wall crosses water it stands in it.
 
 The ten outposts keep their ids and their work (mirrors, flak, mortars, foundry, prison) and become buildings of the city, each a landmark among the roofs: a mirror is a domed tower with its lens, the foundry the great timber arsenal, the prison a harbour fort. The inner wall goes round the lighthouse's hill the same way, whiter and higher. The shield's generator stands under the greatest dome.
 
@@ -52,6 +52,17 @@ All of it is in `src/life/lights/wonders/walled-city/whole.ts`, in the slot's ow
 - **The old numbers** (`great-lighthouse.plan.ts`: rings, gates, `OUTPOSTS`' and `GENERATOR`'s places, the shield's middle) still say where the ring's things were. Nothing of the city reads them.
 - **Never one district.** `stretchOf` cuts the walls into stretches for the resolver (`setDistrictCuts`), or every shot would work out 36,000 blocks again.
 
+
+## Wider canals and passages (World 29)
+
+Derek, 2026-12-29: "i love the city", and "make the canals, passageways SLIGHTLY wider so that a fleet could pass through, right now its a bit cramped."
+
+- **The width.** The battleship (`ironclad`) is 11.5 long and 2.9 in the beam, the largest hull (`carrier`) 17.9 by 4.4. Her fleet sails abreast of her with 2 columns of water between hulls: battleship and two galleons abreast take 11.4 columns, and she comes about on the spot in 11.9. So about 12 is wanted; where it is less they fall into her wake, one hull wide.
+- **What it came to** (open water straight across, over the real blocks): behind the outer wall 12.5 in the middle case (was 8.8), outside the inner wall 11.8 (was 8.5). `WIDER` in `whole.ts` is what the shores were drawn back by.
+- **Cleared:** the six rocks of the corner and three of the city's, the corner's bridge (it shut the way round behind the wall), the long piers and stages, the wall's rows of houses across from an outpost.
+- **Still narrow,** because an outpost stands there and keeps its place: 5 to 7 columns by flak-2, flak-3 and the prison, and about 3 at the arsenal's south-west corner. Round the arsenal there is a new canal, (101,155) to (92,174).
+- Every tower, outpost, basin, dome and berth is where it was. Recipe version 8, shared with Fighting 56's hill shore: a kept Empire has the city laid anew once, what was shot down stays down (`relay.ts`, `shotTo`).
+- 33,883 blocks (36,122 before). `city-corner` takes `&from=`, `&to=` and `&holes=` to lie anywhere in the city.
 
 ## Result: the battle on it (Fighting 55)
 
