@@ -7,7 +7,7 @@
 //   saint-maren  ring the abbey's bell: every ship of hers that hears it is whole again, each time she rings it (HEARD)
 //   drumhill   watch the match: the village fills the stands, a goal, and the hat goes round for her
 //
-// Offered once she has talked to the town, on the water where its recipe says (`deed`, src/world/big/near-places.ts), by E
+// Offered at her pier by E, and again, once done, on the water where its recipe says (`deed`, src/world/big/near-places.ts)
 // (src/life/lights/sea/acts/deed.act.ts). All but a run and a fight are seen as a film of their own (./<port>/<port>.film.ts), again whenever she
 // asks; the gold is paid once, as the film turns for home. Begun and not over as she leaves the game, it is to do still.
 

@@ -1683,9 +1683,7 @@ export function startSea(host: SeaHost): Sea {
       reticle.size = 0;
     };
     if (!g || !eye || !want || !a || !a.gun) return hide();
-    const kind = g.kinds.find((k) => k.name === a.gun);
-    const whole = kind ? (kind.handReload ?? kind.reload) : 1;
-    const part = a.loaded <= 1e-6 ? 1 : Math.max(0, Math.min(1, 1 - a.loaded / Math.max(0.1, whole)));
+    const part = a.loaded <= 1e-6 ? 1 : Math.max(0, Math.min(1, 1 - a.loaded / Math.max(0.1, a.whole)));
     const b = voyage.boat;
     const reach = g.reach(voyage.craft as Parameters<Gun['reach']>[0]);
     const atReach = hyp(want.x - b.x, want.z - b.z) > reach + 1e-3;
@@ -2641,11 +2639,10 @@ export function startSea(host: SeaHost): Sea {
         const both = on && mortarHere();
         const p = on && eye ? touchAim(eye, weapon === 'mortar') : null;
         const g = p && weapon === 'guns' ? contentOf(empire, gun) : null, a = g && p ? g.aim(p) : null;
-        const kind = a?.gun ? g?.kinds.find((q) => q.name === a.gun) : undefined;
         const tube = on && missileHere() ? contentOf(empire, missileRules)?.state() ?? null : null;
         const tubes = on ? rackHere() : null;
         const armed = weapon === 'mortar' ? both : (g?.fittedOn(voyage.craft as Parameters<Gun['fittedOn']>[0]).length ?? 0) > 0;
-        const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a && kind ? 1 - a.loaded / Math.max(0.1, kind.handReload ?? kind.reload) : 1;
+        const loaded = weapon === 'mortar' ? (p ? (contentOf(empire, mortarRules)?.aim(p)?.loaded ?? 1) : 1) : a?.gun ? 1 - a.loaded / Math.max(0.1, a.whole) : 1;
         thumbs.step({ on, weapon: tube ? (tube.aboard ? 'missile' : null) : tubes ? 'firework' : armed ? weapon : both ? 'mortar' : null, loaded: tube || tubes?.left ? 1 : (tubes?.filling ?? loaded), both: both && armed, act: on ? touchAct(cur) : null, steering: Math.abs(voyage.steer) + Math.abs(voyage.throttle) > 0.1, next: on && nextNow() !== null });
       }
       // (Fighting 17) The crosshair, at the helm with a mouse.
