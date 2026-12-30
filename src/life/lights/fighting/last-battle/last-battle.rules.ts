@@ -44,7 +44,7 @@ import { cellsOf, THINGS } from './things';
 import { FIELD, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
 import { WALLED } from '../../wonders/walled-city/plan';
 import { BERTHS, harbourOf, inHarbour } from './city-harbour';
-import { isLastBox, LAST_WORKS, lastBox, quietGuns } from './last-guns';
+import { isLastBox, LAST_WORKS, type LastWork, lastBox, quietGuns } from './last-guns';
 
 export const BATTLE = {
   /** Columns from the middle: a ship of hers this near is at the ring; this far, she has left it. */
@@ -432,6 +432,11 @@ export default defineRules<LastBag, LastBattle>({
     };
     const lastGuns = (): boolean => LAST_WORKS.every((w) => w.part !== 'inner' || w.guns.every((_, i) => broken.has(`${w.id}-${i}`)));
 
+    /** (World 25) The guns on the walled city's towers that still stand. */
+    const cityGuns = (): readonly WonderGun[] => standingGuns(ctx).filter((g) => isLastBox(g.wonder));
+    /** (From the save: a cannon blown away is not among the guns found at the next start.) */
+    const silent = (w: LastWork): boolean => w.guns.every((_, i) => broken.has(`${w.id}-${i}`));
+
     const api: LastBattle = {
       get there() {
         look();
@@ -451,6 +456,9 @@ export default defineRules<LastBag, LastBattle>({
       },
       get won() {
         look();
+        // (2026-12-29: while only its corner stands, the walled city holds the light till every gun on its towers is silent.)
+        // (A game that had won the battle before keeps it won.)
+        if (WALLED) return ctx.lighthouseLit(GREAT.id) || (bag.act > 3 && bag.wards >= WARDS.length) || LAST_WORKS.every(silent);
         return !there || (bag.act > 3 && bag.wards >= WARDS.length && lastGuns());
       },
       get shield() {
@@ -460,7 +468,7 @@ export default defineRules<LastBag, LastBattle>({
       broken: (id) => broken.has(id),
       gates: () => GATES.map((gate) => ({ gate, taken: bag.hurt[gate.id] ?? 0, of: GATE.hits, open: open.has(gate.id), down: down(gate) })),
       field,
-      posts: () => ({ n: posts(), of: OUTPOSTS.length }),
+      posts: () => (WALLED ? { n: LAST_WORKS.filter(silent).length, of: LAST_WORKS.length } : { n: posts(), of: OUTPOSTS.length }),
       post(id) {
         const o = OUTPOSTS.find((q) => q.id === id);
         if (id === GENERATOR.id) return { taken: bag.hurt[id] ?? 0, of: BATTLE.generator };
@@ -469,6 +477,7 @@ export default defineRules<LastBag, LastBattle>({
       },
       marks(from) {
         if (api.won) return [];
+        if (WALLED) return cityGuns().map((q) => ({ id: q.id, x: q.x, y: q.muzzle + 0.6, z: q.z }));
         if (bag.act > 1) {
           // (Outside the wall: the way in. In the field: the nearest's guns, and each other that stands.)
           if (spotOf(from.x, from.z).r > OUTER.out) {
@@ -509,6 +518,8 @@ export default defineRules<LastBag, LastBattle>({
     // ── the walled city (Fighting 54): a fleet of the wall's outside, and the ships in its harbour, asleep till she is in or strikes one ──
     let laid = false;
     const city = (dt: number): void => {
+      const up = new Set(standingGuns(ctx));
+      for (const g of gunsAll(ctx)) if (isLastBox(g.wonder) && !up.has(g)) breaks(gunName(g));
       const war = warshipsOf(ctx), stands = gunsAll(ctx).some((g) => isLastBox(g.wonder));
       if (!war || !stands || ctx.lighthouseLit(GREAT.id)) {
         if (laid) war?.berth([], harbourOf());

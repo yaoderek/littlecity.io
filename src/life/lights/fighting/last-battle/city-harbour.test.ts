@@ -6,6 +6,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { placeOf } from '../../wonders/great-lighthouse.plan';
 import { WALLED } from '../../wonders/walled-city/plan';
 import warships from '../foes/squadrons/squadrons.rules';
+import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import { BERTHS } from './city-harbour';
 import lastBattle from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
@@ -41,6 +42,23 @@ describe.skipIf(!WALLED)('the walled city’s corner', () => {
     const t = lastSea(['ironclad'], bag, placeOf({ bearing: 232, r: 130 }));
     t.run(0.2);
     expect(contentOf(t.e, warships)!.asleep.map((q) => q.berth)).toEqual(BERTHS.slice(1).map((b) => b.id));
+  });
+
+  test('its light is held while a tower’s gun stands, and free in the save once the last is gone', () => {
+    const at = placeOf({ bearing: 232, r: 130 }), s = lastSea(['ironclad'], undefined, at), b = contentOf(s.e, lastBattle)!;
+    s.run(0.2);
+    const shoot = (n: number): void => {
+      const blocks = new Map(s.c.world!.blocks);
+      for (const g of contentOf(s.e, wonderGuns)!.standing().slice(0, n)) blocks.delete(g.cell);
+      s.c.world = { ...s.c.world!, blocks };
+      s.run(0.2);
+    };
+    shoot(b.posts().of - 1);
+    expect([b.won, b.posts().n, b.marks(at).length]).toEqual([false, b.posts().of - 1, 1]);
+    shoot(1);
+    expect(b.won).toBe(true);
+    const bag = lastBattle.read(JSON.parse(JSON.stringify((s.e.snapshot() as { content: Record<string, unknown> }).content['last-battle'])));
+    expect(contentOf(lastSea(['ironclad'], bag, at).e, lastBattle)!.won).toBe(true);
   });
 
   test('she is in the harbour: they cast off by themselves, and each finds water to sail', () => {
