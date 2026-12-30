@@ -46,7 +46,7 @@ export function walledCity(b: TownBuilder): void {
     if (!inside(x, z) || b.ground(x, z) > 0) return false;
     const d = fromLine(x, z);
     if (d < WALL.half) return false;
-    if (x >= CANAL.x0 && x <= CANAL.x1 && z >= INLET && z < CANAL.z0) return false;
+    if (x >= CANAL.x0 && x <= CANAL.x1 && z >= INLET && z < CANAL.z0 && d > 3.4) return false;
     if (z < CANAL.z0 && x < BASIN.x0 - 1) return true;
     if (x < CANAL.x0 && z > CANAL.z0 && z < 69) return true;
     return z > BASIN.z1 && z < 45 && x >= 59 && x < 88;

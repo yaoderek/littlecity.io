@@ -53,7 +53,7 @@ export function inside(x: number, z: number): boolean {
 export const BASIN = { x0: 62, z0: 24, x1: 92, z1: 37 } as const;
 export const CANAL = { z0: 46, z1: 53, x0: 35, x1: 42 } as const;
 /** The canal's arm into the headland begins here, so a hole in the headland's wall comes out on water too. */
-export const INLET = 37;
+export const INLET = 34;
 /** The bridge over the canal, on the street up from the cove's quay. */
 export const BRIDGE = { x0: 52, x1: 53 } as const;
 
