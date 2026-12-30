@@ -85,10 +85,10 @@ export function rememberWhatsNew(storage: Pick<Storage, 'setItem'> | null, versi
  * (1.2) is laid out as one piece: the picture across the card, the title and its paragraph under it, and at the
  * foot "Try it" bottom left and "Got it" bottom right, the same size.
  */
-export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(item: WhatsNewItem): void; close(): void }): HTMLElement {
+export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(item: WhatsNewItem): void; close(): void }, words?: { title: string; tryIt: string; ok: string }): HTMLElement {
   const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
-  const title = t('What’s new in Little City 1.2');
-  const ok = el('button', { class: 'lc-text-btn lc-primary', text: t('Got it'), attrs: { type: 'button', 'data-ui': 'whats-new-ok' }, on: { click: () => actions.close() } });
+  const title = words?.title ?? t('What’s new in Little City 1.2');
+  const ok = el('button', { class: `lc-text-btn${words ? '' : ' lc-primary'}`, text: words?.ok ?? t('Got it'), attrs: { type: 'button', 'data-ui': 'whats-new-ok' }, on: { click: () => actions.close() } });
   const closer = iconButton('close', t('Close'), { class: 'lc-welcome-close', attrs: { 'data-ui': 'whats-new-close' }, on: { click: () => actions.close() } });
   if (items.length === 1) {
     const item = items[0]!;
@@ -99,8 +99,8 @@ export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(it
       el('b', { class: 'lc-whatsnew-title', text: item.title() }),
       ...(item.line ? [el('p', { class: 'lc-whatsnew-line', text: item.line() })] : []),
       el('div', { class: 'lc-whatsnew-actions' }, [
-        ...(item.try
-          ? [el('button', { class: 'lc-text-btn lc-whatsnew-try', text: t('Try it'), attrs: { type: 'button', 'data-ui': `whats-new-try-${item.id}` }, on: { click: () => actions.tryIt(item) } })]
+        ...(item.try || words
+          ? [el('button', { class: `lc-text-btn lc-whatsnew-try${words ? ' lc-primary' : ''}`, text: words?.tryIt ?? t('Try it'), attrs: { type: 'button', 'data-ui': `whats-new-try-${item.id}` }, on: { click: () => actions.tryIt(item) } })]
           : []),
         ok,
       ]),

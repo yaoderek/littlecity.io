@@ -69,6 +69,8 @@ export interface MenuActions {
   setRaiders?(on: boolean): void;
   /** "What's new" again (./whats-new.ts). Left out of the menu when absent. */
   whatsNew?(): void;
+  /** To the Empire beta (./empire-card.ts), for whoever was invited. Left out of the menu when absent. */
+  empireBeta?(): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
   /** A red dot on this row (src/ui/dots.ts): something in it not tried yet. Asked as the row is drawn. */
@@ -311,6 +313,7 @@ export function createMenu(actions: MenuActions): Menu {
       ...(rebuild ? [rebuild] : []),
       ...(raiders ? [raiders] : []),
       ...(stats ? [stats] : []),
+      ...(actions.empireBeta ? [el('div', { class: 'lc-menu-rule' }), item('empire', 'lighthouse', t('Empire (beta)'), actions.empireBeta)] : []),
       ...(actions.whatsNew || actions.language ? [el('div', { class: 'lc-menu-rule' })] : []),
       ...(actions.whatsNew ? [item('whats-new', 'sparkle', t('What’s new'), actions.whatsNew)] : []),
       ...(actions.language ? [item('language', 'language', t('Language'), showLanguages, true)] : []),

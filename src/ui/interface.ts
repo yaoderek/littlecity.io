@@ -31,6 +31,7 @@ import { icon } from './icons';
 import { createFeedback, wiggle, type Feedback } from './feedback';
 import { createFly, type FlyMode, type FlyPhase } from './fly';
 import { createFlyPost, flyButtonsShown, type FlyPost } from './fly-post';
+import { empireItem, empireOffer, EMPIRE_URL, INVITED_KEY, onWindows } from './empire-card';
 import { rememberWhatsNew, shownItems, WHATS_NEW, whatsNewCard, whatsNewDue, type WhatsNewItem } from './whats-new';
 import { createGrowth, onlyStartingTrees, type Growth } from './growth';
 import { planTown, type GrownTown } from '@/townmaker/index';
@@ -533,6 +534,10 @@ export function createInterface(host: InterfaceHost): Interface {
     guide: () => guide.toggle(),
     showGuide: isPhone,
     ...(whatsNewItems.length > 0 ? { whatsNew: () => showWhatsNew('menu') } : {}),
+    // (Asked each time the menu opens: the row is there once the card has been.)
+    get empireBeta() {
+      return empire === 'row' ? () => toEmpire('menu') : undefined;
+    },
     // The red dots (./dots.ts): Grow a town until first chosen, and the Almanac's row on a phone.
     dot: (row) => (row === 'grow' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
     tried: (row) => void (row === 'grow' && dots.used('grow')),
@@ -575,6 +580,13 @@ export function createInterface(host: InterfaceHost): Interface {
   })();
   // Read before this visit writes anything of its own (the dots, the tutorial): a first-time player is told apart from a returning one.
   const whatsNewAtStart = whatsNewDue(store);
+  /** The Empire beta (./empire-card.ts): its card due, its row in the menu, or nothing. ?empirecard=1 shows the card (a preview). */
+  let empire = page.get('empirecard') === '1' ? 'card' : (navigator as { webdriver?: boolean }).webdriver ? 'none' : empireOffer(store, onWindows(navigator));
+  const toEmpire = (from: 'card' | 'menu'): void => {
+    track('empire_beta', { action: 'try', from });
+    // (The town is saved as the page goes.)
+    location.assign(EMPIRE_URL);
+  };
   /** Where the player's last edit was, in the town: the words for a building the dressing holds float there. */
   let handAt: Vec3 | null = null;
   const unlockNotes = createUnlockNotes(view, (id) => {
@@ -1883,12 +1895,29 @@ export function createInterface(host: InterfaceHost): Interface {
     if (due === 'mark') rememberWhatsNew(store);
     else if (due === 'show' && (page.get('whatsnew') === '1' || !special)) whatsNewDueNow = true;
   }
+  let empireDueNow = empire === 'card' && !(scenarioPage || page.has('post') || page.has('flypost') || page.has('mischief') || location.hash.startsWith('#t='));
+  const showEmpire = (): void => {
+    closeWhatsNew();
+    empireDueNow = false;
+    empire = 'row';
+    try {
+      store?.setItem(INVITED_KEY, '1');
+    } catch {
+      // Not remembered: it may show once more next visit.
+    }
+    track('empire_beta', { action: 'shown' });
+    whatsNewEl = whatsNewCard([empireItem()], { tryIt: () => toEmpire('card'), close: closeWhatsNew }, { title: t('Try the Empire beta'), tryIt: t('Try it'), ok: t('Not now') });
+    root.append(whatsNewEl);
+  };
   /** Shown once the town is on screen (the loading drawing gone) with nothing else up: no growing town, flight, forum or tutorial. */
   const whatsNewFrame = (): void => {
-    if (!whatsNewDueNow) return;
+    if (!whatsNewDueNow && !empireDueNow) return;
     if (document.querySelector('.lc-loading:not([data-state="done"])')) return;
     if (welcome.waiting || growth.active || fly.active || (flyForum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
-    showWhatsNew('start');
+    // One card a visit: what is new first, the invitation the next time.
+    if (whatsNewDueNow) empireDueNow = false;
+    if (empireDueNow) showEmpire();
+    else showWhatsNew('start');
   };
 
   const api: Interface = {
