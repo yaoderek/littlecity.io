@@ -36,8 +36,15 @@ export function waterMask(f: DockBase): Uint8Array {
   markColumns(f.kinds, m, 0, 1);
   if (shutHere) for (const c of shutHere) m[c] = 0;
   masks.set(f, { m, kinds: f.kinds.size, terrain: f.terrain });
+  if (f.terrain instanceof OwnLand) {
+    open.push(f);
+    if (open.length > OPEN_MOST) masks.delete(open.shift()!);
+  }
   return m;
 }
+/** (Platform 42) Districts whose mask stays laid out, as their land (@/resolve/own-land): each is the whole chart's megabyte, and a city's twenty were asked for once. */
+const OPEN_MOST = 4;
+const open: DockBase[] = [];
 /**
  * (Home 18) Columns of this terrain closed to boats by something that is not a block: an Empire's great works on the
  * water. Later masks of the terrain have them closed, and the mask of `f` is closed in place, so boats already out go round.

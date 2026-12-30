@@ -438,16 +438,17 @@ describe("the ship's gun", () => {
       expect(s.struck).toHaveLength(8);
     });
 
-    it('of the loaded weapons that reach the point, the longest reach fires; each says its circle', () => {
+    it('one click fires every weapon that reaches, and the ship loads once, whichever side she turns', () => {
       const circle = (n: string): number => GUNS.find((g) => g.name === n)!.circle;
       expect([circle('long-gun'), circle('bow-chaser'), circle('swivel')]).toEqual([1.0, 0.8, 1.4]);
       const s = sea({ saved: { content: { gun: { fitted: true, shots: 0, fits: { first: ['swivel'] } } } } });
       expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'long-gun', r: 1.0 });
       expect(s.g.fireAt(off(90, 4))).toBe(true);
-      expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'swivel', r: 1.4, loaded: 0 });
-      expect(s.g.fireAt(off(90, 4))).toBe(true);
-      // Both loading: the longest that reaches, and its seconds.
-      expect(s.g.aim(off(90, 4))).toMatchObject({ gun: 'long-gun' });
+      expect(s.g.balls.map((b) => b.gun ?? 'long-gun').sort()).toEqual(['long-gun', 'swivel']);
+      for (const at of [off(90, 4), off(-90, 4), off(0, 12)]) {
+        expect(s.g.aim(at)).toMatchObject({ gun: 'long-gun', loaded: HAND, whole: HAND });
+        expect(s.g.fireAt(at)).toBe(false);
+      }
       // Out of the swivel's reach, only the long gun.
       expect(s.g.aim(off(90, 8))).toMatchObject({ gun: 'long-gun', r: 1.0 });
     });
@@ -478,7 +479,7 @@ describe("the ship's gun", () => {
       s.put(off(0, 6));
       expect(s.g.fireAt(off(0, 6))).toBe(true);
       s.run(2);
-      expect(s.struck).toEqual(['target-1']);
+      expect(s.struck).toEqual(['target-1', 'target-1']);
       const bag = (s.e.snapshot() as { content: { gun: Record<string, unknown> } }).content.gun;
       expect(Object.keys(bag).sort()).toEqual(['fits', 'fitted', 'shots']);
     });
