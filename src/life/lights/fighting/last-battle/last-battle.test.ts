@@ -6,6 +6,7 @@ import { blowFoe, foesOf, strikeFoe, type FoeClaim } from '@/empire/lights/fight
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import { contentOf } from '@/empire/lights/shared/content';
 import { OUTPOSTS, placeOf, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
+import { WALLED } from '../../wonders/walled-city/plan';
 import grey from '../foes/grey-navy/grey-navy.rules';
 import warships from '../foes/squadrons/squadrons.rules';
 import { GATE, gateFoe, leafOf, OUTER_GATES, winchFoe } from './gate';
@@ -21,7 +22,8 @@ afterAll(() => setMapSize(was));
 
 const xz = (p: { x: number; z: number }): [number, number] => [p.x, p.z];
 
-describe('the last battle', () => {
+// (World 25: the ring's battle sleeps while the walled city stands in its place.)
+describe.skipIf(WALLED)('the last battle', () => {
   test('a broken bag, and an old save’s, read as nothing done', () => {
     for (const junk of [undefined, null, 4, [], { act: 9, broken: 3, hurt: { a: 'x' }, waves: -2 }]) expect(lastBattle.read(junk)).toEqual({ act: 1, broken: [], hurt: {}, waves: 0, wards: 0 });
     expect(lastBattle.read({ broken: ['gate-east'], waves: 7 })).toEqual({ act: 2, broken: ['gate-east'], hurt: {}, waves: 3, wards: 0 });

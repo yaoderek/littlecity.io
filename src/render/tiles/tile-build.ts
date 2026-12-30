@@ -17,18 +17,18 @@ import { terrainRows, type FlatLand } from '@/gen/terrain/terrain.gen';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 import { steepRock } from '@/terrain/steep';
 import { packRange } from '../pool';
-import { farTerrain, ROW_STRIPS, silhouetteOf } from '../stream';
+import { farRoof, farTerrain, ROW_STRIPS, silhouetteOf, type FarHouse } from '../stream';
 import { coarseTile, type Whole } from './coarse';
 import { vectorLand, vectorPieces, type VectorLand } from './vector';
 
 /** The structures of a tile, packed: per structure `META` numbers in `meta`, its cells then its edges in `keys`. */
 export interface PackedStructures {
-  /** id, kind (index into `kinds`), colour, cells, edges: per structure. */
+  /** id, kind (index into `kinds`), colour, cells, edges, (World 25) its far roof (../stream.ts `farRoof`): per structure. */
   meta: Float64Array;
   keys: Int32Array;
   kinds: string[];
 }
-const META = 5;
+const META = 6;
 
 export function packStructures(list: readonly Structure[]): PackedStructures {
   // (Tiles 5) Plain loops and a list of kinds (a handful): the forEach's callback, its iterators and a Map were most of
@@ -50,6 +50,7 @@ export function packStructures(list: readonly Structure[]): PackedStructures {
     meta[o + 2] = s.color;
     meta[o + 3] = cells.length;
     meta[o + 4] = edges.length;
+    meta[o + 5] = farRoof(s);
     for (let j = 0; j < cells.length; j++) keys[at++] = cells[j]!;
     for (let j = 0; j < edges.length; j++) keys[at++] = edges[j]!;
   }
@@ -65,7 +66,8 @@ export function unpackStructures(p: PackedStructures): Structure[] {
     const cells = Array.from(p.keys.subarray(at, at + nc));
     const edges = Array.from(p.keys.subarray(at + nc, at + nc + ne));
     at += nc + ne;
-    out.push({ id: p.meta[o]!, kind: p.kinds[p.meta[o + 1]!]! as StructureKind, color: p.meta[o + 2]!, seed: 0, cells, edges, hash: 0 });
+    const s: FarHouse = { id: p.meta[o]!, kind: p.kinds[p.meta[o + 1]!]! as StructureKind, color: p.meta[o + 2]!, seed: 0, cells, edges, hash: 0, roof: p.meta[o + 5]! };
+    out.push(s);
   }
   return out;
 }

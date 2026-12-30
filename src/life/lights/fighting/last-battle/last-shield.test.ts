@@ -6,6 +6,7 @@ import { foesOf, strikeFoe, type FoeClaim } from '@/empire/lights/fighting/foes'
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import { headingOf } from '@/empire/voyage/sailing';
 import { GENERATOR, MID, OUTPOSTS, placeOf, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
+import { WALLED } from '../../wonders/walled-city/plan';
 import { domeParts, meetsDome, raiseDome } from '../blast/shield';
 import { gateFoe, holdersOf, INNER_GATES } from './gate';
 import { lastBox } from './last-guns';
@@ -21,7 +22,8 @@ afterEach(() => raiseDome(null));
 const BEST = ['ironclad', 'ironclad', 'ironclad', 'galleon', 'galleon', 'frigate', 'frigate'] as const, UP = { hull: 3, guns: 3, sails: 3 };
 const begun = (more: readonly string[] = []): LastBag => lastBattle.read({ broken: ['gate-home', ...gunsOfWorks(['citadel-195', 'citadel-255']), ...OUTPOSTS.map((o) => o.id), ...more], waves: 3 });
 
-describe('the last shield', () => {
+// (World 25: the ring's battle sleeps while the walled city stands in its place.)
+describe.skipIf(WALLED)('the last shield', () => {
   test('what is thrown at it from outside bursts on it; what is under it is out of a blast’s reach, and from under it nothing is stopped', () => {
     raiseDome({ x: MID.x, z: MID.z, ...GENERATOR.dome });
     const out = placeOf({ bearing: 75, r: 75 }), gen = placeOf(GENERATOR), inside = placeOf({ bearing: 120, r: 34 });

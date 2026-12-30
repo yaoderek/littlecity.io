@@ -6,6 +6,7 @@ import { foesOf, strikeFoe, type FoeClaim } from '@/empire/lights/fighting/foes'
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import { headingOf } from '@/empire/voyage/sailing';
 import { OUTPOSTS, placeOf, RUINS, spotOf, turnTo } from '../../wonders/great-lighthouse.plan';
+import { WALLED } from '../../wonders/walled-city/plan';
 import { lastBox } from './last-guns';
 import lastBattle, { type LastBag } from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
@@ -19,7 +20,8 @@ afterAll(() => setMapSize(was));
 const BEST = ['ironclad', 'ironclad', 'ironclad', 'galleon', 'galleon', 'frigate', 'frigate'] as const, UP = { hull: 3, guns: 3, sails: 3 };
 const begun = (broken: readonly string[] = []): LastBag => lastBattle.read({ broken: ['gate-home', ...gunsOfWorks(['citadel-195', 'citadel-255']), ...broken] });
 
-describe('the drowned field', () => {
+// (World 25: the ring's battle sleeps while the walled city stands in its place.)
+describe.skipIf(WALLED)('the drowned field', () => {
   test('the light stops at a tall ruin and at both rings', () => {
     const m = placeOf(MIRRORS[0]!), r = RUINS.find((q) => q.id === 'ruin-262-76')!, p = placeOf(r), a = (Math.atan2(p.z - m.z, p.x - m.x) * 180) / Math.PI;
     expect(lightTo(m, a)).toBeCloseTo(Math.hypot(p.x - m.x, p.z - m.z) - r.rad, 1);

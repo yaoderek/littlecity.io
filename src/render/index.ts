@@ -117,7 +117,7 @@ import { TILE, TileCache } from './tiles/tile-cache';
 import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
 import { poolSize, TileWorkers, type Arrived } from './tiles/workers';
 import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './plan-delta';
-import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, BIG_FAR, BIG_NEAR, type StreamPlan } from './stream';
+import { drawsFromTiles, chunkDistance, chunkKey, eyeFocus, farHash, farRoofsOf, farLandHash, farTerrain, HEAVY_MS, JUMP, LAND_HOLD_K, LAND_HOLD_S, LAND_MS, ROW_STRIPS, silhouetteOf, SNAP, STREAM_MS, streamPlan, BIG, BIG_FAR, BIG_NEAR, type StreamPlan } from './stream';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { eyeFrame, eyeProject, SEA_EYE_FAR, type EyeFrame } from './eyecam';
@@ -1898,6 +1898,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         });
     } else for (const [id, d] of structures) if (!next.structures.has(id)) dropStructure(id, d);
     if (streaming) {
+      farRoofsOf(next.world);
       if (few) refreshChunks(byChunk, next, few.chunks);
       else {
         byChunk = structuresByChunk(next);

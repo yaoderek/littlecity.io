@@ -15,9 +15,9 @@ import { MAT, type Terrain } from '@/core/world';
 import { EDGE_FAR, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { emitSlab } from '@/gen/terrain/terrain.gen';
 import type { Structure } from '@/resolve/plan';
-import { PALETTE, rampColor } from '@/style/palette';
+import { PALETTE, rampColor, RAMPS } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
-import { silhouetteInto } from '../stream';
+import { farRoof, silhouetteInto } from '../stream';
 
 /** How far below the sea the land's blocks reach (as ../stream.ts). */
 const FOOT = SEA_Y - 0.3;
@@ -202,7 +202,7 @@ export function pieceBoxes(b: MeshBuilder, x0: number, z0: number, xEnd: number,
       }
     }
   });
-  const looks = new Map<number, [string, number]>();
+  const looks = new Map<number, [string, number, string]>();
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; ) {
       const i = x + z * W, n = sOf[i]!;
@@ -221,10 +221,11 @@ export function pieceBoxes(b: MeshBuilder, x0: number, z0: number, xEnd: number,
       let seen = looks.get(n);
       if (!seen) {
         const s = structures[n]!;
-        looks.set(n, (seen = [rampColor(s.kind, s.color), FAR_INK.inkOf(s.id)]));
+        looks.set(n, (seen = [rampColor(s.kind, s.color), FAR_INK.inkOf(s.id), farRoof(s) ? RAMPS.roof[farRoof(s) - 1]! : '']));
       }
       b.setColor(seen[0]).setPattern(PATTERN.none).setEdge(EDGE_FAR).setInkId(seen[1]);
-      b.box([X(x), lo, Z(z)], [X(x1 + 1), sTop[i]!, Z(z + 1)], { skip: ['bottom'] });
+      b.box([X(x), lo, Z(z)], [X(x1 + 1), sTop[i]!, Z(z + 1)], { skip: seen[2] ? ['bottom', 'top'] : ['bottom'] });
+      if (seen[2]) b.setColor(seen[2]).box([X(x), lo, Z(z)], [X(x1 + 1), sTop[i]!, Z(z + 1)], { only: ['top'] });
       x = x1 + 1;
     }
   }
