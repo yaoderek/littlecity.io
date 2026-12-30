@@ -1387,9 +1387,13 @@ export function startSea(host: SeaHost): Sea {
     const her = voyage.boat, fleet = contentOf(empire, fleetRules);
     const hull = (kind: string): readonly number[] => craftHull(kind as Parameters<typeof craftHull>[0]);
     const taken = [{ x: her.x, z: her.z, r: hull(voyage.craft.kind)[0]! / 2 }];
-    for (const m of (fleet?.ships() ?? []).filter((q) => q.following && !q.helm)) {
+    // (One ship a moment: a place looked for is some milliseconds' work, and a film may be running over it.)
+    const mates = (fleet?.ships() ?? []).filter((q) => q.following && !q.helm);
+    const next = (): void => {
+      const m = mates.shift();
+      if (!m) return keepNow();
       const [long, beam] = hull(m.kind) as [number, number], r = long / 2;
-      // (Nearest first, the ways round tried in turn; none within reach: she stays where her line put her.)
+      // (Nearest first, the ways round tried in turn; none within reach: she stays where she was.)
       search: for (let far = 12; far <= 60; far += 4)
         for (let i = 0; i < 24; i++) {
           const a = (i / 24) * Math.PI * 2, x = her.x + Math.cos(a) * far, z = her.z + Math.sin(a) * far;
@@ -1400,12 +1404,14 @@ export function startSea(host: SeaHost): Sea {
           taken.push({ x: lie.x, z: lie.z, r });
           break search;
         }
-    }
+      setTimeout(next, 50);
+    };
+    setTimeout(next, 50);
   };
 
   show.homecoming = () => {
     const b = voyage.berth, at = show.wreck ?? b;
-    if (host.jobs.frame.active === 'helm' && arrive({ x: b.x, z: b.z, heading: b.heading })) {
+    if (host.jobs.frame.active === 'helm' && voyage.travel({ x: b.x, z: b.z, heading: b.heading })) {
       // (Her own ship is laid there by her fleet's word too: her helm is left this very frame, and that word, a frame old, took her
       // back to where she had been.)
       const fleet = contentOf(empire, fleetRules), hers = fleet?.ships().find((q) => q.helm), now = voyage.boat;

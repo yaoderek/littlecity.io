@@ -355,7 +355,7 @@ function step(st: State, r: Reel, k: FilmKit, films: Films, dt: number, signals:
   const play = (said: number): void => {
     r.t += dt;
     r.playing!.step(r.way === 'fade' ? r.film.still : r.t, dt, signals);
-    const named = r.way === 'fade' ? 0.2 : r.film.named;
+    const named = r.way === 'fade' && r.film.named < Infinity ? 0.2 : r.film.named;
     r.over.name(r.title, smooth((r.t - named) / 0.5) * said);
     r.over.skip(0.85 * smooth((r.t - 0.5) / 0.5) * said);
   };
