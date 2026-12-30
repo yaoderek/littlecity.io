@@ -83,9 +83,10 @@ function sayTold(st: State, h: Warships): void {
         break;
       case 'horn': {
         // (Of all that sail together, the greatest is what she must know of.)
-        const lead = h.now?.ships[0]?.kind ?? tl.kind!;
+        // (Fighting 54: what casts off to join them is a horn only.)
+        const joins = !!h.now?.ships.some((p) => p.berth && p.id === tl.id) && h.now.ships[0]!.id !== tl.id, lead = joins ? tl.kind! : (h.now?.ships[0]?.kind ?? tl.kind!);
         soundAt(st.stage, 'horn', at, { gain: 1.4, rate: lead === 'battleship' ? 0.6 : lead === 'cruiser' ? 0.75 : BIG.has(lead) ? 0.9 : 1.3 });
-        caption(st, lines.line(`warships.horn-${lead}`));
+        if (!joins) caption(st, lines.line(`warships.horn-${lead}`));
         break;
       }
       case 'blow':
@@ -152,7 +153,7 @@ export default defineSystem<State>({
     tellSeen(h);
     st.signs.begin();
     const live = new Set<string>();
-    for (const p of now?.ships ?? []) {
+    for (const p of [...(now?.ships ?? []), ...h.asleep]) {
       const far = her ? Math.hypot(p.x - her.x, p.z - her.z) : 0;
       if (far > NEAR) continue;
       let d = st.ships.get(p.id);

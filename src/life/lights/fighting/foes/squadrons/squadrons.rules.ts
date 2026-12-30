@@ -124,6 +124,17 @@ export interface War extends Steered<WarshipKind> {
   aboutAt: number;
   out: number;
   after: string | null;
+  /** (Fighting 54) The berth it lay asleep at. */
+  berth?: string;
+}
+/** (Fighting 54) A warship lying asleep at a place's own pier: which berth, its middle and its bow. */
+export interface Berth {
+  id: string;
+  kind: WarshipKind;
+  side: WarshipSide;
+  x: number;
+  z: number;
+  heading: number;
 }
 export interface Squadron {
   n: number;
@@ -195,6 +206,11 @@ export interface Warships {
   join(what: Sent): boolean;
   /** (Fighting 52) The squadron sent out is let go of, none of it in her sight. False: some of it is, or none is out. */
   recall(): boolean;
+  /** (Fighting 54) These lie asleep at their berths till one of them is struck or they are woken (`wake`): then they fight as ships sent out, beside any that are out already. In place of any that lay there. */
+  berth(list: readonly Berth[], round: Sent['round']): void;
+  wake(): void;
+  /** Those that lie there still. */
+  readonly asleep: readonly War[];
 }
 
 const fleets = new WeakMap<Ctx, Warships>();
@@ -247,6 +263,8 @@ export default defineRules<Bag, Warships>({
       return true;
     };
     let now: Squadron | null = null, sent: Sent | null = null, joins = 20;
+    /** Those asleep at their berths, what they are of, and whether they are to cast off. */
+    let asleep: War[] = [], home: Sent['round'] | null = null, stirred = false;
     let claims: FoeClaim[] = [];
     let marks: Mark[] = [];
     /** Nothing more is laid on a ship before this (seconds of play), by its key. */
@@ -448,7 +466,8 @@ export default defineRules<Bag, Warships>({
     };
 
     const reclaim = (): void => {
-      claims = [];
+      // (Her fleet leaves the sleeping be till she has struck one.)
+      claims = asleep.map((p) => ({ id: p.id, x: p.x, z: p.z, r: Math.max(0.5, dims[p.kind].beam / 2), hits: p.of, taken: p.taken, afloat: true, heading: p.heading, long: dims[p.kind].long, beam: dims[p.kind].beam, moves: 'drift', waits: true }));
       const h = now;
       if (!h) return;
       for (const p of h.ships) {
@@ -472,7 +491,41 @@ export default defineRules<Bag, Warships>({
       for (const q of h.ships) if (q.phase === 'come') set(q, 'fight');
       tell('horn', p, { id: p.id, kind: p.kind });
     };
+    /** They cast off: into the squadron that is out, or as one of their own. False: something else is on yet. */
+    const castOff = (): boolean => {
+      const h = now;
+      if (!h) {
+        const p = asleep[0]!;
+        sent ??= { side: p.side, ships: [], x: p.x, z: p.z, heading: p.heading, round: home! };
+        return false;
+      }
+      // (The last of one just sunk: its reckoning is made first.)
+      if (!h.sent || h.ending === 'fled' || (h.ending && h.t - h.endAt < 3)) return false;
+      h.ending = null;
+      for (const p of asleep) {
+        const of = hitsOf(p.kind, ballsOf());
+        [p.of, p.parts, p.taken] = [of, partsOf(p.kind, of), Math.min(p.taken, of - 1)];
+        if (h.roused) set(p, 'fight');
+        h.ships.push(p);
+      }
+      const p = asleep[0]!;
+      if (h.roused) tell('horn', p, { id: p.id, kind: p.kind });
+      [asleep, stirred] = [[], false];
+      joinSiege(ctx, h.ships.map((q) => q.id));
+      reclaim();
+      return true;
+    };
     const struck = (id: string): void => {
+      const lying = asleep.find((q) => q.id === id);
+      if (lying) {
+        stirred = true;
+        if (!castOff()) {
+          lying.taken = Math.min(lying.taken + 1, lying.of - 1);
+          lying.hitAt = s.played;
+          tell('hit', lying, { id, kind: lying.kind });
+          return reclaim();
+        }
+      }
       const h = now, p = h?.ships.find((q) => id === q.id || id.startsWith(`${q.id}-`));
       if (!h || !p || p.phase === 'sunk') return;
       rouse(p);
@@ -522,7 +575,7 @@ export default defineRules<Bag, Warships>({
 
     const end = (): void => {
       now = null;
-      claims = [];
+      reclaim();
       free.clear();
       off.clear();
       ways.clear();
@@ -548,6 +601,10 @@ export default defineRules<Bag, Warships>({
     const step = (dt: number, her: Readonly<Her>): boolean => {
       const h = now;
       if (!h) return false;
+      if (h.sent && !h.ships.length) {
+        end();
+        return false;
+      }
       h.t += dt;
       look(dt, her);
       if (h.t < MEET.counts)
@@ -634,6 +691,7 @@ export default defineRules<Bag, Warships>({
         const q = own ? place : (helm.openNear(place.x - cz * side + cx * lead, place.z + cx * side + cz * lead, quick ? 2 : 6) ?? place);
         h.ships.push(make(h.n, i, kind, who.side, q.x, q.z, course));
       });
+      if (stirred && asleep.length) castOff();
       if (by) joinSiege(ctx, h.ships.map((p) => p.id));
       if (!prep && !by) tell('sail', h.ships[0]!, { id: h.ships[0]!.id, kind: h.ships[0]!.kind });
       reclaim();
@@ -654,6 +712,7 @@ export default defineRules<Bag, Warships>({
       step,
       cut: end,
       always(dt, her) {
+        if (stirred && asleep.length) castOff();
         if (sent && !now && her.helm) return void dealNow(ctx, 'warships', sent, her);
         if (now || !her.helm || !(dt > 0) || !wildWater(ctx, her.x, her.z, her, MEET.home)) return;
         bag.clock += dt;
@@ -717,6 +776,16 @@ export default defineRules<Bag, Warships>({
         if (!now?.sent || !now.ships.every((p) => p.phase === 'sunk' || mayGo(ctx, p.x, p.z, 5))) return false;
         end();
         return true;
+      },
+      berth(list, round) {
+        [asleep, home, stirred] = [list.map((b, i) => Object.assign(make(0, i, b.kind, b.side, b.x, b.z, b.heading), { id: `${WAR_PREFIX}${b.kind}-${b.id}`, berth: b.id, way: 0 })), round, false];
+        reclaim();
+      },
+      wake() {
+        stirred ||= asleep.length > 0;
+      },
+      get asleep() {
+        return asleep;
       },
     };
     fleets.set(ctx, api);

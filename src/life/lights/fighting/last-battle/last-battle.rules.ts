@@ -27,7 +27,7 @@ import { rand } from '@/core/rand';
 import type { World } from '@/core/world';
 import { shipsSeen, type FoeClaim } from '@/empire/lights/fighting/foes';
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
-import { inSight, mayGo } from '@/empire/lights/shared/births';
+import { inSight, mayGo, unseenSpot } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { headingOf } from '@/empire/voyage/sailing';
@@ -43,6 +43,7 @@ import { GATE, gateFoe, holdersOf, INNER_GATES, leafOf, leafStands, OUTER_GATES,
 import { cellsOf, THINGS } from './things';
 import { FIELD, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
 import { WALLED } from '../../wonders/walled-city/plan';
+import { BERTHS, harbourOf, inHarbour } from './city-harbour';
 import { isLastBox, LAST_WORKS, lastBox, quietGuns } from './last-guns';
 
 export const BATTLE = {
@@ -64,6 +65,8 @@ export const BATTLE = {
   /** Seconds inside before the ring's own ships come. */
   ward: 6,
 } as const;
+/** (Fighting 54) Of the wall's fleets, how many come out while only a corner of the walled city stands. */
+const CITY_WAVES = 1;
 const SHIELD_FOE = 'last-shield-generator';
 
 /** The fleets of the wall, in the order they come out: the Red Sails', the Grey Court's, the Iron Fleet's. */
@@ -305,6 +308,11 @@ export default defineRules<LastBag, LastBattle>({
         if (!ctx.isWater?.(Math.floor(p.x), Math.floor(p.z)) || inSight(ctx, p.x, p.z, 6, 14)) continue;
         return { ...p, heading: headingOf(ahead.x - p.x, ahead.z - p.z), way: -side };
       }
+      // (Fighting 54: no high ring hides the far side of the walled city, and her eye sees all the way round it: from beside her or behind, then.)
+      if (!WALLED) return null;
+      const out = (b * Math.PI) / 180, luck = rand(seed, 'last-beside', bag.waves, Math.floor(s.played));
+      const p = unseenSpot(ctx, { x: her.x, z: her.z, near: 45, far: 100, way: out + first * 1.2, luck, tall: 6, wide: 14, ok: (x, z) => spotOf(x, z).r > BATTLE.round && spotOf(x, z).r < BATTLE.off - 10 && [-8, 0, 8].every((dx) => [-8, 0, 8].every((dz) => !!ctx.isWater?.(Math.floor(x + dx), Math.floor(z + dz)))) });
+      if (p) return { ...p, heading: headingOf(her.x - p.x, her.z - p.z), way: first };
       return null;
     };
     const comes = (her: { x: number; z: number }): void => {
@@ -364,7 +372,7 @@ export default defineRules<LastBag, LastBattle>({
         ctx.emit('changed', null);
         return;
       }
-      if (!her || spotOf(her.x, her.z).r < OUTER.out || bag.waves >= WAVES.length || !ctx.lightsLit().awake || war?.now) return void (quiet = 0);
+      if (!her || spotOf(her.x, her.z).r < OUTER.out || bag.waves >= (WALLED ? CITY_WAVES : WAVES.length) || !ctx.lightsLit().awake || war?.now) return void (quiet = 0);
       if ((quiet += dt) < (bag.waves === 0 ? BATTLE.first : BATTLE.rest) || (tryIn -= dt) > 0) return;
       tryIn = 1;
       comes(her);
@@ -498,6 +506,29 @@ export default defineRules<LastBag, LastBattle>({
     claimSea(ctx, () => on && !ctx.lighthouseLit(GREAT.id));
     ctx.claimLighthouse({ n: GREAT.n, name: 'last-battle', won: () => api.won });
 
+    // ── the walled city (Fighting 54): a fleet of the wall's outside, and the ships in its harbour, asleep till she is in or strikes one ──
+    let laid = false;
+    const city = (dt: number): void => {
+      const war = warshipsOf(ctx), stands = gunsAll(ctx).some((g) => isLastBox(g.wonder));
+      if (!war || !stands || ctx.lighthouseLit(GREAT.id)) {
+        if (laid) war?.berth([], harbourOf());
+        return void (laid = on = walls = false);
+      }
+      const ships = shipsSeen(ctx), far = (o: { x: number; z: number }): number => Math.hypot(o.x - MID.x, o.z - MID.z), d = Math.min(Infinity, ...ships.map(far));
+      on = d <= (on ? BATTLE.off : BATTLE.on);
+      walls = d <= OUTER.out + 10;
+      for (const p of war.now?.ships ?? []) if (p.berth && p.phase === 'sunk') breaks(p.berth);
+      if (!laid && d <= BATTLE.off && !war.now?.ships.some((p) => p.berth)) {
+        laid = true;
+        war.berth(BERTHS.filter((b) => !broken.has(b.id)), harbourOf());
+      }
+      if (d > BATTLE.off && !war.now) laid = false;
+      if (ships.some((o) => inHarbour(o.x, o.z))) war.wake();
+      const her = on ? (ships.find((o) => o.helm) ?? ships.reduce((a, o) => (far(o) < far(a) ? o : a))) : null;
+      // (While the harbour's own are out, no other comes.)
+      fleets(her, dt);
+    };
+
     let swept = false;
     return {
       api,
@@ -511,6 +542,7 @@ export default defineRules<LastBag, LastBattle>({
         }
         if (!there) {
           raiseDome(null);
+          if (WALLED) city(dt);
           return false;
         }
         const ships = shipsSeen(ctx), far = (o: { x: number; z: number }): number => Math.hypot(o.x - MID.x, o.z - MID.z), d = Math.min(Infinity, ...ships.map(far));
