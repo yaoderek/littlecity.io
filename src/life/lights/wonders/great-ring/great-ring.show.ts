@@ -123,6 +123,8 @@ interface State {
   cut: boolean;
   /** The ruins that are seen through for her, and how much, 0 to 1. */
   thin: Map<Ruin, number>;
+  /** The wall that gives way now, and how much, 0 to 1. */
+  wall: { ring: keyof typeof BANDS; much: number } | null;
   /** What was cut for her last, whole: let go by degrees as a film takes the eye from the helm. */
   last: Cut | null;
 }
@@ -307,7 +309,7 @@ const drop = (p: Part): void => {
 export default defineSystem<State>({
   id: 'lights.wonders.great-ring',
   order: 45,
-  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false, thin: new Map(), last: null }),
+  create: (ctx) => ({ stage: ctx.stage, hers: null, asked: false, parts: [], trims: [], world: null, solids: [], look: 0, cut: false, thin: new Map(), wall: null, last: null }),
   sync(st, next) {
     st.world = next.shape.world;
     st.look = 0;
@@ -328,7 +330,15 @@ export default defineSystem<State>({
     if (!st.hers) return;
     // (Not while the eye is with a missile or a plane she flies: that wall must stand to be hit.)
     const empire = empireOf(st.stage), voyage = seaOf(st.stage)?.voyage, eye = voyage?.helm && !(empire && eyeAway(empire)) ? (appView()?.getEyeCamera?.() as EyePose | null | undefined) : null;
-    const cut = voyage && eye ? cutFor(voyage.boat, { x: eye.eye[0], z: eye.eye[2] }) : null;
+    const over = voyage && eye ? cutFor(voyage.boat, { x: eye.eye[0], z: eye.eye[2] }) : null;
+    // (In time, as the ruins do, and never left half gone where she lies: a dark mist of dots. It comes back a little further on than it went.)
+    if (!eye) st.wall = null;
+    else if (over && !st.wall && over.much > 0.4) st.wall = { ring: over.ring, much: 0 };
+    if (st.wall) {
+      st.wall.much = Math.min(1, st.wall.much + (over?.ring === st.wall.ring ? dt : -dt) / 0.3);
+      if (st.wall.much <= 0) st.wall = null;
+    }
+    const cut = st.wall;
     // (A ruin she hides behind hides her from the light, not from the player: beside the wall's cut, for her eye hangs over the wall in half the field.)
     const before = voyage && eye ? ruinsBefore(voyage.boat, eye.eye) : [];
     if (!eye) st.thin.clear();
