@@ -39,7 +39,7 @@ function around(x: number, z: number): number {
   if (river(x, z)) return 0;
   if (x >= 32 && x <= 64 && z >= 56 && z <= QUAY) return 1;
   const e = out(x, z);
-  if (e > 1 || z > QUAY + 1) return 0;
+  if (e > 1 || z > QUAY) return 0;
   const a = Math.atan2(z - MID.z, x - MID.x), north = Math.max(0, Math.min(1, 0.55 - 0.75 * Math.sin(a)));
   const peak = 2.6 + 9.6 * north * (0.82 + 0.2 * Math.sin(a * 6 + 0.8) + 0.1 * Math.sin(a * 11));
   // Broad steps: down to a beach at the sea.

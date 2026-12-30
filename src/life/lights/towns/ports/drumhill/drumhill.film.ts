@@ -80,13 +80,13 @@ export default defineDeed({
     const at = seats(), level = 2 * CELL_H, pitch = { x: x0 + 48, z: z0 + 39 };
     const many = (mesh: ReturnType<typeof fan>, n: number): Many => new Many(k.stage, mesh, n);
     const each = Math.ceil(at.length / LOOKS);
-    const calm = Array.from({ length: LOOKS }, (_, i) => many(fan(i, 'clap', 0.3 * (i % 3)), each)), up = Array.from({ length: LOOKS }, (_, i) => many(fan(i, i % 4 ? 'panic' : 'wave', 0.13 * (i % 5)), each));
+    const calm = Array.from({ length: LOOKS }, (_, i) => many(fan(i, 'clap', 0.3 * (i % 3)), each)), up = Array.from({ length: LOOKS }, (_, i) => many(fan(i, i % 4 ? 'glad' : 'wave', 0.13 * (i % 5)), each));
     const teams = ([REDS, YELLOWS] as const).map((men, team) => men.map((_, i) => ({
       run: [0, 0.25, 0.5, 0.75].map((p) => many(player(team as 0 | 1, i, 'run', p), 1)),
       still: many(player(team as 0 | 1, i, 'ready', 0), 1),
-      glad: many(player(team as 0 | 1, i, 'panic', 0.13 * i), 1),
+      glad: many(player(team as 0 | 1, i, 'glad', 0.13 * i), 1),
     })));
-    const ball = many(ballMesh('football', 0.1), 1), coins = many(coinMesh(), 60);
+    const ball = many(ballMesh('football', 0.1), 1), coins = many(coinMesh(), 90);
     let left: number | null = null, told = 0;
     const CUES: readonly (readonly [number, () => void])[] = [
       [0.1, () => soundAt(k.stage, 'war-drum', pitch, { gain: 0.8 })],
@@ -122,7 +122,7 @@ export default defineDeed({
           if (w <= 0 || w >= 1) coins.hide(i);
           else {
             const tx = 48 + 7 * (hash(i, 7) - 0.5), tz = 62 + 9 * hash(i, 9);
-            coins.turn(i, x0 + from.x + (tx - from.x) * w, from.y + 0.6 + (1.2 - from.y) * w + 7 * 4 * w * (1 - w) * 0.8, z0 + from.z + (tz - from.z) * w, i, t * 6 + i, t * 3, 0.42);
+            coins.turn(i, x0 + from.x + (tx - from.x) * w, from.y + 0.6 + (1.2 - from.y) * w + 7 * 4 * w * (1 - w) * 0.8, z0 + from.z + (tz - from.z) * w, i, t * 6 + i, t * 3, 0.8);
           }
         }
         if (k.still || t < 0) return;
