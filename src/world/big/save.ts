@@ -33,7 +33,7 @@ export const RECORD_VERSION = 3;
  * 14 reads up to 2. A build from this one on also refuses a landing it does not know (src/app/lights.ts), so the next
  * number needs no new version.
  */
-const versionOf = (state: Record<string, unknown>): number => (typeof state.landing !== 'number' || state.landing < 8 ? 1 : state.landing < 15 ? 2 : 3);
+export const versionOf = (state: Record<string, unknown>): number => (typeof state.landing !== 'number' || state.landing < 8 ? 1 : state.landing < 15 ? 2 : 3);
 
 export interface EmpireRecord {
   v: number;
@@ -75,6 +75,68 @@ export function toRecord(id: string, w: World, size: number, seen: Uint8Array, s
     ...(ground.length ? { ground } : {}),
     saved: now,
   };
+}
+
+/**
+ * (Home 43) A record's long lists as numbers side by side, for the worker that writes them (src/app/shelf.worker.ts): made a few
+ * at a time, and handed over without a copy. Made as lists on the page, and copied for the database there, every save while she
+ * built held the page up 50 to 200 ms in a late game of 115,000 blocks.
+ */
+export interface PackedLists {
+  names: string[];
+  /** BLOCK numbers a block, in the world's order: cell, kind (by name), colour, rot, seq, style, ruin, front. */
+  blocks: Int32Array;
+  /** Two a floor and an edge: the cell or edge, its kind (by name). */
+  floors: Int32Array;
+  edges: Int32Array;
+}
+const BLOCK = 8;
+export type PackedRecord = Omit<EmpireRecord, 'blocks' | 'floors' | 'edges'> & { lists: PackedLists };
+
+/** Packs a world's lists, `most` pieces a step; `each` is told every block. The world is never written to, so it may take many frames. */
+export function* packSteps(w: World, each?: (c: CellKey, b: Block) => void, most = 1024): Generator<void, PackedLists> {
+  const names: string[] = [], at = new Map<string, number>();
+  const named = (s: string): number => {
+    let i = at.get(s);
+    if (i === undefined) at.set(s, (i = names.push(s) - 1));
+    return i;
+  };
+  const blocks = new Int32Array(w.blocks.size * BLOCK), floors = new Int32Array(w.floors.size * 2), edges = new Int32Array(w.edges.size * 2);
+  let i = 0, n = 0;
+  for (const [c, b] of w.blocks) {
+    blocks[i] = c;
+    blocks[i + 1] = named(b.kind);
+    blocks[i + 2] = b.color;
+    blocks[i + 3] = b.rot;
+    blocks[i + 4] = b.seq;
+    blocks[i + 5] = b.style ?? 0;
+    blocks[i + 6] = b.ruin ?? 0;
+    blocks[i + 7] = b.front ?? 0;
+    i += BLOCK;
+    each?.(c, b);
+    if (++n % most === 0) yield;
+  }
+  for (const [from, to] of [[w.floors, floors], [w.edges, edges]] as [ReadonlyMap<number, string>, Int32Array][]) {
+    i = 0;
+    for (const [k, v] of from) {
+      to[i++] = k;
+      to[i++] = named(v);
+      if (++n % most === 0) yield;
+    }
+  }
+  return { names, blocks, floors, edges };
+}
+
+/** The record as `toRecord` makes it. */
+export function unpackRecord({ lists, ...rest }: PackedRecord): EmpireRecord {
+  const { names, blocks: b, floors, edges } = lists;
+  const blocks: EmpireRecord['blocks'] = [];
+  for (let i = 0; i < b.length; i += BLOCK) {
+    const front = b[i + 7]!;
+    blocks.push([b[i]!, names[b[i + 1]!]!, b[i + 2]!, b[i + 3]!, b[i + 4]!, b[i + 5]!, b[i + 6]!, ...(front ? ([front] as [number]) : ([] as []))]);
+  }
+  const pairs = (l: Int32Array): [number, string][] => Array.from({ length: l.length / 2 }, (_, i) => [l[i * 2]!, names[l[i * 2 + 1]!]!]);
+  return { ...rest, blocks, floors: pairs(floors), edges: pairs(edges) };
 }
 
 export type ReadResult =
