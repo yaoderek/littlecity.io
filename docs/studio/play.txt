@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+marmora-arena | NEW: a crowd in the colosseum | Press E and fight. They cheer when you win.
 drumhill-match | NEW: watch the match | Press E, sound on. The village fills the stands.
 drumhill | NEW: Drumhill, the football village | The trader sells the war drum.
 city-corner | NEW: the whole walled city | Blow open any wall and sail in. Its light waits for the inner wall's 21 towers.
@@ -10,7 +11,6 @@ city-corner&b=263&r=74 | NEW: inside the city's harbour | Canals, domes and the 
 saint-maren | NEW: Saint Maren, the tidal abbey | The trader sells the Pilgrim's lantern.
 saint-maren-bell | NEW: ring the abbey bell | Press E: every ship of yours near it is mended.
 marmora | NEW: Marmora, the colosseum | Sail in. The trader sells the Champion's pennant.
-marmora-arena | NEW: fight before the arena | Press E: three ships, one after another, each stronger.
 longwatch | NEW: Longwatch, the great wall | It runs along three ridges. The trader sells signal fires.
 longwatch-beacons | NEW: light the beacons | Press E: fire runs from tower to tower and draws the sea on your map.
 kalliste | NEW: Kalliste, the blue-roofed bay | Sail in. The trader sells blue sails.
