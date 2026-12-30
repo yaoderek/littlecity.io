@@ -17,7 +17,7 @@
 // dressing, with the light mask; ticked every frame with the clock and the seconds played (`state.play`).
 
 import { hash } from '@/core/rand';
-import { landingFaults, landingSeed, layBeach } from '@/life/lights/beach';
+import { landingFaults, layBeach } from '@/life/lights/beach';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { partPhases } from '@/life/signals';
 import { SEASON } from '@/style/season';
@@ -117,11 +117,20 @@ export function goodLanding(seed: number): string[] {
 /** (Platform 31) What `startLights` began for a page's boot: the keeper, and a new Empire's near sea from a worker. */
 let begun: { params: string; now: number; keep: NearKeep | null; seed: number | null; near: Promise<unknown> | null; /** (Platform 36) Whether a kept Empire was looked for, and with none the new one's seed found. */ looked: Promise<void> } | null = null;
 
+/**
+ * The one world every Empire is played in (Derek, 2026-12-30: "lock it to a set world"). The chart was the same for all already;
+ * the home island and the sea round it came from the clock. World 7: the prepared scenes' own, and the opening film is seen on its
+ * beach the way it was composed (on most others, in a mirror). A kept Empire stays in the world it was begun in, whatever this says.
+ */
+export const THE_WORLD = 7;
+/** A new Empire's seed: the address's (for looking at another), or the one world's. */
+const seedAt = (params: URLSearchParams): number => (params.has('seed') ? Number(params.get('seed')) | 0 : THE_WORLD);
+
 /** A new Empire's seed as the boot reads it (null: not a new Empire, or a prepared scene). */
-function newSeedOf(params: URLSearchParams, now: number): number | null {
+function newSeedOf(params: URLSearchParams): number | null {
   const asked = params.get('empire');
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
-  return asked === 'new' && !ready ? (params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0) : null;
+  return asked === 'new' && !ready ? seedAt(params) : null;
 }
 
 /**
@@ -149,7 +158,7 @@ export function startLights(params: URLSearchParams, now: number): void {
   void geographyEarly(asked === 'new' || ready, () => openShelf(), ID, keep);
   // (Platform 33) The page's sound too: made later it froze one frame of play (src/life/sound/context.ts).
   if (soundOn()) void warmAudioAside();
-  const seed = newSeedOf(params, now);
+  const seed = newSeedOf(params);
   const b = (begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null, looked: Promise.resolve() });
   // (Platform 36) At the game's own address a new Empire is begun where none is kept: its sea too is made from now on, not once
   // everything else is here.
@@ -158,14 +167,12 @@ export function startLights(params: URLSearchParams, now: number): void {
       .then((s) => s?.has?.(ID) ?? false)
       .then((kept) => {
         if (kept) return;
-        b.seed = seedAt(params, now);
+        b.seed = seedAt(params);
         b.near = nearUnlessKept(keep, b.seed, LANDING);
       })
       .catch(() => undefined);
 }
 
-/** The seed of a new Empire begun at the game's own address: the address's, or the clock's first whose landing plays. */
-const seedAt = (params: URLSearchParams, now: number): number => (params.has('seed') ? Number(params.get('seed')) | 0 : landingSeed(now, goodLanding));
 
 /** (Platform 31) The near sea from a worker, unless a copy is kept (then null: the kept one is read as before). */
 async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shape): Promise<unknown> {
@@ -209,7 +216,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   const keep = was ? was.keep : ready ? null : nearKeep();
   // (Platform 31, Derek's notes M2) A new Empire's near sea is made in a worker (begun by startLights, or from here on),
   // while the content below is fetched (./near-soon: off the page's thread; a kept copy is taken instead, unasked).
-  const newSeedNow = newSeedOf(params, now);
+  const newSeedNow = newSeedOf(params);
   const early = was ? was.near : newSeedNow !== null ? nearUnlessKept(keep, newSeedNow, LANDING) : null;
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
   // drawing and lines, fetched here only (each kind one module, ./content-all.ts), before any empire is made or drawn.
@@ -236,7 +243,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     return params.has('keep') ? { ...boot, keeps: true, shelf: await openShelf(), save: 'scene' } : boot;
   }
   if (asked === 'new') {
-    const seed = params.has('seed') ? Number(params.get('seed')) | 0 : hash(now | 0, 'empire') | 0;
+    const seed = seedAt(params);
     const boot = await fresh(seed, false, null);
     // Voyage (Stage 2, marked): a throwaway opened at a later chapter for looking at it (`&chapter=3`):
     // the night passed, blocks and gold enough for the boat and a beacon.
@@ -255,10 +262,9 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   }
   const shelf = await open();
   // (Home 06a6, dev) `?empire=1&seed=N`: a new Empire, when one is begun here, is made on seed N; one already kept ignores it.
-  // Without one, the clock's seed, or (Home 06a6) the clock's next whose landing plays (src/life/lights/beach.ts
-  // `landingSeed`); found only when a new one is begun (a kept Empire never pays for it, and is never moved).
+  // Without one, the one world's (THE_WORLD). A kept Empire is never moved.
   await was?.looked;
-  const newSeed = (): number => was?.seed ?? seedAt(params, now);
+  const newSeed = (): number => was?.seed ?? seedAt(params);
   if (!shelf) {
     say.push(t('This browser will not let the empire be saved, so it lasts only until you close the page.'));
     return await fresh(newSeed(), false, null);

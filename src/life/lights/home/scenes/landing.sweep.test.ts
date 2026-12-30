@@ -17,10 +17,9 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { sized } from '../../../../../tests/helpers/tier';
 import { columnIndex, inColumnBounds, key, keyX, keyZ, setMapSize } from '@/core/grid';
 import { MAT, type World } from '@/core/world';
-import { hash } from '@/core/rand';
 import { loadContentRules } from '@/empire/lights/shared/content';
-import { goodLanding, runLights, type LightsBoot } from '@/app/lights';
-import { landingSeed, layBeach } from '@/life/lights/beach';
+import { goodLanding, runLights, THE_WORLD, type LightsBoot } from '@/app/lights';
+import { layBeach } from '@/life/lights/beach';
 import { plotTrees } from '@/life/lights/shore/pencil';
 import { plotFor } from '@/life/lights/shore/pencil.system';
 import { createDistrictResolver } from '@/resolve/districts';
@@ -184,17 +183,7 @@ test(`a good landing on seeds 1 to ${SWEPT}: every landing a new Empire may be g
   expect(bad.filter((s) => !KNOWN.includes(s)), why.join('\n')).toEqual([]);
 }, 180_000);
 
-test('a new Empire is never given a refused landing while the clock has a good one', () => {
-  const looked: number[] = [];
-  const refuse = new Set([hashSeed(0), hashSeed(1)]);
-  const seed = landingSeed(5, (s) => (looked.push(s), refuse.has(s) ? ['no'] : []));
-  expect(seed).toBe(hashSeed(2));
-  expect(looked).toEqual([hashSeed(0), hashSeed(1), hashSeed(2)]);
-  expect(landingSeed(5, () => [])).toBe(hashSeed(0));
-  expect(landingSeed(5, () => ['no'])).toBe(hashSeed(0));
+test('the one world every new Empire is given plays', () => {
+  expect(goodLanding(THE_WORLD)).toEqual([]);
+  expect(play(THE_WORLD).faults).toEqual([]);
 });
-
-/** The clock's k-th seed at 5 ms (beach.ts `landingSeed`). */
-function hashSeed(k: number): number {
-  return (k === 0 ? hash(5, 'empire') : hash(5, 'empire', k)) | 0;
-}

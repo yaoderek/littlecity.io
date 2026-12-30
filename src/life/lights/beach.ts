@@ -12,7 +12,7 @@
 // agree on where the wreck is. `ground` is the terrain (heights by columnIndex, materials).
 
 import { CELL_H, columnIndex, inColumnBounds } from "@/core/grid";
-import { hash, rand } from "@/core/rand";
+import { rand } from "@/core/rand";
 import { MAT } from "@/core/world";
 import { MAT_RIVER } from "@/terrain/terrain2";
 import type { Load } from "../people/errand";
@@ -502,12 +502,9 @@ export function openingFocus(b: Beach, also: readonly P2[] = []): {
 
 // ── (Home 06a6) a good landing ──────────────────────────────────────────────────────────────────────────
 //
-// A player's fresh game takes its world from the clock, and on a few worlds in a hundred the fire stands where
-// the first ten minutes cannot be played (src/life/lights/home/scenes/landing.sweep.test.ts): the guide's first
-// roof square on the strand, or no grass for the Orchard's plot within the fire's light (the town on a stone
-// hill). Such a world is never given to a new Empire: the shell takes the clock's next seed instead
-// (`landingSeed`). Asked for: the guide's first roof square on grass, and a plot of grass on one level, five
-// columns by three, within ROOM columns of the fire and clear of it and the wreck.
+// Whether the first ten minutes can be played where the fire stands: the guide's first roof square on grass, and a plot of grass on
+// one level, five columns by three, within ROOM columns of the fire and clear of it and the wreck. Asked of the one world every
+// Empire is played in (src/app/lights.ts THE_WORLD) by src/life/lights/home/scenes/landing.sweep.test.ts.
 
 /** Columns from the fire within which the Orchard's grass is asked for (inside the fire's first light, 10). */
 export const ROOM = 9;
@@ -531,20 +528,4 @@ export function landingFaults(g: Ground, fire: P2, wreck: P2, roof: P2 | null): 
       }
   if (!room) out.push(`no level grass of 5 by 3 within ${ROOM} columns of the fire`);
   return out;
-}
-
-/** Tries before a refused landing is taken all the same (a world must always open). */
-const TRIES = 8;
-
-/**
- * The seed of a new Empire begun at `now` (the shell's clock seed, `hash(now | 0, 'empire')`, as before), or the
- * first of the clock's next seeds whose landing is good. `look`: a seed's landing faults (the shell hands it
- * in: the landing is the world's to make, the roof square the guide's to choose).
- */
-export function landingSeed(now: number, look: (seed: number) => string[]): number {
-  for (let k = 0; k < TRIES; k++) {
-    const seed = (k === 0 ? hash(now | 0, "empire") : hash(now | 0, "empire", k)) | 0;
-    if (look(seed).length === 0) return seed;
-  }
-  return hash(now | 0, "empire") | 0;
 }
