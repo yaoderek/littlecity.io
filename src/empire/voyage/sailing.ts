@@ -697,7 +697,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
       slid = true;
       break;
     }
-    if (!slid) slid = pastCorner(boat, steer, room, keep, dt, opts);
+    if (!slid) slid = Math.abs(steer) <= 0.3 && room.clear(nx, nz, boat.heading) && pastCorner(boat, room, keep, dt, opts);
     if (!slid) boat.speed = 0;
   }
   // (Platform 37) S held and no way made: a corner of rock touching her side alone reads as a shore close astern, and she
@@ -737,13 +737,13 @@ function leanOf(boat: Boat): Lean {
 }
 
 /**
- * (Fighting 56) W held and a corner of rock at a great ship's bow, between the lines she looks ahead along: nothing told her of
+ * (Fighting 56) W held, the helm let be, and a corner of rock at a great ship's bow, between the lines she looks ahead along: nothing told her of
  * it, and she lay there dead still. She is carried to a side, at first the one she last went to, till the corner is past her.
  */
-function pastCorner(boat: Boat, steer: number, room: Room, speed: number, dt: number, opts: StepOptions): boolean {
+function pastCorner(boat: Boat, room: Room, speed: number, dt: number, opts: StepOptions): boolean {
   if (speed <= 0 || boat.throttle <= 0 || !opts.hull) return false;
   const lean = leanOf(boat), kept = lean.clock < lean.until ? lean.side : 0;
-  const first = Math.abs(steer) > 0.3 ? -Math.sign(steer) : kept || 1;
+  const first = kept || 1;
   for (const side of [first, -first]) for (const a of [50, 70, 90, 110]) {
     const [sx, sz] = directionOf(boat.heading + side * a);
     const tx = boat.x + sx * speed * dt, tz = boat.z + sz * speed * dt;
