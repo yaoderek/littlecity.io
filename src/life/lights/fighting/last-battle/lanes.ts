@@ -17,7 +17,7 @@ export interface Spot {
 const MARGIN = 28, CELL = 2;
 const X0 = ORIGIN.x - MARGIN, Z0 = ORIGIN.z - MARGIN, N = ACROSS + MARGIN * 2, G = N / CELL;
 /** Rows looked over in a tick; seconds between two looks at a changed sea, and between two of the ways to her. */
-const LOOK = { rows: 24, every: 2, ways: 1 } as const;
+const LOOK = { rows: 24, every: 0.8, ways: 1 } as const;
 const FAR = 65535;
 /** Water either side of its middle a hull wants (columns): a small one's, a great one's. */
 export const NEEDS = { small: 1.7, great: 3 } as const;

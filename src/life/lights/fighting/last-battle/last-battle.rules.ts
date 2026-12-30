@@ -355,7 +355,9 @@ export default defineRules<LastBag, LastBattle>({
         const b = list[(i + 1) % list.length]!, long = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(long / 5)), nx = -(b.z - a.z) / long, nz = (b.x - a.x) / long;
         for (let k = 0; k < n; k++) {
           const p = onChart({ x: a.x + ((b.x - a.x) * (k + 0.5)) / n, z: a.z + ((b.z - a.z) * (k + 0.5)) / n });
-          if ([-5.5, 5.5].every((d) => lanes.roomAt(p.x + nx * d, p.z + nz * d) >= 1.7)) at.push(p);
+          // (And no isle before it, to run onto on the way there.)
+          const out = sideAt(p.x + nx * 5.5, p.z + nz * 5.5) < sideAt(p.x - nx * 5.5, p.z - nz * 5.5) ? 1 : -1;
+          if ([-5.5, 5.5].every((d) => lanes.roomAt(p.x + nx * d, p.z + nz * d) >= 1.7) && [8, 12].every((d) => lanes.roomAt(p.x + nx * d * out, p.z + nz * d * out) >= 3)) at.push(p);
         }
       });
       return (walls[ring] = at);

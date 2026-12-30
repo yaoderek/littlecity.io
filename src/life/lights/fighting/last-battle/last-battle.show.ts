@@ -87,6 +87,9 @@ export default defineSystem<State>({
         const left = givesWay(st.world!, b);
         return left ? [{ id: b.id, left, in: was.get(b.id) ?? CRACK }] : [];
       });
+      // (Fighting 56: and what is left standing in a hole of the walls.)
+      const left = breaches(st.world);
+      if (left.length) st.going.push({ id: 'breach', left, in: was.get('breach') ?? CRACK });
     }
     if (st.going.length) {
       for (const g of st.going) if ((g.in -= dt) <= 0) for (const c of g.left) d.engine.applyDamage(c, 'blast', 3);

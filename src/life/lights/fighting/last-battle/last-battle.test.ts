@@ -1,11 +1,12 @@
 // The last battle on the walled city (Fighting 55): what fell stays fallen, in any save; his ships find their way to her and are never
 // too many; an outpost does its work while its blocks stand; and the light waits for the generator and the flagship, no more.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { setMapSize, SIZE_X } from '@/core/grid';
+import { key, setMapSize, SIZE_X, type CellKey } from '@/core/grid';
 import { foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
 import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import { domeParts, meetsDome, raiseDome } from '../blast/shield';
 import { BIG } from '../foes/squadrons/plan';
+import { breaches } from './breach';
 import { BERTHS, GENERATOR, onChart, SHIELD, waterOf, WATERS } from './city';
 import { NEEDS } from './lanes';
 import lastBattle, { FLAGSHIP, TIDE } from './last-battle.rules';
@@ -46,6 +47,23 @@ describe('the last battle', () => {
     for (const w of WATERS) if (w !== 'guard') for (const b of BERTHS[w]) expect(s.b.lanes.toHer(b, BIG.has(b.kind) ? 'great' : 'small'), b.id).not.toBe('shut');
     expect(s.b.lanes.reaches(BERTHS.guard[0]!)).toBe(false);
     expect(NEEDS.small).toBeLessThan(NEEDS.great);
+  });
+
+  test('a stretch of wall down to its foot is a way in, however narrow: the foot goes too', () => {
+    for (const [at, hole, bows] of [[[27, 4], [34, 33], [44, 38]], [[98, 6], [90, 22], [92, 34]], [[70, 100], [73, 99], [85, 100]]] as const) {
+      const s = lastSea(['ironclad'], at, bows), h = onChart({ x: hole[0], z: hole[1] }), low: CellKey[] = [];
+      expect(breaches(s.c.world!)).toEqual([]);
+      for (let z = -4; z <= 4; z++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, z) <= 3.2) for (let y = 2; y < 20; y++) low.push(key(Math.floor(h.x) + x, y, Math.floor(h.z) + z));
+      s.ruin(low);
+      const left = breaches(s.c.world!);
+      expect(left.length, String(hole)).toBeGreaterThan(0);
+      s.ruin(left);
+      expect(breaches(s.c.world!)).toEqual([]);
+      s.run(3);
+      expect(s.b.now(s.boat).word, String(hole)).toBe('through');
+      const mark = s.b.now(s.boat).mark!;
+      expect(Math.hypot(mark.x - h.x, mark.z - h.z), String(hole)).toBeLessThan(9);
+    }
   });
 
   test('inside, they come from more than one water and reach her, never too many; one sunk is gone from the save', () => {
