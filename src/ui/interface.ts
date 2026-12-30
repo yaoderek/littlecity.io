@@ -131,7 +131,7 @@ export interface InterfaceHost {
    * (Platform 18) The Empire's interface makers, handed in with `lights` by the shell, which fetches the Empire's
    * code only on an Empire address (src/app/lights-main.ts): Free build never loads ./lights.
    */
-  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(reason?: string | null): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
+  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(reason?: string | null): boolean; refusedByRule(): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
 }
 
 export interface Interface {
@@ -1411,9 +1411,9 @@ export function createInterface(host: InterfaceHost): Interface {
       const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${plan.at}|${JSON.stringify(plan.tries[0] ?? plan.refusal ?? null)}`;
       if (!shownAs(key)) ghostNow(() => ghostSteps(plan, handGame), key);
       if (lightsUi && !plan.refusal) {
-        placingSaid = true;
-        const dark = plan.tries.length > 0 && plan.tries.every((e) => !handGame.can(e).ok) && kit!.refusedByMist();
-        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, cells: cellsOf(plan.tries.slice(0, 1)), ...(dark ? { dark } : {}) });
+        const no = plan.tries.length > 0 && plan.tries.every((e) => !handGame.can(e).ok), dark = no && kit!.refusedByMist();
+        placingSaid = dark || !no || !kit!.refusedByRule();
+        if (placingSaid) lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, cells: cellsOf(plan.tries.slice(0, 1)), ...(dark ? { dark } : {}) });
         claimAt = { cell: plan.at, dark };
       }
     };

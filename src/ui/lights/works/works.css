@@ -2,6 +2,8 @@
    The pills are the fire's and Mend's (../lights.css); the card is the trader's manner. */
 .lc-pays-tag { white-space: nowrap; }
 .lc-pays-tag .lc-works-block { width: 15px; height: 15px; flex: none; }
+/* (Home 43) It takes the place of a road that brought customers. */
+.lc-pays-less { color: var(--lc-refuse); }
 .lc-pays-tag > i { font-style: normal; font-weight: 600; opacity: 0.72; }
 .lc-pays-tag > i::before { content: '· '; }
 /* (Home 41) Its name, then what it does. */
@@ -139,11 +141,8 @@ div > .lc-safe-row:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .lc-safe-row[data-safe='none'] .lc-safe-is, .lc-safe-row[data-safe='poor'] .lc-safe-is { color: var(--lc-refuse); }
 .lc-attack-alert:not([hidden]) ~ .lc-mend-bar { display: none; }
 
-/* (Home 39) Roads bring customers (./roads-ui.ts): the lines beside her buildings, and "+5%" lifting off as a house is joined. */
+/* (Home 39) Customers (./roads-ui.ts): what a house or a road brings lifts off it as it is laid. */
 .lc-roads { position: absolute; inset: 0; pointer-events: none; }
-.lc-roads-tag { padding: 1px 8px 2px; font-size: 12.5px; box-shadow: none; }
-.lc-roads-tag > b { margin-left: 6px; font-weight: 800; color: #a8640c; }
-.lc-roads-tag > b:empty { display: none; }
 .lc-road-lift {
   position: absolute;
   translate: -50% -100%;

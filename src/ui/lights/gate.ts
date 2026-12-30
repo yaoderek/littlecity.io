@@ -57,6 +57,9 @@ let lastRule: string | null = null;
 /** Whether the preview just asked about was refused by the mist (the ghost then shows no wire cube: art-1 fix 13). */
 export const refusedByMist = (reason: string | null = lastRule): boolean => reason === MIST_REFUSAL;
 
+/** (Home 43) …and by any rule of the game's: nothing goes there, so nothing is said of what it would earn. */
+export const refusedByRule = (): boolean => lastRule !== null;
+
 /** (Home 36) Light reaches this column (`level`: its ground's): the game's own word, for it says no to a House in the dark, and why. */
 export function litColumn(game: Pick<Game, 'can'>, x: number, z: number, level: number): boolean {
   if (!inColumnBounds(x, z)) return false;

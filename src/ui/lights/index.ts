@@ -102,7 +102,6 @@ import { createHarbourMission, HARBOUR_ROW, type HarbourMission } from './harbou
 import { createGunOffers, type GunOffers } from './works/gun-offer';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createRoadsUi, type RoadsUi } from './works/roads-ui';
-import { STEP } from '@/empire/lights/home/tuning';
 import blockworksLines from './works/blockworks.lines';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
@@ -867,7 +866,8 @@ export function createLightsUi(o: {
         shortGold: () => count.bump(false),
         shortBlocks: () => lightsTray.shake(),
         track,
-        over: (cells) => roads?.over(cells),
+        customers: (item, cells) => roads?.earns(item, cells) ?? 0,
+        laid: () => roads?.laid(),
       })
     : null;
   // (Home 18) The market post: its card (./works/market-ui.ts).
@@ -892,8 +892,8 @@ export function createLightsUi(o: {
     : null;
   // (Home 18) The great works: what stands on her harbour's water, its card (./works/great-ui.ts).
   // (Home 31) The pointer at rest on a building of hers: its name and what it makes.
-  // (Home 39) Roads bring customers: what they join glows, and "+5%" lifts off as a house is joined (./works/roads-ui.ts).
-  const roads: RoadsUi | null = view ? createRoadsUi({ empire, stage: view.stage, worldToScreen: (p) => view.worldToScreen(p), step: STEP, grew: (first) => count.grew(first) }) : null;
+  // (Home 39, 43) Customers: what a house or a road would earn, and the same lifting off as it is laid (./works/roads-ui.ts).
+  const roads: RoadsUi | null = view ? createRoadsUi({ empire, worldToScreen: (p) => view.worldToScreen(p), grew: (first) => count.grew(first) }) : null;
   // (Fighting 40) A gun's tag has its upgrade on it, and pointing at one shows its reach.
   /** The building of hers the pointer is on (its tag is up). */
   let gunPointed: CellKey | null = null;
@@ -1459,7 +1459,7 @@ export function createLightsUi(o: {
       runway?.frame({ map, free: !pieceHeld() });
       charter?.frame({ map, free: !pieceHeld() });
       tells?.frame({ free: !map && !pieceHeld() && !reading && !almanac.isOpen && !gold.isOpen && !view?.getEyeCamera?.(), clear: noOtherTag });
-      roads?.frame({ map, item: pieceHeld() ? tray!.state.item : null, pointed: tells?.told() ?? null });
+      roads?.frame({ map });
       attack?.frame();
       mending?.frame({ map });
       alert?.frame({ hidden: attack?.at() != null });

@@ -1,6 +1,6 @@
 // A town that works together (Home 39): what a road joins, what size pays, and that no older town pays less.
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { key, setMapSize, type CellKey } from '@/core/grid';
+import { columnIndex, key, setMapSize, type CellKey } from '@/core/grid';
 import type { FloorKind } from '@/core/kinds';
 import type { World } from '@/core/world';
 import { Stage, town } from '@/app/lights-ready';
@@ -21,7 +21,7 @@ afterAll(() => {
 
 const at = (x: number, z: number, y = 1): CellKey => key(x, y, z);
 
-test('a house counts where a road touches both: over steps and a pier, on every building of that road; never without one', () => {
+test('a house counts by itself near a building, and further off where a road touches both: over steps and a pier, on every building of that road', () => {
   const floors = new Map<CellKey, FloorKind>(), blocks = new Map<CellKey, unknown>();
   for (let x = 2; x <= 10; x++) floors.set(at(x, 5), 'path');
   // Steps up at the end of it, and a path above; a Garden is no road.
@@ -39,16 +39,19 @@ test('a house counts where a road touches both: over steps and a pier, on every 
     { id: 5, cells: [at(4, 4), at(5, 4)] },
     { id: 6, cells: [at(3, 8)] }, // on the Garden
   ];
-  const sellers = [{ key: 'stall', kind: 'stall' as const, cells: [at(8, 6)] }, { key: 'mint', kind: 'mint' as const, cells: [at(9, 4)] }, { key: 'far', kind: 'shop' as const, cells: [at(20, 20)] }];
+  const sellers = [{ key: 'stall', kind: 'stall' as const, cells: [at(8, 6)] }, { key: 'mint', kind: 'mint' as const, cells: [at(9, 4)] }, { key: 'far', kind: 'shop' as const, cells: [at(20, 20)] }, { key: 'near', kind: 'inn' as const, cells: [at(1, 13)] }];
   const { by } = joinedBy(w, houses, sellers);
-  expect([...by.get('stall')!.houses].sort()).toEqual([1, 2, 3, 5]);
-  expect(by.get('mint')!.houses).toEqual(by.get('stall')!.houses);
+  // (4, on no road, is near the stall; 6 too.)
+  expect([...by.get('stall')!.houses].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  // No road at all: the house five squares off, none further.
+  expect(by.get('near')).toEqual({ roads: [], houses: [6] });
+  expect([...by.get('mint')!.houses].sort()).toEqual([1, 2, 3, 4, 5]);
   expect(by.has('far')).toBe(false);
   expect(roadTimes('mint', 4)).toBeCloseTo(1.2);
   expect(roadTimes('stall', 400)).toBeCloseTo(1 + 0.05 * SERVES.stall!);
-  // A square lifted out of the middle: only what is this side of it.
+  // A square lifted out of the middle: only what is this side of it, or near.
   floors.delete(at(6, 5));
-  expect([...joinedBy(w, houses, sellers).by.get('mint')!.houses]).toEqual([2]);
+  expect([...joinedBy(w, houses, sellers).by.get('mint')!.houses].sort()).toEqual([2, 4, 5]);
 });
 
 test('a field pays by its squares, the smallest as ever, and split in five less than the one; every size of a paddock costs its fence', () => {
@@ -81,4 +84,27 @@ test('an older town opens with nothing lost, and earns no less', () => {
   expect([st.e.gold, st.e.blocks]).toEqual([gold, blocks]);
   for (const p of st.e.served!()) expect(p.houses.length).toBe(new Set(p.houses).size);
   expect(st.e.rate).toBeGreaterThan(0);
+});
+
+test('(Home 43) what the hand says a house will earn is what comes when it is laid, to the rounding', () => {
+  const st = new Stage(7);
+  town(st);
+  st.look();
+  const { x: fx, z: fz } = { x: Math.floor(st.fire.x), z: Math.floor(st.fire.z) }, h = st.g.terrain.height;
+  let laid = 0, brought = 0;
+  for (let i = 0; i < 400 && laid < 12; i++) {
+    const x = fx - 10 + (i * 7) % 20, z = fz - 10 + ((i * 3) % 20), y = h[columnIndex(x, z)]!, cell = key(x, y, z);
+    if (!y || st.b.world.blocks.has(cell) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => st.b.world.blocks.has(key(x + a!, y, z + b!)))) continue;
+    const said = st.e.wouldEarn!([cell], 'house'), was = st.e.rate, stand = () => st.e.producers().map((p) => p.key).sort().join(), kinds = stand();
+    if (!said) continue;
+    st.b.block('house', x, y, z);
+    if (!st.b.world.blocks.has(cell)) continue;
+    st.look();
+    if (stand() !== kinds) continue; // (it became part of another building)
+    laid++;
+    brought += st.e.rate - was;
+    expect(st.e.rate - was).toBeCloseTo(said, 6);
+  }
+  expect(laid).toBeGreaterThan(2);
+  expect(brought).toBeGreaterThan(0);
 });

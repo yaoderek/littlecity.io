@@ -212,6 +212,8 @@ export const PIER_MORE = 7;
  * docs/studio/economy/model.py SELLS). Growers are not here: they pay by size.
  */
 export const STEP = 0.05;
+/** (Home 43) A house this near a building that sells (squares between them, less one) is its customer without a road. */
+export const NEAR = 5;
 export const SERVES: Readonly<Partial<Record<ProducerKind, number>>> = {
   stall: 4, smithy: 4, bakery: 6, shop: 6, bandstand: 6, inn: 8, fishmarket: 10, theatre: 12, glassworks: 12, countinghouse: 16, rocketworks: 8, charthouse: 12, exchange: 24, mint: 32,
 };

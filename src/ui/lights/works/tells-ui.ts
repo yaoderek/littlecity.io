@@ -51,8 +51,6 @@ export interface TellsUi {
   tap(ray: { origin: Vec3; dir: Vec3 }): void;
   /** `free`: nothing in hand, no card open; `clear` (asked only when a label is up or due): no other tag under the pointer. */
   frame(o: { free: boolean; clear(): boolean }): void;
-  /** (Home 39) The squares of the building whose label is up; null: none. */
-  told(): ReadonlySet<CellKey> | null;
   dispose(): void;
 }
 
@@ -85,7 +83,7 @@ export function reachText(x: Tells, sails: boolean): string {
 }
 
 /**
- * (Home 39) What makes it, line by line, under what it pays: its own pay, the houses its roads bring, her reach. Only its own pay and
+ * (Home 39) What makes it, line by line, under what it pays: its own pay, its customers, her reach. Only its own pay and
  * nothing more: no line (the first already says it).
  */
 export function whyText(x: Tells, sails: boolean): string[] {
@@ -219,7 +217,6 @@ export function createTellsUi(o: { empire(): Empire; plans(): { world: World; sh
       const [x, y] = o.worldToScreen(on.top), at = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (tag.style.transform !== at) tag.style.transform = at;
     },
-    told: () => on?.cells ?? null,
     dispose: () => tag.remove(),
   };
 }
