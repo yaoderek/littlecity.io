@@ -204,15 +204,22 @@ export function layPorts<T extends Kept>(kept: T, g: EmpireWorld, anew: boolean)
   const at = (c: CellKey): number => keyX(c) + keyZ(c) * size;
   const blocks = new Map(w.blocks), floors = new Map(w.floors), edges = new Map(w.edges), land = new Map(w.terrainEdits ?? []);
   const boxed = (x: number, z: number): boolean => todo.some((p) => inBox(p.box, x, z));
+  // (What of a neighbouring island reaches into a box, and stands there today beside the port, stays.)
+  const ours = new Set<CellKey>(), floored = new Set<CellKey>(), edged = new Set<number>();
+  for (const p of todo) {
+    for (const [c] of p.blocks) ours.add(c);
+    for (const [c] of p.floors) floored.add(c);
+    for (const [e] of p.edges) edged.add(e);
+  }
   const cols = new Set<number>();
   for (const [c, b] of w.blocks) {
     if (!todo.some((p) => inside(p.box, c))) continue;
     if (hers(b)) cols.add(at(c));
-    else blocks.delete(c);
+    else if (ours.has(c) || g.world.blocks.get(c)?.kind !== b.kind) blocks.delete(c);
   }
-  for (const c of w.floors.keys()) if (boxed(keyX(c), keyZ(c)) && !cols.has(at(c))) floors.delete(c);
+  for (const [c, f] of w.floors) if (boxed(keyX(c), keyZ(c)) && !cols.has(at(c)) && (floored.has(c) || g.world.floors.get(c) !== f)) floors.delete(c);
   const natural: number[] = [];
-  for (const e of w.edges.keys()) if (boxed(keyX(e >> 1), keyZ(e >> 1)) && !cols.has(at(e >> 1))) edges.delete(e);
+  for (const [e, k] of w.edges) if (boxed(keyX(e >> 1), keyZ(e >> 1)) && !cols.has(at(e >> 1)) && (edged.has(e) || g.world.edges.get(e) !== k)) edges.delete(e);
   for (const i of [...land.keys()]) if (boxed(i % size, Math.floor(i / size)) && !cols.has(i)) land.delete(i);
   const from = w.nextSeq;
   let seq = from;
