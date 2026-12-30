@@ -38,11 +38,11 @@ export const TIERS: Readonly<Record<2 | 3 | 4 | 5, { hull: Hull; hits: number; a
   5: { hull: 'ironclad', hits: 230, armed: { reach: 25, volley: 4, lay: 2, wait: 9, reload: 8, power: 2, drilled: true }, speed: 2 },
 };
 /** What it is: a man-o'-war, or its tier's ship. */
-export function buildOf(s: { tier?: number }): { hull: Hull; hits: number; armed: FoeArms; speed: number; r: number; long: number; beam: number } {
+export function buildOf(s: { tier?: number; hits?: number }): { hull: Hull; hits: number; armed: FoeArms; speed: number; r: number; long: number; beam: number } {
   const t = TIERS[s.tier as 2 | 3 | 4 | 5];
   if (!t) return { ...WARSHIP, hull: 'galleon' };
   const [long, beam] = drawnHullOf(t.hull);
-  return { ...t, long, beam, r: t.hull === 'cog' ? 1.2 : WARSHIP.r };
+  return { ...t, hits: s.hits ?? t.hits, long, beam, r: t.hull === 'cog' ? 1.2 : WARSHIP.r };
 }
 
 export interface Warship {
@@ -54,6 +54,8 @@ export interface Warship {
   sunk: boolean;
   /** (Home 38) One of TIERS (left out: the man-o'-war). */
   tier?: number;
+  /** (World 28) How many balls this one takes, where that is not its tier's. */
+  hits?: number;
 }
 
 export interface WarshipBag {
@@ -75,9 +77,9 @@ const PREFIX = 'warship-';
 /** (Home 38) Each empire's, by its context: other rules lay one, ask of it, take it away. */
 const byCtx = new WeakMap<Ctx, WarshipBag>();
 const fresh = (x: number, z: number, heading: number, home: { x: number; z: number; r: number }): Warship => ({ x, z, heading, home: { x: home.x, z: home.z, r: Math.max(1, home.r) }, taken: 0, sunk: false });
-export function layWarship(ctx: Ctx, id: string, x: number, z: number, heading: number, home: { x: number; z: number; r: number }, tier: number): void {
+export function layWarship(ctx: Ctx, id: string, x: number, z: number, heading: number, home: { x: number; z: number; r: number }, tier: number, hits?: number): void {
   const bag = byCtx.get(ctx);
-  if (bag) bag.ships[id] = { ...fresh(x, z, heading, home), tier };
+  if (bag) bag.ships[id] = { ...fresh(x, z, heading, home), tier, ...(hits ? { hits } : {}) };
 }
 export const warshipOf = (ctx: Ctx, id: string): Readonly<Warship> | null => byCtx.get(ctx)?.ships[id] ?? null;
 export const clearWarship = (ctx: Ctx, id: string): void => void delete byCtx.get(ctx)?.ships[id];
@@ -89,7 +91,7 @@ export default defineRules<WarshipBag, Warships>({
     for (const [id, raw] of Object.entries(rec(rec(saved).ships))) {
       const s = rec(raw), h = rec(s.home);
       if (!Number.isFinite(s.x) || !Number.isFinite(s.z) || !Number.isFinite(h.x) || !Number.isFinite(h.z)) continue;
-      const sunk = s.sunk === true, tier = [2, 3, 4, 5].includes(s.tier as number) ? (s.tier as number) : undefined, hits = buildOf({ tier }).hits;
+      const sunk = s.sunk === true, tier = [2, 3, 4, 5].includes(s.tier as number) ? (s.tier as number) : undefined, own = tier && num(s.hits, 0) >= 1 ? Math.floor(num(s.hits, 0)) : undefined, hits = buildOf({ tier, ...(own ? { hits: own } : {}) }).hits;
       ships[id] = {
         x: s.x as number,
         z: s.z as number,
@@ -98,6 +100,7 @@ export default defineRules<WarshipBag, Warships>({
         taken: sunk ? hits : Math.max(0, Math.min(hits - 1, Math.floor(num(s.taken, 0)))),
         sunk,
         ...(tier ? { tier } : {}),
+        ...(own ? { hits: own } : {}),
       };
     }
     return { ships };

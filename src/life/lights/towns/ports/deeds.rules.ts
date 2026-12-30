@@ -15,6 +15,7 @@ import { key } from '@/core/grid';
 import { hullLeft, mendShip } from '../../fighting/duel/duel.rules';
 import { fleetOf } from '../../fighting/fleet/fleet.rules';
 import { layWarship, warshipOf } from '../../fighting/foes/warship/warship.rules';
+import { gamesOff } from '@/empire/lights/neighbours/memory';
 import { defineRules } from '@/empire/lights/shared/content';
 
 /** Gold for each, the first time: about half a trip's between the towns of its waters (docs/studio/economy/README.md). */
@@ -38,12 +39,14 @@ export const SEES: Readonly<Record<string, number>> = { longwatch: 125 };
 /** Those that mend her ships: how far off one may lie, columns. */
 export const HEARD: Readonly<Record<string, number>> = { 'saint-maren': 70 };
 
-/** Those that are fought: a ship for each round (its tier: ../../fighting/foes/warship) and what the rounds before the last pay. */
-export const FIGHTS: Readonly<Record<string, { tiers: readonly number[]; gold: readonly number[] }>> = {
-  marmora: { tiers: [2, 3, 4], gold: [800, 1600] },
+/** Those that are fought: a ship for each round (its tier: ../../fighting/foes/warship; how many balls it takes, where fewer) and what the rounds
+ *  before the last pay. (World 28) Sailed at her helm by a script: a galleon-tier ship's own 95 sank every frigate and galleon of these waters. */
+export const FIGHTS: Readonly<Record<string, { tiers: readonly number[]; hits?: readonly (number | undefined)[]; gold: readonly number[] }>> = {
+  marmora: { tiers: [2, 3, 4], hits: [undefined, undefined, 50], gold: [800, 1600] },
 };
-/** Columns out from where she asks for it: its ship as it comes (from the east, before her as she looks at the town), the middle of the waters it is fought in and how wide they are. */
-const RING = { comes: 21, mid: 17, r: 30 } as const;
+/** Columns out from where she asks for it: its ship as it comes (from the east, before her as she looks at the town), the middle of the waters it is fought in and how wide they are (clear of
+ *  the guns of the towers to the west and the south). */
+const RING = { comes: 21, east: 7, mid: 17, r: 24 } as const;
 
 export interface Deeds {
   /** What it pays now: nothing once done; null: no such deed. */
@@ -118,6 +121,8 @@ export default defineRules<DeedsBag, Deeds>({
         let changed = false;
         for (const id of [...bag.out]) {
           const w = warshipOf(ctx, ship(id)), n = wonOf(id) + 1, f = FIGHTS[id]!;
+          // (Her balls still in the air as it goes under, too.)
+          gamesOff(ctx, id, ctx.s.played + 8);
           if (w && !w.sunk) continue;
           bag.out = bag.out.filter((q) => q !== id);
           changed = true;
@@ -141,7 +146,7 @@ export default defineRules<DeedsBag, Deeds>({
           const f = FIGHTS[id], n = wonOf(id);
           if (!f || bag.done.includes(id) || bag.out.includes(id) || n >= f.tiers.length) return;
           // (All the ports look south: out to sea is that way.)
-          layWarship(ctx, ship(id), x + RING.comes, z, 90, { x, z: z + RING.mid, r: RING.r }, f.tiers[n]!);
+          layWarship(ctx, ship(id), x + RING.comes, z, 90, { x: x + RING.east, z: z + RING.mid, r: RING.r }, f.tiers[n]!, f.hits?.[n]);
           bag.out.push(id);
           fought.push({ id, n: n + 1, won: false });
           ctx.emit('changed', null);

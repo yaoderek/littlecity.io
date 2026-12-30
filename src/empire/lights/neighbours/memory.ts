@@ -117,11 +117,18 @@ function onOrBeside(ctx: Ctx, x: number, z: number): boolean {
 export const meantForFoe = (ctx: Ctx, x: number, z: number): boolean =>
   foesOf(ctx).some((f) => enemy(f) && f.owner !== TOWN_GUNS && f.taken < f.hits && Math.hypot(f.x - x, f.z - z) <= MEMORY.meant + (f.long ? f.long / 2 : f.r));
 
+/** (World 28) Towns that have a fight on off their harbour by their own wish (Marmora's arena), till when (seconds of play): a stray ball wrongs none of them. */
+const games = new WeakMap<Ctx, Map<string, number>>();
+export function gamesOff(ctx: Ctx, id: string, till: number): void {
+  if (!games.has(ctx)) games.set(ctx, new Map());
+  games.get(ctx)!.set(id, till);
+}
+
 /** A shot of hers came down at (x, z). `block`: on something that stands. `meant`: it was laid on an enemy. Answers the town it wronged. */
 export function shotLanded(ctx: Ctx, x: number, z: number, o: { block?: boolean; meant?: boolean } = {}): string | null {
   if (o.meant || !Number.isFinite(x) || !Number.isFinite(z)) return null;
   const t = ctx.townList.find((q) => Math.hypot(q.x - x, q.z - z) <= MEMORY.town && !ctx.townOf(q.id).joined);
-  if (!t || (!o.block && !onOrBeside(ctx, x, z)) || meantForFoe(ctx, x, z)) return null;
+  if (!t || (games.get(ctx)?.get(t.id) ?? -1) > ctx.s.played || (!o.block && !onOrBeside(ctx, x, z)) || meantForFoe(ctx, x, z)) return null;
   return wrongTown(ctx, t.id, { x, z }) ? t.id : null;
 }
 

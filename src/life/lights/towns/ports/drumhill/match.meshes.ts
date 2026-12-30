@@ -25,3 +25,10 @@ const SHIRTS = [{ top: '#d9483b', bottom: '#fdf3df' }, { top: '#f2c230', bottom:
 /** One of a team's looks. */
 export const player = (team: 0 | 1, i: number, pose: How, phase: number): MeshData =>
   figure(`team${team}${i}`, { ...lookOf((rand(0xd2a7, 'team', team, i) * 1e9) >>> 0, false), ...SHIRTS[team], hat: 'none', dress: false }, pose, phase);
+
+const FEAST = ['#e8503f', '#f6c53a', '#4f9bd8', '#fdf6e6', '#f08a3c', '#e77fa8', '#58b27a', '#f9dc8a'];
+/** The same people in their brightest, for the arena's stands (../marmora/crowd.show.ts): they are seen from the harbour. */
+export const feaster = (i: number, pose: How, phase: number): MeshData => {
+  const hue = FEAST[i % FEAST.length]!;
+  return figure(`feast${i}`, { ...lookOf((rand(0xd2a7, 'fan', i) * 1e9) >>> 0, false), top: hue, bottom: hue, hat: 'none', dress: true }, pose, phase);
+};

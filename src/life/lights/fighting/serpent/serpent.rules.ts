@@ -60,6 +60,8 @@ export const SERPENT = {
   home: 130,
   open: 11,
   keep: 30,
+  /** (World 28) ... and from a town's middle: a port's harbour and the water its arena fights on (it rose at Marmora's moles). */
+  town: 56,
   /** No armed foe within this many columns as it rises. */
   alone: 34,
   /** Seconds of play from one to the next, against a fleet of FAIR.least and of FAIR.strong and above; and after a kraken. */
@@ -371,6 +373,7 @@ export default defineRules<SerpentBag, Serpent>({
       if ((hullLeft(ctx, mine)?.of ?? SERPENT.leastHull) < SERPENT.leastHull) return false;
       if (!itsWater(at.x, at.z, her) || !wet(her.x, her.z, SERPENT.open - 3)) return false;
       if (prepared) return true;
+      if (ctx.townList.some((t) => Math.hypot(at.x - t.x, at.z - t.z) < SERPENT.town)) return false;
       const r = rest();
       if (!Number.isFinite(r) || (bag.last !== null && s.played - bag.last < r)) return false;
       const kr = (s.content.kraken as { last?: unknown } | undefined)?.last;
