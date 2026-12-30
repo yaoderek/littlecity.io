@@ -43,6 +43,33 @@ export function isHazy(mesh: MeshData): boolean {
   return packed ? packed.mist > 0 : hazy(mesh);
 }
 
+/**
+ * (Platform 42) Of what is kept, the places and the normals once for every mesh of the same shape: crews, garrisons and pieces of ships are
+ * built one by one in their own colours, seven thousand meshes of a thousand shapes in the last battle, 40 MB of them the same numbers.
+ * Known by a hash and then number by number; a shape is let go with the last mesh made of it.
+ */
+const shapes = new Map<number, WeakRef<Float32Array | Int8Array>>();
+const forgotten = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry<number>((h) => void (shapes.get(h)?.deref() ?? shapes.delete(h))) : null;
+function shared<T extends Float32Array | Int8Array>(a: T): T {
+  if (!forgotten || a.length === 0 || a.byteOffset % 4 !== 0 || a.byteLength % 4 !== 0) return a;
+  const bits = new Int32Array(a.buffer, a.byteOffset, a.byteLength / 4);
+  let h = bits.length;
+  for (let i = 0; i < bits.length; i++) h = Math.imul(h ^ bits[i]!, 16777619) ^ (h >>> 15);
+  const had = shapes.get(h)?.deref();
+  if (had === a) return a;
+  if (had && had.constructor === a.constructor && had.byteLength === a.byteLength) {
+    const was = new Int32Array(had.buffer, had.byteOffset, bits.length);
+    let i = 0;
+    while (i < bits.length && was[i] === bits[i]) i++;
+    if (i === bits.length) return had as T;
+  }
+  if (!had) {
+    shapes.set(h, new WeakRef(a));
+    forgotten.register(a, h);
+  }
+  return a;
+}
+
 export class CardPool extends VertexPool {
   /** What each entry is made of (`keeps`), to be sent again after a lost context. */
   private readonly kept: Map<PoolEntry, Packed> | null;
@@ -87,6 +114,9 @@ export class CardPool extends VertexPool {
     const packed: Packed = { count: n, position: mesh.position, normal: new Int8Array(n * 4), color: new Uint8Array(n * 4), ink: new Uint16Array(n * 2), mist: 0, min: [...min], max: [...max] };
     packed.mist = packRange(packed, 0, mesh, 0, n);
     if (keep) {
+      const same = shared(packed.position);
+      if (same !== packed.position && Object.isExtensible(mesh)) mesh.position = packed.position = same;
+      packed.normal = shared(packed.normal);
       packedOf.set(mesh, packed);
       spend(mesh, packed);
     }

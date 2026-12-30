@@ -1248,17 +1248,24 @@ function withoutLost(out: GenOutput, { all, lost, box }: Lost): GenOutput {
 /** Wraps a generator registry so every structure is drawn with its damage. */
 export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact: GeneratorRegistry; peek: (sid: number) => { hash: number; out: GenOutput; sound: GenOutput } | null } {
   // A damaged structure's sound drawing, kept while only its ruin changes (a char or mend step).
-  const cache = new Map<number, { key: number; style: number; parts: unknown; intact: GenOutput; floats: number; hash: number; out: GenOutput }>();
-  let floats = 0;
+  const cache = new Map<number, { key: number; style: number; parts: unknown; intact: GenOutput; floats: number; hash: number; out: GenOutput; used: number }>();
+  let floats = 0, swept = turn;
   const drop = (id: number) => {
     floats -= cache.get(id)?.floats ?? 0;
     cache.delete(id);
+  };
+  /** (Platform 42) Those not drawn since two turns ago (`forgetBroken`) go: a city's ruins, long down, were 51 MB. One hit again has its sound drawing made anew. */
+  const sweep = (): void => {
+    if (swept === turn) return;
+    swept = turn;
+    for (const [id, e] of cache) if (e.used < turn - 1) drop(id);
   };
   const sound = (s: Structure, plan: ShapePlan, parts: Parameters<GeneratorRegistry['build']>[2], key: number): GenOutput => {
     const r = ready.get(s.id);
     return r?.key === key ? r.out : reg.build(s, plan, parts);
   };
   const build: GeneratorRegistry['build'] = (s, plan, parts) => {
+    sweep();
     const hurt = s.cells.some((c) => plan.world.blocks.get(c)?.ruin), lost = lostOf(s, plan);
     if (!hurt && !lost) {
       drop(s.id);
@@ -1268,10 +1275,11 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     const style = styleVersion();
     let e = cache.get(s.id);
     if (e && e.key === key && e.style === style && e.parts === parts) {
+      e.used = turn;
       if (e.hash === s.hash) return e.out;
     } else {
       const intact = sound(s, plan, parts, key);
-      e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact };
+      e = { key, style, parts, intact, floats: meshFloats(intact.mesh), hash: 0, out: intact, used: turn };
     }
     e.out = hurt ? damageOutput(e.intact, s, plan) : e.intact;
     if (lost) e.out = withoutLost(e.out, lost);
@@ -1288,6 +1296,7 @@ export function withDamage(reg: GeneratorRegistry): GeneratorRegistry & { intact
     build,
     // (Platform 16) A sound piece in its kind's steps; a damaged one (its sound drawing cached) in one.
     steps: (s, plan, parts) => {
+      sweep();
       if (s.cells.some((c) => plan.world.blocks.get(c)?.ruin) || lostOf(s, plan)) return oneStep(() => build(s, plan, parts));
       drop(s.id);
       return reg.steps(s, plan, parts);
