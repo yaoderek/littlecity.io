@@ -2,13 +2,12 @@
 // What it shows, worked out here with no page (drawn by ./bar.show.ts).
 //
 // Whoever draws a foe gives the bar a source (`addFoeBar`): what it is now, or null. Two kinds:
-//   ships    a patrol, a pair, one ship, a serpent: the bar is ONE ship's hull (its name over it), with a small pip a
-//            ship under it when there are more than one, dark when sunk. Which ship: her fleet's marked target (T) if it
-//            is one of them; else the one under her aim; else the one she last hit; else it stays; else the nearest.
-//   parts    the kraken: one bar in segments, drained in order, the last its head; `last` once only that is left: the
-//            bar fills again, once, for it.
-// Two foes at once: the one with the marked target has the bar, else the nearer (it must be STAY columns nearer to
-// take it, so it never flickers between two); the other is a thin one under it. No third.
+//   ships    a patrol, a pair, one ship, a gun of a town: a small bar over each of them (./over.ts), nothing at the top
+//            (Derek, 2026-12-29: "the small health bar over enemies is better … sometimes it will have three rows").
+//   parts    a giant (the kraken, the serpent, the Angler): the one bar at the top, its name over it, in segments drained
+//            in order; `last` once only that is left: the bar fills again, once, for it.
+// Two giants at once: the one with the marked target has the bar, else the nearer (it must be STAY columns nearer to
+// take it, so it never flickers between two). Never a second row.
 
 import type { LifeStage } from '@/life/api';
 
@@ -118,40 +117,17 @@ export function farOf(f: BarFoe, her: { x: number; z: number }): number {
   return d;
 }
 
-/** The foes with a bar: the first has the bar, the second the thin one. `had`: who has it now. */
-export function chooseFoes(foes: readonly BarFoe[], her: { x: number; z: number }, target: string | null, had: string | null): BarFoe[] {
+/** The foe she is at: the one that holds her marked target, else the nearest. `had`: who it is now. */
+export function chooseFoe(foes: readonly BarFoe[], her: { x: number; z: number }, target: string | null, had: string | null): BarFoe | null {
   const rank = (f: BarFoe): number => (holds(f, target) ? -Infinity : farOf(f, her) - (f.id === had ? STAY : 0));
-  return [...foes].sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1)).slice(0, 2);
+  return [...foes].sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
-/** The ship of a foe the bar is of. `now`: the one it is of now; `aimed` under her aim; `hit` just hit by her. */
-export function chooseShip(f: BarFoe, her: { x: number; z: number }, by: { target: string | null; aimed: string | null; hit: string | null; now: string | null }): string | null {
-  const up = (f.ships ?? []).filter((s) => !s.sunk);
-  for (const id of [by.target, by.aimed, by.hit, by.now]) if (id !== null && up.some((s) => s.id === id)) return id;
-  let best: BarShip | null = null, bd = Infinity;
-  for (const s of up) {
-    const d = Math.hypot(s.x - her.x, s.z - her.z) + (s.away ? 1000 : 0);
-    if (d < bd) [best, bd] = [s, d];
-  }
-  return best?.id ?? null;
-}
-
-/** What the bar of this foe shows; `ship`: the one of its ships it is of. */
-export function viewOf(f: BarFoe, ship: string | null): BarView | null {
-  if (f.parts) {
-    if (f.last) return { key: `${f.id}:last`, name: f.last.name, segs: [{ id: 'last', share: share(f.last.left, f.last.of), gone: false }], pips: [], refill: true };
-    return { key: f.id, name: f.name ?? '', segs: f.parts.map((p) => ({ id: p.id, share: p.gone ? 0 : share(p.left, p.of), gone: p.gone })), pips: [], refill: false };
-  }
-  const all = f.ships ?? [];
-  const s = all.find((x) => x.id === ship);
-  if (!s) return null;
-  return {
-    key: `${f.id}:${s.id}`,
-    name: s.name,
-    segs: [{ id: s.id, share: s.sunk ? 0 : share(s.left, s.of), gone: false }, ...(s.part ? [{ id: s.part.id, share: s.part.gone ? 0 : share(s.part.left, s.part.of), gone: s.part.gone }] : [])],
-    pips: all.length > 1 ? all.map((x) => ({ id: x.id, share: x.sunk ? 0 : share(x.left, x.of), sunk: x.sunk, on: x.id === s.id })) : [],
-    refill: false,
-  };
+/** What the bar of a giant shows. */
+export function viewOf(f: BarFoe): BarView | null {
+  if (!f.parts) return null;
+  if (f.last) return { key: `${f.id}:last`, name: f.last.name, segs: [{ id: 'last', share: share(f.last.left, f.last.of), gone: false }], pips: [], refill: true };
+  return { key: f.id, name: f.name ?? '', segs: f.parts.map((p) => ({ id: p.id, share: p.gone ? 0 : share(p.left, p.of), gone: p.gone })), pips: [], refill: false };
 }
 
 // ── where it stands ──

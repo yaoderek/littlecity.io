@@ -1,7 +1,8 @@
 // The one health bar as it is seen at the helm (Fighting 24), from ./bar.ts:
 //
-//   the foe's    top middle: its name and one wide bar. A hit leaves a chip of white, the part just lost, which is then
-//                drawn in. In segments (the kraken), a severed arm's cracks and drops off. A group's ships are pips.
+//   a giant's    top middle: its name and one wide bar. A hit leaves a chip of white, the part just lost, which is then
+//                drawn in. In segments (the kraken), a severed arm's cracks and drops off. One row, whatever is about.
+//   a ship's     a small bar over it, each its own (./over.ts).
 //   hers         bottom middle, only when she is hurt or a foe has a bar: a slim bar, her fleet's ships with her as pips
 //                beside it (dark: sunk in this fight), and over it what she may throw at the foe (the kraken spear).
 //
@@ -11,8 +12,6 @@
 // Cheap: what it shows is worked out PER times a second and the page touched only where that changed; where it stands
 // is measured only when the screen, the Missions, the chart or the stick change.
 
-import { SEA_Y } from '@/core/grid';
-import type { EyePose } from '@/render/api';
 import type { Foe } from '@/empire/lights/fighting/foes';
 import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -20,7 +19,6 @@ import jobs from '@/life/lights/sea/jobs/jobs.rules';
 import { defineSystem, type LifeStage } from '@/life/api';
 import { empireOf } from '@/life/lights/empire';
 import gun from '@/life/lights/sea/acts/gun.rules';
-import { eyeToScreen } from '@/life/lights/sea/eye';
 import { seaOf } from '@/life/lights/sea/show';
 import { appView } from '@/life/lights/view';
 import duel from '../duel/duel.rules';
@@ -29,7 +27,8 @@ import fleet from '../fleet/fleet.rules';
 import hulkLines from '../foes/hulk/hulk.lines';
 import longshipLines from '../foes/longship/longship.lines';
 import sloopLines from '../foes/sloop/sloop.lines';
-import { chooseFoes, chooseShip, foeBarsOf, ownActOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
+import { OverShips } from './over';
+import { chooseFoe, foeBarsOf, ownActOf, PLACE, placeOwn, placeTop, viewOf, type BarFoe, type BarView, type Box } from './bar';
 import lines from './bar.lines';
 import { holds } from '../../boxes';
 import './bar.css';
@@ -37,12 +36,8 @@ import { seaLayer, theOne } from '@/life/page';
 
 /** Times a second what it shows is worked out. */
 const PER = 12;
-/** Seconds a beaten foe's empty bar stands before the next, or before it fades. */
-const LINGER = 0.9;
 /** Columns within which a plain foe has a bar. */
 const NEAR = 32;
-/** CSS pixels round the crosshair a ship's middle is still under her aim, at least. */
-const AIM = 46;
 
 /** (Home 38) The raider with a price on it goes by its own name (../../sea/jobs/jobs.rules.ts). */
 const RAIDER = 'warship-bounty';
@@ -79,20 +74,15 @@ interface State {
   stage: LifeStage;
   /** Seconds till it is worked out again. */
   in: number;
-  now: number;
   el: HTMLElement | null;
   main: Bar | null;
-  thin: Bar | null;
+  over: OverShips;
+  /** The foes about, as last worked out. */
+  foes: readonly BarFoe[];
   own: Own | null;
-  /** The foe that has the bar, and the ship it is of, by foe. */
+  /** The giant that has the bar, and the foe she is at. */
   had: string | null;
-  ships: Map<string, string>;
-  /** The bar stands empty a moment, its foe beaten: till when. */
-  hold: number;
-  /** The ship it is of is close by (gone from here, it was beaten). */
-  close: boolean;
-  /** The last of her hits read (the gun's falls, seconds of play). */
-  hitAt: number;
+  at: string | null;
   /** Her fleet's ships seen with her in this fight (by key), so one sunk is a dark pip. */
   mates: Map<string, { share: number; sunk: boolean }>;
   run: (() => void) | null;
@@ -197,20 +187,6 @@ function plainFoes(foes: readonly Foe[], her: { x: number; z: number }, raider: 
   return [...by].map(([owner, l]) => ({ id: owner, ships: l.map((f) => ({ id: f.id, name: (f.id === RAIDER ? raider : undefined) ?? PLAIN[owner]!(), x: f.x, z: f.z, left: f.hits - f.taken, of: f.hits, sunk: f.taken >= f.hits })) }));
 }
 
-/** The ship under her aim: the one whose middle lies nearest the crosshair, within its own half length as seen. */
-function aimedOf(f: BarFoe, eye: EyePose | null, w: number, h: number): string | null {
-  if (!eye || !f.ships || f.ships.length < 2) return null;
-  let best: string | null = null, bd = Infinity;
-  for (const s of f.ships) {
-    if (s.sunk) continue;
-    const p = eyeToScreen(eye, [s.x, SEA_Y + 0.6, s.z], w, h), q = eyeToScreen(eye, [s.x, SEA_Y + 2.6, s.z], w, h);
-    if (!p || !q) continue;
-    const d = Math.hypot(p[0] - w / 2, (p[1] + q[1]) / 2 - h / 2);
-    if (d <= Math.max(AIM, Math.abs(p[1] - q[1]) * 0.9) && d < bd) [best, bd] = [s.id, d];
-  }
-  return best;
-}
-
 const boxOf = (el: Element | null | undefined): Box | null => {
   const r = el?.getBoundingClientRect();
   return r && r.width > 0 && r.height > 0 ? r : null;
@@ -282,9 +258,9 @@ const show = (el: HTMLElement | null | undefined, on: boolean, st: State): void 
 function hide(st: State): void {
   show(st.el, false, st);
   show(st.own?.el, false, st);
-  st.had = null;
-  st.hold = 0;
-  st.ships.clear();
+  st.over.hide();
+  st.foes = [];
+  st.had = st.at = null;
   st.mates.clear();
   if (typeof document !== 'undefined') for (const c of ['lc-foe-bar-up', 'lc-foe-bar-push', 'lc-own-bar-up']) document.documentElement.classList.toggle(c, false);
 }
@@ -370,89 +346,49 @@ export default defineSystem<State>({
   id: 'lights.fighting.bar',
   order: 48,
   create: (ctx) => ({
-    stage: ctx.stage, in: 0, now: 0, el: null, main: null, thin: null, own: null, had: null, ships: new Map(), hold: 0, close: false, hitAt: -Infinity,
+    stage: ctx.stage, in: 0, el: null, main: null, over: new OverShips(), foes: [], own: null, had: null, at: null,
     mates: new Map(), run: null, watch: null, watched: [], dirty: true, onResize: null,
   }),
   update(st, dt) {
-    st.now += dt;
-    if ((st.in -= dt) > 0) return;
-    st.in = 1 / PER;
     const e = empireOf(st.stage) as unknown as Empire | null;
     const voyage = seaOf(st.stage)?.voyage;
     const layer = layerOf();
     // (Order 41) Only at a helm, a missile or plane flown from it too. A fight that goes on without her has its mark
     // (src/ui/lights/fight-mark.ts): ashore the bar would lie over the gold.
     if (!e || !voyage?.helm || !layer || mapK() > 0.05) return hide(st);
+    const her = voyage.boat, g = contentOf(e, gun);
+    // (The small bars go with their ships, every frame; who has one is worked out below.)
+    st.over.place(layer, st.foes, g?.foes() ?? [], her);
+    if ((st.in -= dt) > 0) return;
+    st.in = 1 / PER;
     if (!st.onResize) {
       st.onResize = () => (st.dirty = true);
       window.addEventListener('resize', st.onResize);
     }
-    const her = voyage.boat;
-    const g = contentOf(e, gun);
     const target = contentOf(e, fleet)?.focused ?? null;
-    // Her last hit: the newest ball of hers that struck a foe.
-    let hit: string | null = null;
-    for (const f of g?.falls ?? []) if (f.at > st.hitAt) {
-      st.hitAt = f.at;
-      if (f.hit && f.foe) hit = f.foe;
-    }
-    const all = [...foeBarsOf(st.stage), ...plainFoes(g?.foes() ?? [], her, contentOf(e, jobs)?.bounty?.name)];
-    const had = all.find((f) => f.id === st.had) ?? null;
-    const of = st.had ? (st.ships.get(st.had) ?? null) : null;
-    const shown = !!st.el && !st.el.hidden;
-
-    // Beaten: its bar runs out and stands empty a moment, then the next has it. (A plain foe beaten is listed no more:
-    // gone from close by, it was beaten; from farther, she only left it behind.)
-    if (st.now >= st.hold && shown && of && (had ? had.ships?.find((s) => s.id === of)?.sunk : st.close)) {
-      drain(st.main!);
-      st.hold = st.now + LINGER;
-      st.ships.delete(st.had!);
-      st.close = false;
-    }
-    const holding = st.now < st.hold;
+    st.foes = [...foeBarsOf(st.stage), ...plainFoes(g?.foes() ?? [], her, contentOf(e, jobs)?.bounty?.name)].filter((f) => f.parts || f.ships?.some((s) => !s.sunk));
     // (A new area's name stands alone a moment: the bar comes after it, at once if she is fired at.)
     const sea = seaOf(st.stage), named = !!sea?.discovering && !sea.underFire;
-    const foes = named ? [] : all.filter((f) => f.parts || f.ships?.some((s) => !s.sunk));
-    const up = chooseFoes(foes, her, target, st.had);
-    const first = up[0] ?? null;
-    document.documentElement.classList.toggle('lc-foe-bar-up', !!first || holding);
-    if (!holding) {
-      if (!first) {
-        show(st.el, false, st);
-        document.documentElement.classList.toggle('lc-foe-bar-push', false);
-        st.had = null;
-        st.ships.clear();
-      } else {
-        if (!st.el || !st.el.isConnected) {
-          st.el = make('lc-foe-bars', layer);
-          st.el.dataset.ui = 'foe-bar';
-          st.main = makeBar(st.el, 'lc-foe-bar');
-          st.thin = makeBar(st.el, 'lc-foe-bar lc-foe-bar-thin');
-          st.dirty = true;
-        }
-        show(st.el, true, st);
-        const view = appView();
-        const eye = (view?.getEyeCamera?.() as EyePose | null | undefined) ?? null;
-        const w = view?.canvas?.clientWidth ?? 0, h = view?.canvas?.clientHeight ?? 0;
-        const seen = (f: BarFoe): BarView | null => {
-          if (!f.ships) return viewOf(f, null);
-          const id = chooseShip(f, her, { target, aimed: aimedOf(f, eye, w, h), hit, now: st.ships.get(f.id) ?? null });
-          if (id) st.ships.set(f.id, id);
-          return viewOf(f, id);
-        };
-        const a = seen(first), b = up[1] ? seen(up[1]) : null;
-        if (st.had !== first.id) st.dirty = true;
-        st.had = first.id;
-        const s = first.ships?.find((x) => x.id === st.ships.get(first.id));
-        st.close = !!s && Math.hypot(s.x - her.x, s.z - her.z) < NEAR - 4;
-        if (a) draw(st.main!, a);
-        const thin = st.thin!.el;
-        if ((thin.style.display === '') !== !!b) {
-          thin.style.display = b ? '' : 'none';
-          st.dirty = true;
-        }
-        if (b) draw(st.thin!, b);
+    const foes = named ? [] : st.foes;
+    const first = chooseFoe(foes, her, target, st.at), giant = chooseFoe(foes.filter((f) => f.parts), her, target, st.had);
+    st.at = first?.id ?? null;
+    document.documentElement.classList.toggle('lc-foe-bar-up', !!giant);
+    if (!giant) {
+      show(st.el, false, st);
+      document.documentElement.classList.toggle('lc-foe-bar-push', false);
+      st.had = null;
+    } else {
+      if (!st.el || !st.el.isConnected) {
+        st.el = make('lc-foe-bars', layer);
+        st.el.dataset.ui = 'foe-bar';
+        st.main = makeBar(st.el, 'lc-foe-bar');
+        st.dirty = true;
       }
+      show(st.el, true, st);
+      if (st.had !== giant.id) st.dirty = true;
+      st.had = giant.id;
+      const v = viewOf(giant);
+      if (v) draw(st.main!, v);
     }
     drawOwn(st, e, layer, voyage.craft, first);
     look(st, layer);
@@ -466,12 +402,3 @@ export default defineSystem<State>({
     if (st.onResize) window.removeEventListener('resize', st.onResize);
   },
 });
-
-/** Its bar run out, as it goes. */
-function drain(b: Bar): void {
-  for (const s of b.segs) {
-    s.share = 0;
-    scaled(s.fill, 0);
-    scaled(s.chip, 0);
-  }
-}

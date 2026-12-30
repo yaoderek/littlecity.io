@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+patrol-bar | NEW: a small health bar over each enemy | Yours have none. Nothing at the top any more, except one bar for a giant.
 mortar-fleet | NEW: the weapon icons | Bottom right: guns and mortar, the one in use on gold. C or a click switches.
 city-corner | NEW: a corner of the walled city | Shoot the wall anywhere. C is the mortar. Only this side stands so far.
 ironclad-fleet | NEW: the ironclad has three reticles | One for each gun. Click fires all three.
