@@ -21,7 +21,7 @@ Their picture: `/Users/yaoderek/conductor/workspaces/littlecity/prague/.context/
 
 ## The place
 
-The same slot, 216 across, and the same middle. Land and sea both: a broad low city island cut by **canals and basins her ships can sail and fight in** (8 columns wide at least, basins 20 and more), so that a hole in the wall always leads on to water within a few columns. Where the wall crosses water it stands in it.
+The same slot, 216 across, and the same middle. Land and sea both: a broad low city island cut by **canals and basins her ships can sail and fight in** (8 columns wide at least, about 12 since World 29, basins 20 and more), so that a hole in the wall always leads on to water within a few columns. Where the wall crosses water it stands in it.
 
 The ten outposts keep their ids and their work (mirrors, flak, mortars, foundry, prison) and become buildings of the city, each a landmark among the roofs: a mirror is a domed tower with its lens, the foundry the great timber arsenal, the prison a harbour fort. The inner wall goes round the lighthouse's hill the same way, whiter and higher. The shield's generator stands under the greatest dome.
 
@@ -62,6 +62,7 @@ Derek, 2026-12-29: "i love the city", and "make the canals, passageways SLIGHTLY
 - **Cleared:** the six rocks of the corner and three of the city's, the corner's bridge (it shut the way round behind the wall), the long piers and stages, the wall's rows of houses across from an outpost.
 - **Still narrow,** because an outpost stands there and keeps its place: 5 to 7 columns by flak-2, flak-3 and the prison, and about 3 at the arsenal's south-west corner. Round the arsenal there is a new canal, (101,155) to (92,174).
 - Every tower, outpost, basin, dome and berth is where it was. Recipe version 8, shared with Fighting 56's hill shore: a kept Empire has the city laid anew once, what was shot down stays down (`relay.ts`, `shotTo`).
+- 33,883 blocks (36,122 before). `city-corner` takes `&from=`, `&to=` and `&holes=` to lie anywhere in the city.
 
 ## Result: the battle on it (Fighting 55)
 
