@@ -33,3 +33,18 @@ export function copyRecord(db: IDBDatabase, from: string, to: string): Promise<v
   };
   return complete(tx);
 }
+
+/**
+ * (Home 43) A record put in its place, what stood there kept under `before`: all of it or nothing. Never over a newer one, which the
+ * page wrote as it was left (one from later than now is a clock put back, and no reason).
+ */
+export function keepRecord(db: IDBDatabase, rec: { id: string; saved: number }, before: string): Promise<void> {
+  const tx = db.transaction(STORE, 'readwrite'), store = tx.objectStore(STORE), was = store.get(rec.id);
+  was.onsuccess = () => {
+    const at = (was.result as { saved?: unknown } | undefined)?.saved;
+    if (typeof at === 'number' && at > rec.saved && at <= Date.now()) return;
+    if (was.result) store.put({ ...(was.result as Record<string, unknown>), id: before });
+    store.put(rec);
+  };
+  return complete(tx);
+}

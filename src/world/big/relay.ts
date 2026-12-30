@@ -136,6 +136,17 @@ export function herOuterColumns(w: World, empire: Record<string, unknown> | null
   return out;
 }
 
+/** (Home 43) The same found block by block, along a walk that is made anyway (./save.ts `packSteps`). */
+export function groundWalk(empire: Record<string, unknown> | null, t: Terrain, size: number): { each(c: CellKey, b: { seq: number }): void; ground(): Ground[] } {
+  const { baseSeq, laid } = mineOf(empire), out = new Set<number>();
+  return {
+    each(c, b) {
+      if (baseSeq !== null && !nearCell(c) && !worldsSeq(b.seq, baseSeq, laid)) out.add(keyX(c) + keyZ(c) * size);
+    },
+    ground: () => [...out].sort((a, b) => a - b).map((i) => [i, t.height[i]!, t.material[i]!]),
+  };
+}
+
 /** The ground under her pieces beyond the near sea, as the terrain has it now (written into the record). */
 export function groundOf(w: World, empire: Record<string, unknown> | null, t: Terrain, size: number): Ground[] {
   return [...herOuterColumns(w, empire, size)].sort((a, b) => a - b).map((i) => [i, t.height[i]!, t.material[i]!]);

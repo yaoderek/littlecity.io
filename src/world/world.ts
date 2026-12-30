@@ -14,7 +14,7 @@ import { colorsOf, hasFront, isWhole, wholeAt, wholeCells, type WholeKind } from
 import type { Block, Edit, EditResult, Rot, Terrain, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { isRuin } from './damage';
-import { noteEdit } from './delta';
+import { gather, noteEdit, noteSpan, untouched } from './delta';
 import { OverMap } from './over';
 import { islandOf } from '@/terrain/land';
 import { canShapeLand, shapeLand } from './land';
@@ -528,8 +528,14 @@ export function applyEdits(w: World, t: Terrain, edits: readonly Edit[]): { worl
   let mine: Map<CellKey, Block> | null = null; // our private copy of blocks, once made
   /** (Platform 33) The run under way: the world before it, and the cells written so far (./delta.ts). */
   let before = w, wrote: CellKey[] = [];
+  const all = untouched();
+  let known = true;
   const noted = (): void => {
-    if (wrote.length) noteEdit(before, cur, wrote, []);
+    if (wrote.length) {
+      noteEdit(before, cur, wrote, []);
+      for (const c of wrote) all.cells.add(c);
+      all.n++;
+    }
     wrote = [];
   };
   let applied = 0;
@@ -546,11 +552,15 @@ export function applyEdits(w: World, t: Terrain, edits: readonly Edit[]): { worl
       wrote.push(e.cell);
     } else {
       noted();
+      const was = cur;
       cur = applyEdit(cur, t, e);
+      known &&= gather(was, cur, all);
     }
     applied++;
   }
   noted();
+  // (Home 43) The whole of it as one step too: the worlds between are gone at the next clean-up of memory.
+  if (known && applied > 1) noteSpan(w, cur, all);
   return { world: applied === 0 ? w : cur, applied };
 }
 

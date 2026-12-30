@@ -362,6 +362,12 @@ try {
           P[f] = function (...a) { const t = performance.now(), r = was.apply(this, a), ms = performance.now() - t; if (ms > 5) window.__say?.(`WAITED ${ms.toFixed(0)} ms: ${f}${of.get(a[0]) ?? ''}`); return r; };
         }
       });
+      // (Home 43) --nowork: the town worker fails soon after it is opened, as it was given up in v220 once a wonder was damaged.
+      page.on('console', (c) => { if (/towns are worked out/.test(c.text())) console.log(`  (${c.text()})`); });
+      if (flags.nowork) await page.addInitScript(() => {
+        const W = window.Worker;
+        window.Worker = class extends W { constructor(u, o) { super(u, o); if (/town\.worker/.test(String(u))) setTimeout(() => this.dispatchEvent(new ErrorEvent('error', { message: 'as asked' })), 3000); } };
+      });
       await page.addInitScript(() => {
         const raf = window.requestAnimationFrame.bind(window), fr = (window.__fr = []);
         let last = 0;

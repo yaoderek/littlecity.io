@@ -3,7 +3,7 @@
 // gone through and every map poured into one.
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { key, keyX, keyZ, setMapSize } from '@/core/grid';
-import type { World } from '@/core/world';
+import type { Edit, World } from '@/core/world';
 import { obstacleColumns } from '@/rules/life/ship-routes';
 import { waterMask } from '@/rules/life/waterway';
 import { randomEdit } from '@/scenario/edits';
@@ -92,6 +92,43 @@ test.each([false, true])('edit by edit, undone, in runs and damaged: as when the
   // (Nothing is noted while edits are not laid over: src/world/delta.ts.)
   if (over) expect(known).toBeGreaterThan(60);
   else expect(known).toBe(0);
+});
+
+test('(Home 43) a long row laid as one step, taken back, and laid otherwise: known by its two ends, and the same districts', () => {
+  layerEdits(true);
+  const quick = createDistrictResolver(ow.terrain), slow = createDistrictResolver(ow.terrain);
+  let w: World = ow.world, rows = 0;
+  quick.update(w);
+  slow.update({ ...w });
+  const check = (next: World, at: string): void => {
+    expect(deltaBetween(w, next), at).not.toBe(null);
+    w = next;
+    const a = quick.update(w), b = slow.update({ ...w }), pa = shapeParts(a), pb = shapeParts(b);
+    expect(a.hash, at).toBe(b.hash);
+    pa.forEach((s, i) => {
+      for (const m of ['blocks', 'floors', 'edges'] as const) expect([...s.world[m]], `${at}: district ${i}'s ${m}`).toEqual([...pb[i]!.world[m]]);
+    });
+  };
+  for (let i = 0; i < 8; i++) {
+    const was = w, row = (seed: number): World => {
+      const edits: Edit[] = [];
+      let next = was;
+      for (let k = 0; k < 60; k++) {
+        const e = randomEdit(next, ow.terrain, seed, k);
+        if (!e || e.type === 'land') continue;
+        edits.push(e);
+        next = applyEdit(next, ow.terrain, e);
+      }
+      const r = applyEdits(was, ow.terrain, edits);
+      if (r.applied > 32) rows++;
+      return r.world;
+    };
+    const one = row(300 + i), other = row(400 + i);
+    check(one, `row ${i}`);
+    if (i % 2) check(was, `row taken back ${i}`);
+    check(other, `another in its place ${i}`);
+  }
+  expect(rows).toBeGreaterThan(10);
 });
 
 test('a world worked out ahead a step at a time: handed over, the shape is the same and nothing is left to do, whatever the pointer looked at', () => {

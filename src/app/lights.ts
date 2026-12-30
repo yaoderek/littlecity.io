@@ -46,10 +46,10 @@ import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDIN
 import { nearSoon } from './near-soon';
 import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
-import { readRecord, toRecord, worldsSeq } from '@/world/big/save';
+import { packSteps, readRecord, toRecord, versionOf, worldsSeq, type PackedLists } from '@/world/big/save';
 import { openShelf, UNREAD, type Shelf } from './shelf';
 import { debugAsked, surveyAsked } from './debug';
-import { applyGround, groundOf, mineOf, outerHash, relayRecord } from '@/world/big/relay';
+import { applyGround, groundOf, groundWalk, mineOf, outerHash, relayRecord } from '@/world/big/relay';
 import { allPorts, layPorts, refusePorts } from '@/world/big/ports';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
@@ -68,8 +68,10 @@ import { soundOn } from '@/life/sound/volume';
 const ID = 'main';
 export { openShelf, type Shelf };
 const TAB_CHANNEL = 'little-city-lights-tabs';
-/** A change is written this long after the last one (ms). */
-const SAVE_DELAY = 1000;
+/** A change is written this long after the last one (ms), (Home 43) and while she builds on and on, this long after the first. */
+const SAVE_DELAY = 1000, SAVE_LATEST = 8000;
+/** (Home 43) What a frame gives the record being made (ms). */
+const PACK_MS = 1;
 /** Gold rises by itself: the empire is written at least this often while it changes (ms). */
 const SAVE_EVERY = 15_000;
 
@@ -642,12 +644,75 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
     timer = null;
     const shelf = boot.shelf;
     if (!boot.keeps || takenOver || !shelf) return;
-    const mine = ++begun, prev = `${id}.prev`;
+    const prev = `${id}.prev`;
+    if (packing || keeping) {
+      if (!leaving) return void (timer = setTimeout(write, SAVE_DELAY));
+      // (This one is newer than the one under way.)
+      packing = null;
+      keeping?.stop();
+      keeping = null;
+    }
+    editedAt = null;
+    const mine = ++begun;
+    if (!leaving && shelf.keep) {
+      lastWrite = now();
+      boot.state.empire = empire.snapshot();
+      boot.state.play = play;
+      changedSince = false;
+      try {
+        const walk = groundWalk(boot.state.empire as Record<string, unknown>, boot.terrain, boot.plan.size), w = contentOf(empire, monuments)?.stood(current) ?? current;
+        // (All of the same moment: the state is copied now, the world is never written to.)
+        packing = { w, steps: packSteps(w, walk.each), state: structuredClone(boot.state), seen: boot.seen.slice(), ground: walk.ground, saved: now() };
+      } catch {
+        put(shelf, prev);
+      }
+      return;
+    }
     if (leaving || !shelf.copy) return put(shelf, leaving ? undefined : prev);
     // (What is written is of the moment it is handed over: the record is made only once the older copy stands.)
     lastWrite = now();
     void shelf.copy(id, prev).then((copied) => {
       if (mine === begun && !takenOver) put(shelf, copied ? undefined : prev);
+    });
+  };
+  /** (Home 43) A record being made in what the frames have over, and one being written by the worker. */
+  let packing: { w: World; steps: Generator<void, PackedLists>; state: Record<string, unknown>; seen: Uint8Array; ground(): [number, number, number][]; saved: number } | null = null;
+  let keeping: { stop(): void } | null = null;
+  /** The first change not written yet. */
+  let editedAt: number | null = null;
+  const writeSoon = (): void => {
+    if (!boot.keeps || takenOver) return;
+    if (editedAt === null) editedAt = now();
+    else if (!timer || now() - editedAt > SAVE_LATEST - SAVE_DELAY) return void (timer ??= setTimeout(write, SAVE_DELAY));
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(write, SAVE_DELAY);
+  };
+  const pack = (): void => {
+    const p = packing, shelf = boot.shelf;
+    if (!p || !shelf?.keep) return;
+    const until = performance.now() + PACK_MS;
+    let r: IteratorResult<void, PackedLists>;
+    try {
+      do r = p.steps.next();
+      while (!r.done && performance.now() < until);
+    } catch {
+      // (Whatever it was: on the page, as before.)
+      packing = null;
+      if (!takenOver) put(shelf, `${id}.prev`);
+      return;
+    }
+    if (!r.done) return;
+    packing = null;
+    if (takenOver) return;
+    const mine = begun, ground = p.ground(), prev = `${id}.prev`;
+    const job = shelf.keep({ v: versionOf(p.state), id, seed: p.w.seed, size: boot.plan.size, nextSeq: p.w.nextSeq, lists: r.value, land: [...(p.w.terrainEdits ?? [])], seen: p.seen, state: p.state, ...(ground.length ? { ground } : {}), saved: p.saved }, prev);
+    keeping = job;
+    void job.done.then((ok) => {
+      if (keeping !== job) return;
+      keeping = null;
+      // (No worker, no room for two: on the page, as before.)
+      if (!ok && mine === begun && !takenOver) put(shelf, prev);
+      else if (ok) refused = false;
     });
   };
   const put = (shelf: Shelf, before: string | undefined): void => {
@@ -683,7 +748,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       washHarbour(w);
       owed = later ?? false;
       if (!later) guarded('look after an edit', () => empire.see(w, s, dressing, landMask));
-      if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
+      writeSoon();
     },
     fireFed(light) {
       // ── Shore (Round A): the fire's light, kept at the landing's own place under its own id. ──
@@ -694,7 +759,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       lights = lightsNow(current, shapeNow);
       field.setLights(lights);
       guarded('look after the fire', () => empire.see(current, shapeNow, dressing, landMask));
-      if (boot.keeps && !takenOver && !timer) timer = setTimeout(write, SAVE_DELAY);
+      writeSoon();
       // ── end Shore ──
     },
     get owed() {
@@ -714,6 +779,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       // Towns (Stage 3): a town seen (by the boat, or from clear land) stands in its own light from now on.
       if (townsLit.size < towns.length) lightTowns();
       guarded('tick', () => empire.tick(now(), play));
+      pack();
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
     },
     dispose() {

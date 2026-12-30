@@ -21,36 +21,70 @@ export interface WorldDelta {
   edits: number;
 }
 
-const notes = new WeakMap<World, { cells: readonly CellKey[]; edges: readonly EdgeKey[]; was: WeakRef<World> }>();
+interface Note {
+  cells: readonly CellKey[];
+  edges: readonly EdgeKey[];
+  was: WeakRef<World>;
+  /** How many edits it stands for. */
+  n: number;
+}
+const notes = new WeakMap<World, Note>();
+/**
+ * (Home 43) What a whole step was: a row drawn, a run, a block works, is many edits, and the worlds between its two ends go with the
+ * next clean-up of memory. The way back was lost with them, and one undo then went through every block of the world (112 ms).
+ */
+const spans = new WeakMap<World, Note>();
+export interface Touched {
+  cells: Set<CellKey>;
+  edges: Set<EdgeKey>;
+  n: number;
+}
+export const untouched = (): Touched => ({ cells: new Set(), edges: new Set(), n: 0 });
+/** Adds what the edits from `was` to `next` touched (asked while they are fresh). False: not known. */
+export function gather(was: World, next: World, sofar: Touched): boolean {
+  const d = layered() ? back(next, was) : null;
+  if (!d) return false;
+  for (const c of d.cells) sofar.cells.add(c);
+  for (const e of d.edges) sofar.edges.add(e);
+  sofar.n += Math.abs(d.edits);
+  return true;
+}
+/** A whole step, from `was` to `next`, touched these. */
+export function noteSpan(was: World, next: World, t: Touched): void {
+  if (was !== next && layered()) spans.set(next, { cells: [...t.cells], edges: [...t.edges], was: new WeakRef(was), n: t.n });
+}
 /** So many edits back and no further: past it a walk through the world is as quick. */
 const MOST = 32;
 
 export function noteEdit(was: World, next: World, cells: readonly CellKey[], edges: readonly EdgeKey[]): void {
-  if (was !== next && layered()) notes.set(next, { cells, edges, was: new WeakRef(was) });
+  if (was !== next && layered()) notes.set(next, { cells, edges, was: new WeakRef(was), n: 1 });
 }
 
 /** From `later` back to `earlier`, edit by edit. */
 function back(later: World, earlier: World): WorldDelta | null {
   const cells = new Set<CellKey>(), edges = new Set<EdgeKey>();
-  let w = later, n = 0;
-  for (; w !== earlier; n++) {
-    const note = n < MOST ? notes.get(w) : undefined;
-    const was = note?.was.deref();
+  let w = later, edits = 0;
+  for (let n = 0; w !== earlier; n++) {
+    if (n >= MOST) return null;
+    const span = spans.get(w), over = span?.was.deref();
+    let note = notes.get(w), was = note?.was.deref();
+    if (span && over && (over === earlier || !was)) [note, was] = [span, over];
     if (!note || !was) return null;
     for (const c of note.cells) cells.add(c);
     for (const e of note.edges) edges.add(e);
+    edits += note.n;
     w = was;
   }
-  return { cells: [...cells], edges: [...edges], edits: n };
+  return { cells: [...cells], edges: [...edges], edits };
 }
 
 /** Back along the edits `w` was made by to the nearest world `known` has something of, and the cells touched since. */
 export function sinceKnown<T>(w: World, known: { get(w: World): T | undefined }): { was: World; v: T; cells: readonly CellKey[] } | null {
   const cells = new Set<CellKey>();
   for (let n = 0; n < MOST; n++) {
-    const note = notes.get(w), was = note?.was.deref();
-    if (!note || !was) return null;
-    for (const c of note.cells) cells.add(c);
+    const p = before(w), was = p?.was;
+    if (!p || !was) return null;
+    for (const c of p.note.cells) cells.add(c);
     const v = known.get(was);
     if (v !== undefined) return { was, v, cells: [...cells] };
     w = was;
@@ -58,10 +92,46 @@ export function sinceKnown<T>(w: World, known: { get(w: World): T | undefined })
   return null;
 }
 
-/** What may differ from world `a` to world `b`, one made from the other by edits (an undo goes back), or null: not known. */
+/** The world an edit, or the whole step, before `w`. */
+const before = (w: World): { note: Note; was: World } | null => {
+  for (const note of [notes.get(w), spans.get(w)]) {
+    const was = note?.was.deref();
+    if (note && was) return { note, was };
+  }
+  return null;
+};
+/** (Home 43) Two worlds made from a third: what each has touched since (a step taken back that keeps what was done to the town meanwhile). */
+function aside(a: World, b: World): WorldDelta | null {
+  const seen = new Map<World, number>(), way: Note[] = [], cells = new Set<CellKey>(), edges = new Set<EdgeKey>();
+  const add = (n: Note): void => {
+    for (const c of n.cells) cells.add(c);
+    for (const e of n.edges) edges.add(e);
+  };
+  for (let w = a; ; ) {
+    seen.set(w, way.length);
+    const p = way.length < MOST ? before(w) : null;
+    if (!p) break;
+    way.push(p.note);
+    w = p.was;
+  }
+  for (let w = b, n = 0; n <= MOST; n++) {
+    const at = seen.get(w);
+    if (at !== undefined) {
+      way.slice(0, at).forEach(add);
+      return { cells: [...cells], edges: [...edges], edits: -(at + n) };
+    }
+    const p = before(w);
+    if (!p) return null;
+    add(p.note);
+    w = p.was;
+  }
+  return null;
+}
+
+/** What may differ from world `a` to world `b`, one made from the other by edits (an undo goes back) or both from a third, or null: not known. */
 export function deltaBetween(a: World, b: World): WorldDelta | null {
   const on = back(b, a);
   if (on) return on;
   const undone = back(a, b);
-  return undone && { ...undone, edits: -undone.edits };
+  return undone ? { ...undone, edits: -undone.edits } : aside(a, b);
 }
