@@ -4,7 +4,7 @@
 
 import type { TownBuilder } from '@/scenario/builder';
 import { attempt, dice, each, styledAt } from '../kit';
-import { BASIN, BRIDGE, CANAL, cornerLand, DOME, fromLine, inside, SQUARE, TOWERS, WALL } from './plan';
+import { BASIN, BRIDGE, CANAL, cornerLand, DOME, fromLine, INLET, inside, SQUARE, TOWERS, WALL } from './plan';
 
 /** House styles by their roofs (src/style/houses.ts), each with walls it is red over; the harbour's are green, a few orange. */
 const TUDOR = 3, MANOR = 4, FARM = 5, VILLA = 6;
@@ -12,6 +12,8 @@ type Look = readonly [style: number, wall: number];
 const RED: readonly Look[] = [[TUDOR, 5], [VILLA, 6], [TUDOR, 6], [VILLA, 0], [TUDOR, 5], [TUDOR, 2], [VILLA, 6], [MANOR, 1]];
 const ORANGE: readonly Look[] = [[VILLA, 5], [VILLA, 2]];
 const GREEN: readonly Look[] = [[FARM, 5], [FARM, 6], [FARM, 0]];
+/** The harbour's forts: timbered gables and boarded upper storeys under green. */
+const TIMBER: Look = [FARM, 6];
 /** Stone (palette ramp `stone`): the towers', the wall's stretches by turns, the quays'. */
 const TOWER_STONE = 0, WALL_STONE = [6, 3] as const, QUAY_STONE = 3, WHITE = 5;
 
@@ -23,14 +25,14 @@ export function walledCity(b: TownBuilder): void {
   const taken = (x: number, y: number, z: number): boolean => b.world.blocks.has(b.cell(x, y, z)) || b.world.floors.has(b.cell(x, y, z));
 
   // ── the towers, then the wall between them ──
-  for (const [k, t] of TOWERS.entries()) {
+  for (const t of TOWERS) {
     each(t.x - 1, t.z - 1, t.x + 1, t.z + 1, (x, z) => {
       for (let y = 0; y < WALL.gun; y++) put('marble', x, y, z, TOWER_STONE);
       if (x !== t.x && z !== t.z) for (let y = WALL.gun; y < WALL.gun + WALL.open; y++) put('pillar', x, y, z, TOWER_STONE);
     });
     put('cannon', t.x, WALL.gun, t.z, 0);
     each(t.x - 1, t.z - 1, t.x + 1, t.z + 1, (x, z) => {
-      for (let y = 0; y < WALL.cap; y++) house(x, WALL.gun + WALL.open + y, z, [VILLA, k % 2 ? 6 : 6]);
+      for (let y = 0; y < WALL.cap; y++) house(x, WALL.gun + WALL.open + y, z, [VILLA, 6]);
     });
   }
   each(20, 14, 92, 76, (x, z) => {
@@ -44,6 +46,7 @@ export function walledCity(b: TownBuilder): void {
     if (!inside(x, z) || b.ground(x, z) > 0) return false;
     const d = fromLine(x, z);
     if (d < WALL.half) return false;
+    if (x >= CANAL.x0 && x <= CANAL.x1 && z >= INLET && z < CANAL.z0) return false;
     if (z < CANAL.z0 && x < BASIN.x0 - 1) return true;
     if (x < CANAL.x0 && z > CANAL.z0 && z < 69) return true;
     return z > BASIN.z1 && z < 45 && x >= 59 && x < 88;
@@ -83,8 +86,8 @@ export function walledCity(b: TownBuilder): void {
 
   // ── the timber forts of the harbour, and its piers ──
   for (const [fx, fz] of [[64, 40], [74, 41], [84, 40]] as const) each(fx - 1, fz - 1, fx + 1, fz + 1, (x, z) => {
-    for (let q = 1; q < 6; q++) house(x, q, z, q % 2 ? [FARM, 1] : [FARM, 1]);
-    if (x === fx && z === fz) for (let q = 6; q < 8; q++) house(x, q, z, [FARM, 1]);
+    for (let q = 1; q < 6; q++) house(x, q, z, TIMBER);
+    if (x === fx && z === fz) for (let q = 6; q < 8; q++) house(x, q, z, TIMBER);
   });
   for (const px of [68, 79]) each(px, BASIN.z1 - 8, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
 
