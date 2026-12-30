@@ -76,8 +76,7 @@ export function walledCity(b: TownBuilder): void {
     disc(r, (x, z) => void house(x, y, z, [FARM, 5]));
     y++;
   }
-  disc(1.1, (x, z) => void house(x, y, z, [FARM, 5]));
-  for (let q = 1; q < 4; q++) put('tower', DOME.x, y + q, DOME.z, 0);
+  for (let q = 0; q < 3; q++) put('tower', DOME.x, y + q, DOME.z, 0);
 
   // ── the white square ──
   each(SQUARE.x0, SQUARE.z0, SQUARE.x1, SQUARE.z1, (x, z) => floor(x, z, 'plaza'));
