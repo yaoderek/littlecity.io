@@ -45,6 +45,7 @@ export interface PortDef {
 export const PORTS: readonly PortDef[] = [
   { id: 'kalliste', name: 'Kalliste', x: 484, z: 184, version: 1, character: 'marble', makes: 'herbs', wants: 'grain', joins: 1500 },
   { id: 'goldacre', name: 'Goldacre', x: 140, z: 282, version: 1, character: 'farming', makes: 'grain', wants: 'herbs', joins: 1500 },
+  { id: 'marmora', name: 'Marmora', x: 722, z: 580, version: 1, character: 'marble', makes: 'herbs', wants: 'grain', joins: 6000 },
 ];
 
 /** A port laid on the chart: its box, and what was there before it. */
