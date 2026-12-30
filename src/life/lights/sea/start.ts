@@ -1382,6 +1382,47 @@ export function startSea(host: SeaHost): Sea {
     return true;
   };
 
+  /** Her ships lie apart in the open water off the beach, clear of the shore, of her and of one another (her line would pile them up in the cove). */
+  const spreadOut = (beach: { x: number; z: number }): void => {
+    const her = voyage.boat, fleet = contentOf(empire, fleetRules);
+    const hull = (kind: string): readonly number[] => craftHull(kind as Parameters<typeof craftHull>[0]);
+    const taken = [{ x: her.x, z: her.z, r: hull(voyage.craft.kind)[0]! / 2 }];
+    // (One ship a moment: a place looked for is some milliseconds' work, and a film may be running over it.)
+    const mates = (fleet?.ships() ?? []).filter((q) => q.following && !q.helm);
+    const next = (): void => {
+      const m = mates.shift();
+      if (!m) return keepNow();
+      const [long, beam] = hull(m.kind) as [number, number], r = long / 2;
+      // (Nearest first, the ways round tried in turn; none within reach: she stays where she was.)
+      search: for (let far = 12; far <= 60; far += 4)
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2, x = her.x + Math.cos(a) * far, z = her.z + Math.sin(a) * far;
+          if (Math.hypot(x - beach.x, z - beach.z) < 14 + r || taken.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + r + 2)) continue;
+          const lie = nearestClear(voyage.solid, { x, z, heading: her.heading, long: long + 4, beam: beam + 4 }, 1);
+          if (!lie) continue;
+          fleet!.lay(m.ship, lie.x, lie.z, lie.heading);
+          taken.push({ x: lie.x, z: lie.z, r });
+          break search;
+        }
+      setTimeout(next, 50);
+    };
+    setTimeout(next, 50);
+  };
+
+  show.homecoming = () => {
+    const b = voyage.berth, at = show.wreck ?? b;
+    if (host.jobs.frame.active === 'helm' && voyage.travel({ x: b.x, z: b.z, heading: b.heading })) {
+      // (Her own ship is laid there by her fleet's word too: her helm is left this very frame, and that word, a frame old, took her
+      // back to where she had been.)
+      const fleet = contentOf(empire, fleetRules), hers = fleet?.ships().find((q) => q.helm), now = voyage.boat;
+      if (hers) fleet!.lay(hers.ship, now.x, now.z, now.heading);
+      spreadOut(at);
+    }
+    view.setCamera({ target: [at.x, 0.5, at.z], zoom: Math.min(1.5, Math.max(1, view.getCamera().zoom)) });
+    if (host.jobs.frame.active === 'helm') host.jobs.frame.leave();
+    keepNow();
+  };
+
   // ── the layer: bubbles and names ──
   const layer = document.createElement('div');
   layer.className = 'lc-sea';

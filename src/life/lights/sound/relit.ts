@@ -5,6 +5,7 @@
 // by its hail, a place taken) is said by what won it: its notes only if nothing else is sounding.
 
 import { powerOfLight } from '@/empire/lights/lighthouses/powers';
+import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import type { Empire } from '@/empire/lights-api';
 import type { At } from './hooks';
 
@@ -22,6 +23,8 @@ export function hearRelit(e: Pick<Empire, 'on'>, ears: RelitEars): { step(dt: nu
   /** Seconds the notes still wait; 0: none do. */
   let left = 0;
   const off = e.on('relit', ({ id, light }) => {
+    // (Look 12) The Great Lighthouse has the game's ending, with music of its own (../films/ending).
+    if (id === GREAT.id) return;
     left = !ears.notes() && powerOfLight(id) ? RELIT.wait : 0;
     const at = light as unknown as { x: number; z: number };
     ears.horn({ x: at.x, z: at.z, y: 3 }, RELIT.horn);

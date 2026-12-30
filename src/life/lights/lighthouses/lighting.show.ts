@@ -152,7 +152,8 @@ function listen(st: State, e: Empire | null): void {
       const now = e.lightsLit().awake;
       const woke = now && !awake;
       awake = now;
-      if (!l || !powerOfLight(id)) return;
+      // (Look 12: the Great Lighthouse's is the game's ending, ../films/ending.)
+      if (!l || !powerOfLight(id) || l.step === 'great') return;
       const great = woke ? all.find((q) => q.step === 'great') : undefined;
       const film = (q: Lighthouse, wakes: boolean): Film => ({ t: 0, l: q, wakes, viewed: false, carded: false });
       st.film = film(l, false);

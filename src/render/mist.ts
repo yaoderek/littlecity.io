@@ -646,8 +646,13 @@ export function revealOf(
   return { x, z, reach, grow, seconds };
 }
 
+/** (Look 12) A light whose front is led by hand (the ending's ring: ./light-ring.ts): where its lamp is, how far out it is. Null: every front by its own clock. */
+let front: { x: number; z: number; radius: number } | null = null;
+export const holdFront = (at: { x: number; z: number; radius: number } | null): void => void (front = at);
+
 /** The front's radius `t` seconds into a reveal (eased out: quick at first, settling), and whether it is done. */
 export function frontAt(r: Reveal, t: number): { radius: number; done: boolean } {
+  if (front && r.grow && Math.hypot(front.x - r.x, front.z - r.z) < 4) return { radius: Math.min(front.radius, r.reach + MIST_FRONT), done: false };
   const u = Math.min(1, Math.max(0, t / r.seconds));
   const e = 1 - (1 - u) ** 3;
   const full = r.reach + MIST_FRONT;

@@ -26,6 +26,7 @@
 
 import { COLOR, NOISE } from './surface';
 import { CLAIM_GLSL } from '../claim';
+import { RING_GLSL } from '../light-ring';
 import { MIST_GLSL } from '../mist';
 import { DAY_SKY, DAY_SKY_TONES } from './day-sky';
 import { MIST_PAGE, MOTTLE } from './mist-page';
@@ -207,6 +208,7 @@ uniform float uFogY;       // the waterline
 #ifdef LIGHT_MIST
 // The Lights (one world): the mist over what no light reaches (render/mist.ts): r clear, g seen, soft.
 ${MIST_GLSL}
+${RING_GLSL}
 ${MIST_PAGE}
 ${CLAIM_GLSL}
 uniform vec3 uMistCol;     // the mist's grey (sRGB, before the grade)
@@ -454,9 +456,27 @@ bool samePlace(float block, vec3 wp, vec3 ray){
 }
 // How much a point is the sea's (0 to 1). (Home 14: a swell of the opening's storm stands above the sea's level and is
 // the sea still: known by its ink.)
+#ifdef PERSP
+#define SEA_COARSE 0.002 * max(0.0, length(wpM - uEye) - 150.0)
+#else
+#define SEA_COARSE 0.0
+#endif
 float seaHere(vec3 wp, vec4 sid){
   if (uStormSea.z > 0.5 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002) return 1.0;
   return (1.0 - smoothstep(uFogY + 0.1, uFogY + 0.35, wp.y)) * step(-1e4, wp.x);
+}
+// (Look 12) From high up the world's square end would show as a ruled line across the sea: there the cloud comes in over it in a
+// wide soft bank that wanders. (From a helm it is far too low to be seen, and is as it was.) After mistAt(xz).
+void worldEnd(vec2 xz, inout vec4 m){
+#ifdef PERSP
+  if (uEye.y < 24.0 || xz.x < -1e4) return;
+  vec2 inner = min(xz, uMistSize.x - xz);
+  float high = smoothstep(24.0, 58.0, uEye.y), end = min(inner.x, inner.y);
+  if (end > 30.0) return;
+  float open = mix(1.0, smoothstep(0.0, 9.0, end - 14.0 * n2(xz * 0.035) - 5.0 * n2(xz * 0.13)), high);
+  gMistEdge = mix(8.0, max(gMistEdge, -3.0), open);
+  m = vec4(mistLit(gMistEdge), m.g * open, m.ba);
+#endif
 }
 // (Platform 33) The slow part of the mist over a point: its tone, how much of it lies there, what is explored there and
 // how far a ship's clearing opens it. After mistAt(wp.xz), whose edge and field it reads. \`spans\`: how far a pixel of the
@@ -559,6 +579,7 @@ void main(){
   vec3 wp = pagePoint(vUv, bg, rayM, upM);
   vec2 spans = fwidth(wp.xz) / uBlockPx;
   vec4 m = mistAt(wp.xz);
+  worldEnd(wp.xz, m);
   Cloud c = Cloud(vec3(0.0), 0.0, 1.0, 0.0, 0.0);
   if (gMistEdge >= MIST_LIT || bg > 0.5) c = cloudAt(wp, bg, rayM, upM, m, seaHere(wp, sid), clamp(uGlow, 0.0, 1.0), spans);
   oTone = vec4(c.tone, c.cover);
@@ -702,6 +723,12 @@ void main(){
   vec3 col = c0.rgb;
   float glow = c0.a;
 
+#ifdef LIGHT_MIST
+  // (Look 12) What the ring of light has not reached is dark: no window, no lamp (../light-ring.ts).
+  float ringDark = uRingHeld > 0.0 && bg < 0.5 ? ringHeld(wpM.xz) : 0.0;
+  col *= 1.0 - 0.72 * ringDark * smoothstep(0.1, 0.5, glow);
+  glow *= 1.0 - ringDark;
+#endif
   // The dusk grade: the whole page is tinted, paper included. Lit glass keeps its own colour.
   // (grade.ts has the same arithmetic as gradeColor(); change both together.)
   //   chroma    materials are pushed apart in hue first, so a strong tint cannot merge them;
@@ -783,7 +810,8 @@ void main(){
   // sea's ink at the sea's level, and nothing that lies on it.
   float seaK = 0.0;
 #if defined(PAGE_LOOK) && defined(CLOUDED) && defined(MIST_LOW)
-  if (!whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1)) {
+  // (Look 12: from far off its height is read a little coarsely, and the water lay in stripes.)
+  if (!whole && bg < 0.5 && glow < 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && (uStormSea.z > 0.5 || wpM.y < uFogY + 0.1 + SEA_COARSE)) {
     seaK = 1.0;
     g = seaLook(col, g, g - unlit, wpM.xz, texture(tMistTone, SEA_HALF(vUv)), texture(tMistField, SEA_HALF(vUv)));
   } else if (uSeaLook.y > 0.0 && uWhirl.z > 0.0 && !whole && glow >= 0.1 && abs(sid.z - uStormSea.x) + abs(sid.w - uStormSea.y) < 0.002 && length(wpM.xz - uWhirl.xy) < uWhirl.z * 2.0) {
@@ -805,6 +833,9 @@ void main(){
     // Seasons: while the festival's lights are up, a halo takes the colour of what glows.
     vec3 warm = uFestive > 0.0 ? mix(uLampWarm, hc / max(h, 1e-3), uFestive * 0.7) : uLampWarm;
     h = clamp(h / 8.0, 0.0, 1.0);
+#ifdef LIGHT_MIST
+    h *= 1.0 - ringDark;
+#endif
     g += warm * h * uHalo * uGlow * (1.0 - glow) * 0.55;
   }
 
@@ -938,7 +969,10 @@ void main(){
     vec2 spans = fwidth(wp.xz);
     vec4 m = vec4(0.0);
     if (easy) gMistEdge = fieldM.x;
-    else m = mistAt(wp.xz);
+    else {
+      m = mistAt(wp.xz);
+      worldEnd(wp.xz, m);
+    }
     float water = seaHere(wp, sid);
     float night = clamp(uGlow, 0.0, 1.0);
     // (Platform 33) Well inside the light there is no cloud, no bank and no rim: only the moon on the water.
@@ -1075,6 +1109,12 @@ void main(){
     // (... and from an eye whose lens narrows into that view, by as much: it comes to it without a step.)
     if (uFlat > 0.0 && bg < 0.5 && glow < OWN_LIGHT) g = mix(g, claimLook(g, wp.xz, 1.0 - water, claimSeen, claimLit, night), uFlat);
 #endif
+  }
+#endif
+#ifdef LIGHT_MIST
+  // (Look 12) The ring of light itself, on whatever lies under it: the water, a wall, a hill, the cloud.
+  if (uRing.w > 0.0 && (bg < 0.5 || upM < 0.0)) {
+    g = ringOn(wpM.xz, n2(wpM.xz * 0.045 + uTime * 0.2), ringWarm(wpM.xz, g));
   }
 #endif
   float dens = mix(1.0, 0.8 + 0.2 * pen.w, steady);

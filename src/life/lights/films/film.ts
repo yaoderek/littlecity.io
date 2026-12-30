@@ -22,6 +22,7 @@ import type { Empire } from '@/empire/lights-api';
 import type { Voyage } from '@/empire/voyage/voyage';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import type { LifeStage, Signals } from '@/life/api';
+import type { EyePose } from '@/render/api';
 import type { Frame, Shot } from './shots';
 
 /** Where a film is about, and the way it faces (degrees). */
@@ -51,6 +52,11 @@ export interface Playing {
   shade?(t: number): readonly [number, number];
   /** How far on toward night the picture is now (0 the hour it is, 1 night): real lamplight for what it lights. The picture only. */
   evening?(t: number): number;
+  /** (Look 12) The hour the picture has now (a phase of the day's loop: src/render/evening.ts `setHour`), or null: the hour it is. */
+  hour?(t: number): number | null;
+  /** (Look 12) It ends elsewhere than it began: at `landsAt` seconds in (or as it is skipped) she is there, out of the helm, and the view goes home to the builder's. */
+  lands?: ((signals: Signals) => void) | undefined;
+  landsAt?: number;
   /** The view turns for home, at its end or (`skipped`) at any moment before: what it shows begins to go. */
   leave?(skipped: boolean): void;
   /** She plays again. Once a frame while some of what it showed is still going: false, it is all gone. */
@@ -80,6 +86,11 @@ export interface FilmDef {
   /** Its name as this Empire has it, if not `name`'s. */
   titled?(k: FilmKit): string | null;
   due?(k: FilmKit): Place | null;
+  /** (Look 12) The game's own ending: up to a minute long; and it comes whatever was shown a moment ago. */
+  long?: true;
+  owed?: true;
+  /** (Look 12) Its eye goes one way of its own, second by second, in place of `shots`. */
+  path?(k: FilmKit, at: Place, again: boolean): (t: number, aspect: number) => EyePose;
   /** What it is about is soon over: due while she still looks at a blast, it is told when that is done (at her helm, where she is then). */
   passes?: true;
   /** Seen again: where the ship she had then lies (left out: in the middle of it, her bow ahead). */
@@ -96,7 +107,8 @@ export interface Film extends FilmDef {
 export function defineFilm(f: FilmDef): Film {
   if (!/^[a-z][a-z0-9-]*$/.test(f.id)) throw new Error(`defineFilm: '${f.id}' is not a film's name (a-z, 0-9, -)`);
   const least = f.way ? 1.5 : 4;
-  if (!(f.seconds >= least && f.seconds <= 16)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (${least} to 16)`);
+  const most = f.long ? 60 : 16;
+  if (!(f.seconds >= least && f.seconds <= most)) throw new Error(`defineFilm: '${f.id}' is ${f.seconds} s long (${least} to ${most})`);
   return Object.freeze({ ...f, $type: 'film' as const });
 }
 
