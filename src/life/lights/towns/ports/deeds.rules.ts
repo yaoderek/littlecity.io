@@ -5,6 +5,7 @@
 //   marmora    the arena's challenge: three ships fought off its harbour, each greater than the last (FIGHTS)
 //   longwatch  light its first beacon: the fire goes from tower to tower, and the waters they see are lit for good (SEES)
 //   saint-maren  ring the abbey's bell: every ship of hers that hears it is whole again, each time she rings it (HEARD)
+//   drumhill   watch the match: the village fills the stands, a goal, and the hat goes round for her
 //
 // Offered once she has talked to the town, on the water where its recipe says (`deed`, src/world/big/near-places.ts), by E
 // (src/life/lights/sea/acts/deed.act.ts). All but a run and a fight are seen as a film of their own (./<port>/<port>.film.ts), again whenever she
@@ -24,6 +25,7 @@ export const DEEDS: Readonly<Record<string, { gold: number }>> = {
   marmora: { gold: 3500 },
   longwatch: { gold: 1500 },
   'saint-maren': { gold: 4000 },
+  drumhill: { gold: 2800 },
 };
 /** Those that are a load for another port: which, the first of these there is (none of them: her first town). */
 export const RUNS: Readonly<Record<string, readonly string[]>> = {

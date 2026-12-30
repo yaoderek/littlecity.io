@@ -40,3 +40,18 @@ Frames and memory as now, on Auto and on a phone's size: a far town must be chea
 
 1. **Kalliste, whole**: the town, its trader and item, its deed. Push it, with stills from the helm by day and at dusk and from above, and a scene `kalliste` sailing in. I publish it at once.
 2. Then Marmora, Goldacre, Longwatch, Saint Maren, Drumhill, each pushed as it is done; do not wait for a word between them. A scene each, by its name.
+
+## Results
+
+All six stand, each with its post's own town code laid as it was built (`src/life/lights/towns/ports/<id>/town.ts`, codes in `codes.ts`), on empty water or slope; a save made before gets them where nothing of hers stands.
+
+| Town | Where | Joins | Deed, gold | Item, gold | Blocks / floors | Scenes |
+|---|---|---|---|---|---|---|
+| Kalliste | 484,184 | 1,500 | the evening, 900 | Blue sails 1,200 | 427 / 169 | `kalliste`, `kalliste-evening` |
+| Goldacre | 140,282 | 1,500 | the harvest run, 1,600 | Golden seed | 782 / 1,845 | `goldacre`, `goldacre-harvest` |
+| Marmora | 722,580 | 6,000 | three fights, 800 + 1,600 + 3,500 | Champion's pennant 3,000 | 3,572 / 1,038 | `marmora`, `marmora-arena` |
+| Longwatch | 132,536 | 3,000 | the beacons, 1,500 | Signal fires 1,200 | 1,434 / 73 | `longwatch`, `longwatch-beacons` |
+| Saint Maren | 910,210 | 12,000 | the bell, 4,000 | Pilgrim's lantern 9,000 | 855 / 249 | `saint-maren`, `saint-maren-bell` |
+| Drumhill | 210,786 | 6,000 | the match, 2,800 | War drum 2,800 | about 1,600 / 1,240 | `drumhill`, `drumhill-match` |
+
+Moved to make room: the Sirens' `north-east` and `corner` spots, the Kettle (whirlpool), the north end of the Iron Fleet's `anchorage` patrol. No ice floes in a port's waters.

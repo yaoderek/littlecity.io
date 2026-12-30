@@ -57,7 +57,7 @@ import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_H
 import { wrecksOf } from '@/empire/lights/fighting/hulls';
 import { gunsStill } from '@/empire/lights/fighting/shaken';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
-import { fleetHitShare, GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
+import { drumShare, fleetHitShare, GEAR_FX, hitShare, reachMore, reloadShare, shotFxOf } from '@/empire/lights/sea/gear';
 import { broadside as twoSided, furtherOf, reloadOf, SHIP_WAR } from '@/empire/lights/fighting/tuning';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -1343,7 +1343,7 @@ export default defineRules<FleetBag, Fleet>({
       const kind = key.slice(0, key.lastIndexOf('-'));
       const slot = `${key}:${twoSided(kind) ? side : 'all'}`;
       if ((loaded.get(slot) ?? 0) > t + 1e-6) return;
-      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)) * (lead?.key === key ? MATE.reload : 1));
+      loaded.set(slot, t + reloadOf(kind, FLEET_GUN.reload) * reloadShare(s.content.shop, gearKey(key)) * drumShare(s.content.shop) * (lead?.key === key ? MATE.reload : 1));
       const w = foeWas.get(foe.id);
       const cx = foe.x + (w?.vx ?? 0) * FLEET_GUN.flight, cz = foe.z + (w?.vz ?? 0) * FLEET_GUN.flight;
       // (Lighthouses 11) Her fleet's balls stop on what stands in their way; at a gun up on a wall they are lobbed over it, as hers.
