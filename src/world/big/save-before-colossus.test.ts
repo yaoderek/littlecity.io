@@ -71,6 +71,12 @@ test.each([['only the city', (): number => outerHash(7, { 'great-lighthouse': 6 
   const shot = [0, 1, 2].map((y) => key(x0 + 66, y, z0 + 22));
   save.blocks = save.blocks.filter((b: number[]) => !shot.includes(b[0] as CellKey));
   for (const c of shot) save.blocks.push([c, world.blocks.get(c)!.kind, world.blocks.get(c)!.color, 0, world.blocks.get(c)!.seq, 0, 7]);
+  // (The wall over the hole stands.)
+  for (const y of [3, 4, 5]) save.blocks.push([key(x0 + 66, y, z0 + 22), 'marble', 0, 0, world.blocks.get(key(x0 + 66, y, z0 + 22))!.seq, 0, 0]);
+  // (World 29: a column shot down to its third level, where something else stood then: the wall there now is down to the same.)
+  const cut = [3, 4, 5].map((y) => key(x0 + 67, y, z0 + 22));
+  save.blocks = save.blocks.filter((b: number[]) => !cut.includes(b[0] as CellKey));
+  save.blocks.push([cut[0], 'house', 0, 0, world.blocks.get(cut[0]!)!.seq, 0, 7]);
   save.state.outer = outer();
   const seen = new Uint8Array(save.size * save.size);
   const rows = new Map<string, unknown>([['main', { ...save, seen }]]);
@@ -78,6 +84,8 @@ test.each([['only the city', (): number => outerHash(7, { 'great-lighthouse': 6 
   const boot = (await bootLights(new URLSearchParams('empire=1'), 1_800_000_000_000, async () => shelf))!;
   for (const c of shot) expect(boot.world.blocks.get(c)).toMatchObject({ kind: 'marble', ruin: 7 });
   expect(boot.world.blocks.get(key(x0 + 66, 5, z0 + 22))?.ruin ?? 0).toBe(0);
+  for (const c of cut) expect(boot.world.blocks.get(c)).toMatchObject({ kind: 'marble', ruin: 7 });
+  expect(boot.world.blocks.get(key(x0 + 67, 2, z0 + 22))?.ruin ?? 0).toBe(0);
 }, 60_000);
 
 test.each([['before both', null], ['between the two', { colossus: 1, 'great-lighthouse': 1, 'world-tree': 1 }]] as const)('a save of %s opens with the new giant, all she had seen kept', async (_, was) => {

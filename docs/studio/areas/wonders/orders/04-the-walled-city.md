@@ -53,6 +53,16 @@ All of it is in `src/life/lights/wonders/walled-city/whole.ts`, in the slot's ow
 - **Never one district.** `stretchOf` cuts the walls into stretches for the resolver (`setDistrictCuts`), or every shot would work out 36,000 blocks again.
 
 
+## Wider canals and passages (World 29)
+
+Derek, 2026-12-29: "i love the city", and "make the canals, passageways SLIGHTLY wider so that a fleet could pass through, right now its a bit cramped."
+
+- **The width.** The battleship (`ironclad`) is 11.5 long and 2.9 in the beam, the largest hull (`carrier`) 17.9 by 4.4. Her fleet sails abreast of her with 2 columns of water between hulls: battleship and two galleons abreast take 11.4 columns, and she comes about on the spot in 11.9. So about 12 is wanted; where it is less they fall into her wake, one hull wide.
+- **What it came to** (open water straight across, over the real blocks): behind the outer wall 12.5 in the middle case (was 8.8), outside the inner wall 11.8 (was 8.5). `WIDER` in `whole.ts` is what the shores were drawn back by.
+- **Cleared:** the six rocks of the corner and three of the city's, the corner's bridge (it shut the way round behind the wall), the long piers and stages, the wall's rows of houses across from an outpost.
+- **Still narrow,** because an outpost stands there and keeps its place: 5 to 7 columns by flak-2, flak-3 and the prison, and about 3 at the arsenal's south-west corner. Round the arsenal there is a new canal, (101,155) to (92,174).
+- Every tower, outpost, basin, dome and berth is where it was. Recipe version 8, shared with Fighting 56's hill shore: a kept Empire has the city laid anew once, what was shot down stays down (`relay.ts`, `shotTo`).
+
 ## Result: the battle on it (Fighting 55)
 
 All in `src/life/lights/fighting/last-battle/`; every place is `city.ts`'s, over World's `whole.ts`.
