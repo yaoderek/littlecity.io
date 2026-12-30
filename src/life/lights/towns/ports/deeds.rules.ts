@@ -40,7 +40,8 @@ export const SEES: Readonly<Record<string, number>> = { longwatch: 125 };
 export const HEARD: Readonly<Record<string, number>> = { 'saint-maren': 70 };
 
 /** Those that are fought: a ship for each round (its tier: ../../fighting/foes/warship; how many balls it takes, where fewer) and what the rounds
- *  before the last pay. (World 28) Sailed at her helm by a script: a galleon-tier ship's own 95 sank every frigate and galleon of these waters. */
+ *  before the last pay. (World 28) A galleon-tier ship's own 95 were too many for a frigate or galleon with one level of
+ *  each upgrade; at 50 both win from a whole hull, with 4 or 5 of 12 left. */
 export const FIGHTS: Readonly<Record<string, { tiers: readonly number[]; hits?: readonly (number | undefined)[]; gold: readonly number[] }>> = {
   marmora: { tiers: [2, 3, 4], hits: [undefined, undefined, 50], gold: [800, 1600] },
 };

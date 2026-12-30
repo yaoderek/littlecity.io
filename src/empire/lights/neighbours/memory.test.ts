@@ -4,7 +4,7 @@ import { GUARDS, SHORE, SIZES, townBySea, type TownRig } from '@/life/lights/fig
 import { createEmpire } from '../../lights-api';
 import { PAY } from '../sea/pay';
 import { TOWNS } from '../testing';
-import { memoryOf, revengeOver } from './memory';
+import { gamesOff, memoryOf, revengeOver } from './memory';
 import { neighboursOf } from './rules';
 import { MEMORY, STANDING } from './tuning';
 
@@ -47,6 +47,13 @@ describe('a shot at a town', () => {
     expect(n.shotLanded(FAR.x + 40, FAR.z, true)).toBeNull();
     expect(n.grudge('hale')).toBeNull();
   });
+});
+
+test('a stray ball in a fight a town asked for wrongs it only once that is over', () => {
+  const t = rig();
+  gamesOff(t.ctx, 'hale', t.ctx.s.played + 15);
+  expect(t.shot()).toBeNull();
+  expect(t.shot()).toBe('hale');
 });
 
 test('sorry takes its price once, only with the gold in hand, and calls its ships off', () => {
