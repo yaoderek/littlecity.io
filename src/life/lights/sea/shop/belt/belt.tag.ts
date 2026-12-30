@@ -32,6 +32,13 @@ export interface DeckSlot {
   use(id: string): boolean;
 }
 
+/** (Derek, 2026-12-29: "where's switch weapon icon") Her guns and her mortar side by side: the one a click fires lit, C on the other. */
+export interface WeaponSlot {
+  /** Each frame at the helm: none, she has no two weapons to choose from. */
+  now(): readonly { id: string; name: string; pic: string; ready: number; on: boolean }[];
+  use(id: string): boolean;
+}
+
 /** Round the ring. */
 const ROUND = 2 * Math.PI * 21;
 
@@ -66,13 +73,13 @@ interface Slot {
   ready: number;
 }
 
-export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot, rockets?: RocketSlot, deck?: DeckSlot): BeltTag {
+export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, say: (words: string) => void, giant?: GiantSlot, rockets?: RocketSlot, deck?: DeckSlot, weapon?: WeaponSlot): BeltTag {
   const box = document.createElement('div');
   box.className = `lc-belt${touch ? ' lc-belt-touch' : ''}`;
   box.dataset.ui = 'sea-belt';
   box.hidden = true;
   layer.appendChild(box);
-  let planes: (Slot & { key: string })[] = [];
+  let planes: (Slot & { key: string })[] = [], arms: Slot[] = [];
   let slots: Slot[] = [], big: Slot | null = null, fly: Slot | null = null, shown = '', where: { x: number; z: number } | null = null;
   const again = (el: HTMLElement, cls: string): void => {
     el.classList.remove('lc-belt-no', 'lc-belt-go', 'lc-belt-full');
@@ -137,13 +144,14 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
     step(at) {
       where = at;
       const items = at ? (contentOf(empire, beltRules)?.items() ?? []) : [];
-      const her = at ? (giant?.now() ?? null) : null, up = at ? (rockets?.now() ?? null) : null, aloft = at ? (deck?.now() ?? []) : [], none = !items.length && !her && !up && !aloft.length;
+      const her = at ? (giant?.now() ?? null) : null, up = at ? (rockets?.now() ?? null) : null, aloft = at ? (deck?.now() ?? []) : [], armed = at ? (weapon?.now() ?? []) : [], none = !items.length && !her && !up && !aloft.length && !armed.length;
       if (box.hidden !== none) box.hidden = none;
       if (none) return;
       let key = her ? `${her.id}!` : '';
       if (up) key += 'firework|';
       for (const i of items) key += `${i.id}|`;
       for (const p of aloft) key += `${p.id}/`;
+      for (const w of armed) key += `${w.id};`;
       if (key !== shown) {
         shown = key;
         slots = items.map((i) => make(i.id, lines.line(`shop.${i.id}`), beltIcon(i.id as NewGear), String(i.n), () => !!where && useBelt(empire, i.id, where, say) === 'ok'));
@@ -152,10 +160,13 @@ export function mountBelt(layer: HTMLElement, empire: Empire, touch: boolean, sa
         fly = up && rockets ? make('firework', up.name, up.pic, 'V', rockets.use) : null;
         if (fly) fly.el.append(Object.assign(document.createElement('b'), { className: 'lc-belt-n' }));
         planes = aloft.map((p) => ({ ...make(`plane-${p.id}`, p.name, p.pic, p.key, () => deck!.use(p.id)), key: p.key }));
-        box.replaceChildren(...[...planes, big, fly, ...slots].flatMap((s) => (s ? [s.el] : [])));
+        arms = armed.map((w) => make(w.id, w.name, w.pic, 'C', () => weapon!.use(w.id)));
+        for (const s of arms) s.el.classList.add('lc-belt-weapon');
+        box.replaceChildren(...[...planes, big, fly, ...slots, ...arms].flatMap((s) => (s ? [s.el] : [])));
       }
       items.forEach((it, i) => loaded(slots[i]!, it.ready, it.on, !it.can && !it.on));
       aloft.forEach((p, i) => loaded(planes[i]!, p.ready, false, false));
+      armed.forEach((w, i) => loaded(arms[i]!, w.ready, w.on, false));
       const n = fly?.el.lastElementChild;
       if (n && up && n.textContent !== `×${up.left}`) n.textContent = `×${up.left}`;
       if (big && her) loaded(big, her.ready, her.on, false);

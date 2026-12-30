@@ -113,3 +113,8 @@
   text-align: center;
   pointer-events: none;
 }
+
+/* Her two weapons: the one a click fires on gold, C on the other. */
+.lc-belt-weapon.lc-belt-on { background: #ffe9ae; border-width: 2.6px; }
+.lc-belt-weapon.lc-belt-on kbd { display: none; }
+.lc-belt-weapon .lc-belt-pic, .lc-belt-weapon .lc-belt-pic svg { width: 36px; height: 36px; }

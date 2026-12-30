@@ -2064,6 +2064,14 @@ export function startSea(host: SeaHost): Sea {
       return p ? PLANE_LIST.flatMap((id, i) => (p.has(id) ? [{ id, name: skyLines.line(`sky.${id}`), pic: beltIcon(id), key: 'JKL'[i]!, ready: 1 - Math.min(1, p.waits(id) / PLANE_PRICE[id].anew) }] : [])) : [];
     },
     use: (id) => fliesOff(id as PlaneKind),
+  }, {
+    // Her guns and her mortar (a phone has its own button).
+    now() {
+      if (touch || !mortarHere() || pilot.on) return [];
+      const h = voyage.boat, m = contentOf(empire, mortarRules)?.aim({ x: h.x + 10, z: h.z });
+      return (['guns', 'mortar'] as const).map((id) => ({ id, name: mortarLines.line(id === 'mortar' ? 'mortar.chosen' : 'mortar.guns'), pic: touchPicture(id), ready: id === 'mortar' ? (m?.loaded ?? 1) : 1, on: weapon === id }));
+    },
+    use: (id) => (id === weapon ? false : (changeWeapon(), true)),
   });
   /** (Sea 44) The races of the Stacks (./race). Her other ships lie moored in the pool by the dock while she sails one. */
   let penned: ('first' | number)[] = [];
