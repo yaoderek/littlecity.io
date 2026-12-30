@@ -141,6 +141,11 @@ What those add up to, in practice:
 
 ---
 
+**The Empire beta is live** (littlecity.io/empire/, since 2026-12-30): real players' empires are kept there and carry over.
+Every change must open an empire an earlier beta saved. Never rename the `little-city-lights` database. Never change `THE_WORLD`
+(src/app/lights.ts, world 7), what it generates or the landing's shape without keeping the old one for kept empires. New empires
+are all world 7: tune the start for it. `tools/publish-empire-beta.sh` publishes the beta; the dev site's publish does not.
+
 ## 4. Where everything is
 
 | Thing | Where |

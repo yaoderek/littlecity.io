@@ -52,11 +52,11 @@ export const GUNNERY = {
   hits: 0.5,
   harms: 2.1,
   much: 0.55,
-  /** Of her pieces, what a salvo's nearest burst can take, by the plane and who fires: a gas bag lets much of it out the other side. */
+  /** Of her pieces, what a salvo's nearest burst can take, by the plane and who fires. (Derek, 2026-12-30: "way too tanky": a blimp stood 17 of a warship's best salvos and 29 of a fort's, now 5 and 7; a biplane 6, now 4.) */
   takes: {
-    glider: { small: 0.75, big: 0.55, fort: 0.45, flak: 0.7 },
-    biplane: { small: 0.75, big: 0.55, fort: 0.4, flak: 0.6 },
-    blimp: { small: 0.4, big: 0.36, fort: 0.21, flak: 0.4 },
+    glider: { small: 0.75, big: 0.75, fort: 0.65, flak: 0.9 },
+    biplane: { small: 0.75, big: 0.85, fort: 0.7, flak: 0.95 },
+    blimp: { small: 0.55, big: 0.8, fort: 0.6, flak: 0.9 },
   },
   /** How much the rhythm quickens with more guns about (0: not at all, 0.5: by their root). */
   crowd: 0.55,

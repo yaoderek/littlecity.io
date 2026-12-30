@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+plane-blimp | CHANGED: the blimp and the planes go down much sooner | The blimp falls to about a third of the hits it stood. Dodge the rings.
 fleet-sinking | NEW: gold coins in the wreckage | Sink a ship: coins float with the timber. Health bars have no flag now.
 first-road | NEW: houses near a shop count | Take a House and move it round the stall: the figure is what it adds.
 road-town | NEW: roads only for houses far off | The same one figure in your hand. Red if you would cut a road.
@@ -59,7 +60,6 @@ boat-salvager | NEW: raising a ship costs gold | Half of what the ship costs. F 
 gold-on-the-water | NEW: gold flies to your total | Sail over the coins and watch the top right.
 frigate-duel | NEW: a sunk ship pays more Blocks | Gold and Blocks fly up to the count.
 plane-biplane | NEW: the biplane, slower, with zoom | Scroll to zoom out. Click for guns, Space for bombs, Shift for speed.
-plane-blimp | NEW: the blimp, much slower | Scroll to zoom out. Twelve bombs.
 plane-glider | NEW: the glider, slower, with zoom | It teaches you once. Golden clouds lift you and give back time.
 missions-fleet | NEW: Tab hides the missions at sea | The one you picked stays. Press 0 to let it go, then Tab.
 carrier-deck | NEW: the aircraft carrier | At her helm: J the glider, K the biplane, L the blimp. Fly low over the deck to land.
