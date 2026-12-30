@@ -106,11 +106,13 @@ export function createCollector(host: CollectorHost): Collector {
       if (facts) pending = { shape, before: pending?.before ?? facts };
     },
     dressed(shape, dressing) {
+      // (Home 43) Empire collects by its own Almanac: a big town's twenty thousand things were gone through here for nobody, 23 ms.
+      if (!host.enabled) return;
       const now = dressingFacts(dressing);
       const was = pending;
       pending = null;
       facts = now;
-      if (!host.enabled || !was || was.shape !== shape) return;
+      if (!was || was.shape !== shape) return;
       record(madeInDressing(was.before, now).map((entry) => ({ entry, structure: null })));
     },
     reset() {

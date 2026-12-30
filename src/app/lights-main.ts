@@ -34,7 +34,7 @@ export { TOWN_COLOURS } from '@/parts/lights/towns';
 export { mineOf } from '@/world/big/relay';
 export { worldsSeq } from '@/world/big/save';
 export { createLightsUi } from '@/ui/lights';
-export { LIGHTS_REFUSED, refusedByMist } from '@/ui/lights/gate';
+export { LIGHTS_REFUSED, refusedByMist, refusedByRule } from '@/ui/lights/gate';
 export { thinkFarOff } from '@/empire/lights/shared/content';
 export { EMPIRE_SIZE } from '@/world/big/empire-world';
 export { stampWorks } from '@/ui/lights/works/stamp';

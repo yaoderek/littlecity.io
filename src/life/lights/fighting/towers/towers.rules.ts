@@ -13,7 +13,7 @@
 // - THE TAKING. A tower whose guns were found and none stands is TAKEN, hers for good: "Tower taken" (said by the
 //   show), its brazier out, its place done (so a kept Empire's outer sea laid anew lays it without its guns:
 //   @/world/big/relay.ts), its water lit a little (a sea light `place:<id>` of TOWER.lit columns: a foothold in the
-//   mist, not land of hers), and its stores float out at its foot (PAY.towers, a pickup: ../wreckage), beside its
+//   mist), its land lit and hers to build on (Home 43), and its stores float out at its foot (PAY.towers, a pickup: ../wreckage), beside its
 //   guns' own wreckage. Every TOWER.chest.every towers taken, the watch's pay chest floats out with them (TOWER.chest).
 //
 // Its bag (`state.content.towers`): the towers seen and taken, in order, and the chests paid. Nothing else is
@@ -22,8 +22,10 @@
 import { PAY, towerPay } from '@/empire/lights/sea/pay';
 import { shipsSeen } from '@/empire/lights/fighting/foes';
 import { placesOf } from '@/empire/lights/places/places.rules';
+import { takenLight } from '@/empire/lights/places/taken';
 import type { Ctx } from '@/empire/lights/shared/context';
 import { defineRules } from '@/empire/lights/shared/content';
+import { addLights } from '@/empire/lights/shared/light';
 import type { WorldPlace } from '@/world/big/places';
 import { LOOKOUT, TOWER_WATCH, towerSite, type People } from '@/world/big/towers';
 import { leaveWreck } from '../wreckage/wreckage.rules';
@@ -123,6 +125,7 @@ export default defineRules<TowersBag, Towers>({
     let watching = new Set<string>();
     /** When each tower last had her in sight (seconds of play), and whether it has called on this sighting. */
     const lastSaw = new Map<string, number>();
+    addLights(ctx, () => (bag.taken.length ? all().filter((p) => bag.taken.includes(p.id)).map((p) => takenLight({ id: p.id, x: p.x, z: p.z })) : []));
     const isSeen = (id: string): boolean => bag.seen.includes(id);
     const isTaken = (id: string): boolean => bag.taken.includes(id);
 
@@ -133,6 +136,8 @@ export default defineRules<TowersBag, Towers>({
       const was = s.sea.seaLights.find((l) => l.id === `place:${p.id}`);
       s.sea.seaLights = s.sea.seaLights.filter((l) => l.id !== `place:${p.id}`);
       s.sea.seaLights.push({ id: `place:${p.id}`, x: p.x + 0.5, z: p.z + 0.5, reach: Math.max(TOWER.lit, was?.reach ?? 0) });
+      // (Home 43) Its land is hers as an outpost's is: lit, and built on.
+      ctx.emit('relit', { id: `place:${p.id}`, light: takenLight({ id: p.id, x: p.x, z: p.z }) });
       leaveWreck(ctx, p.x + 0.5, p.z + 0.5, towerPay(towerSite(p.id)));
       news.push({ id: p.id, what: 'taken', at: s.played });
       const due = Math.floor(bag.taken.length / TOWER.chest.every);

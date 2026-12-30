@@ -20,6 +20,8 @@ export function goldText(n: number, lang: string = locale()): string {
  */
 export function rateNumber(rate: number, lang: string = locale()): string {
   const r = Math.max(0, rate) * 60;
+  // (Home 43: a House beside a shop brings a little always: "+0.03", never "+0".)
+  if (r > 0 && r < 0.05) return Math.max(0.01, Math.round(r * 100) / 100).toLocaleString(lang, { maximumFractionDigits: 2 });
   if (r < 9.95) return (Math.round(r * 10) / 10).toLocaleString(lang, { maximumFractionDigits: 1 });
   return goldText(Math.round(r), lang);
 }

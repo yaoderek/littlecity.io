@@ -1,7 +1,7 @@
 // What a building will make, and a block works' card (Home 18). Owner: Home.
 //
 //   the piece in hand     by the pointer, what this one will make where it would stand: "2 Blocks a minute · deep woods",
-//                         "14 a minute", and less for a further one of a kind ("4.2 a minute · 2 here already"). Where a
+//                         "14 a minute", and less for a further one of a kind; a House or a Path, what its customers are worth ("+6/min", Home 43). Where a
 //                         works does not go, why, in one line ("Needs 3 trees close by"). Under a finger, which has no
 //                         hover, it is said for a moment over what was just laid.
 //   a field in hand       (Home 39) what it would pay more with these squares, and their Blocks: "+18/min"; the same while it is drawn
@@ -42,6 +42,7 @@ import lines from './blockworks.lines';
 import skyLines from '@/life/lights/sky/sky.lines';
 import greatLines from './great.lines';
 import tellsLines from './tells.lines';
+import { joinsRoads } from './roads-ui';
 import type { NoWorks, Stamp } from './stamp';
 import './works.css';
 
@@ -125,8 +126,10 @@ export function createWorksUi(o: {
   shortGold(): void;
   shortBlocks(): void;
   track(event: string, props: Record<string, string | number>): void;
-  /** (Home 39) The squares the piece in hand is over now (./roads-ui.ts). */
-  over?(cells: readonly CellKey[] | null): void;
+  /** (Home 43) What a house, or road, on these squares would earn by the customers it brings: gold a second (./roads-ui.ts). */
+  customers?(item: string, cells: readonly CellKey[]): number;
+  /** (Home 43) The piece in hand was laid (./roads-ui.ts). */
+  laid?(): void;
 }): WorksUi {
   const root = el('div', { class: 'lc-survivors lc-works', attrs: { 'data-ui': 'works' } });
   const tag = el('div', { class: 'lc-fire-pill lc-mend-pill lc-pays-tag', attrs: { 'data-ui': 'pays-tag', 'aria-hidden': 'true', hidden: '' } });
@@ -235,23 +238,17 @@ export function createWorksUi(o: {
     if (!n.hidden) n.hidden = true;
   };
   /** What the piece makes at a square, with why it is more or less. */
-  const paysHtml = (item: ItemId, at: { x: number; z: number } | null, good: boolean): string => {
+  const paysHtml = (item: ItemId, at: { x: number; z: number } | null, good: boolean, cells: readonly CellKey[] = []): string => {
     const e = o.empire();
     if (item === 'runway') return `<span>${skyLines.line('sky.runway-for')}</span>`;
     if (isHarbour(item)) return `<span>${givesText(item, e.realm?.count(item) ?? 0)}</span>`;
     if (!earns(item)) return '';
     if (!isWork(item) && !e.knows('gold')) return '';
-    const m = e.paysNext(item, at, good);
+    const m = e.paysNext(item, at, good, cells);
     let html = makesHtml(m);
     if (!html) return '';
     if (good && isWork(item) && goodLine(item)) html += `<i>${goodLine(item)}</i>`;
-    if (m.share < 1 && at) html += `<i>${lines.line('blockworks.already', { n: hereAlready(item, at) })}</i>`;
     return html;
-  };
-  /** How many of the kind the town nearest has (the rules' own count is by town: here, as they are read by the map). */
-  const hereAlready = (kind: ProducerKind, at: { x: number; z: number }): number => {
-    const e = o.empire();
-    return e.standing?.(kind, at) ?? e.producers().filter((p) => p.kind === kind).length;
   };
   /** (Home 30) Held beside a works or a dock of hers: what the two are together. */
   const joinsHtml = (item: ItemId, cells: readonly CellKey[], n = 1): string => {
@@ -264,6 +261,11 @@ export function createWorksUi(o: {
   const growsHtml = (gold: number, blocks: number): string =>
     (gold > 0 ? `${COIN}<span>${rateText(gold)}</span>` : '') + (blocks > 0 ? `${BLOCK}<span>${blocks}</span>` : '');
   const fieldHtml = (item: ItemId, cells: readonly CellKey[]): string => {
+    // (Home 43) A house, or a road: what the customers it brings are worth.
+    if (joinsRoads(item)) {
+      const gold = o.customers?.(item, cells) ?? 0;
+      return gold < 0 ? `${COIN}<span class="lc-pays-less">−${rateText(-gold).replace(/^\+/, '')}</span>` : growsHtml(gold, 0);
+    }
     if (item !== 'garden' && item !== 'tree') return '';
     const e = o.empire(), gold = e.wouldGrow?.(cells, item) ?? 0;
     return item === 'garden' ? growsHtml(gold, contentOf(e, breadRules)?.costOf(cells.length) ?? 0) : gold > 0 ? growsHtml(gold, 0) : '';
@@ -386,7 +388,6 @@ export function createWorksUi(o: {
   const api: WorksUi = {
     el: root,
     placing(p) {
-      o.over?.(p?.cells ?? (p && !p.dark ? [p.cell] : null));
       if (!p || !pointer) return hide(tag);
       const at = { x: keyX(p.cell) + 0.5, z: keyZ(p.cell) + 0.5 };
       if (p.dark) put(tag, `<span>${say(MIST_REFUSAL)}</span>`, true);
@@ -398,7 +399,7 @@ export function createWorksUi(o: {
         if (!why) return hide(tag);
         put(tag, `<span>${why}</span>`, true);
       } else {
-        const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || fieldHtml(p.item, p.cells ?? []) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false));
+        const html = joinsHtml(p.item, p.stamp ? [p.stamp.house, ...p.stamp.yard] : [p.cell], p.n) || fieldHtml(p.item, p.cells ?? []) || ((p.n ?? 1) > 1 ? '' : paysHtml(p.item, at, p.stamp?.good ?? false, p.stamp ? [p.stamp.house, ...p.stamp.yard] : (p.cells ?? [p.cell])));
         // (Home 41: one just laid: nothing of the next till the pointer goes on. "4 more: Dock level 2" lay over her first Dock.)
         if (laidAt && Math.hypot(pointer.x - laidAt.x, pointer.y - laidAt.y) < 14) return hide(tag);
         laidAt = null;
@@ -417,6 +418,7 @@ export function createWorksUi(o: {
     },
     laid(item, cell, good = false) {
       laidAt = last;
+      o.laid?.();
       const e = o.empire();
       if (!earns(item) || !finger()) return;
       o.looked?.();

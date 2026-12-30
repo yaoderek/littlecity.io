@@ -118,7 +118,7 @@
 .lc-bar-pip > i { position: absolute; inset: 0; transform-origin: 0 50%; background: #c8362f; transition: transform 0.3s ease; }
 .lc-bar-pip-on { width: 26px; height: 11px; }
 .lc-bar-pip-sunk { background: var(--lc-ink); opacity: 0.55; }
-/* A ship's own, small, over it (./over.ts): a little painted board under a red pennant, the cards' paper, ink and shadow, its
+/* A ship's own, small, over it (./over.ts): a little painted board, the cards' paper, ink and shadow, its
    corners cut by hand, the red as a brush leaves it: light along the top, darker below. */
 .lc-over-bar {
   position: absolute;
@@ -139,7 +139,6 @@
 .lc-over-track > i { position: absolute; inset: 0; transform-origin: 0 50%; }
 .lc-over-track > .lc-bar-chip { background: #fff; transition: transform 0.35s ease-in 0.4s; }
 .lc-over-track > .lc-bar-fill { background: linear-gradient(#e8735a 0 32%, #cf4636 32% 74%, #ab3029 74%); border-right: 1.4px solid var(--lc-ink); }
-.lc-over-flag { position: absolute; left: -4px; top: -13px; width: 15px; height: 23px; overflow: visible; }
 
 /* Hers. */
 .lc-own-bar {

@@ -2,7 +2,7 @@
 // rules that pay it (src/empire/lights/sea/pay.ts, the buildings' own rates), never written here. A row that has none is no
 // mission and is not listed. Owner: Home.
 
-import { REACH_PAYS, STEP } from '@/empire/lights/home/tuning';
+import { REACH_PAYS } from '@/empire/lights/home/tuning';
 import { AREA, at as ofStage, PAY, stageWith, towerPay, waterAt, type Stage } from '@/empire/lights/sea/pay';
 import { contentOf } from '@/empire/lights/shared/content';
 import greyNavy from '@/life/lights/fighting/foes/grey-navy/grey-navy.rules';
@@ -21,6 +21,7 @@ import shopLines from '@/life/lights/sea/shop/shop.lines';
 import treasure from '@/life/lights/sea/treasure/treasure.rules';
 import { GREAT } from '@/life/lights/sea/treasure/maps';
 import { ownPicture, planPicture } from '@/life/lights/towns/stall/art';
+import mood from '@/life/lights/towns/mood/mood.rules';
 import deeds from '@/life/lights/towns/ports/deeds.rules';
 import stallLines from '@/life/lights/towns/stall/stall.lines';
 import stallRules, { type Good } from '@/life/lights/towns/stall/stall.rules';
@@ -89,6 +90,10 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
   if (/^town-.*:join$/.test(id)) return [{ rate: reachGain(e) }];
   if (id.startsWith('wreck-chart-') || id.startsWith('waters:')) return [{ gold: ofStage(AREA, water()) }];
   if (id.startsWith('trader:')) return traderHas(e, id);
+  if (id.startsWith('take-')) {
+    const gold = contentOf(e, mood)?.pays(id.slice('take-'.length)) ?? 0;
+    return [...(gold ? [{ gold }] : []), { rate: reachGain(e) }];
+  }
   if (id.startsWith('deed-')) return [{ gold: contentOf(e, deeds)?.pays(id.slice('deed-'.length)) ?? 0 }];
   switch (id) {
     case 'realm-charter':
@@ -172,11 +177,10 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
       return w ? [{ gold: w.gold }] : [];
     }
     default:
-      // (What pays by the minute: a shop, a road, a field, one of the five that earn.)
+      // (What pays by the minute: a shop, a field, one of the five that earn.)
       if (id.startsWith('realm-earner-')) return [{ rate: e.paysNext(id.slice('realm-earner-'.length) as Parameters<Empire['paysNext']>[0]).gold }];
       if (id.startsWith('wonder-task-')) return [{ surprise: true }];
       if (s.pays?.rate) return [{ rate: s.pays.rate }];
-      if (id === 'road') return [{ rate: e.rate * STEP }];
       return s.pays?.blocks ? [{ blocks: s.pays.blocks }] : [];
   }
 }

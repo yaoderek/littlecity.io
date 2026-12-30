@@ -72,8 +72,12 @@ export const wallAt = (x: number, z: number): RingId | null => (fromWall('outer'
 
 // ── the waters: canals (their middle lines, nine columns wide or more), basins ──
 export const WAY = 4.6;
+/** (Derek 2026-12-29: "make the canals, passageways slightly wider so that a fleet could pass through") What every shore was drawn back by. */
+export const WIDER = 3;
 export const CANALS: readonly (readonly P[])[] = [
   list(147, 90, 158, 80, 172, 72), list(158, 122, 170, 126, 184, 129), list(131, 158, 132, 170, 128, 184), list(80, 131, 64, 143, 48, 156, 34, 160),
+  // (The way round the arsenal, which stands close to the outer wall.)
+  list(101, 155, 94, 164, 92, 174),
 ];
 /** Wide water, where her largest ship comes about and fights: [x, z, radius]. */
 export const BASINS: readonly (readonly [number, number, number])[] = [[99, 34, 11.5], [171, 128, 11], [56, 150, 11]];
@@ -105,9 +109,9 @@ const post = (id: string, x: number, z: number): Post => {
   const kind = id.split('-')[0] as PostKind, g = (...n: number[]): P[] => list(...n).map((q) => at(x + q.x, z + q.z));
   switch (kind) {
     case 'mirror': return { id, kind, x, z, land: 3, r: 4.2, guns: [], gunLevel: 0 };
-    case 'flak': return { id, kind, x, z, land: 3, r: 5, guns: g(-3, -3, 3, -3, 3, 3, -3, 3), gunLevel: 8 };
-    case 'mortar': return { id, kind, x, z, land: 3, r: 4.6, guns: g(0, -2, 2, 1, -2, 1), gunLevel: 6 };
-    case 'foundry': return { id, kind, x, z, land: 2, r: 9, guns: [], gunLevel: 0 };
+    case 'flak': return { id, kind, x, z, land: 3, r: 4.4, guns: g(-3, -3, 3, -3, 3, 3, -3, 3), gunLevel: 8 };
+    case 'mortar': return { id, kind, x, z, land: 3, r: 4.4, guns: g(0, -2, 2, 1, -2, 1), gunLevel: 6 };
+    case 'foundry': return { id, kind, x, z, land: 2, r: 8.2, guns: [], gunLevel: 0 };
     case 'prison': return { id, kind, x, z, land: 2, r: 7, guns: g(-5, -5, -5, 5), gunLevel: 9 };
   }
 };
@@ -127,25 +131,31 @@ export const HILLS: readonly Hill[] = [
   { x: 178, z: 65, top: 6, step: 3.2 }, { x: 186, z: 112, top: 5, step: 3 }, { x: 72, z: 168, top: 5, step: 3 }, { x: 52, z: 166, top: 9, step: 2.6, garden: true }, { x: 154, z: 64, top: 9, step: 2.8, garden: true },
   { x: 158, z: 160, top: 7, step: 3 }, { x: 108, z: 178, top: 5, step: 3 }, { x: 60, z: 104, top: 7, step: 3 },
 ];
-/** (The first three widen the ways past the corner's rocks, for her largest ship.) */
-const COVES: readonly (readonly [number, number, number])[] = [[97, 50, 6], [96, 58, 5], [70, 97, 4.6], [128, 66, 3], [108, 160, 3.2], [192, 96, 5], [36, 118, 4], [150, 178, 3.4], [118, 190, 4]];
+const COVES: readonly (readonly [number, number, number])[] = [[128, 66, 3], [108, 160, 3.2], [192, 96, 5], [36, 118, 4], [150, 178, 3.4], [118, 190, 4]];
 /** Rocks in the waters and off the walls, a house or two on each, and bars of sand off the outer wall: palms. */
-export const ROCKS: readonly (readonly [number, number, number])[] = [[62, 146, 2], [148, 47, 1.9], [174, 134, 2.2], [150, 118, 2.4], [122, 150, 2.6], [210, 122, 2.4], [11, 110, 2.2]];
+export const ROCKS: readonly (readonly [number, number, number])[] = [[150, 118, 2.4], [122, 150, 2.6], [210, 122, 2.4], [11, 110, 2.2]];
 export const BARS: readonly (readonly [number, number, number, number])[] = [
   [14, 98, 1.8, 5], [27, 143, 4, 1.8], [40, 183, 5, 2.2], [88, 189, 4.2, 2.6], [140, 191, 5, 2], [190, 181, 3.4, 4.2], [206, 142, 1.8, 5], [190, 127, 3.6, 1.8], [189, 72, 3, 4.6], [197, 58, 2, 4.4], [160, 28, 5, 2], [100, 13, 5, 1.7],
 ];
 
+/** Two outposts out on the water's edge, each on its neck of land. */
+const NECKS: readonly (readonly P[])[] = [list(48, 98, 50, 109), list(70, 178, 73, 170)];
+/** The ground a fort or the arsenal stands on beyond its round. */
+const under = (p: Post, dx: number, dz: number): boolean => (p.kind === 'prison' && Math.abs(dx) <= 6 && Math.abs(dz) <= 6) || (p.kind === 'foundry' && Math.abs(dx) <= 8 && dz >= -5 && dz <= 6);
+
 /** How far a column is in from the shores of the city beyond the corner (below 1: water). */
 function shoreIn(x: number, z: number): number {
-  let edge = Math.min(fromWall('outer', x, z) - 8.8 - clamp(0.4 + bend(x - z, 0.9), 0, 2), fromWall('inner', x, z) - 7.8 - clamp(0.4 + bend(x + z, 3.3), 0, 1.8));
+  let edge = Math.min(fromWall('outer', x, z) - 8 - WIDER - clamp(0.4 + bend(x - z, 0.9), 0, 2), fromWall('inner', x, z) - 7.8 - WIDER - clamp(0.4 + bend(x + z, 3.3), 0, 1.8));
   // (Across the water from the corner's own shores.)
-  edge = Math.min(edge, hyp(Math.max(0, x - 87), Math.max(0, z - 89)) - 8.6 - clamp(0.6 + bend(x + z, 1.7), 0, 2.4));
+  edge = Math.min(edge, hyp(Math.max(0, x - 87), Math.max(0, z - 89)) - 8.6 - 1.5 - clamp(0.6 + bend(x + z, 1.7), 0, 2.4));
   if (edge < 1) return edge;
   for (const c of CANALS) edge = Math.min(edge, offLine(c, x, z) - WAY + 0.8 - clamp(0.2 + bend(x * 1.3 - z, 2.6), 0, 1.4));
   for (const [bx, bz, r] of BASINS) edge = Math.min(edge, hyp(x - bx, z - bz) - r + 1);
   for (const [bx, bz, r] of COVES) edge = Math.min(edge, hyp(x - bx, z - bz) - r + 1);
   return edge;
 }
+/** Next to a column well in from the shore. */
+const broad = (x: number, z: number): boolean => [-1, 0, 1].some((j) => [-1, 0, 1].some((i) => shoreIn(x + i, z + j) >= 2.2));
 /** The land's level at a column outside the island in the middle (0: water). `far`: columns from the lighthouse. */
 export function cityLand(x: number, z: number, far: number): number {
   const was = cornerLand(x, z, far);
@@ -158,12 +168,16 @@ export function cityLand(x: number, z: number, far: number): number {
     if (d < r) return d < r - 1.1 ? 2 : 1;
   }
   if (sideOf(x, z) !== 1) return 0;
-  for (const p of POSTS) if (hyp(x - p.x, z - p.z) <= p.r) return p.land;
-  const edge = shoreIn(x, z);
-  if (edge < 1) return 0;
-  for (const [x0, z0, x1, z1, y] of FLATS) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return y;
+  for (const p of POSTS) if (hyp(x - p.x, z - p.z) <= p.r || under(p, x - p.x, z - p.z)) return p.land;
+  // (The great buildings keep their ground, whatever the shores do.)
   if (hyp(x - ARCADE.x, z - ARCADE.z) <= ARCADE.r + 1.2) return ARCADE.land;
-  if (hyp(x - SOUTH_DOME.x, z - SOUTH_DOME.z) <= 9) return SOUTH_DOME.land;
+  if (hyp(x - SOUTH_DOME.x, z - SOUTH_DOME.z) <= 8.2) return SOUTH_DOME.land;
+  if (x >= HALL.x0 - 1 && x <= HALL.x1 + 1 && z >= HALL.z0 - 1 && z <= HALL.z1 + 1) return HALL.land;
+  for (const n of NECKS) if (offLine(n, x, z) < 3.2) return 2;
+  const edge = shoreIn(x, z);
+  // (No spits a column or two wide: a hull would catch on them.)
+  if (edge < 1 || (edge < 2.2 && !broad(x, z))) return 0;
+  for (const [x0, z0, x1, z1, y] of FLATS) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return y;
   let y = clamp(1 + Math.floor((edge + wave(x, z)) / 3.2), 1, 4);
   for (const h of HILLS) y = Math.max(y, Math.min(h.top - Math.floor((hyp(x - h.x, z - h.z) + wave(z, x)) / h.step), 1 + Math.floor((edge + wave(x, z)) / (h.garden ? 1.5 : 2.3))));
   return y;
@@ -175,6 +189,8 @@ export const inGarden = (x: number, z: number): boolean => HILLS.some((h) => h.g
 export function rowAt(x: number, z: number): boolean {
   if (onRow(x, z)) return true;
   if (inside(x, z) || sideOf(x, z) !== 1) return false;
+  // (None across from an outpost or a dome at the water's edge: her fleet passes there.)
+  if (POSTS.some((p) => hyp(x - p.x, z - p.z) < p.r + 12) || hyp(x - SOUTH_DOME.x, z - SOUTH_DOME.z) < 20) return false;
   const d = fromWall('outer', x, z);
   return d >= WALL.half && d < ROW && Math.sin(Math.atan2(z - C, x - C) * 11 + 0.6) > -0.25;
 }

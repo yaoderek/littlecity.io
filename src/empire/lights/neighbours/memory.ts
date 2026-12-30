@@ -124,11 +124,13 @@ export function gamesOff(ctx: Ctx, id: string, till: number): void {
   games.get(ctx)!.set(id, till);
 }
 
+export const gamesOn = (ctx: Ctx, id: string): boolean => (games.get(ctx)?.get(id) ?? -1) > ctx.s.played;
+
 /** A shot of hers came down at (x, z). `block`: on something that stands. `meant`: it was laid on an enemy. Answers the town it wronged. */
 export function shotLanded(ctx: Ctx, x: number, z: number, o: { block?: boolean; meant?: boolean } = {}): string | null {
   if (o.meant || !Number.isFinite(x) || !Number.isFinite(z)) return null;
   const t = ctx.townList.find((q) => Math.hypot(q.x - x, q.z - z) <= MEMORY.town && !ctx.townOf(q.id).joined);
-  if (!t || (games.get(ctx)?.get(t.id) ?? -1) > ctx.s.played || (!o.block && !onOrBeside(ctx, x, z)) || meantForFoe(ctx, x, z)) return null;
+  if (!t || gamesOn(ctx, t.id) || (!o.block && !onOrBeside(ctx, x, z)) || meantForFoe(ctx, x, z)) return null;
   return wrongTown(ctx, t.id, { x, z }) ? t.id : null;
 }
 

@@ -3,13 +3,21 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+fleet-sinking | NEW: gold coins in the wreckage | Sink a ship: coins float with the timber. Health bars have no flag now.
+first-road | NEW: houses near a shop count | Take a House and move it round the stall: the figure is what it adds.
+road-town | NEW: roads only for houses far off | The same one figure in your hand. Red if you would cut a road.
+late-empire&at-place=longwatch | NEW: build in a place you won | Longwatch is yours: put houses, stalls and docks there.
+late-empire | NEW: build in a very big town | Fields, big buildings and long rows without the freeze. Undo too.
+town-guarded | NEW: a small town defends itself | Two cannons and a ship or two. Fire on it to start the fight.
+saint-maren-guarded | NEW: Saint Maren, a harder fight | More cannons, and ships that come out at you.
+longwatch-guarded | NEW: Longwatch, the hardest small town | A brig, cogs and guns all along the shore.
 drumhill | NEW: one spot for everything at a town | Sail near the pier and press E. One reload for the whole ship too: click to fire everything, then it fills from empty.
 last-outside | NEW: the final battle, from the start | Break any part of the wall and sail in. Then fight on to the light.
 last-inside | NEW: the final battle, inside the city | Outposts strike at you: blow them to rubble.
 last-stand&shield | NEW: the shield generator | Bring down the greatest dome.
 last-stand | NEW: the last stand | Sink the flagship.
 last-light | NEW: the ending | Sound on. Press E. 52 seconds.
-city-corner | The whole walled city | Blow open any wall and sail in.
+city-corner | NEW: wider canals in the walled city | Your whole fleet fits. Blow open any wall and sail in.
 marmora-arena | NEW: a crowd in the colosseum | Press E and fight. They cheer when you win.
 drumhill-match | NEW: watch the match | Press E, sound on. The village fills the stands.
 saint-maren | NEW: Saint Maren, the tidal abbey | The trader sells the Pilgrim's lantern.
@@ -153,8 +161,6 @@ sound-room | NEW: every sound on one page | Press any of them. Press X on the on
 big-field | NEW: bigger fields pay more | Everything is in gold per minute now. Drag more field next to the big one.
 sea-work | NEW: always something to earn at sea | Carry cargo (E at a harbour), sink the named raider, sail through floating wreckage. All of it comes back.
 sent-trading | NEW: idle ships earn gold | Click a ship you are not sailing, then "Send her trading". Or use the Fleet list.
-road-town | NEW: roads bring customers | The Path is in your hand. Join the last house to the street: +5% lifts off the Counting house. Then add houses along it.
-first-road | NEW: the first house on the road | Set the House down beside the Path and watch the stall and your gold per minute.
 big-field | NEW: bigger fields pay more | Nature, then Garden. Hold Shift and drag along the edge of the big field: what it adds and what it costs is by the pointer.
 reach-pays | NEW: your buildings pay more as you explore | Rest the mouse on the orchard. Each town that joins and each lighthouse lit adds to it.
 town-first-shot | NEW: take Haverstock by force | The cannon on the stone tower by the pier leaves you alone until you fire on the town. Destroy it and the town is yours.

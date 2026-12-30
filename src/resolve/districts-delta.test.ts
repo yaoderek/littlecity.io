@@ -3,7 +3,7 @@
 // gone through and every map poured into one.
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { key, keyX, keyZ, setMapSize } from '@/core/grid';
-import type { World } from '@/core/world';
+import type { Edit, World } from '@/core/world';
 import { obstacleColumns } from '@/rules/life/ship-routes';
 import { waterMask } from '@/rules/life/waterway';
 import { randomEdit } from '@/scenario/edits';
@@ -12,7 +12,7 @@ import { packRuin } from '@/world/damage';
 import { deltaBetween } from '@/world/delta';
 import { layerEdits } from '@/world/over';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
-import { createDistrictResolver, districtsShaped } from './districts';
+import { createDistrictResolver, districtsShaped, worldsWalked } from './districts';
 import { shapeParts } from './parts';
 import type { ShapePlan } from './plan';
 
@@ -94,6 +94,43 @@ test.each([false, true])('edit by edit, undone, in runs and damaged: as when the
   else expect(known).toBe(0);
 });
 
+test('(Home 43) a long row laid as one step, taken back, and laid otherwise: known by its two ends, and the same districts', () => {
+  layerEdits(true);
+  const quick = createDistrictResolver(ow.terrain), slow = createDistrictResolver(ow.terrain);
+  let w: World = ow.world, rows = 0;
+  quick.update(w);
+  slow.update({ ...w });
+  const check = (next: World, at: string): void => {
+    expect(deltaBetween(w, next), at).not.toBe(null);
+    w = next;
+    const a = quick.update(w), b = slow.update({ ...w }), pa = shapeParts(a), pb = shapeParts(b);
+    expect(a.hash, at).toBe(b.hash);
+    pa.forEach((s, i) => {
+      for (const m of ['blocks', 'floors', 'edges'] as const) expect([...s.world[m]], `${at}: district ${i}'s ${m}`).toEqual([...pb[i]!.world[m]]);
+    });
+  };
+  for (let i = 0; i < 8; i++) {
+    const was = w, row = (seed: number): World => {
+      const edits: Edit[] = [];
+      let next = was;
+      for (let k = 0; k < 60; k++) {
+        const e = randomEdit(next, ow.terrain, seed, k);
+        if (!e || e.type === 'land') continue;
+        edits.push(e);
+        next = applyEdit(next, ow.terrain, e);
+      }
+      const r = applyEdits(was, ow.terrain, edits);
+      if (r.applied > 32) rows++;
+      return r.world;
+    };
+    const one = row(300 + i), other = row(400 + i);
+    check(one, `row ${i}`);
+    if (i % 2) check(was, `row taken back ${i}`);
+    check(other, `another in its place ${i}`);
+  }
+  expect(rows).toBeGreaterThan(10);
+});
+
 test('a world worked out ahead a step at a time: handed over, the shape is the same and nothing is left to do, whatever the pointer looked at', () => {
   layerEdits(true);
   const r = createDistrictResolver(ow.terrain), at = createDistrictResolver(ow.terrain);
@@ -155,4 +192,36 @@ test('a preview a step at a time, left, or taken up half done by the click: the 
       tried++;
     }
   expect(tried).toBeGreaterThan(0);
+});
+
+test('(Home 43) a field, many floors at once, held and laid: the same shapes, and the whole world is not walked for it', () => {
+  layerEdits(true);
+  const r = createDistrictResolver(ow.terrain), at = createDistrictResolver(ow.terrain), { height } = ow.terrain;
+  let w: World = ow.world, laid = 0;
+  r.update(w);
+  for (let i = 0; i < 400 && laid < 6; i++) {
+    const x = 8 + ((i * 37) % 108), z = 8 + ((i * 53) % 108), y = height[x + z * 128]!;
+    let next = w, n = 0;
+    // (Not in the order of their numbers: from the far corner.)
+    for (const [dx, dz] of [[2, 1], [0, 0], [1, 1], [2, 0], [0, 1], [1, 0]] as const) {
+      const e = { type: 'placeFloor', cell: key(x + dx, y, z + dz), floor: laid % 2 ? 'path' : 'garden' } as const;
+      if (y > 0 && !next.floors.has(e.cell) && canApply(next, ow.terrain, e).ok) [next, n] = [applyEdit(next, ow.terrain, e), n + 1];
+    }
+    if (n < 4) continue;
+    const walked = worldsWalked();
+    const seen = r.preview(next), done = r.update(next), mine = worldsWalked() - walked;
+    expect(mine).toBe(0);
+    expect(seen.hash).toBe(done.hash);
+    expect(done.hash).toBe(at.update({ ...next }).hash);
+    if (laid % 3 === 2) {
+      // Taken back, and laid again.
+      const back = r.update(w), slow = at.update({ ...w });
+      expect(worldsWalked() - walked).toBe(2); // (the slow one, twice)
+      shapeParts(back).forEach((x, k) => expect([...x.world.floors]).toEqual([...shapeParts(slow)[k]!.world.floors]));
+      r.update(next);
+    }
+    w = next;
+    laid++;
+  }
+  expect(laid).toBe(6);
 });

@@ -14,9 +14,9 @@ export interface Off {
   heading: number;
 }
 
-/** `off` columns off the first town's pier, out from it, her bow to it. */
-export function offTown(st: Stage, off: number): Off | null {
-  const town = st.g.plan.towns?.[0];
+/** `off` columns off the first town's pier (or the `i`th's), out from it, her bow to it. */
+export function offTown(st: Stage, off: number, i = 0): Off | null {
+  const town = st.g.plan.towns?.[i];
   if (!town) return null;
   const atSea: number[] = [];
   for (const c of st.g.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);

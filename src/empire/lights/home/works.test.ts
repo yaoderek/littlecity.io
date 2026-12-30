@@ -7,7 +7,7 @@ import { BLOCK_EASE } from '@/empire/lights/shared/tuning';
 import { MARKET, WORKS } from './tuning';
 import { SPECIAL } from '@/empire/lights/shared/tuning';
 import { applyEdit, setBuildGate } from '@/world/world';
-import { blocksAt, buyPrice, makingPrice, newMakes, paidAt, readWorks, sellPrice, shareOf } from './works';
+import { blocksAt, buyPrice, makingPrice, newMakes, paidAt, paidWith, readWorks, sellPrice, shareOf } from './works';
 
 beforeAll(async () => {
   await loadContentRules();
@@ -289,4 +289,15 @@ describe('in a town', () => {
     // It counts as her working Brickworks: the Factory is on the bar.
     expect(st.e.worksOffered()).toContain('factory');
   }, 60_000);
+});
+
+test('(Home 43) every customer a shop has room for adds at least what it is worth, and none pays less than by the old rounding', () => {
+  for (const plain of [0.03, 0.05, 0.07, 0.2, 0.31]) for (const share of [0.02, 0.15, 0.6, 0.85, 1, 1.4]) {
+    expect(paidWith(plain, share, 0.05, 0)).toBe(paidAt(plain, share));
+    for (let n = 1; n <= 12; n++) {
+      const now = paidWith(plain, share, 0.05, n);
+      expect(now - paidWith(plain, share, 0.05, n - 1)).toBeGreaterThan(plain * share * 0.05 * 0.999);
+      expect(now).toBeGreaterThanOrEqual(paidAt(plain * (1 + 0.05 * n), share) - 1e-9);
+    }
+  }
 });

@@ -410,6 +410,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // shader, the fallback where the extension is missing, made a flying frame cost twice a builder's).
   const revz = renderer.extensions.has('EXT_clip_control');
   /**
+   * (2026-12-30) The depth's range put back to the builder's own, before anything of a frame is drawn. Left at the eye's, the
+   * nearer half of the world was cut away on the map (Derek's picture, zooming out of fly mode), and three, which sends the
+   * range only when it changes it itself, never put it right. Told twice, so the driver takes it anew each time.
+   */
+  const straightDepth = (): void => {
+    if (!revz || SIZE_X <= MAP_DEFAULT || renderer.state.buffers.depth.getReversed()) return;
+    const clip = renderer.extensions.get('EXT_clip_control') as { LOWER_LEFT_EXT: number; ZERO_TO_ONE_EXT: number; NEGATIVE_ONE_TO_ONE_EXT: number; clipControlEXT(origin: number, depth: number): void } | null;
+    clip?.clipControlEXT(clip.LOWER_LEFT_EXT, clip.ZERO_TO_ONE_EXT);
+    clip?.clipControlEXT(clip.LOWER_LEFT_EXT, clip.NEGATIVE_ONE_TO_ONE_EXT);
+  };
+  /**
    * (Platform 33) On a big world the helm's view draws into the town's own target: never both in a frame. Two whole sets of
    * pictures lay on the card, 177 MB each at the sharpest level, and when the sharpness had changed at sea the town's was
    * made again the moment she came home: 50 to 70 ms with nothing on the screen. (Its depth is then the kind the helm's
@@ -4775,6 +4786,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         return;
       }
       if (!flatOnly) {
+      straightDepth();
       if (groundStale && LOOK.ground > 0) {
         groundStale = false;
         groundDue = false;

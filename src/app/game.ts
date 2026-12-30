@@ -21,6 +21,7 @@ import type { ResolveOptions } from '@/resolve/index';
 /** One world: a map wider than the island is resolved district by district (src/resolve/districts.ts). */
 const resolverFor = (t: Terrain, opts: ResolveOptions, plans?: ReadyPlans): StagedResolver =>
   SIZE_X > MAP_DEFAULT ? createDistrictResolver(t, opts) : createStagedResolver(t, opts, plans);
+import { gather, noteSpan, untouched, type Touched } from '@/world/delta';
 import { canRedo, canUndo, createHistory, pushHistory, redo, replacePresent, undo, type History } from '@/world/history';
 import { islandOf } from '@/terrain/land';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
@@ -41,7 +42,7 @@ export interface GameStart {
 export interface GameEvents {
   /**
    * The town to draw changed. `landed` is the edit that changed it (null for
-   * undo, redo, a new island or a restyle); `more`, the others of a run that
+   * undo, redo, a new island or a restyle, or several placed as one: those are in `more`); `more`, the others of a run that
    * landed with it. Called once at creation too.
    */
   show(shape: ShapePlan, landed: Edit | null, more?: readonly Edit[]): void;
@@ -184,8 +185,16 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
     return is;
   };
 
+  /** (Home 43) What the open batch has touched, up to the world on show (null: not known any more): its two ends know of each other (@/world/delta). */
+  let touched: Touched | null = null;
+  const batchSpans = (): void => {
+    if (batch && touched) noteSpan(batch, world, touched);
+    touched = null;
+  };
+
   const show = (next: World, landed: Edit | null, more?: readonly Edit[]): void => {
     const t = events.took ? performance.now() : 0;
+    if (touched && !gather(world, next, touched)) touched = null;
     world = next;
     if (lasting) made.set(next, before + done.length);
     shape = resolver.update(world);
@@ -197,6 +206,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
 
   const closeBatch = (): void => {
     if (batch === null) return;
+    batchSpans();
     batch = null;
     if (sealed) {
       sealed = false;
@@ -211,7 +221,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
   const step = (next: History): boolean => {
     if (next === history) return false;
     history = lasting ? { ...next, present: since(next.present) } : next;
-    show(history.present, null);
+    show(history.present, null, []);
     return true;
   };
 
@@ -244,18 +254,22 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
       const { world: next, applied: n } = applyEdits(world, terrain, edits);
       if (n === 0) return 0;
       if (batch === null) history = pushHistory(history, next);
-      show(next, null);
+      show(next, null, edits);
       return n;
     },
     editRun(edits) {
       let next = world;
-      const done: Edit[] = [];
+      const done: Edit[] = [], run = untouched();
+      let known = true;
       for (const e of edits) {
         if (!canApply(next, terrain, e).ok) continue;
+        const was = next;
         next = applyEdit(next, terrain, e);
+        known &&= gather(was, next, run);
         done.push(e);
       }
       if (done.length === 0) return 0;
+      if (known) noteSpan(world, next, run);
       if (batch === null) history = pushHistory(history, next);
       show(next, done[0]!, done.slice(1));
       return done.length;
@@ -263,6 +277,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
     begin() {
       closeBatch();
       batch = world;
+      touched = untouched();
     },
     end: closeBatch,
     get batching() {
@@ -275,6 +290,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
         return true;
       }
       const before = batch;
+      batchSpans();
       batch = null;
       if (world !== before) show(before, null);
       else events.changed?.();
@@ -330,7 +346,7 @@ export function createGame(start: GameStart, events: GameEvents, { lasting = fal
       return r;
     },
     restart(next) {
-      batch = null;
+      batch = touched = null;
       sealed = false;
       done = [];
       before = 0;

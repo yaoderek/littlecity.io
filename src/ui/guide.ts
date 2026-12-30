@@ -166,12 +166,14 @@ export function createGuide(host: GuideHost): Guide {
 
   // ── the ticks ───────────────────────────────────────────────────────────
   let town: TownContents | null = null;
-  let props: ReadonlySet<string> | null = null;
+  /** (Home 43) What the dressing holds, gone through when the guide asks: it is closed nearly always, and a big town's took 15 ms at every dressing. */
+  let dressed: DressingPlan | null = null, props: ReadonlySet<string> | null = null;
   let shownShape: ShapePlan | null = null;
   const found = new Set<string>();
 
   const refresh = (): void => {
     const shape = host.shape();
+    if (dressed) [props, dressed] = [propsOf(dressed), null];
     if (shape !== shownShape || !town) {
       shownShape = shape;
       town = { ...contentsOf(shape, null), props };
@@ -260,7 +262,7 @@ export function createGuide(host: GuideHost): Guide {
       }
     },
     dressed(dressing) {
-      props = propsOf(dressing);
+      [dressed, props] = [dressing, null];
       api.townChanged();
     },
     collectionChanged() {

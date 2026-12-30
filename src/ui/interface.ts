@@ -132,7 +132,7 @@ export interface InterfaceHost {
    * (Platform 18) The Empire's interface makers, handed in with `lights` by the shell, which fetches the Empire's
    * code only on an Empire address (src/app/lights-main.ts): Free build never loads ./lights.
    */
-  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(reason?: string | null): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
+  lightsKit?: { createLightsUi: typeof createLightsUi; LIGHTS_REFUSED: string; refusedByMist(reason?: string | null): boolean; refusedByRule(): boolean; stampWorks: typeof stampWorks; noWorksLine: typeof noWorksLine };
 }
 
 export interface Interface {
@@ -1111,7 +1111,9 @@ export function createInterface(host: InterfaceHost): Interface {
 
   const refuse = (reason: string, x: number, y: number): void => {
     // Empire on the one world: Blocks or gold refused it (./lights/gate.ts), shown its own way.
-    if (lightsUi?.showRefusal(x, y) || reason === kit?.LIGHTS_REFUSED) return;
+    if (lightsUi?.showRefusal(x, y)) return;
+    // (Home 43) A click with a piece in hand lays it or says why not, never nothing.
+    if (lightsUi && (!reason || reason === kit?.LIGHTS_REFUSED)) return lightsUi.cannot(x, y);
     // (Home 36) In the dark the pointer says why already: the bar shakes its head, nothing is said twice.
     if (hoverAt && claimAt?.dark && kit?.refusedByMist(reason)) return tray.shake();
     const r = canvas.getBoundingClientRect();
@@ -1150,7 +1152,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (plan.wiggle) {
         const structure = game.shape.structureAt.get(plan.at);
         if (structure !== undefined) wiggle(view.stage, structure, plan.at);
-      } else if (plan.refusal) refuse(plan.refusal, x, y);
+      } else if (plan.refusal || (lightsUi && !isToolId(tray.state.item))) refuse(plan.refusal ?? '', x, y);
       return false;
     }
     if (plan.steps && plan.steps.length > 1) {
@@ -1432,9 +1434,9 @@ export function createInterface(host: InterfaceHost): Interface {
       const key = `${worldVersion}|${tray.state.item}|${tray.state.swatch}|${tray.state.style}|${plan.at}|${JSON.stringify(plan.tries[0] ?? plan.refusal ?? null)}`;
       if (!shownAs(key)) ghostNow(() => ghostSteps(plan, handGame), key);
       if (lightsUi && !plan.refusal) {
-        placingSaid = true;
-        const dark = plan.tries.length > 0 && plan.tries.every((e) => !handGame.can(e).ok) && kit!.refusedByMist();
-        lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, cells: cellsOf(plan.tries.slice(0, 1)), ...(dark ? { dark } : {}) });
+        const no = plan.tries.length > 0 && plan.tries.every((e) => !handGame.can(e).ok), dark = no && kit!.refusedByMist();
+        placingSaid = dark || !no || !kit!.refusedByRule();
+        if (placingSaid) lightsUi.works?.placing({ item: tray.state.item, cell: plan.at, cells: cellsOf(plan.tries.slice(0, 1)), ...(dark ? { dark } : {}) });
         claimAt = { cell: plan.at, dark };
       }
     };
@@ -1554,7 +1556,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const placeRun = (x: number, y: number, seen: { pick: Pick; ctx: ActionContext }, length: number): void => {
     const run = planRun(tool(), seen.pick, seen.ctx, length);
     if (run.edits.length === 0) {
-      if (run.refusal) refuse(run.refusal, x, y);
+      if (run.refusal || lightsUi) refuse(run.refusal ?? '', x, y);
       return;
     }
     placingRun = true;
@@ -1568,7 +1570,7 @@ export function createInterface(host: InterfaceHost): Interface {
     }
     // Empire: the gate refused all of it (none left): shown as a single piece's refusal is (design 6.1: the
     // count shakes and its price tag opens). Clicking a square with none left did nothing at all.
-    if (placed === 0 && lightsUi) lightsUi.showRefusal(x, y);
+    if (placed === 0 && lightsUi) refuse('', x, y);
     if (hoverAt) updateGhost();
   };
 
@@ -1582,7 +1584,26 @@ export function createInterface(host: InterfaceHost): Interface {
     /** The first cell's colour, used for the rest of the run. */
     color: number | 'auto';
     done: Set<number>;
+    /** (Home 43) Empire: what the pointer has crossed and is not laid yet, and the frames since the last were. */
+    wait: Edit[];
+    rest: number;
   } | null = null;
+  /**
+   * (Home 43) Empire: the squares crossed are laid together, every third frame. One at a time, each was a whole town worked out, and the
+   * next had to have the rules look at it first: two or three late frames for each few squares of a row in a big town.
+   */
+  const RUN_REST = 3;
+  const lays = (edits: readonly Edit[]): void => {
+    if (lightsUi) run!.wait.push(...edits);
+    else if (edits.length > 1) handGame.editAll(edits);
+    else handGame.edit(edits[0]!);
+  };
+  const flushRun = (end = false): void => {
+    if (!run || (++run.rest < RUN_REST && !end) || !run.wait.length) return;
+    const edits = run.wait.splice(0);
+    run.rest = 0;
+    collector.hand(() => handGame.editRun(edits) > 0);
+  };
 
   const runStep = (x: number, y: number): void => {
     if (!run) return;
@@ -1595,7 +1616,7 @@ export function createInterface(host: InterfaceHost): Interface {
       const edge = edgeOf(seen.pick.target, side);
       if (edge === NO_CELL || run.done.has(edge)) return;
       run.done.add(edge);
-      handGame.edit({ type: 'placeEdge', edge, kind: first.kind });
+      lays([{ type: 'placeEdge', edge, kind: first.kind }]);
       return;
     }
     const sample = planUse(tool(), seen.pick, { ...seen.ctx, world: run.world0 }).tries[0];
@@ -1604,13 +1625,11 @@ export function createInterface(host: InterfaceHost): Interface {
     for (const c of lineCells(run.last, cell)) {
       if (run.done.has(c)) continue;
       run.done.add(c);
-      if (first.type === 'placeFloor') handGame.edit({ type: 'placeFloor', cell: c, floor: first.floor });
+      if (first.type === 'placeFloor') lays([{ type: 'placeFloor', cell: c, floor: first.floor }]);
       else if (first.type === 'placeBlock') {
         const place: Edit = { type: 'placeBlock', cell: c, kind: first.kind, color: run.color, from: null };
         // A run through trees takes their places.
-        const swap = treeSwap(game.world, game.terrain, place);
-        if (swap) handGame.editAll(swap);
-        else handGame.edit(place);
+        lays(treeSwap(game.world, game.terrain, place) ?? [place]);
       }
     }
     run.last = cell;
@@ -1732,7 +1751,8 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const onCanvasDown = (e: PointerEvent): void => {
     recentre = null;
-    dismissing = closePopups(true);
+    // (Home 43) Empire, a piece in hand: the press puts the card away and the piece is laid all the same. That click did nothing, and said nothing.
+    dismissing = closePopups(true) && !(lightsUi && !tray.state.idle && !isToolId(tray.state.item));
     copying = e.altKey && e.pointerType === 'mouse' && e.button === 0;
     lastUse.shift = e.shiftKey;
   };
@@ -1820,7 +1840,7 @@ export function createInterface(host: InterfaceHost): Interface {
           }
           // The whole of it or nothing (never a house without its kiln).
           if (!lightsUi?.canLay(s.edits) || handGame.editAll(s.edits) === 0) {
-            lightsUi?.showRefusal(x, y);
+            refuse('', x, y);
             return false;
           }
           laidWorks = s;
@@ -1831,7 +1851,7 @@ export function createInterface(host: InterfaceHost): Interface {
           // (One colour for the whole part, the clicked square's, so its Houses stand as one house.)
           const color = first.color === 'auto' ? bareGroundColor(game.world.seed, first.cell, first.kind) : first.color;
           const placed = handGame.editRun(part.map((cell) => ({ ...first, cell, color, from: null })));
-          if (placed === 0) lightsUi?.showRefusal(x, y);
+          if (placed === 0) refuse('', x, y);
           return placed > 0;
         }
         if (length !== null && length > 1 && !isLandTool(item)) {
@@ -1948,6 +1968,8 @@ export function createInterface(host: InterfaceHost): Interface {
         last: cell,
         color: (placed && first.type === 'placeBlock' ? game.world.blocks.get(cell)?.color : undefined) ?? tray.state.swatch,
         done: new Set(first.type === 'placeEdge' ? [first.edge] : [cell]),
+        wait: [],
+        rest: 0,
       };
       return true;
     },
@@ -1974,6 +1996,7 @@ export function createInterface(host: InterfaceHost): Interface {
         return;
       }
       if (stroke) return strokeEnd();
+      flushRun(true);
       run = null;
       game.end();
       lightsUi?.works?.painting(null);
@@ -2415,6 +2438,7 @@ export function createInterface(host: InterfaceHost): Interface {
       nav?.frame();
       for (const s of sliders) s.refresh();
       flushStroke();
+      flushRun();
       // One heavy job per frame: a frame that carried a whole-town dressing leaves growth's edit for the
       // next one, which picks up the elapsed time, so the growth rate holds.
       if (!dressedThisFrame) growth.tick(performance.now());

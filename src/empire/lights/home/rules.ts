@@ -24,9 +24,9 @@ import { ideasOf, type Ideas } from './ideas';
 import { type Reach, reachOf } from './reach';
 import { FLOOR } from '@/style/ground';
 import { fieldShare } from '../sea/gear';
-import { FIRST_DUSK, IN_BLOCKS, PIER_MORE, SERVES, SIZE, STEP } from './tuning';
+import { FIRST_DUSK, IN_BLOCKS, PIER_MORE, SERVES, SIZE } from './tuning';
 import { IDLE } from '../shared/tuning';
-import { joinedOf, roadTimes, sells, wouldJoin } from './roads';
+import { customersAt, joinedOf, paidTo, roadTimes, sells, wouldJoin } from './roads';
 import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, sizeAt, leanOf, makingPrice, newMakes, paidAt, readWorks, reachTimes, sellPrice, shareOf, sizeTimes, topLevel, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
@@ -36,7 +36,7 @@ import { holdShare } from '../sea/gear';
 import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { wouldGrow(cells: readonly CellKey[], what: 'garden' | 'tree'): number; ideas: Ideas; offered(thing: string): boolean | undefined; reach: Reach; prizeTown(): PrizeTown; shownRate(): number; reached(): { towns: number; lights: number; areas: number }; works: WorksBag; joins(piece: string, cells: readonly CellKey[], n: number): ReturnType<NonNullable<Empire['joins']>> }>();
+const homeOf = new WeakMap<Ctx, { wouldGrow(cells: readonly CellKey[], what: 'garden' | 'tree'): number; ideas: Ideas; offered(thing: string): boolean | undefined; reach: Reach; prizeTown(): PrizeTown; shownRate(): number; reached(): { towns: number; lights: number; areas: number }; works: WorksBag; paid: ReadonlyMap<string, { plain: number; share: number }>; joins(piece: string, cells: readonly CellKey[], n: number): ReturnType<NonNullable<Empire['joins']>> }>();
 
 /** The sky of a game that opens at dawn (Home 02): its first dusk comes FIRST_DUSK seconds of play in. */
 export function skyFromDawn(t: number): ReturnType<typeof skyAt> {
@@ -141,6 +141,8 @@ export function installHome(ctx: Ctx): void {
   const offeredNow = (thing: string) => (thing === 'mortar' ? mortarDue(s) : thing === 'runway' ? runwayDue(s) && goldKnown() : isHarbour(thing) || isEarner(thing) ? ctx.realm.due(thing) && goldKnown() : offered(thing, offerFacts()));
   /** (Home 30) The size of the works each joined one is part of, by key. */
   let joined = new Map<string, number>();
+  /** (Home 43) What each building's pay was made of: what one more customer would make it (`wouldEarn`). */
+  const paid = new Map<string, { plain: number; share: number }>();
   function restaff(): void {
     // Every building of each of her towns pays its plain rate from the moment it stands (Home 12, Platform 29).
     const n = Math.max(1, ctx.homeTownsAt.length);
@@ -158,23 +160,28 @@ export function installHome(ctx: Ctx): void {
     const worth = new Map(ctx.found.map((p) => [p.key, sizeTimes(p.kind, p.cells) * roadTimes(p.kind, by.get(p.key)?.houses.length ?? 0)]));
     // (Home 33) One of a kind pays in full, each further one, whichever town it is in, less (./works.ts shareOf): the one worth most
     // first (Home 39), of two alike the older.
+    // (Home 43) By what each really pays, her settlement's charter with it: so nothing one of them gains ever makes the town earn less.
+    const more = new Map(ctx.found.map((p) => [p.key, ctx.realm.share(p.kind, ctx.homeTownsAt[ctx.producerTown.get(p.key) ?? 0]?.id ?? '') * fieldShare(ctx.s.content.shop, p.kind)]));
+    const pays = (key: string): number => worth.get(key)! * more.get(key)!;
     const nths = new Map<string, number>(), before = new Map<string, number>();
-    for (const p of [...ctx.found].sort((a, b) => worth.get(b.key)! - worth.get(a.key)!)) {
+    for (const p of [...ctx.found].sort((a, b) => pays(b.key) - pays(a.key))) {
       const nth = before.get(p.kind) ?? 0;
       before.set(p.kind, nth + 1);
       nths.set(p.key, nth);
     }
+    paid.clear();
     ctx.list = ctx.found.map((p): Producer => {
       const nth = nths.get(p.key)!;
       const share = shareOf(p.kind, nth);
       // (Home 18) Her settlement's charter: its buildings' gold, or its works' Blocks.
-      const more = ctx.realm.share(p.kind, ctx.homeTownsAt[ctx.producerTown.get(p.key) ?? 0]?.id ?? '') * fieldShare(ctx.s.content.shop, p.kind);
-      const r = isWork(p.kind) ? 0 : paidAt(rateOf(p.kind) * worth.get(p.key)!, share * more * world);
+      const charter = more.get(p.key)!;
+      const plain = rateOf(p.kind) * sizeTimes(p.kind, p.cells), r = isWork(p.kind) ? 0 : paidTo(p.kind, plain, share * charter * world, by.get(p.key)?.houses.length ?? 0);
+      paid.set(p.key, { plain, share: share * charter * world });
       ctx.rate += r;
       const out: Producer = { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: true, share };
       if (isWork(p.kind)) {
         const level = works.level[p.key] ?? 1, good = p.good === true;
-        out.work = { blocks: blocksAt(p.kind, level, good, more), level, good, next: level < topLevel(p.kind) ? { gold: 0, blocks: 0, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, more) } : null };
+        out.work = { blocks: blocksAt(p.kind, level, good, charter), level, good, next: level < topLevel(p.kind) ? { gold: 0, blocks: 0, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, charter) } : null };
       }
       return out;
     });
@@ -524,7 +531,7 @@ export function installHome(ctx: Ctx): void {
     const at = met[0]?.key ?? '', more = ctx.realm.share(kind, ctx.homeTownsAt[ctx.producerTown.get(at) ?? 0]?.id ?? '') * fieldShare(ctx.s.content.shop, kind);
     return Math.max(0, all([...rest, size]) - all(was)) * RATE[kind] * more * times();
   }
-  homeOf.set(ctx, { wouldGrow, ideas, joins, offered: offeredNow, reach, prizeTown, reached, shownRate, works });
+  homeOf.set(ctx, { wouldGrow, ideas, joins, offered: offeredNow, reach, prizeTown, reached, shownRate, works, paid });
   Object.assign(ctx, { awake, restaff, waited, sizeOf, ripeGold, barnFor, gather, carried, ripen, sky, discover, nearestHolding, boatEvery, boatDue, cutTick, fell, fellable });
 }
 
@@ -595,12 +602,12 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     // (Home 18) The works, the falling pay, the market post (./works.ts).
-    paysNext(kind, at, good = false) {
+    paysNext(kind, at, good = false, cells = []) {
       const n = ctx.found.filter((p) => p.kind === kind).length;
       const share = shareOf(kind, n), more = ctx.realm.share(kind, townAt(at ?? null)) * fieldShare(ctx.s.content.shop, kind);
       if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share * more), share };
       const kinds = ctx.found.map((p) => p.kind);
-      return { gold: paidAt(plainRates([...kinds, kind])(kind), share * more * reachTimes(home.reached().towns + home.reached().lights, home.reached().areas)), blocks: 0, share };
+      return { gold: paidTo(kind, plainRates([...kinds, kind])(kind), share * more * reachTimes(home.reached().towns + home.reached().lights, home.reached().areas), sells(kind) ? customersAt(ctx, cells) : 0), blocks: 0, share };
     },
     joins: (piece, cells, n = 1) => home.joins(piece, cells, n),
     standing: (kind, at) => inTown(kind, at),
@@ -676,7 +683,18 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       servedNow = { of: joined, list: out };
       return out;
     },
-    wouldServe: (cells, what) => new Map([...wouldJoin(ctx, cells, what)].map(([k, n]) => [k, n * STEP])),
+    wouldEarn: (cells, what) => {
+      let gold = 0;
+      // (On a field of hers the field loses by it: nothing is promised.)
+      if (cells.some((c) => ctx.world?.floors.get(c) === 'garden')) return 0;
+      const more = wouldJoin(ctx, cells, what), { by } = joinedOf(ctx);
+      // (The very sum the pay is made by, its rounding too: the hand says what comes.)
+      for (const p of ctx.list) {
+        const n = more.get(p.key), was = home.paid.get(p.key), had = by.get(p.key)?.houses.length ?? 0;
+        if (n && was) gold += paidTo(p.kind, was.plain, was.share, Math.min(had, SERVES[p.kind]!) + n) - p.rate;
+      }
+      return gold;
+    },
     wouldGrow: (cells, what) => home.wouldGrow(cells, what),
     get blocksAMinute() {
       let n = 0;

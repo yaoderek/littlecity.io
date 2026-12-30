@@ -440,29 +440,38 @@ interface PiecesMoved {
   blocks: CellKey[];
   floors: CellKey[];
   edges: EdgeKey[];
+  /**
+   * (Home 43) Several floors or edges put down at once, or put back by an undo: where they come among the others is not known. Those of
+   * the districts touched are read again from the world, in its order. (A field in hand, a row of Path taken back: every square the
+   * pointer crossed went through every block of the world for it.)
+   */
+  again?: boolean;
+  /** A block put back in the middle by an undo (a tree a house stood on): the blocks too. */
+  blocksAgain?: boolean;
 }
 
 /**
  * (Platform 33) Of what an edit may have touched, what it did, in the order the world after holds what is new to it: a
- * map keeps its keys in the order they were first set, and so must a district's copy. Null: that order is not known (an
- * undo that puts something back in the middle; floors or edges put down by more than one edit).
+ * map keeps its keys in the order they were first set, and so must a district's copy. Where that order is not
+ * known (an undo that puts something back in the middle), `again`.
  */
-function piecesMoved(was: World, now: World, d: WorldDelta): PiecesMoved | null {
+function piecesMoved(was: World, now: World, d: WorldDelta): PiecesMoved {
   const one = d.edits >= 0 && d.edits <= 1;
   const blocks: CellKey[] = [], fresh: CellKey[] = [];
+  let blocksAgain = false;
   for (const c of d.cells) {
     const a = was.blocks.get(c), b = now.blocks.get(c);
     if (a === b) continue;
     if (b && (!a || a.seq !== b.seq)) {
-      if (d.edits < 0 || (a && one)) return null;
+      if (d.edits < 0 || (a && one)) blocksAgain = true;
       fresh.push(c);
     } else blocks.push(c);
   }
   fresh.sort((a, b) => now.blocks.get(a)!.seq - now.blocks.get(b)!.seq);
   const floors = d.cells.filter((c) => was.floors.get(c) !== now.floors.get(c));
   const edges = d.edges.filter((e) => was.edges.get(e) !== now.edges.get(e));
-  if (!one && (floors.some((c) => now.floors.has(c)) || edges.some((e) => now.edges.has(e)))) return null;
-  return { blocks: [...blocks, ...fresh], floors, edges };
+  const again = !one && (floors.some((c) => now.floors.has(c)) || edges.some((e) => now.edges.has(e)));
+  return { blocks: [...blocks, ...fresh], floors, edges, again: again || blocksAgain, blocksAgain };
 }
 
 /** `from` with these keys as they are in `now`: taken out, changed where they are, or (a block laid anew) put last. */
@@ -622,12 +631,27 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       if (!t) return null;
       t.edges.push(e);
     }
+    const blocksOf = new Map<number, Map<CellKey, Block>>(), floorsOf = new Map<number, Map<CellKey, FloorKind>>(), edgesOf = new Map<number, Map<EdgeKey, EdgeKind>>();
+    if (pieces.again) {
+      for (const p of touched.keys()) {
+        floorsOf.set(p, new Map());
+        if (pieces.blocksAgain) blocksOf.set(p, new Map());
+        edgesOf.set(p, new Map());
+      }
+      const at = (c: CellKey): number => {
+        const col = columnIndex(keyX(c), keyZ(c));
+        return shift?.owner.get(col) ?? owner[col]!;
+      };
+      if (pieces.blocksAgain) world.blocks.forEach((b, c) => blocksOf.get(at(c))?.set(c, b));
+      world.floors.forEach((f, c) => floorsOf.get(at(c))?.set(c, f));
+      world.edges.forEach((k, e) => edgesOf.get(at(e >> 1))?.set(e, k));
+    }
     const out: Part[] = [], held: [string, Waiting, number][] = [];
     // (A piece the pointer holds over open water, no shore near: a district of its own, after the others.)
     const apart: Part[] = [];
     for (let p = list.length; p < (shift?.list.length ?? 0); p++) {
       const t = touched.get(p)!, spec = shift!.list[p]!;
-      const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: moved(new Map(), world.blocks, t.blocks), floors: moved(new Map(), world.floors, t.floors), edges: moved(new Map(), world.edges, t.edges), ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
+      const sub: World = { version: 1, seed: world.seed, nextSeq: world.nextSeq, blocks: blocksOf.get(p) ?? moved(new Map(), world.blocks, t.blocks), floors: floorsOf.get(p) ?? moved(new Map(), world.floors, t.floors), edges: edgesOf.get(p) ?? moved(new Map(), world.edges, t.edges), ...(world.terrainGen ? { terrainGen: world.terrainGen } : {}) };
       apart.push(workedOut(keyOf(spec), spec, sub, ownLand(island, spec.own), island, p, later));
     }
     for (let p = 0; p < list.length; p++) {
@@ -639,7 +663,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           out.push(prior);
           continue;
         }
-        const sub: World = { ...prior.world, nextSeq: world.nextSeq, blocks: moved(prior.world.blocks, world.blocks, t.blocks), floors: moved(prior.world.floors, world.floors, t.floors), edges: moved(prior.world.edges, world.edges, t.edges) };
+        const sub: World = { ...prior.world, nextSeq: world.nextSeq, blocks: blocksOf.get(p) ?? moved(prior.world.blocks, world.blocks, t.blocks), floors: floorsOf.get(p) ?? moved(prior.world.floors, world.floors, t.floors), edges: edgesOf.get(p) ?? moved(prior.world.edges, world.edges, t.edges) };
         // (What the ghost showed, now placed: worked out already.)
         const shown = extra.find((x) => x.key === key && samePieces(x.world, sub) && sameCols(x.spec.own, spec.own) && sameLand(x.from, island, spec.own));
         if (shown) {

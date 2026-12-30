@@ -106,7 +106,7 @@ export interface Tells {
   reach?: { towns: number; lights: number; areas: number; times: number };
   /** (Home 39) What it pays before her reach and before any house: gold a second. */
   own?: number;
-  /** (Home 39) What sells: houses joined to it by road, the most it can serve, and what they add (0.6: 60%). */
+  /** (Home 39) What sells: houses near it or joined to it by road (Home 43), the most it can serve, and what they add (0.6: 60%). */
   roads?: { houses: number; most: number; adds: number };
 }
 
@@ -115,7 +115,7 @@ export interface Served {
   key: string;
   kind: ProducerKind;
   cells: readonly CellKey[];
-  /** The squares of road it stands on, and the houses they bring: their structures. */
+  /** The squares of road it stands on; the houses near it and those the road brings: their structures. */
   road: readonly CellKey[];
   houses: readonly number[];
   most: number;
@@ -565,8 +565,8 @@ export interface Empire {
   tells?(cell: CellKey, id: number | null, cells: readonly CellKey[]): Tells | null;
   /** (Home 39) Her buildings that sell, with the roads and houses that serve each. */
   served?(): readonly Served[];
-  /** (Home 39) What a house, or road, laid on these squares would add to each of them by its key (0.05: 5%). */
-  wouldServe?(cells: readonly CellKey[], what: 'house' | 'road'): ReadonlyMap<string, number>;
+  /** (Home 39, 43) What a house, or road, laid on these squares would have all of them together pay more, by the customers it brings: gold a second. */
+  wouldEarn?(cells: readonly CellKey[], what: 'house' | 'road'): number;
   /** (Home 39) What these squares of Garden, or this Tree, would add to a field or an orchard of hers: gold a second. */
   wouldGrow?(cells: readonly CellKey[], what: 'garden' | 'tree'): number;
   ripe(): readonly Ripe[];
@@ -577,8 +577,8 @@ export interface Empire {
   specials(): readonly { piece: SpecialPiece; price: number; held: number }[];
   /** The gold price of `n` more blocks now. */
   blockPrice(n: number): number;
-  /** (Home 18) What one more of this kind would earn in the town nearest (x, z): gold a second, or a works' Blocks a minute (`good`: on its best ground). */
-  paysNext(kind: ProducerKind, at?: { x: number; z: number } | null, good?: boolean): { gold: number; blocks: number; share: number };
+  /** (Home 18) What one more of this kind would earn in the town nearest (x, z): gold a second, or a works' Blocks a minute (`good`: on its best ground). (Home 43) `cells`: its squares, with the customers it would have there. */
+  paysNext(kind: ProducerKind, at?: { x: number; z: number } | null, good?: boolean, cells?: readonly CellKey[]): { gold: number; blocks: number; share: number };
   /**
    * (Home 30) What a works or a dock of hers becomes with `n` more of `piece` set on these squares beside it: its level then, or,
    * short of the next level, that level and how many more it wants (`more`); what it makes at that level. Null: beside none.

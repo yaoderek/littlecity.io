@@ -3,8 +3,9 @@
 //   people       a few of them stand on the pier's end as she comes by (come and gone out of her sight, NEAR). Fired on, they
 //                run up into the town while its bell rings, and stay in till it is calm; thanking her, or made up with, they wave.
 //   its words    said by the town there and then, in its own voice (../voices): once each, never over and over.
-//   its gun      on its stone battery by the pier, looking out to sea; fired on, its name and its bar at the top and a red mark over it, turned to her, kicking back at each shot (./mood.rules.ts; its
-//                balls and its smoke are the duel's), and out to sea again after. Lost, the town is hers: "Haverstock conquered".
+//   its guns     on their stone batteries, looking out to sea; fired on, a bar over each and a red mark over the nearest, turned to her, kicking back at each shot (./mood.rules.ts; their
+//                balls and their smoke are the duel's), and out to sea again after. Its ships are ./guards.show.ts's. All lost, the town is hers: "Haverstock conquered".
+//   the mission  while it fights her: what of it is left, the row leading to the nearest.
 //
 // Its flag is ./../start.ts's, its name on the maps the map's (src/ui/lights/index.ts `mapTowns`).
 
@@ -26,6 +27,7 @@ import { hitAt } from '@/life/lights/fighting/blast/hit';
 import duel from '@/life/lights/fighting/duel/duel.rules';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
+import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { momentOf, soundAt } from '@/life/lights/sound/hooks';
 import { cached } from '@/parts/lights/art';
 import { PALETTE } from '@/style/palette';
@@ -34,6 +36,7 @@ import { townsAtSea, type Spot, type TownPier } from '../hail';
 import voices from '../voices/voices.lines';
 import { Walker, type Pt } from '../../walker';
 import { GunMark } from './gun-mark';
+import lines from './mood.lines';
 import moodRules, { MOOD } from './mood.rules';
 
 /** Columns from her within which a town's people are out, and past which they are gone; how many; seconds of calm before they come out again. */
@@ -105,6 +108,7 @@ interface State {
   /** Towns taken by force already told of. */
   told: number;
   unbar: () => void;
+  untake: () => void;
   fx: Fx;
   mark: GunMark;
   m: number[];
@@ -218,7 +222,7 @@ function gunsNow(st: State, e: Empire, her: { x: number; z: number } | null, dt:
       d = { base: st.stage.spawnMesh(batteryMesh(), place(g.x, g.y, g.z, out, 1, 1, 1, st.m)), gun: st.stage.spawnMesh(gunMesh(), place(g.x, -60, g.z, 0, 1, 1, 1, st.m)), town: g.town, out, yaw: out, shot: -1, kick: 0 };
       st.guns.set(g.id, d);
     }
-    if (!d.gun) continue;
+    d.gun ??= st.stage.spawnMesh(gunMesh(), place(g.x, -60, g.z, 0, 1, 1, 1, st.m));
     const ball = g.since === null ? undefined : contentOf(e, duel)?.balls.find((b) => b.foe === g.id);
     if (ball && ball.fired !== d.shot) [d.shot, d.kick] = [ball.fired, 1];
     d.kick = Math.max(0, d.kick - dt * 1.6);
@@ -227,35 +231,47 @@ function gunsNow(st: State, e: Empire, her: { x: number; z: number } | null, dt:
     const back = GUN.kick * d.kick * d.kick;
     d.gun.setMatrix(place(g.x - Math.sin(d.yaw) * back, g.y + MOOD.high, g.z - Math.cos(d.yaw) * back, d.yaw, GUN.size, GUN.size, GUN.size, st.m));
   }
-  // The mark over the nearest one that fires at her.
+  // The mark over the nearest of all that fires at her.
   let near: { x: number; y: number; z: number } | null = null, least = Infinity;
-  for (const g of api?.guns() ?? []) {
-    const off = her && g.since !== null ? Math.hypot(g.x - her.x, g.z - her.z) : Infinity;
-    if (off < least) [near, least] = [g, off];
+  for (const g of [...(api?.guns() ?? []), ...(api?.ships() ?? [])]) {
+    const off = her && g.since !== null && !('sunk' in g && g.sunk) ? Math.hypot(g.x - her.x, g.z - her.z) : Infinity;
+    if (off < least) [near, least] = [{ x: g.x, y: 'y' in g ? g.y + MOOD.high + 0.9 : g.kind === 'cog' ? 4 : 5.6, z: g.z }, off];
   }
-  st.mark.show(near ? [near.x, near.y + MOOD.high + 0.9, near.z] : null);
-  // Beaten: blown to pieces on its battery, which stands on bare.
-  for (const id of api?.fell() ?? [])
-    for (const d of st.guns.values()) {
-      if (d.town !== id || !d.gun) continue;
-      const g = api!.lost(id)!;
-      for (const [dx, dy] of [[0, 0.3], [0.5, 0.9], [-0.4, 0.6]] as const) hitAt(st.fx, st.stage, g.x + dx, g.y + MOOD.high + dy, g.z, { ship: false });
-      d.gun.release();
-      d.gun = null;
-    }
+  st.mark.show(near ? [near.x, near.y, near.z] : null);
+  // Beaten: blown to pieces on its battery, which stands on bare. (Made good, it is there again: ./mood.rules.ts, with her away.)
+  for (const g of api?.downs() ?? []) {
+    const d = st.guns.get(g.id);
+    if (d && !d.gun) continue;
+    if (d) for (const [dx, dy] of [[0, 0.3], [0.5, 0.9], [-0.4, 0.6]] as const) hitAt(st.fx, st.stage, g.x + dx, g.y + MOOD.high + dy, g.z, { ship: false });
+    d?.gun?.release();
+    if (d) d.gun = null;
+    else st.guns.set(g.id, { base: st.stage.spawnMesh(batteryMesh(), place(g.x, g.y, g.z, 0, 1, 1, 1, st.m)), gun: null, town: g.town, out: 0, yaw: 0, shot: -1, kick: 0 });
+  }
 }
 
-/** The gun of the town she fights, for the bar at the top: under the town's name. */
-function gunBar(): BarFoe | null {
-  const at = townsAtSea();
-  const ships = (at ? (contentOf(at.empire, moodRules)?.guns() ?? []) : []).filter((g) => g.since !== null).map((g) => ({ id: g.id, name: at!.towns.find((q) => q.id === g.town)?.name ?? '', x: g.x, z: g.z, left: MOOD.hits - g.taken, of: MOOD.hits, sunk: false }));
+/** What fights her of the towns, for the small bar over each. */
+function guardBars(): BarFoe | null {
+  const at = townsAtSea(), api = at && contentOf(at.empire, moodRules);
+  const ships = api ? [...api.guns(), ...api.ships()].filter((g) => g.since !== null).map((g) => ({ id: g.id, name: '', x: g.x, z: g.z, left: g.hits - g.taken, of: g.hits, sunk: 'sunk' in g && g.sunk })) : [];
   return ships.length ? { id: 'town-guns', ships } : null;
+}
+
+/** The mission while a town fights her: what of it is left, and the nearest of that. */
+function toTake(stage: LifeStage): TodoLine[] {
+  const at = townsAtSea(), api = at && contentOf(at.empire, moodRules), her = seaOf(stage)?.voyage?.boat;
+  if (!at || !api || !her) return [];
+  return at.towns.flatMap((tw): TodoLine[] => {
+    const left = api.left(tw.id);
+    if (!left) return [];
+    const off = (g: { x: number; z: number }): number => Math.hypot(g.x - her.x, g.z - her.z), near = [...left.guns, ...left.ships].reduce((a, b) => (off(b) < off(a) ? b : a));
+    return [{ id: `take-${tw.id}`, text: lines.line('mood.take', { town: tw.name, guns: left.guns.length, ships: left.ships.length }), picture: 'compass', at: { x: near.x, z: near.z }, lead: true, now: true, ends: () => (api.fell().includes(tw.id) ? conquestLines.line('conquest.title', { name: tw.name }) : null) }];
+  });
 }
 
 export default defineSystem<State>({
   id: 'lights.towns.mood',
   order: 46,
-  create: (ctx) => ({ stage: ctx.stage, seen: new WeakSet(), said: new Map(), walkers: [], folk: null, guns: new Map(), t: 0, told: 0, fx: new Fx(ctx.stage), mark: new GunMark(), unbar: addFoeBar(ctx.stage, gunBar), m: new Array<number>(16).fill(0) }),
+  create: (ctx) => ({ stage: ctx.stage, seen: new WeakSet(), said: new Map(), walkers: [], folk: null, guns: new Map(), t: 0, told: 0, fx: new Fx(ctx.stage), mark: new GunMark(), unbar: addFoeBar(ctx.stage, guardBars), untake: addTodos(ctx.stage, () => toTake(ctx.stage)), m: new Array<number>(16).fill(0) }),
   update(st, dt) {
     const at = townsAtSea();
     if (!at) return;
@@ -279,6 +295,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     st.unbar();
+    st.untake();
     st.fx.release();
     st.mark.release();
     for (const w of st.walkers) w.release();
