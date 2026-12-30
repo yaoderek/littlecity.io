@@ -1,5 +1,7 @@
 # Wonders 03: the last battle
 
+**The place and the gates of act 1 are replaced by order 04, the walled city (Derek, 2026-12-29).**
+
 Derek, 2026-12-29: "great lighthouse should just be a hardass fight requiring you to muster everything, your missiles might be shot down too". "make a MASSIVE outer ring you gotta fight through, and the interior area between inner and outer ring should have various outposts you gotta destroy too, like make it genuinely sprawling and massive vs just tall and babel-like. it should genuinely feel insane to fight. have there be a shield generator that blocks cruise missiles that you have to destroy, within the inner ring. get creative, but make it very hard, very challenging. like a continuous, ongoing battle not a one time thing, make it feel like you're playing a movie, and a grand one like Dune."
 
 Today: six wonders lit wake it, she sails up, presses E, and a short film plays. Nobody guards it. All of that goes; the waking stays.

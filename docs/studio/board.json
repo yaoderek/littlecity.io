@@ -23,20 +23,20 @@
     },
     {
       "id": "last-battle-place",
-      "title": "The last battle: the place",
+      "title": "The final battle: a walled city of real blocks",
       "area": "World & sea",
       "ref": "Wonders 03",
-      "state": "review",
-      "what": "The fortress in its real look: the outer wall, six strange towers, ten outposts in the drowned city, the black inner ring and the shield's generator. No fight yet.",
+      "state": "building",
+      "what": "The drawn fortress is out. A sprawling red-roofed city behind a long winding wall, all of the game's own blocks, and any part of the wall can be blasted open. First one playable corner for Derek.",
       "links": []
     },
     {
       "id": "last-battle-fight",
-      "title": "The last battle: the fight",
+      "title": "The final battle: the fight",
       "area": "Enemies & fights",
       "ref": "Wonders 03",
-      "state": "review",
-      "what": "The whole battle: break the outer wall, ten outposts in the drowned city, then the inner ring, its shield and the last stand. About 36 minutes with the best fleet. Still to come: the red sky and the ending.",
+      "state": "todo",
+      "what": "Outposts, shield and last stand stay, and move into the new city once Derek likes its first corner.",
       "links": []
     },
     {
