@@ -235,6 +235,8 @@ export const WAR_PREFIX = 'warships-';
 /** A gun of her fleet's counts this many of one she fires by hand. */
 const FLEET_GUNS = 1.4;
 /** Armed, so her fleet engages it; the duel never fires for it. */
+/** (Fighting 55) In a city's canals: how much of its length must lie on water. */
+const keelOf = (p: { kind: WarshipKind }): number => (BIG.has(p.kind) ? 0.55 : 1);
 const ARMS = { reach: 0.01, lay: 99, wait: 1e9, reload: 99 } as const;
 
 interface Mark extends Pick<Ship, 'x' | 'z' | 'heading' | 'key'> {
@@ -455,9 +457,9 @@ export default defineRules<Bag, Warships>({
       const lane = p.phase !== 'run' && now?.sent?.round.lane?.(p);
       if (lane) {
         const c = now!.sent!.round, a = Math.atan2(p.z - c.z, p.x - c.x) + p.round * 0.12, d = Math.hypot(p.x - c.x, p.z - c.z);
-        if (lane !== 'shut') helm.steer(p.id, p, headingOf(lane.x - p.x, lane.z - p.z), pace * (BIG.has(p.kind) ? 1.5 : 1.15), k.turn * 1.3, dt);
+        if (lane !== 'shut') helm.steer(p.id, p, headingOf(lane.x - p.x, lane.z - p.z), pace * (BIG.has(p.kind) ? 1.5 : 1.15), k.turn * (BIG.has(p.kind) ? 2 : 1.3), dt, keelOf(p));
         else if (d > c.r - 12) helm.steer(p.id, p, headingOf(c.x + Math.cos(a) * c.r - p.x, c.z + Math.sin(a) * c.r - p.z), pace, k.turn, dt);
-        else helm.steer(p.id, p, p.heading, 0.2, k.turn, dt);
+        else helm.steer(p.id, p, p.heading, 0.2, k.turn, dt, keelOf(p));
         return void (p.way = toward(p.way, helm.ways.get(p.id) ?? 0, 3, dt));
       }
       if (p.phase === 'come') helm.steer(p.id, p, now?.met ? p.heading : headingOf(her.x - p.x, her.z - p.z), now?.met ? pace * 0.7 : pace, k.turn, dt);
@@ -485,7 +487,7 @@ export default defineRules<Bag, Warships>({
           // Round her at its own distance: nearer it opens out, farther it closes.
           want = to + p.round * Math.max(18, Math.min(150, 90 - (D - k.stands) * (BIG.has(p.kind) ? 9 : 13))) + swing;
         }
-        helm.steer(p.id, p, want, pace, k.turn, dt);
+        helm.steer(p.id, p, want, pace, k.turn, dt, now?.sent?.round.lane ? keelOf(p) : 1);
       }
       p.way = toward(p.way, helm.ways.get(p.id) ?? 0, 3, dt);
     };
