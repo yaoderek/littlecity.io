@@ -1,5 +1,5 @@
 // `?empire=new&ready=two-bars` (Fighting 24): two foes at once. Her frigate at sea with two kraken spears aboard, a kraken
-// rising round her and a Red Sails pair coming at her: the nearer has the bar, the other the thin one under it.
+// rising round her and a Red Sails pair coming at her: the kraken has the one bar at the top, each brig a small one over it.
 
 import { defineScene } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -11,7 +11,7 @@ import { fleetAtSea } from '../kraken/kraken-fleet.scene';
 export default defineScene({
   id: 'two-bars',
   name: 'The health bar: two foes',
-  sees: 'At the helm of her frigate, a kraken risen round her and two Red Sails brigs coming at her. The nearer foe has the bar, the other a thin bar under it, never one over the other. By her own bar, bottom middle: "F Kraken spear (2)".',
+  sees: 'At the helm of her frigate, a kraken risen round her and two Red Sails brigs coming at her. The kraken has the one bar at the top; each brig has a small red bar over it. By her own bar, bottom middle: "F Kraken spear (2)".',
   from: 'launch',
   make(kit) {
     const r = fleetAtSea(kit, ['frigate', 'cog'], { hull: 1, guns: 1, sails: 0 });
