@@ -26,6 +26,7 @@ import { empireOf } from '@/life/lights/empire';
 import { lookingFrom } from '../../fighting/sight';
 import { eyeAway } from '../../sea/missile/eye-away';
 import { BASTIONS, basin, CITADELS, FALLEN, GATES, GENERATOR, HOUSE, INNER, INNER_BASTIONS, MID, OUTER, OUTPOSTS, placeOf, ringLand, RUINS, spotOf, WORK_LAND, type Outpost, type Ruin } from '../great-lighthouse.plan';
+import { WALLED } from '../walled-city/plan';
 import { casingMesh, fallenMesh, HULKS, plateMesh, RINGS, ruinsMesh, SLICE, slicesOf, stretches, stretchMesh, wheelMesh } from './great-ring.meshes';
 import { apron, dockMesh, flakMesh, forkMesh, grilleMesh, headMesh, hoopMesh, LENS_OUT, lensMesh, pitMesh, potMesh, rockApron, shacklesMesh, SLIP } from './outposts.meshes';
 
@@ -306,7 +307,8 @@ export default defineSystem<State>({
     st.look = 0;
     if (st.asked) return;
     st.asked = true;
-    st.hers = hersOn(next.shape);
+    // (World 25) The walled city stands in its place, in blocks: nothing of it is drawn.
+    st.hers = WALLED ? null : hersOn(next.shape);
     if (!st.hers) return;
     solidsOf(st);
     st.parts = partsOf(st);

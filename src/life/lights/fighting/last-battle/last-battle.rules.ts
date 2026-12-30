@@ -42,6 +42,7 @@ import { raiseDome } from '../blast/shield';
 import { GATE, gateFoe, holdersOf, INNER_GATES, leafOf, leafStands, OUTER_GATES, winchFoe } from './gate';
 import { cellsOf, THINGS } from './things';
 import { FIELD, fieldIn, hitsOfPost, outpostOf, type Field } from './last-field';
+import { WALLED } from '../../wonders/walled-city/plan';
 import { isLastBox, LAST_WORKS, lastBox, quietGuns } from './last-guns';
 
 export const BATTLE = {
@@ -161,7 +162,8 @@ export default defineRules<LastBag, LastBattle>({
       const w = ctx.world ?? null;
       if (w === lookedIn) return;
       lookedIn = w;
-      up = new Set(w ? GATES.filter((g) => leafStands(w, g)).map((g) => g.id) : []);
+      // (World 25) The walled city has no gate: the battle on it is fitted to it once its corner is agreed.
+      up = new Set(w && !WALLED ? GATES.filter((g) => leafStands(w, g)).map((g) => g.id) : []);
       there ||= OUTER_GATES.some((g) => up.has(g.id));
       // (What is down in the save and stands: looked for then alone.)
       if (w) for (const o of [...OUTPOSTS, GENERATOR]) if (broken.has(o.id) && cellsOf(w, o.id).length) up.add(o.id);

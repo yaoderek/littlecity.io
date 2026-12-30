@@ -10,12 +10,14 @@
 import { CELL_H, columnIndex, keyX, keyY, keyZ, SEA_Y, SIZE_X, SIZE_Z, unedge, type Chunk } from '@/core/grid';
 import { isFloorKind, type StructureKind } from '@/core/kinds';
 import { hashCombine } from '@/core/rand';
-import { MAT, type Terrain } from '@/core/world';
+import { MAT, type Terrain, type World } from '@/core/world';
 import { EDGE_FAR, MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { Crag, cragHash, type Stands } from '@/gen/terrain/crag';
 import { emitSlab } from '@/gen/terrain/terrain.gen';
 import type { Structure } from '@/resolve/plan';
-import { PALETTE, rampColor } from '@/style/palette';
+import { personalityOf } from '@/style/houses';
+import { structureStyle } from '@/resolve/structures';
+import { PALETTE, rampColor, RAMPS } from '@/style/palette';
 import { terraceGrass } from '@/style/terrain';
 import { sortIndicesBy } from './tiles/sort';
 
@@ -236,6 +238,32 @@ const cellOf = (x: number, y: number, z: number): number => x + z * 4096 + y * 1
 const SIL_BUILDER = new MeshBuilder({ ink: 'far' }), LAND_BUILDER = new MeshBuilder({ ink: 'terrain' });
 
 /**
+ * (World 25) A house far off has its own roof: a town of red roofs is red from as far as it is seen (it was boxes in its walls' colours).
+ * Said by the view for the world it draws; a worker's houses carry theirs (./tiles/tile-build.ts).
+ */
+let farWorld: World | null = null;
+export const farRoofsOf = (w: World): void => void (farWorld = w);
+export type FarHouse = Structure & { roof?: number };
+const roofs = new WeakMap<Structure, number>();
+/** A house's roof, its colour's place in the ramp and one more; 0: no roof known. */
+export function farRoof(s: FarHouse): number {
+  if (s.kind !== 'house') return 0;
+  if (s.roof !== undefined) return s.roof;
+  let r = roofs.get(s);
+  if (r === undefined && farWorld) roofs.set(s, (r = personalityOf(s.seed, s.color, undefined, s.cells.length, false, structureStyle(farWorld, s)).roof + 1));
+  return r ?? 0;
+}
+/** How high a far roof rises in its middle, and over a house one column deep (world units). */
+const FAR_ROOF = { rise: 0.62, thin: 0.22 } as const;
+/** The roof over one column of a house at height `y`: high at the corners the house goes on all round, low at its eaves. */
+function farRoofInto(b: MeshBuilder, x: number, y: number, z: number, on: (x: number, z: number) => boolean): void {
+  const up = (cx: number, cz: number): number => y + (on(cx - 1, cz - 1) && on(cx, cz - 1) && on(cx - 1, cz) && on(cx, cz) ? FAR_ROOF.rise : 0);
+  const p: [number, number, number][] = [[x, up(x, z), z], [x, up(x, z + 1), z + 1], [x + 1, up(x + 1, z + 1), z + 1], [x + 1, up(x + 1, z), z]];
+  const m: [number, number, number] = [x + 0.5, Math.max((p[0]![1] + p[2]![1]) / 2, (p[1]![1] + p[3]![1]) / 2) + (p.every((q) => q[1] === y) ? FAR_ROOF.thin : 0), z + 0.5];
+  for (let i = 0; i < 4; i++) b.tri(p[i]!, p[(i + 1) % 4]!, m);
+}
+
+/**
  * The structures of one chunk as a silhouette: each column of cells of one structure a single box (faces
  * against a full neighbour left out), floors as thin slabs, walls and fences as thin boxes, every structure
  * in its own colour and outline. Some thirty times fewer vertices than the full blocks.
@@ -300,7 +328,7 @@ export function silhouetteInto(b: MeshBuilder, structures: readonly Structure[],
     const solid = inset <= FULL;
     let blocks: Block[] | null = null;
     if (joined && solid) {
-      const k = `${s.kind}:${s.color}`;
+      const k = `${s.kind}:${s.color}:${farRoof(s)}`;
       let like = alike.get(k);
       if (!like) alike.set(k, (like = { of: s, blocks: [] }));
       blocks = like.blocks;
@@ -313,6 +341,8 @@ export function silhouetteInto(b: MeshBuilder, structures: readonly Structure[],
       if (!ys) columns.set(k, (ys = []));
       ys.push(keyY(c));
     }
+    const roof = farRoof(s), tops = new Map<number, number>();
+    if (roof) for (const [k, ys] of columns) tops.set(k, Math.max(...ys));
     for (const [k, ys] of columns) {
       const x = k % 4096, z = Math.floor(k / 4096);
       ys.sort((p, q) => p - q);
@@ -323,6 +353,12 @@ export function silhouetteInto(b: MeshBuilder, structures: readonly Structure[],
         i = j + 1;
         const skip: Face[] = [];
         if (full.has(cellOf(x, y1 + 1, z))) skip.push('top');
+        else if (roof && !joined && y1 === tops.get(k)) {
+          skip.push('top');
+          b.setColor(RAMPS.roof[roof - 1]!);
+          farRoofInto(b, x, (y1 + 1) * CELL_H, z, (cx, cz) => tops.get(cx + cz * 4096) === y1);
+          b.setColor(rampColor(s.kind, s.color));
+        }
         if (y0 <= ground(x, z) || full.has(cellOf(x, y0 - 1, z))) skip.push('bottom');
         if (solid) {
           if (fullRun(x, z - 1, y0, y1)) skip.push('n');
@@ -345,7 +381,10 @@ export function silhouetteInto(b: MeshBuilder, structures: readonly Structure[],
   for (const { of, blocks } of alike.values()) {
     const inset = insetOf(of.kind);
     b.setColor(rampColor(of.kind, of.color)).setPattern(PATTERN.none).setEdge(EDGE_FAR).setInkId(SIL_BUILDER.inkOf(of.id));
-    for (const p of joinBlocks(blocks)) if (p.skip.length < 6) b.box([p.x0 + inset, p.y0 * CELL_H, p.z0 + inset], [p.x1 - inset, (p.y1 + 1) * CELL_H, p.z1 - inset], { skip: p.skip });
+    for (const p of joinBlocks(blocks)) if (p.skip.length < 6) b.box([p.x0 + inset, p.y0 * CELL_H, p.z0 + inset], [p.x1 - inset, (p.y1 + 1) * CELL_H, p.z1 - inset], { skip: farRoof(of) ? [...p.skip, 'top'] : p.skip });
+    if (!farRoof(of)) continue;
+    b.setColor(RAMPS.roof[farRoof(of) - 1]!);
+    for (const p of joinBlocks(blocks)) if (!p.skip.includes('top')) b.box([p.x0, p.y0 * CELL_H, p.z0], [p.x1, (p.y1 + 1) * CELL_H, p.z1], { only: ['top'] });
   }
 }
 

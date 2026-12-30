@@ -20,6 +20,8 @@ import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { ACROSS, BASTIONS, CITADELS, GATES, GENERATOR, INNER_BASTIONS, INNER, JAMB, ORIGIN, OUTER, OUTPOSTS, alongOf, basin, placeOf, ringLand, spotOf, WINCH, type Outpost, type Work } from './great-lighthouse.plan';
+import { cornerLand } from './walled-city/plan';
+import { walledCity } from './walled-city/walled-city';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
 export { ACROSS };
@@ -38,7 +40,7 @@ const shoreAt = (a: number): number => SHORE + 1.2 * Math.sin(a * 5 + 0.7) + 0.7
 /** The land's level: sea, a beach, then terraces two levels a step up to the plateau. */
 function levelOf(x: number, z: number): number {
   const d = dist(x, z), a = Math.atan2(z - C, x - C);
-  if (d > SHORE + 2) return ringLand(ORIGIN.x + x + 0.5, ORIGIN.z + z + 0.5);
+  if (d > SHORE + 2) return cornerLand(x, z, d);
   const edge = shoreAt(a);
   if (d > edge) return 0;
   if (d > edge - 1.6) return 1;
@@ -67,7 +69,7 @@ function build(ring: boolean): Wonder {
   const roll = dice(8048);
   // (Bare rock under the walls and where one fell in; low under them, so nothing shows where a wall is cut for her eye. An outpost's island
   // is no rock: its cliffs stood out of what is drawn over it.)
-  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z) : 0), (x, z, h) => dist(x, z) > SHORE + 2 ? dist(x, z) > OUTER.in || (dist(x, z) > INNER.in && dist(x, z) < INNER.out) : h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
+  const terrain = land(ACROSS, 8048, (x, z) => (ring || dist(x, z) <= SHORE + 2 ? levelOf(x, z) : 0), (x, z, h) => dist(x, z) <= SHORE + 2 && h >= 2 && DIRS.some(([dx, dz]) => levelOf(x + dx, z + dz) < h - 1));
   const b = builder(terrain, 'great-lighthouse');
   const taken = (x: number, y: number, z: number): boolean => b.world.blocks.has(b.cell(x, y, z));
 
@@ -111,7 +113,7 @@ function build(ring: boolean): Wonder {
   each(1, 1, ACROSS - 2, ACROSS - 2, (x, z) => {
     if (b.ground(x, z) === 1 && dist(x, z) <= SHORE + 2 && !taken(x, 1, z) && roll() < 0.25) attempt(() => b.block('tree', x, 1, z));
   });
-  if (ring) theRing(b);
+  if (ring) walledCity(b);
   // Its lamp and its top, as the drawn tower has them.
   const level = (y: number): number => Math.floor(PLATEAU + y / CELL_H), mid = Math.round(C);
   return { ...handOver(b, ACROSS, { x: mid, y: level(PHAROS.lamp), z: mid }), top: level(PHAROS.top) };

@@ -8,7 +8,8 @@
 
 import type { FoeArms } from '@/empire/lights/fighting/foes';
 import { slotBox, slotOf } from '@/world/big/chart';
-import { BASTIONS, CITADELS, INNER_BASTIONS, OUTPOSTS, placeOf, type Spot } from '../../wonders/great-lighthouse.plan';
+import { TOWERS, WALLED } from '../../wonders/walled-city/plan';
+import { BASTIONS, CITADELS, INNER_BASTIONS, ORIGIN, OUTPOSTS, placeOf, type Spot } from '../../wonders/great-lighthouse.plan';
 
 export const LAST = 'great-lighthouse';
 const START = `${LAST}-`;
@@ -26,7 +27,7 @@ export function gunQuiet(ctx: object, gun: string): boolean {
   return !!q && ((q.wall && (gun.startsWith(`${of}citadel`) || gun.startsWith(`${of}bastion`))) || (q.inner && gun.startsWith(`${of}inner`)));
 }
 
-export type LastPart = 'citadel' | 'bastion' | 'inner' | 'flak' | 'mortar' | 'prison';
+export type LastPart = 'tower' | 'citadel' | 'bastion' | 'inner' | 'flak' | 'mortar' | 'prison';
 export interface LastGunDef {
   arms: FoeArms;
   /** How near she comes before it turns to her (columns); strikes before the one that brings it down; its hull as a foe. */
@@ -36,6 +37,8 @@ export interface LastGunDef {
 }
 const turns = 'last';
 export const LAST_GUNS: Record<LastPart, LastGunDef> = {
+  // (World 25) A tower of the walled city's: no armour, a ball that strikes it is a blast there as anywhere on the wall.
+  tower: { arms: { reach: 24, lay: 2.4, wait: 4, reload: 6, power: 1, drilled: true, turns }, sight: 32, armour: 0, r: 1.2 },
   citadel: { arms: { reach: 31, lay: 2.4, wait: 3.8, reload: 5, volley: 2, power: 2, drilled: true, turns }, sight: 40, armour: 28, r: 1.6 },
   bastion: { arms: { reach: 28, lay: 2.2, wait: 3.6, reload: 5, power: 2, drilled: true, turns }, sight: 36, armour: 28, r: 1.5 },
   inner: { arms: { reach: 32, lay: 2.2, wait: 3.6, reload: 4.4, volley: 2, power: 3, drilled: true, turns }, sight: 40, armour: 40, r: 1.6 },
@@ -58,14 +61,16 @@ const cell = (s: Spot): { x: number; z: number } => {
 };
 const work = (id: string, part: LastPart, at: Spot, guns: readonly Spot[]): LastWork => ({ id, part, ...placeOf(at), guns: guns.map(cell) });
 /** Every work with guns, the outer wall's first. */
-export const LAST_WORKS: readonly LastWork[] = slotOf(LAST)
-  ? [
+export const LAST_WORKS: readonly LastWork[] = !slotOf(LAST)
+  ? []
+  : WALLED
+  ? TOWERS.map((t, k): LastWork => ({ id: `tower-${k}`, part: 'tower', x: ORIGIN.x + t.x + 0.5, z: ORIGIN.z + t.z + 0.5, guns: [{ x: ORIGIN.x + t.x, z: ORIGIN.z + t.z }] }))
+  : [
       ...CITADELS.map((c) => work(c.id, 'citadel', c, c.guns)),
       ...BASTIONS.map((b) => work(b.id, 'bastion', b, b.guns)),
       ...OUTPOSTS.filter((o) => o.guns.length).map((o) => work(o.id, o.kind as LastPart, o, o.guns)),
       ...INNER_BASTIONS.map((b) => work(b.id, 'inner', b, b.guns)),
-    ]
-  : [];
+    ];
 
 export interface LastBox {
   id: string;
