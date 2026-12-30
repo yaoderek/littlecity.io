@@ -47,7 +47,7 @@ export function litBy(x: number, z: number): number {
   return 1 - told.held * (1 - on) + told.held * told.glow * FLARE.much * on * Math.exp(-behind / FLARE.over);
 }
 
-/** (./shaders/composite.ts, inside LIGHT_MIST) `ringAt`: how much of the ring's light falls at a point (x, z); `ringHeld`: how far its own lights are out. */
+/** (./shaders/composite.ts, inside LIGHT_MIST) `ringOn`: a colour at a point (x, z) with the ring's light on it; `ringHeld`: how far its own lights are out. */
 export const RING_GLSL = /* glsl */ `
 uniform vec4 uRing;          // (Look 12) the ring of light: its middle (x, z), how far out, how bright
 uniform float uRingHeld;     // ... and how far what it has not reached is dark
@@ -55,12 +55,22 @@ float ringHeld(vec2 xz){
   float r = length(xz - uRing.xy);
   return uRingHeld * smoothstep(${RING_OWN[0].toFixed(1)}, ${RING_OWN[1].toFixed(1)}, r) * smoothstep(-5.0, 1.0, r - uRing.z);
 }
-vec3 ringAt(vec2 xz, float wave){
-  float a = length(xz - uRing.xy) - uRing.z, wide = 1.6 + 0.011 * uRing.z;
-  a += (wave - 0.5) * wide * 1.6;
-  float crest = exp(-(a * a) / (wide * wide));
-  float trail = a < 0.0 ? exp(a / (9.0 + 0.09 * uRing.z)) : 0.0;
-  float first = a > 0.0 ? exp(-a / (3.0 + 0.03 * uRing.z)) : 1.0;
-  return uRing.w * (vec3(1.0, 0.86, 0.56) * crest * 0.95 + vec3(1.0, 0.62, 0.26) * (trail * 0.42 + first * step(0.0, a) * 0.22));
+vec3 ringOn(vec2 xz, float wave, vec3 g){
+  float wide = 2.4 + 0.013 * uRing.z, a = length(xz - uRing.xy) - uRing.z + (wave - 0.5) * wide * 0.7;
+  float crest = exp(-(a * a) / (wide * wide)), heart = exp(-(a * a) / (wide * wide * 0.12));
+  float trail = a < 0.0 ? exp(a / (12.0 + 0.07 * uRing.z)) : exp(-a / (4.0 + 0.04 * uRing.z));
+  // (Laid on as gold, not added: over blue water light added goes to grey.)
+  float l = dot(g, vec3(0.3, 0.59, 0.11));
+  g = mix(g, vec3(1.0, 0.66, 0.27) * (0.42 + 0.85 * l), uRing.w * min(0.85, trail * 0.5 + crest * 0.45));
+  return g + uRing.w * heart * vec3(0.5, 0.42, 0.26);
+}
+// What it has passed lies in the lamp's own warm light: the night's blue goes out of it.
+vec3 ringWarm(vec2 xz, vec3 g){
+  float on = uRing.w * (1.0 - smoothstep(-10.0 - 0.05 * uRing.z, 2.0, length(xz - uRing.xy) - uRing.z));
+  float l = dot(g, vec3(0.3, 0.59, 0.11));
+  // (Water to a clear teal, land to honey: each colour lifted, never greyed.)
+  float sea = smoothstep(0.0, 0.1, g.g - g.r) * smoothstep(0.07, 0.15, g.b - g.g);
+  vec3 warm = mix(g * vec3(1.6, 1.42, 1.02) + vec3(0.12, 0.06, 0.0), g * vec3(1.0, 1.72, 1.24) + vec3(0.03, 0.045, 0.02), sea);
+  return mix(g, mix(warm, vec3(1.0, 0.76, 0.44) * (0.25 + 1.15 * l), smoothstep(0.2, 0.46, l) * 0.7 * (1.0 - sea)), 0.85 * on);
 }
 `;

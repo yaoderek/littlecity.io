@@ -19,7 +19,8 @@ import { setLightRing } from '@/render/light-ring';
 import { soundRoom } from '@/life/lights/sound/sound.show';
 import { defineFilm, type FilmKit } from '../film';
 import { FilmSound, type FilmScore } from '../sound';
-import { END, glowAt, heldAt, hourAt, MORNING, ringAt } from './beats';
+import { END, glowAt, heldAt, hourAt, MORNING, ringAt, smooth } from './beats';
+import { townLights } from './lights';
 import { eyePath, type Ground } from './path';
 
 /** Its music, made to its own clock (tools/music/ending.py: a film timed anew needs it made again), and the water under it. */
@@ -65,6 +66,7 @@ export default defineFilm({
     if (q) q.now = false;
     let from: number | null = null, landed = false;
     const view = appView();
+    const lights = townLights(k.stage, k.empire, home);
     let sound: FilmSound | null = null;
     if (!k.still) {
       soundRoom(k.stage, true);
@@ -75,6 +77,7 @@ export default defineFilm({
         from ??= signals.time.phase;
         lampClock(GREAT.id, Math.max(0, t - END.spark));
         setLightRing({ x: MID.x, z: MID.z, radius: ringAt(t, far), glow: glowAt(t), held: heldAt(t) });
+        lights.step(smooth(END.held[0], END.held[1], t) * (1 - smooth(END.dawn[0] + 2, END.dawn[0] + 8, t)));
         if (t >= 0) sound?.at(t);
         // (Her beach is built while the view is still over the sea.)
         if (t > 16) view?.aheadAt?.(home.x, home.z);
@@ -99,6 +102,7 @@ export default defineFilm({
         if (!k.still) soundRoom(k.stage, false, QUIET);
         lampClock(GREAT.id, null);
         setLightRing(null);
+        lights.close();
       },
     };
   },

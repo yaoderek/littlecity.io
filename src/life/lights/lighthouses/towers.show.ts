@@ -31,7 +31,7 @@ import { fly, place } from '@/life/motion/pose';
 import { glintMesh } from '@/parts/lights/art';
 import { PIECES } from '@/parts/lights/great/chain';
 import { lampGlowMesh, rayMesh, towerBeamMesh, towerCut, towerMesh, towerOutline, towerSize, type TowerLook } from '@/parts/lights/lighthouse';
-import { litBy } from '@/render/light-ring';
+import { lightRing, litBy } from '@/render/light-ring';
 import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
@@ -226,7 +226,8 @@ function drawLamp(st: State, w: Tower, signals: Signals): void {
   const s = signals.time.seconds, night = 1 - signals.time.light;
   const lamp = (w.fall && !w.fall.whole) || (!w.look && w.gone) ? { glow: 0, spark: 0, lit: false } : w.t < 0 ? { glow: 0, spark: 0, lit: false } : w.t === Infinity ? { glow: w.lampBack, spark: 0, lit: true } : lampAt(w.t);
   const by = litBy(x, z);
-  lamp.glow *= by;
+  // (Led by the ending it takes as a lamp does, without the flare that would fill the picture.)
+  lamp.glow = Math.min(lamp.glow, w.look === 'pharos' && clocks.has(w.l.id) ? 1.15 : 9) * by;
   const eye = eyeFrom(w.lamp);
   const vast = w.look === 'pharos';
   const chain = w.look === 'stripes' || w.look === 'stone' || w.look === 'rock';
@@ -277,6 +278,8 @@ function drawCrown(st: State, w: Tower, signals: Signals): void {
   const on = burns ? need : Math.min(lit, need);
   const turn = burns ? (signals.time.seconds / CROWN.slow) * Math.PI * 2 : 0;
   const pulse = awake && w.l.state !== 'lit' ? 1 + 0.18 * Math.sin(signals.time.seconds * 2.2) : 1;
+  // (In the dark before it takes, they are out with every other light.)
+  const seen = burns ? 1 : 1 - (lightRing()?.held ?? 0);
   while (w.rays.length < need) w.rays.push(st.stage.spawnMesh(rayMesh(), HIDDEN));
   for (let i = 0; i < w.rays.length; i++) {
     const h = w.rays[i]!;
@@ -289,7 +292,7 @@ function drawCrown(st: State, w: Tower, signals: Signals): void {
     for (const k of [0, 1, 2, 4, 5, 6]) M[k]! *= wide;
     for (const k of [8, 9, 10]) M[k]! *= long;
     h.setMatrix(M);
-    h.setParams(CROWN.dark + (CROWN.lit - CROWN.dark) * next, 0, -1);
+    h.setParams((CROWN.dark + (CROWN.lit - CROWN.dark) * next) * seen, 0, -1);
   }
 }
 const raysOut = new WeakMap<InstanceHandle, number>();

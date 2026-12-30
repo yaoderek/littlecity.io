@@ -30,7 +30,12 @@ export function lastScene(kit: SceneKit, id: string, at: Spot, o: { kinds?: read
   const s = st.e.snapshot() as unknown as { relit: { id: string; x: number; z: number }[]; content: Record<string, unknown> };
   for (const l of st.e.lighthouses().filter((q) => q.id.startsWith('wonder-')).slice(0, st.e.lightsLit().need)) if (!s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
   // (The ring's own squadrons are sunk too: only the light is left.)
-  if (o.won) s.content['last-battle'] = { act: 4, broken: [], hurt: {}, waves: WAVES.length, wards: WARDS.length };
+  // (And by then every lighthouse she came by is lit and every town has met her: what the ending's light passes.)
+  if (o.won) {
+    s.content['last-battle'] = { act: 4, broken: [], hurt: {}, waves: WAVES.length, wards: WARDS.length };
+    for (const l of st.e.lighthouses()) if (l.id !== 'great' && !s.relit.some((r) => r.id === l.id)) s.relit.push({ id: l.id, x: l.x, z: l.z });
+    for (const t of Object.values((s as unknown as { towns?: Record<string, { met: boolean; standing: number }> }).towns ?? {})) Object.assign(t, { met: true, standing: Math.max(60, t.standing) });
+  }
   // (A captain so far on has met the kraken.)
   s.content.kraken = { ...(s.content.kraken as object), sails: 9, warned: true };
   st.e = st.fresh(s as unknown as Record<string, unknown>);

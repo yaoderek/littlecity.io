@@ -33,8 +33,20 @@ try {
     };
     requestAnimationFrame(tick);
   });
+  // `--profile`: where the page's time goes from the press to three seconds in.
+  const cdp = flags.profile ? await page.context().newCDPSession(page) : null;
+  if (cdp) {
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+    await cdp.send('Profiler.start');
+  }
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__lcFilm.now()?.id === 'ending', null, { timeout: 8000 });
+  if (cdp) {
+    await page.waitForTimeout(3500);
+    const { profile } = await cdp.send('Profiler.stop');
+    fs.writeFileSync(path.join(OUT, 'start.cpuprofile'), JSON.stringify(profile));
+  }
   if (live) {
     if (flags.skip) {
       await page.waitForFunction((t) => (window.__lcFilm.now()?.t ?? 99) >= t, Number(flags.skip), { timeout: 60000 });
