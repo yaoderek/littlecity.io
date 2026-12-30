@@ -56,7 +56,7 @@ describe('the chart’s areas', () => {
   });
 
   test('only water she sailed counts: not what land, a rocket or a lane beside it has seen, and nothing before she ever sailed', () => {
-    const c = map.middle(map.list.findIndex((a) => a.id === 'middleholm')), i = map.at(c.x, c.z);
+    const c = map.middle(map.list.findIndex((a) => a.id === 'greenhaven')), i = map.at(c.x, c.z);
     const been = (line: (x: number, z: number) => boolean, clear = (_x: number, _z: number): boolean => false): boolean => sailedIn(map, CHART_SIZE, line, clear)[i]!;
     expect(been((x) => Math.abs(x - c.x) <= 18)).toBe(true);
     expect(been((x, z) => Math.hypot(x - c.x, z - c.z) <= 44)).toBe(false);
