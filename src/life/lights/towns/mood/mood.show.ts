@@ -264,7 +264,7 @@ function toTake(stage: LifeStage): TodoLine[] {
     const left = api.left(tw.id);
     if (!left) return [];
     const off = (g: { x: number; z: number }): number => Math.hypot(g.x - her.x, g.z - her.z), near = [...left.guns, ...left.ships].reduce((a, b) => (off(b) < off(a) ? b : a));
-    return [{ id: `take-${tw.id}`, text: lines.line('mood.take', { town: tw.name, guns: left.guns.length, ships: left.ships.length }), picture: 'compass', at: { x: near.x, z: near.z }, lead: true, now: true, isDone: () => api.fell().includes(tw.id) }];
+    return [{ id: `take-${tw.id}`, text: lines.line('mood.take', { town: tw.name, guns: left.guns.length, ships: left.ships.length }), picture: 'compass', at: { x: near.x, z: near.z }, lead: true, now: true, ends: () => (api.fell().includes(tw.id) ? conquestLines.line('conquest.title', { name: tw.name }) : null) }];
   });
 }
 
