@@ -67,6 +67,8 @@ export const TIDE = {
   most: 9,
   /** Ships asleep see her this near over open water. */
   sees: 17,
+  /** An outpost that strikes her is the thing to do while it is this near, and for so long; farther off, on is. */
+  presses: 50,
   /** The foundry: seconds before its first, and between two. */
   foundry: [22, 60],
 } as const;
@@ -341,7 +343,7 @@ export default defineRules<LastBag, LastBattle>({
       }
       if (!pressed) return;
       const p = onChart(POSTS.find((q) => q.id === pressed!.id)!);
-      if (broken.has(pressed.id) || s.played - pressed.at > 50 || Math.hypot(p.x - her.x, p.z - her.z) > 80) pressed = null;
+      if (broken.has(pressed.id) || s.played - pressed.at > 50 || Math.hypot(p.x - her.x, p.z - her.z) > TIDE.presses) pressed = null;
     };
     const walls: Record<'outer' | 'inner', Spot[] | null> = { outer: null, inner: null };
     /** Places along a wall with water before it and behind. */
