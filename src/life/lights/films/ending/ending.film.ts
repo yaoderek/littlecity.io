@@ -82,7 +82,7 @@ export default defineFilm({
         lights.step(smooth(END.held[0], END.held[1], t) * (1 - smooth(END.dawn[0] + 2, END.dawn[0] + 8, t)));
         if (t >= 0) sound?.at(t);
         // (Her beach is built while the view is still over the sea.)
-        if (t > 16) view?.aheadAt?.(home.x, home.z);
+        if (t > 16) (view as { aheadAt?(x: number, z: number): void } | undefined)?.aheadAt?.(home.x, home.z);
       },
       hour: (t) => (from === null ? null : hourAt(t, from)),
       lands: again
