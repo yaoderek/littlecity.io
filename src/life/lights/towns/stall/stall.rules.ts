@@ -17,8 +17,8 @@
 import { key } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { isPlanned } from '@/core/whole';
-import { atHelmOf, burnFoe, enemy, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
-import { COUNTED, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, OWN_DYES, PATCHED, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
+import { atHelmOf, burnFoe, enemy, foesOf, onFell, strikeFoe } from '@/empire/lights/fighting/foes';
+import { COUNTED, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, OWN_DYES, PATCHED, purseOf, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
 import { hasItem, hasPlans, isItem, isSold, ITEM_IDS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
 import { at as rowAt, stageWith, TRIP, type Stage } from '@/empire/lights/sea/pay';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
@@ -131,6 +131,11 @@ export default defineRules<StallBag, Stall>({
   read: readStall,
   install({ ctx, bag, seed }) {
     const s = ctx.s;
+    // (World 26) The champion's pennant: a purse for every ship of theirs that goes under.
+    onFell(ctx, (f) => {
+      const gold = f.afloat && !f.passes && enemy(f) ? purseOf(s.content.shop, f.hits) : 0;
+      if (gold > 0) ctx.payGold(gold, key(Math.max(0, Math.floor(f.x)), 0, Math.max(0, Math.floor(f.z))), 'salvage');
+    });
     /** The Shop's bag (its rules read it before a stall is ever asked). */
     const gear = (): GearBag => s.content.shop as GearBag;
     const kinds = (): { ship: 'first' | number; kind: GearKind }[] => [...s.ships.filter((q) => q.state !== 'building').map((q) => ({ ship: q.id as number, kind: q.kind as GearKind })), ...(s.boatRepaired ? [{ ship: 'first' as const, kind: 'first' as GearKind }] : [])];

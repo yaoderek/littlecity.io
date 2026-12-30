@@ -47,6 +47,11 @@ const OWN_ART: Readonly<Record<OwnId, string>> = {
     `<path d="M12 22c-6 8-6 21 1 23h22c7-2 7-15 1-23z" fill="#d9b98a" ${INK}/><path d="M11 22c4-9 22-9 26 0-4 4-22 4-26 0z" fill="#f4bf3a" ${INK}/><path d="M14 27c6 3 14 3 20 0" fill="none" stroke="#a8713f" stroke-width="2" stroke-linecap="round"/>` +
     `<path d="M25 18V4" fill="none" stroke="#3a2f2a" stroke-width="3.600" stroke-linecap="round"/><path d="M25 18V4" fill="none" stroke="#c98a2a" stroke-width="1.500" stroke-linecap="round"/><path d="M25 7c-5 0-6-3-6-5 4 0 6 2 6 5zM25 7c5 0 6-3 6-5-4 0-6 2-6 5zM25 13c-5 0-6-3-6-5 4 0 6 2 6 5zM25 13c5 0 6-3 6-5-4 0-6 2-6 5z" fill="#ffd75e" stroke="#3a2f2a" stroke-width="1.500" stroke-linejoin="round"/>` +
     `<circle cx="24" cy="35" r="4.200" fill="#f4bf3a" stroke="#a8713f" stroke-width="1.600"/>`,
+  // A gold pennant with a laurel wreath on it.
+  champion:
+    `<path d="M8 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M8 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/><circle cx="8" cy="4.500" r="2.800" fill="#f2c04a" ${INK}/>` +
+    `<path d="M9 8h35l-8 11 8 11H9z" fill="#f4bf3a" ${INK}/><path d="M9.900 11h29l-1.500 2H9.900zM9.900 25h27.500l1.500 2h-29z" fill="#e2553f"/>` +
+    `<path d="M19 14c-3 3-2 9 4 10M29 14c3 3 2 9-4 10" fill="none" stroke="#3f8f72" stroke-width="3" stroke-linecap="round" stroke-dasharray="3 1.800"/>`,
   // A blue sail, white seams, the wind in it.
   bluesails:
     `<path d="M9 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M9 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/>` +
