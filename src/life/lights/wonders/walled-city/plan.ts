@@ -49,33 +49,70 @@ export function inside(x: number, z: number): boolean {
   return odd;
 }
 
-/** The harbour's basin behind the north wall, and the canal: along behind the cove and the headland, then down behind the west wall. */
+/** Behind the wall is water all along it, a ship's width and more: the harbour's basin on the north, a passage from it by the cove's corner
+ * to the canal, and the canal round behind the headland and the west wall. Only a row of houses leans on the wall here and there, on a
+ * quay ROW columns out from its line, and falls with it. */
 export const BASIN = { x0: 62, z0: 24, x1: 92, z1: 37 } as const;
-export const CANAL = { z0: 46, z1: 53, x0: 35, x1: 42 } as const;
-/** The canal's arm into the headland begins here, so a hole in the headland's wall comes out on water too. */
-export const INLET = 34;
-/** The bridge over the canal, on the street up from the cove's quay. */
-export const BRIDGE = { x0: 52, x1: 53 } as const;
+/** The harbour quarter begins here, east of the passage. */
+export const PORT = 68;
+export const ROW = 3.1;
+/** The canal's south and east banks before they bend. */
+const BANK = { z: 53, x: 42.5 } as const;
+/** The bridge from the cove's row over the canal. */
+export const BRIDGE = { x0: 52, x1: 53, z0: 43 } as const;
 
 /** The grand dome's middle, the ground it stands on, and the white square before it. */
 export const DOME = { x: 66, z: 66, r: 8.4, land: 5 } as const;
-export const SQUARE = { x0: 60, z0: 53, x1: 72, z1: 57, land: 3 } as const;
+export const SQUARE = { x0: 69, z0: 50, x1: 79, z1: 55, land: 3 } as const;
+/** The old town's hill: its middle and its top's level; a level lower every STEP columns out. */
+export const HILL = { x: 52, z: 71, top: 9, step: 2.3 } as const;
 
 /** Bars of sand off the wall, never against it: [x, z, along x, along z]. */
 export const BARS: readonly (readonly [number, number, number, number])[] = [
   [53, 32.5, 4.6, 2.6], [37, 24, 5, 1.8], [24.5, 40, 1.9, 5.4], [24, 60, 1.7, 4.4], [72, 14, 4.2, 1.6],
 ];
+/** Rocks off the open shores, a house or two on each: [x, z, radius]. */
+export const ROCKS: readonly (readonly [number, number, number])[] = [
+  [39, 74, 2.7], [42, 84, 3.2], [36.5, 81, 1.9], [54, 90.5, 2.6], [91, 52, 2.4], [89.5, 45, 1.8], [70, 91, 2.2],
+];
+/** Small coves bitten out of the shores: [x, z, radius]. */
+const COVES: readonly (readonly [number, number, number])[] = [[45, 63, 3.6], [49, 85, 4.4], [64, 88, 4.6], [85, 58, 3.8], [59, 55, 2.6]];
 
 const wave = (x: number, z: number): number => 0.9 * Math.sin(x * 0.42 + 0.7) * Math.cos(z * 0.36) + 0.5 * Math.sin((x + z) * 0.31);
+/** A shore's bends along it, about 3 columns either way. */
+const bend = (t: number, s: number): number => 1.8 * Math.sin(t * 0.24 + s) + 1.1 * Math.sin(t * 0.53 + s * 2.3) + 0.6 * Math.sin(t * 1.15 + s * 3.1);
+const within = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+/** How far a column is in from the city's shore (below 1: water). */
+function ashore(x: number, z: number, far: number): number {
+  const bank = z - BANK.z - within(1.4 + bend(x, 1), 0, 3.6);
+  const north = Math.max(Math.min(z - 44, x - PORT + 1), bank);
+  const west = x - BANK.x - within(1.6 + bend(z, 4), 0, 4.6);
+  let edge = Math.min(north, west, 84 + 1.4 * bend(x, 2.2) - z, 85 + 1.2 * bend(z, 5.1) - x, far - 43 + 0.8 * bend(x - z, 0.4));
+  for (const [cx, cz, r] of COVES) edge = Math.min(edge, hyp(x - cx, z - cz) - r + 1);
+  return edge;
+}
 /** The land's level at a column of the corner (0: water). `far`: columns from the lighthouse. */
 export function cornerLand(x: number, z: number, far: number): number {
   for (const [bx, bz, rx, rz] of BARS) if (hyp((x - bx) / rx, (z - bz) / rz) + 0.12 * Math.sin(Math.atan2(z - bz, x - bx) * 3 + bx) < 1) return 1;
-  if (far < 44 || !inside(x, z) || fromLine(x, z) < 5) return 0;
-  if (z <= CANAL.z1 + (x > 60 ? -9 : 0) || x <= CANAL.x1) return 0;
-  const south = 84 + wave(x, z) * 1.6 - z, east = 86 + wave(z, x) * 1.6 - x, edge = Math.min(south, east, (far - 44) * 1.1, z - (x > 60 ? 44 : 53), x - CANAL.x1);
-  if (edge < 1) return edge > 0 ? 1 : 0;
+  for (const [rx, rz, r] of ROCKS) {
+    const d = hyp(x - rx, z - rz) + 0.35 * Math.sin(Math.atan2(z - rz, x - rx) * 3 + rx);
+    if (d < r) return d < r - 1.1 ? 2 : 1;
+  }
+  if (far < 43 || !inside(x, z) || fromLine(x, z) < 5) return 0;
   if (hyp(x - DOME.x, z - DOME.z) < DOME.r + 1.6) return DOME.land;
+  const edge = ashore(x, z, far);
+  if (edge < 1) return 0;
   if (x >= SQUARE.x0 && x <= SQUARE.x1 && z >= SQUARE.z0 && z <= SQUARE.z1) return SQUARE.land;
-  // It climbs from the quays toward the dome in low terraces.
-  return Math.max(1, Math.min(DOME.land + 1, 1 + Math.floor((edge + wave(x, z)) / 3.2)));
+  // It climbs from the quays toward the dome in low terraces, and the old town over them on its hill.
+  const terrace = within(1 + Math.floor((edge + wave(x, z)) / 3.2), 1, DOME.land + 1);
+  const hill = HILL.top - Math.floor((hyp(x - HILL.x, z - HILL.z) + wave(z, x)) / HILL.step);
+  return Math.max(terrace, Math.min(hill, 1 + Math.floor(edge / 1.6)));
 }
+
+/** (Derek 2026-12-29: "i want to blast through any part of the wall if i so please") How many times its own power a ball, a shell or a bomb of
+ * hers has on what stands in the city: a hole an ironclad fits through takes about six balls. */
+export const BITE = 1.6;
+/** A tower goes, whole, once a level of it has no more than this many of its nine columns standing. */
+export const STANDS_ON = 5;
+/** In the city, its wall and towers (chart columns; `ox`, `oz`: the slot's corner). */
+export const inCity = (x: number, z: number): boolean => WALLED && x > 24 && z > 16 && x < 94 && z < 94;

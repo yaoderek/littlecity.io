@@ -17,6 +17,8 @@ import { mischiefOf } from '@/life/mischief/director';
 import gun from '../../sea/acts/gun.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import { FALL_Y, SHOT } from './arc';
+import { ORIGIN } from '../../wonders/great-lighthouse.plan';
+import { BITE, inCity } from '../../wonders/walled-city/plan';
 import { tellWorld } from './stone';
 
 /** A fall to blast: where, and at what height (world units; left out: its source's). */
@@ -77,7 +79,9 @@ export default defineSystem<State>({
         st.seen.add(f);
         if (st.recent.some((r) => Math.hypot(r.x - f.x, r.z - f.z) < ONE.near)) continue;
         st.recent.push({ x: f.x, z: f.z, age: 0 });
-        mischiefOf(st.stage).blastNow([f.x, at, f.z], f.power ?? SHOT.power, f.drawn);
+        // (World 25) The walled city's stone gives way sooner: a hole in it is what she came for.
+        const bite = inCity(f.x - ORIGIN.x, f.z - ORIGIN.z) ? BITE : 1;
+        mischiefOf(st.stage).blastNow([f.x, at, f.z], (f.power ?? SHOT.power) * bite, f.drawn);
       }
     }
   },

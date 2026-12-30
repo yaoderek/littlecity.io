@@ -4,7 +4,7 @@
 
 import type { TownBuilder } from '@/scenario/builder';
 import { attempt, dice, each, styledAt } from '../kit';
-import { BASIN, BRIDGE, CANAL, cornerLand, DOME, fromLine, INLET, inside, SQUARE, TOWERS, WALL } from './plan';
+import { BASIN, BRIDGE, cornerLand, DOME, fromLine, inside, PORT, ROW, SQUARE, TOWERS, WALL } from './plan';
 
 /** House styles by their roofs (src/style/houses.ts), each with walls it is red over; the harbour's are green, a few orange. */
 const TUDOR = 3, MANOR = 4, FARM = 5, VILLA = 6;
@@ -46,10 +46,9 @@ export function walledCity(b: TownBuilder): void {
     if (!inside(x, z) || b.ground(x, z) > 0) return false;
     const d = fromLine(x, z);
     if (d < WALL.half) return false;
-    if (x >= CANAL.x0 && x <= CANAL.x1 && z >= INLET && z < CANAL.z0 && d > 4.4) return false;
-    if (z < CANAL.z0 && x < BASIN.x0 - 1) return true;
-    if (x < CANAL.x0 && z > CANAL.z0 && z < 69) return true;
-    return z > BASIN.z1 && z < 45 && x >= 59 && x < 88;
+    // (The harbour's own quay, set well back; else a row against the wall: round the headland, behind the cove, along the west.)
+    if (x >= PORT) return z > BASIN.z1 && z < 45 && x < 88;
+    return d < ROW && x < BASIN.x0 - 3 && z < 66;
   };
   const quays: [number, number][] = [];
   each(20, 14, 92, 92, (x, z) => {
@@ -58,7 +57,7 @@ export function walledCity(b: TownBuilder): void {
   const isQuay = new Set(quays.map(([x, z]) => x * 1000 + z));
 
   // ── the bridge over the canal ──
-  for (let z = CANAL.z0; z <= CANAL.z1; z++) for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) put('arch', x, 1, z, QUAY_STONE);
+  for (let x = BRIDGE.x0; x <= BRIDGE.x1; x++) for (let z = BRIDGE.z0; z < 64 && (b.ground(BRIDGE.x0, z) === 0 || b.ground(BRIDGE.x1, z) === 0); z++) if (b.ground(x, z) === 0 && !isQuay.has(x * 1000 + z)) put('arch', x, 1, z, QUAY_STONE);
 
   // ── the grand dome: a colonnade under green roofs, a smaller on it, and so to a lantern ──
   const disc = (r: number, f: (x: number, z: number, d: number) => void): void => each(Math.floor(DOME.x - r), Math.floor(DOME.z - r), Math.ceil(DOME.x + r), Math.ceil(DOME.z + r), (x, z) => {
@@ -84,11 +83,11 @@ export function walledCity(b: TownBuilder): void {
   for (let q = 0; q < 7; q++) put('tower', SQUARE.x0 - 1, b.ground(SQUARE.x0 - 1, SQUARE.z0) + q, SQUARE.z0, WHITE);
 
   // ── the timber forts of the harbour, and its piers ──
-  for (const [fx, fz] of [[64, 40], [74, 41], [84, 40]] as const) each(fx - 1, fz - 1, fx + 1, fz + 1, (x, z) => {
+  for (const [fx, fz] of [[70, 40], [78, 41], [86, 40]] as const) each(fx - 1, fz - 1, fx + 1, fz + 1, (x, z) => {
     for (let q = 1; q < 6; q++) house(x, q, z, TIMBER);
     if (x === fx && z === fz) for (let q = 6; q < 8; q++) house(x, q, z, TIMBER);
   });
-  for (const px of [68, 79]) each(px, BASIN.z1 - 8, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
+  for (const px of [73, 81]) each(px, BASIN.z1 - 8, px + 1, BASIN.z1, (x, z) => void put('dock', x, 0, z));
 
   // ── the houses: small ones without number, wall to wall and at all angles, lanes and trees between them ──
   const used = new Set<number>();
@@ -116,7 +115,7 @@ export function walledCity(b: TownBuilder): void {
   let last = -1;
   each(28, 24, 90, 90, (x, z) => {
     if (!free(x, z)) return;
-    const h = level(x, z), green = z > BASIN.z1 && z < 47 && x > 60;
+    const h = level(x, z), green = z > BASIN.z1 && z < 49 && x >= PORT;
     if (roll() < 0.13) return void put('tree', x, h, z);
     const shape = SHAPES[Math.floor(roll() * SHAPES.length)]!, cells = shape.map(([dx, dz]) => [x + dx, z + dz] as const).filter(([cx, cz]) => free(cx, cz) && level(cx, cz) === h);
     const looks = green ? GREEN : roll() < 0.1 ? ORANGE : RED;
