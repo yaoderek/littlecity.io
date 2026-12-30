@@ -257,6 +257,21 @@ describe('a pool kept on the card alone', () => {
     p.dispose();
   });
 
+  test('(Platform 42) kept in part: a context given back is given those again; the others are gone, to be put here again', () => {
+    const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
+    const p = new PoolMesh(m, m, false, gl as unknown as WebGL2RenderingContext, true, (key) => key.startsWith('g')), page = new VertexPool();
+    p.pool.reuse = page.reuse = true;
+    const put = (q: VertexPool, key: string, x: number): void => void q.put(key, 1, tri(x, 40 + x), 3);
+    for (const [i, key] of ['i1', 'g1', 'i2', 'g2', 'i3'].entries()) put(p.pool, key, i);
+    p.sync();
+    p.restored();
+    expect([...p.pool.entries.keys()].sort()).toEqual(['g1', 'g2']);
+    for (const [i, key] of ['i1', 'i2', 'i3'].entries()) put(p.pool, key, i * 2);
+    for (const [key, x] of [['g1', 1], ['g2', 3], ['i1', 0], ['i2', 2], ['i3', 4]] as const) put(page, key, x);
+    p.sync();
+    same(p, page);
+  });
+
   test('a context given back finds it empty, to be filled again', () => {
     const gl = fakeGl(), m = new THREE.MeshBasicMaterial();
     const p = new PoolMesh(m, m, true, gl as unknown as WebGL2RenderingContext, true), page = new VertexPool();

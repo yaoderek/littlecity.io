@@ -1240,8 +1240,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // if the context is lost (`fillAgain`). What moves (life's own meshes) and what stands about cannot be: those pools
   // keep what they are made of, packed, once for all that are made from the same mesh.
   const alone = SIZE_X > MAP_DEFAULT || SIZE_Z > MAP_DEFAULT;
-  const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone, !cull);
+  const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial, keeps: boolean | ((key: string) => boolean) = !cull): PoolMesh => {
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone, keeps);
     if (patch && material !== moverMaterial) p.pool.changes = [];
     let drawn = false;
     p.pool.woke = (): void => {
@@ -1258,7 +1258,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return p;
   };
   for (const c of allChunks()) chunkPools.set(`${c.cx}:${c.cz}`, addPool(true));
-  const dynamic = addPool(false);
+  // (Platform 42: a town's things are made again from it, `fillAgain`: 145 MB of the page in the walled city, for a card that is hardly ever lost.)
+  const dynamic = addPool(false, surfaceMaterial, (key) => !key.startsWith('i:'));
   // (Platform 33: a district let go left holes for a squeeze of all that stands about, 12 ms: the next one's things go there.)
   dynamic.pool.reuse = alone;
   // Actors and spawned things (people, birds, boats, smoke) move every frame. They live in a pool of
@@ -1764,6 +1765,17 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (!shape) return;
     syncShape(shape);
     rebuildLayout();
+    // (The things that stand about: each drawn again as one never seen, some a frame, those near first.)
+    if (!(dynamic.pool instanceof CardPool) || !dressing) return;
+    const [x, z] = streamCentre(), lost: [number, Prop, DrawnItem][] = [];
+    for (const item of dressing.props) {
+      const it = items.get(item.id);
+      if (it?.drawn && !it.mover) lost.push([Math.hypot(it.base[12]! - x, it.base[14]! - z), item, it]);
+    }
+    for (const [, item, it] of lost.sort((a, b) => a[0] - b[0])) {
+      it.drawn = false;
+      unseen.set(item.id, { item, span: it.span });
+    }
   };
   /** True if a style value that geometry depends on changed since the meshes were built. */
   const styleChanged = (): boolean => {
