@@ -100,6 +100,7 @@ import { aimedAt, createPilot } from './missile/pilot';
 import { missileTimer } from './missile/timer';
 import './missile/missile.css';
 import { isFilming } from '@/render/sea-storm';
+import { mountHelmKeys } from './helm-keys';
 import { flatStart } from '@/render/sea/plan';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { HELM_PAGE, keepClear } from '@/life/lights/tag/keep-clear';
@@ -269,17 +270,11 @@ export interface Sea {
 }
 
 /** The keys line (order 10): said once a session, till she has been this many seconds under way (faster than `way` columns a second). */
-const KEYS = { seconds: 10, way: 0.3, fade: 0.9 } as const;
+const KEYS = { fade: 0.9 } as const;
 /** (Lighthouses 10) Travel between lit lights: not to one within `near` columns; an armed foe within `fight` is a fight; her ships lie `astern` apart behind her. */
 const TRAVEL = { near: 14, home: 45, fight: 26, astern: 6 } as const;
 /** (Look 04) A passing line at the helm on a phone has at most this many words (what a tap asked for may have more). */
 const TOUCH_WORDS = 5;
-/** What this session has seen of the keys line (the page's own: a new sea in the same page does not say it again). */
-const keysSaid = { seen: false, under: 0, done: false };
-/** (Tests) A new session. */
-export function resetKeysLine(): void {
-  Object.assign(keysSaid, { seen: false, under: 0, done: false });
-}
 /** (Look 09) The tags that may stand over the sea at the helm, the first the one that never gives way (E's own) (what of the page none may lie on: ../tag/keep-clear.ts). */
 const HELM_TAGS = ['sea-act', 'sea-send-home', 'sea-special', 'sea-missile', 'sea-relight', 'sea-repair', 'sea-wonder-name'] as const;
 /** What stands top right at the helm (Home 42): nothing over the water is written behind it. */
@@ -1430,8 +1425,7 @@ export function startSea(host: SeaHost): Sea {
   // Kept while a job runs: at the helm its pill is the way to act on what is in reach.
   layer.dataset.uiKeep = '';
   host.parent.appendChild(layer);
-  // The keys, once a session (order 10): at her first helm, one line (the look of the frame's own line) that fades
-  // after her first ten seconds under way. (`keysSaid`, the page's own; a save's old `seaKeys` is read no more.)
+  // Her very first helm's one line ("W to sail"); after it the keys stand in their corner, always (./helm-keys.ts).
   const keysLine = document.createElement('div');
   keysLine.className = 'lc-card lc-job-hint lc-sea-keys';
   keysLine.dataset.ui = 'sea-keys';
@@ -1453,8 +1447,8 @@ export function startSea(host: SeaHost): Sea {
     const lit = armed && (contentOf(empire, fireworkRules)?.left ?? 0) > 0 ? `${all} · ${fireworkLines.line('firework.helm')}` : all;
     return lit;
   };
-  keysLine.textContent = keysText();
   layer.appendChild(keysLine);
+  const keyList = touch ? null : mountHelmKeys(layer);
   // (Sea 26) The helm's small chart, bottom left (./chart): the world map round her, turned with the view.
   const charted = chartSource({ view, voyage, empire, seen: (x, z) => host.field.seen(x, z) });
   // (Home 31) M, the button by the chart, or a phone's chart tapped: the world map over the sea; B: the ship menu.
@@ -2296,25 +2290,15 @@ export function startSea(host: SeaHost): Sea {
       // (Nothing stands over the sea: the one answer to "at a helm", ../at-helm; the guide and the chapter's card wait.)
       const atHelm = host.jobs.frame.active === 'helm';
       if (atHelm !== helmUp) setAtHelm((helmUp = atHelm));
-      // The keys line, once a session (order 10): up at her first helm, gone after her first ten seconds under
-      // way (or when that helm is left), and never again till the page is opened anew.
-      if (!keysSaid.done) {
-        if (atHelm) {
-          keysSaid.seen = true;
-          if (keysUp && steering && Math.abs(b.speed) > KEYS.way) keysSaid.under += dt;
-          if (keysSaid.under >= KEYS.seconds) keysSaid.done = true;
-        } else if (keysSaid.seen) keysSaid.done = true;
-      }
       // (Look 04: on a phone no line: her first helm shows the stick as a picture, ./touch/controls.ts.)
       // (Sea 46) At her very first helm one line, from the click on, gone at the first press; no list of keys after it.
       if (firstHelm && atHelm && voyage.throttle > 0.1) {
         firstHelm = false;
-        keysSaid.seen = keysSaid.done = true;
       }
       // (Her new cannon's line stands alone till she has fired: rescue/call.show.ts.)
       // (One line at the foot: while something is said the keys stand aside, and their time does not run.)
       const told = !firstHelm && passing.shown().length > 0;
-      const keys = !told && !touch && steering && !pilot.on && !keysSaid.done && !contentOf(empire, rescueRules)?.trying && (firstHelm || !host.jobs.frame.gliding);
+      const keys = !told && !touch && steering && !pilot.on && firstHelm && !contentOf(empire, rescueRules)?.trying;
       steerNow = steering;
       // (Sea 26) The chart, while she is at the helm (not while the view glides back up after S).
       // (Sea 27: once the glide down to her is over, so nothing pops up on the way.)
@@ -2350,17 +2334,14 @@ export function startSea(host: SeaHost): Sea {
         chart.step(chartOwed, (chartUp = charting && !worldMap.open));
         chartOwed = 0;
       }
+      keyList?.show(charting && !firstHelm && !worldMap.open && !contentOf(empire, rescueRules)?.trying ? keysText() : null);
       helmColumn.show(charting, { ships: host.menu?.ready() ?? false, home: helmHome.state(), map: worldMap.open, flies: flies && !isFilming() });
       if (keys !== keysUp) {
-        if (keys) keysLine.textContent = firstHelm ? firstBoat.line('firstboat.sail') : keysText();
+        if (keys) keysLine.textContent = firstBoat.line('firstboat.sail');
         keysLine.classList.toggle('lc-sea-keys-on', (keysUp = keys));
         const next = told || waits.lines.length > 0;
         keysLine.classList.toggle('lc-sea-keys-cut', next);
         if (!keys) keysFade = next ? 0 : KEYS.fade;
-      } else if (keys && !firstHelm && missileHere()) {
-        // (Her tube filled or emptied while the line is up.)
-        const now = keysText();
-        if (keysLine.textContent !== now) keysLine.textContent = now;
       }
       if (!keys && keysFade > 0 && passing.shown().length > 0) {
         keysLine.classList.toggle('lc-sea-keys-cut', true);
@@ -2755,6 +2736,7 @@ export function startSea(host: SeaHost): Sea {
       onLookAt(null);
       worldMap.dispose();
       helmColumn.dispose();
+      keyList?.dispose();
       helmHome.dispose();
       chart.dispose();
       thumbs?.dispose();

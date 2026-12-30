@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+missions-fleet | FIXED: the sailing keys stay on screen | Bottom right, the whole time you sail.
 last-light | NEW: the ending | Sound on. Press E. 52 seconds.
 last-wall | The old fortress: the outer wall | Being rebuilt as a red-roofed city of real blocks.
 last-drowned | The old fortress: the ten outposts | They move into the new city.

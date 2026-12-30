@@ -237,6 +237,27 @@
   .lc-job-hint.lc-sea-keys { left: 368px; right: 90px; translate: none; width: fit-content; max-width: none; margin-inline: auto; }
 }
 
+/* The keys at the helm, always there (./helm-keys.ts): bottom right, over her belt; quiet, and never in the way of a click. */
+.lc-helm-keys {
+  position: absolute;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  font: 600 13px/1.2 var(--lc-font);
+  color: var(--lc-ink);
+  padding: 7px 8px 7px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lc-card) 82%, transparent);
+  pointer-events: none;
+}
+.lc-helm-keys[hidden] { display: none; }
+.lc-helm-keys > div { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.lc-helm-keys .lc-key-cap { min-width: 22px; padding: 1px 5px 2px; font-size: 12px; border-width: 1.4px; border-bottom-width: 2.6px; border-radius: 5px; }
+.lc-racing .lc-helm-keys { display: none; }
+@media (max-height: 600px) { .lc-helm-keys { display: none; } }
+
 /* A kit crate's tag (order 04): its name and price over the crate on the pier, on a short stalk (`--lift`,
    at most 40 px with its lean: Sea 16i, tag-spots.ts), so no tag lies over another, a ship or a bubble. */
 .lc-sea-bubble.lc-sea-tag {
