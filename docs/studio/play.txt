@@ -3,6 +3,10 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+marmora | NEW: Marmora, the colosseum | Sail in. The trader sells the Champion's pennant.
+marmora-arena | NEW: fight before the arena | Press E: three ships, one after another, each stronger.
+longwatch | NEW: Longwatch, the great wall | It runs along three ridges. The trader sells signal fires.
+longwatch-beacons | NEW: light the beacons | Press E: fire runs from tower to tower and draws the sea on your map.
 kalliste | NEW: Kalliste, the blue-roofed bay | Sail in. The trader sells blue sails.
 kalliste-evening | NEW: evening at Kalliste | Moor and stay: the whole town lights its lamps.
 goldacre | NEW: Goldacre, the wheat hills | Your own town, over a whole hillside. The trader sells the golden seed.
