@@ -11,7 +11,8 @@ import { mischiefOf } from '@/life/mischief/director';
 import { ruinStage } from '@/world/damage';
 import { CHART_SIZE } from '@/world/big/chart';
 import { ORIGIN } from '../great-lighthouse.plan';
-import { rowColumns, STANDS_ON, STUB, TOWERS, WALL, wallColumns, WALLED } from './plan';
+import { WALLED } from './plan';
+import { ALL_TOWERS, RINGS, type RingId, rowColumns, STANDS_ON, STUB, wallColumns } from './whole';
 
 /** Seconds a tower stands on too little before it goes: seen to crack, then down. */
 const CRACK = 0.45;
@@ -24,9 +25,9 @@ interface State {
 }
 
 /** What still stands of a tower's lowest broken level, if that is too little to stand on; null: it stands, or is down already. */
-export function givesWay(w: World, t: { x: number; z: number }): CellKey[] | null {
+export function givesWay(w: World, t: { x: number; z: number; ring: RingId }): CellKey[] | null {
   const x0 = ORIGIN.x + t.x - 1, z0 = ORIGIN.z + t.z - 1;
-  for (let y = 0; y < WALL.gun; y++) {
+  for (let y = 0; y < RINGS[t.ring].gun; y++) {
     const left: CellKey[] = [];
     let had = 0;
     for (let i = 0; i < 9; i++) {
@@ -43,9 +44,9 @@ export function givesWay(w: World, t: { x: number; z: number }): CellKey[] | nul
 }
 
 /** What still stands of a column of the wall, if that is a stub; null: it stands, or is down already. */
-export function stubOf(w: World, c: { x: number; z: number }): CellKey[] | null {
+export function stubOf(w: World, c: { x: number; z: number; ring: RingId }): CellKey[] | null {
   const left: CellKey[] = [];
-  for (let y = 0; y < WALL.top; y++) {
+  for (let y = 0; y < RINGS[c.ring].top; y++) {
     const cell = key(ORIGIN.x + c.x, y, ORIGIN.z + c.z), b = w.blocks.get(cell);
     if (b?.kind !== 'marble') return null;
     if (ruinStage(b.ruin) < 3) left.push(cell);
@@ -70,7 +71,7 @@ export default defineSystem<State>({
     if (!WALLED || SIZE_X !== CHART_SIZE || w === st.world) return;
     st.world = w;
     const was = new Map(st.going.map((g) => [g.left[0]!, g.in]));
-    st.going = [...TOWERS.map((t) => givesWay(w, t)), ...(columns ??= wallColumns()).map((c) => stubOf(w, c)), ...(rows ??= rowColumns()).map((r) => rowOf(w, r))].flatMap((left) => (left ? [{ left, in: was.get(left[0]!) ?? CRACK }] : []));
+    st.going = [...ALL_TOWERS.map((t) => givesWay(w, t)), ...(columns ??= wallColumns()).map((c) => stubOf(w, c)), ...(rows ??= rowColumns()).map((r) => rowOf(w, r))].flatMap((left) => (left ? [{ left, in: was.get(left[0]!) ?? CRACK }] : []));
   },
   update(st, dt) {
     if (!st.going.length) return;

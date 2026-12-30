@@ -18,7 +18,7 @@ import { PHAROS, PHAROS_FOOT } from '@/parts/lights/great/pharos';
 import { slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { ACROSS } from './great-lighthouse.plan';
-import { cornerLand } from './walled-city/plan';
+import { cityLand } from './walled-city/whole';
 import { walledCity } from './walled-city/walled-city';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
 
@@ -38,7 +38,7 @@ const shoreAt = (a: number): number => SHORE + 1.2 * Math.sin(a * 5 + 0.7) + 0.7
 /** The land's level: sea, a beach, then terraces two levels a step up to the plateau. */
 function levelOf(x: number, z: number): number {
   const d = dist(x, z), a = Math.atan2(z - C, x - C);
-  if (d > SHORE + 2) return cornerLand(x, z, d);
+  if (d > SHORE + 2) return cityLand(x, z, d);
   const edge = shoreAt(a);
   if (d > edge) return 0;
   if (d > edge - 1.6) return 1;
@@ -49,7 +49,7 @@ function levelOf(x: number, z: number): number {
 
 /** (World 06) This recipe's version: raise it when what it builds changes, and every saved Empire's sea beyond the
  * near sea is laid anew round her pieces (src/world/big/relay.ts). */
-export const version = 6;
+export const version = 7;
 
 /** The chart's columns its drawn tower stands on (no one builds there: src/app/lights.ts). */
 export function pharosGround(): number[] {

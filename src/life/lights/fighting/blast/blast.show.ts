@@ -18,7 +18,7 @@ import gun from '../../sea/acts/gun.rules';
 import wonderGuns from '../wonder-guns/wonder-guns.rules';
 import { FALL_Y, SHOT } from './arc';
 import { ORIGIN } from '../../wonders/great-lighthouse.plan';
-import { BITE, inCity } from '../../wonders/walled-city/plan';
+import { BITE, inCity } from '../../wonders/walled-city/whole';
 import { tellWorld } from './stone';
 
 /** A fall to blast: where, and at what height (world units; left out: its source's). */

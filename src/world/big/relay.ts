@@ -45,6 +45,8 @@ export type Ground = [number, number, number];
  * named here built otherwise. No other land moved, so only the changed wonder's own water is laid anew.
  */
 const BEFORE: readonly Readonly<Record<string, number>>[] = [
+  // (World 27: the walled city whole; v211 had its corner alone, and what is built there is as it was.)
+  { 'great-lighthouse': 6 },
   // (World 24: the last ring round the Great Lighthouse, its slot widened: SMALLER.)
   { 'great-lighthouse': 2 },
   // (The ring as first tried on the preview, its wall higher.)
@@ -241,6 +243,12 @@ export function relayRecord(read: { world: World; seen: Uint8Array; state: Recor
   const outer = [...g.world.blocks].filter(([c]) => !keptCell(c)).sort((a, b) => a[1].seq - b[1].seq);
   for (const [c, b] of outer) {
     if (cols.has(colOf(c)) || (b.kind === 'cannon' && inGunless(c))) continue;
+    // (World 27) What a wonder's older recipe had too, and she had shot, stays shot.
+    const old = recipes ? w.blocks.get(c) : undefined;
+    if (old?.ruin && old.kind === b.kind) {
+      blocks.set(c, { ...b, seq: seq++, ruin: old.ruin });
+      continue;
+    }
     // (World 08) A done raider camp's tents lie as its blast left them.
     blocks.set(c, b.kind === 'stall' && inCamp(c) ? { ...b, seq: seq++, ruin: packRuin({ stage: 3, cause: 'blast' }) } : { ...b, seq: seq++ });
   }
