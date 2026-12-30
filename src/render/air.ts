@@ -30,9 +30,9 @@ export const setHelps = (l: readonly AirHelp[] | null): void => void (helps = l)
 export const helpsNow = (): readonly AirHelp[] | null => helps;
 
 /** (Fighting 53) Her ship at a helm, whose eye hangs high behind her: no cloud stays between the two. Null: nobody is at one. */
-let seen: { x: number; z: number } | null = null;
-export const keepSeen = (at: { x: number; z: number } | null): void => void (seen = at);
-export const seenNow = (): { x: number; z: number } | null => seen;
+let seen: { x: number; y?: number; z: number } | null = null;
+export const keepSeen = (at: { x: number; y?: number; z: number } | null): void => void (seen = at);
+export const seenNow = (): { x: number; y?: number; z: number } | null => seen;
 
 let told: AirTold | null = null;
 export function setAir(a: AirTold | null): void {

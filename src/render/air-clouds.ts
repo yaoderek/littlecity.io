@@ -510,11 +510,11 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
   let shading = 1;
   const wrap = (v: number): number => ((((v + FIELD / 2) % FIELD) + FIELD) % FIELD) - FIELD / 2;
   /** (Fighting 53) How far clouds make way for her at a helm now (0 to 1), and where she lay last. */
-  let way = 0, her = { x: 0, z: 0 };
+  let way = 0, her = { x: 0, y: 1, z: 0 };
   /** What is left of a card (or a cloud) so wide at a point: none on the line from the eye to her or close beside it, all of it well off. */
   const left = (x: number, y: number, z: number, r: number, eye: V3): number => {
     if (way <= 0) return 1;
-    const dx = her.x - eye[0], dy = 1 - eye[1], dz = her.z - eye[2], l = Math.max(1, dx * dx + dy * dy + dz * dz);
+    const dx = her.x - eye[0], dy = her.y - eye[1], dz = her.z - eye[2], l = Math.max(1, dx * dx + dy * dy + dz * dz);
     const t = Math.min(1, Math.max(0, ((x - eye[0]) * dx + (y - eye[1]) * dy + (z - eye[2]) * dz) / l));
     return 1 - way * (1 - smooth(r * 0.8 + 3, r * 0.8 + 11, Math.hypot(x - eye[0] - dx * t, y - eye[1] - dy * t, z - eye[2] - dz * t)));
   };
@@ -597,7 +597,11 @@ export function createAirClouds(o: { page: Record<string, THREE.IUniform>; revz:
       // From over a town they are drawn at the page's edge only, and only from far out.
       const far = v.persp ? 1 : smooth(34, 60, v.half) * (1 - smooth(110, 170, v.half));
       const at = v.persp ? seenNow() : null;
-      if (at) her = at;
+      if (at) {
+        // (From one to another it goes over in a moment, so none jumps.)
+        const k = way > 0 ? 1 - Math.exp(-5 * v.dt) : 1;
+        her = { x: her.x + (at.x - her.x) * k, y: her.y + ((at.y ?? 1) - her.y) * k, z: her.z + (at.z - her.z) * k };
+      }
       way = Math.min(1, Math.max(0, way + (at ? 1 : -1) * v.dt * 1.6));
       near.length = 0;
       inside = 0;
