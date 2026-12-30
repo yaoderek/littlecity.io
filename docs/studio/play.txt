@@ -6,7 +6,7 @@ town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look ou
 first-road | NEW: houses near a shop count | Take a House and move it round the stall: the figure is what it adds.
 road-town | NEW: roads only for houses far off | The same one figure in your hand. Red if you would cut a road.
 late-empire&at-place=longwatch | NEW: build in a place you won | Longwatch is yours: put houses, stalls and docks there.
-late-empire | NEW: build in a very big town | No freeze as it saves, or as you undo.
+late-empire | NEW: build in a very big town | Fields, big buildings and long rows without the freeze. Undo too.
 town-guarded | NEW: a small town defends itself | Two cannons and a ship or two. Fire on it to start the fight.
 saint-maren-guarded | NEW: Saint Maren, a harder fight | More cannons, and ships that come out at you.
 longwatch-guarded | NEW: Longwatch, the hardest small town | A brig, cogs and guns all along the shore.
