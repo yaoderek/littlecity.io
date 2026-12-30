@@ -4,7 +4,7 @@
 
 import type { TownBuilder } from '@/scenario/builder';
 import { attempt, dice, each, styledAt } from '../kit';
-import { BASIN, BRIDGE, cornerLand, DOME, fromLine, inside, PORT, ROW, SQUARE, TOWERS, WALL } from './plan';
+import { BASIN, BRIDGE, cornerLand, DOME, fromLine, inside, onRow, PORT, SQUARE, TOWERS, WALL } from './plan';
 
 /** House styles by their roofs (src/style/houses.ts), each with walls it is red over; the harbour's are green, a few orange. */
 const TUDOR = 3, MANOR = 4, FARM = 5, VILLA = 6;
@@ -48,7 +48,7 @@ export function walledCity(b: TownBuilder): void {
     if (d < WALL.half) return false;
     // (The harbour's own quay, set well back; else a row against the wall: round the headland, behind the cove, along the west.)
     if (x >= PORT) return z > BASIN.z1 && z < 45 && x < 88;
-    return d < ROW && x < BASIN.x0 - 3 && z < 66;
+    return onRow(x, z);
   };
   const quays: [number, number][] = [];
   each(20, 14, 92, 92, (x, z) => {

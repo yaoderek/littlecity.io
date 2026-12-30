@@ -122,5 +122,13 @@ export function wallColumns(): P[] {
   for (let z = 16; z < 72; z++) for (let x = 24; x < 86; x++) if (fromLine(x, z) < WALL.half && !TOWERS.some((t) => Math.abs(t.x - x) <= 1 && Math.abs(t.z - z) <= 1)) out.push({ x, z });
   return out;
 }
+/** On the row's quay: built on the water, against the wall's inner side. */
+export const onRow = (x: number, z: number): boolean => x < BASIN.x0 - 3 && z < 66 && fromLine(x, z) >= WALL.half && fromLine(x, z) < ROW && inside(x, z);
+/** The row's columns, each with the two of the wall it leans on, the nearest: both down, it goes with them, house and all. */
+export function rowColumns(): { at: P; on: readonly P[] }[] {
+  const wall = [...wallColumns(), ...TOWERS.flatMap((t) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => ({ x: t.x + i, z: t.z + j }))))], out: { at: P; on: readonly P[] }[] = [];
+  for (let z = 16; z < 72; z++) for (let x = 24; x < 86; x++) if (onRow(x, z)) out.push({ at: { x, z }, on: [...wall].sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)).slice(0, 2) });
+  return out;
+}
 /** In the city, its wall and towers (chart columns; `ox`, `oz`: the slot's corner). */
 export const inCity = (x: number, z: number): boolean => WALLED && x > 24 && z > 16 && x < 94 && z < 94;
