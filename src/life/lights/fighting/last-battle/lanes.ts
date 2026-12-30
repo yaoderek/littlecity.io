@@ -21,6 +21,8 @@ const LOOK = { rows: 24, every: 0.8, ways: 1 } as const;
 const FAR = 65535;
 /** Water either side of its middle a hull wants (columns): a small one's, a great one's. */
 export const NEEDS = { small: 1.7, great: 3 } as const;
+/** Less water than this either side, between two squares, is a slit no ship goes through. */
+const SLIT = 1.4;
 export type Size = keyof typeof NEEDS;
 
 /** Shut: no way from there to her. */
@@ -86,6 +88,18 @@ export class Lanes {
     const x = (c % G) * CELL, z = Math.floor(c / G) * CELL, r = this.room;
     return Math.max(r[x + z * N]!, r[x + 1 + z * N]!, r[x + (z + 1) * N]!, r[x + 1 + (z + 1) * N]!);
   }
+  /** Whether there is so much water all the way between two squares' widest columns. */
+  private open(a: number, b: number, least: number): boolean {
+    const [p, q] = [a, b].map((c) => {
+      let best = 0;
+      const at = [0, 1, N, N + 1].map((k) => (c % G) * CELL + Math.floor(c / G) * CELL * N + k);
+      at.forEach((i, k) => (best = this.room[i]! > this.room[at[best]!]! ? k : best));
+      return { x: at[best]! % N, z: Math.floor(at[best]! / N) };
+    }) as [Spot, Spot];
+    const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 3);
+    for (let i = 0; i <= n; i++) if (this.room[Math.round(p.x + ((q.x - p.x) * i) / (n || 1)) + Math.round(p.z + ((q.z - p.z) * i) / (n || 1)) * N]! < least) return false;
+    return true;
+  }
   private cellAt(p: Spot): number {
     const x = Math.floor((p.x - X0) / CELL), z = Math.floor((p.z - Z0) / CELL);
     return x < 1 || z < 1 || x >= G - 1 || z >= G - 1 ? -1 : x + z * G;
@@ -103,13 +117,15 @@ export class Lanes {
       for (let k = 0; k < ring.length; k++) {
         const c = ring[k]!;
         if (way[c] !== d) continue;
-        const cx = c % G, cz = Math.floor(c / G);
+        const cx = c % G, cz = Math.floor(c / G), here = this.roomOf(c);
         if (cx < 1 || cz < 1 || cx >= G - 1 || cz >= G - 1) continue;
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
           if (!i && !j) continue;
           const n = c + i + j * G, room = this.roomOf(n);
           // (Her own ship, and his at a pier, may lie closer than they would sail.)
-          if (room < need && !(d < 6 && room >= 1)) continue;
+          if (room < need && !(d < 6 && room >= 1 && here < need && room >= here)) continue;
+          // (But only out from where she lies, never into a slit or over a wall she is close under: it is two columns thick, and would read as a way in.)
+          if (Math.min(here, room) < need + 1.3 && !this.open(c, n, here < need ? 0.5 : SLIT)) continue;
           const v = d + (i && j ? 3 : 2) + (room < need + 1 ? 4 : room < need + 2 ? 1 : 0);
           if (v < way[n]!) {
             way[n] = v;

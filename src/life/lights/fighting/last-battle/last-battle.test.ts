@@ -7,7 +7,7 @@ import { GREAT } from '@/empire/lights/lighthouses/tuning';
 import { domeParts, meetsDome, raiseDome } from '../blast/shield';
 import { BIG } from '../foes/squadrons/plan';
 import { breaches } from './breach';
-import { BERTHS, GENERATOR, onChart, SHIELD, waterOf, WATERS } from './city';
+import { BERTHS, GENERATOR, onChart, SHIELD, sideAt, waterOf, WATERS } from './city';
 import { NEEDS } from './lanes';
 import lastBattle, { FLAGSHIP, TIDE } from './last-battle.rules';
 import { lastSea } from './last-battle.sea';
@@ -65,6 +65,16 @@ describe('the last battle', () => {
       expect(Math.hypot(mark.x - h.x, mark.z - h.z), String(hole)).toBeLessThan(9);
     }
   });
+
+  test('close under a wall that stands there is no way in through it', () => {
+    for (let z = 92; z <= 130; z += 2) for (let x = 64; x <= 80; x += 2) {
+      const at = onChart({ x, z });
+      if (sideAt(at.x, at.z) !== 1) continue;
+      const s = lastSea(['ironclad'], [x, z], [90, z]);
+      s.run(0.3);
+      if (s.b.lanes.roomAt(s.boat.x, s.boat.z) >= 1) expect(s.b.lanes.reaches(BERTHS.guard[0]!), `${x},${z}`).toBe(false);
+    }
+  }, 30_000);
 
   test('within the inner wall the water leads all the way round the hill, for her largest ship: from any hole in it to the generator', () => {
     const s = lastSea(['ironclad'], [80, 112], [80, 130]);
