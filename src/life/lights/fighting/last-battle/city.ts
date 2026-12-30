@@ -24,7 +24,7 @@ export const SHIELD = { ...onChart({ x: 117, z: 116 }), r: 52, high: 118 } as co
 export const GENERATOR = { id: 'generator', ...onChart(GREATEST), land: GREATEST.land, r: 10.6, top: 23 } as const;
 
 // ── its ships ──
-/** Those that lie at one water wake together. `guard`: in the lagoon at the lighthouse's foot, for the last stand. */
+/** Those that lie at one water wake together. `guard`: within the inner wall, for the last stand; the flagship in its widest water, before the greatest dome. */
 export type Water = 'harbour' | 'west' | 'east' | 'south' | 'north' | 'guard' | 'foundry';
 const lies = (id: string, side: WarshipSide, kind: WarshipKind, x: number, z: number, heading: number): Berth => ({ id, kind, side, ...onChart({ x, z }), heading, with: id.split('-')[0]! });
 export const BERTHS: Readonly<Record<Water, readonly Berth[]>> = {
@@ -34,7 +34,7 @@ export const BERTHS: Readonly<Record<Water, readonly Berth[]>> = {
   east: [lies('east-great', 'red', 'firstrate', 169, 125, 15), lies('east-1', 'red', 'gunboat', 166, 136, 0), lies('east-2', 'red', 'gunboat', 167, 111, 0)],
   south: [lies('south-great', 'iron', 'cruiser', 133, 171, 45), lies('south-1', 'iron', 'gunboat', 124, 164, 90)],
   north: [lies('north-1', 'red', 'dart', 154, 83, 135), lies('north-2', 'red', 'dart', 161, 79, 60), lies('north-3', 'red', 'dart', 169, 75, 90)],
-  guard: [lies('guard-great', 'iron', 'battleship', 143, 98, 146), lies('guard-1', 'iron', 'gunboat', 130, 82, 130), lies('guard-2', 'iron', 'gunboat', 142, 121, 200)],
+  guard: [lies('guard-great', 'iron', 'battleship', 118, 143, 270), lies('guard-1', 'iron', 'gunboat', 130, 82, 130), lies('guard-2', 'iron', 'gunboat', 142, 121, 200)],
   // (Built anew while it stands: never in the save.)
   foundry: [lies('foundry-0', 'iron', 'gunboat', 113, 193, 90)],
 };
