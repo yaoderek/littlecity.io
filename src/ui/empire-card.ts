@@ -1,12 +1,12 @@
 // The invitation to the Empire beta (littlecity.io/empire/, a page of its own: the branch yaoderek/empire-beta): a card like "What's
-// new", once, to players who have been here before, on Windows, where it runs; and from then on a row in the menu.
+// new", once, to players who have been here before, on a computer (it does not run on phones or tablets); and from then on a row in the menu.
 // Opened a share of the players at a time: raise EMPIRE_SHARE and publish. Owner: Interface.
 
 import { t } from '@/i18n';
 import { RETURNING_KEYS, type WhatsNewItem } from './whats-new';
 
 export const EMPIRE_URL = '/empire/';
-/** The share of returning players on Windows who are invited, 0 to 1. (Not published until Derek has seen the card.) */
+/** The share of returning players on computers who are invited, 0 to 1. (Not published until Derek has seen the card.) */
 export const EMPIRE_SHARE = 0.2;
 /** This browser's place in the queue, 0 to 1, drawn once: whoever was invited at a fifth still is at a half. */
 export const PLACE_KEY = 'lc:empire-place';
@@ -23,14 +23,15 @@ export const empireItem = (): WhatsNewItem => ({
   picture: 'empire',
 });
 
-export function onWindows(nav: { userAgent: string; userAgentData?: { platform?: string } }): boolean {
-  return nav.userAgentData?.platform ? nav.userAgentData.platform === 'Windows' : /Windows NT/.test(nav.userAgent);
+/** Not a phone or a tablet (an iPad says it is a Mac, but no Mac has a touch screen): as the beta's own page asks. */
+export function onComputer(nav: { userAgent: string; maxTouchPoints?: number }): boolean {
+  return !/Android|iPhone|iPad|iPod|Mobile/.test(nav.userAgent) && !(/Macintosh/.test(nav.userAgent) && (nav.maxTouchPoints ?? 0) > 1);
 }
 
 /** What this browser is offered: 'card' (now, once), 'row' (it had the card), or nothing. Ask before this visit writes anything. */
-export function empireOffer(store: Store | null, windows: boolean, share = EMPIRE_SHARE, dice: () => number = Math.random): 'card' | 'row' | 'none' {
+export function empireOffer(store: Store | null, computer: boolean, share = EMPIRE_SHARE, dice: () => number = Math.random): 'card' | 'row' | 'none' {
   try {
-    if (!store || !windows) return 'none';
+    if (!store || !computer) return 'none';
     if (store.getItem(INVITED_KEY)) return 'row';
     if (!RETURNING_KEYS.some((k) => store.getItem(k) !== null)) return 'none';
     let place = store.getItem(PLACE_KEY);

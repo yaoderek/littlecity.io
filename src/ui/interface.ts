@@ -31,7 +31,7 @@ import { icon } from './icons';
 import { createFeedback, wiggle, type Feedback } from './feedback';
 import { createFly, type FlyMode, type FlyPhase } from './fly';
 import { createFlyPost, flyButtonsShown, type FlyPost } from './fly-post';
-import { empireItem, empireOffer, EMPIRE_URL, INVITED_KEY, onWindows } from './empire-card';
+import { empireItem, empireOffer, EMPIRE_URL, INVITED_KEY, onComputer } from './empire-card';
 import { rememberWhatsNew, shownItems, WHATS_NEW, whatsNewCard, whatsNewDue, type WhatsNewItem } from './whats-new';
 import { createGrowth, onlyStartingTrees, type Growth } from './growth';
 import { planTown, type GrownTown } from '@/townmaker/index';
@@ -581,7 +581,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // Read before this visit writes anything of its own (the dots, the tutorial): a first-time player is told apart from a returning one.
   const whatsNewAtStart = whatsNewDue(store);
   /** The Empire beta (./empire-card.ts): its card due, its row in the menu, or nothing. ?empirecard=1 shows the card (a preview). */
-  let empire = page.get('empirecard') === '1' ? 'card' : (navigator as { webdriver?: boolean }).webdriver ? 'none' : empireOffer(store, onWindows(navigator));
+  let empire = page.get('empirecard') === '1' ? 'card' : (navigator as { webdriver?: boolean }).webdriver ? 'none' : empireOffer(store, onComputer(navigator));
   const toEmpire = (from: 'card' | 'menu'): void => {
     track('empire_beta', { action: 'try', from });
     // (The town is saved as the page goes.)
