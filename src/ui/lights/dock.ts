@@ -42,7 +42,7 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { chartShare, DRAGON, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasOwn, hasRare, hullShare, lampShare, LOOKS, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, TRADERS, turnShare, USED, type GearId, type GearKind, type OwnId } from '@/empire/lights/sea/gear';
+import { BLUE, chartShare, DRAGON, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasOwn, hasRare, hullShare, lampShare, LOOKS, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, TRADERS, turnShare, USED, type GearId, type GearKind, type OwnId } from '@/empire/lights/sea/gear';
 import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -75,7 +75,7 @@ import sellRules from '@/life/lights/ships/sell.rules';
 import sellLines from './sell.lines';
 import { shortText } from './short';
 import moorLines from '@/life/lights/sea/moor/moor.lines';
-import { DRAGON_CLOTH, DYED, PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
+import { BLUE_CLOTH, DRAGON_CLOTH, DYED, PATCHED_CLOTH } from '@/parts/actors/ships/empire/canvas';
 import { gearIcon, LOCK, rareIcon } from './gear-icons';
 import { ownPicture } from '@/life/lights/towns/stall/art';
 import stallLines from '@/life/lights/towns/stall/stall.lines';
@@ -750,10 +750,10 @@ export function createDockUi(o: {
       b.addEventListener('click', () => wear({ lanterns: !now.lanterns }));
       return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [b]);
     }
-    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: DRAGON + 1 }, (_, d) => d).filter((d) => d === 0 || (d === PATCHED ? hasRare(sh.bag, 'patched') : d === DRAGON ? hasOwn(sh.bag, 'dragonsails') : sh.open('dye'))).map((d) => {
+    return el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-dyes' }, Array.from({ length: BLUE + 1 }, (_, d) => d).filter((d) => d === 0 || (d === PATCHED ? hasRare(sh.bag, 'patched') : d === DRAGON ? hasOwn(sh.bag, 'dragonsails') : d === BLUE ? hasOwn(sh.bag, 'bluesails') : sh.open('dye'))).map((d) => {
       const on = (now.dye ?? 0) === d;
       const b = el('button', { class: `lc-dock-dye${on ? ' lc-dock-dye-on' : ''}`, attrs: { type: 'button', 'data-dye': String(d), 'aria-pressed': String(on), ...(d ? {} : { title: shopLines.line('shop.own-canvas'), 'aria-label': shopLines.line('shop.own-canvas') }) } });
-      b.style.setProperty('--dye', d >= PATCHED ? twoCloths(d === DRAGON ? DRAGON_CLOTH : PATCHED_CLOTH) : d ? DYED[d - 1]!.cloth : '#f7ecd2');
+      b.style.setProperty('--dye', d >= PATCHED ? twoCloths(d === BLUE ? BLUE_CLOTH : d === DRAGON ? DRAGON_CLOTH : PATCHED_CLOTH) : d ? DYED[d - 1]!.cloth : '#f7ecd2');
       b.addEventListener('click', () => wear({ dye: d }));
       return b;
     }));
@@ -772,7 +772,7 @@ export function createDockUi(o: {
             // (Home 41) Nothing to buy or to fit: hers, at work already.
             el('p', { class: 'lc-deal-line lc-dock-gear-what lc-dock-here' }, [el('span', { class: 'lc-dock-here-on', text: shopLines.line('shop.yours') })]),
             // (The dyes' own row shows them too, once there are dyes.)
-            ...((id === 'dragonsails' || (id === 'patched' && !own.includes('dragonsails'))) && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
+            ...((id === 'bluesails' || (id === 'dragonsails' && !own.includes('bluesails')) || (id === 'patched' && !own.includes('dragonsails') && !own.includes('bluesails'))) && forShip && !shop()!.open('dye') ? [lookRow('dye', forShip.ship)] : []),
           ]),
         ]),
       ),

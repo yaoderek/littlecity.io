@@ -50,6 +50,7 @@ import { readRecord, toRecord, worldsSeq } from '@/world/big/save';
 import { openShelf, UNREAD, type Shelf } from './shelf';
 import { debugAsked, surveyAsked } from './debug';
 import { applyGround, groundOf, mineOf, outerHash, relayRecord } from '@/world/big/relay';
+import { allPorts, layPorts, refusePorts } from '@/world/big/ports';
 import monuments from '@/life/lights/wonders/mending/monuments.rules';
 import { pharosGround } from '@/life/lights/wonders/great-lighthouse';
 import { layRuins, onRuin, ruinGround } from '@/world/big/ruins';
@@ -209,7 +210,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
     if (!ready && params.get('opening') !== '0') void import('@/life/lights/opening/film').then((m) => m.sendForTower()).catch(() => undefined);
     const g = await made(seed, LANDING);
     // (World 06) The outer sea it was laid on, as a number: a kept Empire whose number is not today's is laid anew round her.
-    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash(LANDING) }, say, keeps, shelf, fresh: true };
+    return { ...g, seen: new Uint8Array(EMPIRE_SIZE * EMPIRE_SIZE), state: { landing: LANDING, outer: outerHash(LANDING), ports: allPorts(g) }, say, keeps, shelf, fresh: true };
   };
   // Prepared scenes (dev only, marked; src/app/lights-ready.ts, loaded only here): `?empire=new&ready=<scene>`
   // opens a throwaway already set up at a mechanic; `?empire=scenes` lists them. (`ready=opening` and
@@ -293,10 +294,16 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   // (World 06) A save made on the chart before its outer sea last changed is laid anew round her
   // (src/world/big/relay.ts): her town, her ground, her ships and what she lit and took all kept.
   let { world, seen, state, ground } = read;
-  if (shape >= 7 && state.outer !== outerHash(shape)) {
-    ({ world, seen, state, ground } = relayRecord(read, g, shape));
-    state.landing = shape;
-    state.outer = outerHash(shape);
+  if (shape >= 7) {
+    // (World 26) The ports of the far sea she has not yet are laid too, each by itself, but where she has built (./ports.ts).
+    refusePorts(read, g);
+    const anew = state.outer !== outerHash(shape);
+    if (anew) {
+      ({ world, seen, state, ground } = relayRecord(read, g, shape));
+      state.landing = shape;
+      state.outer = outerHash(shape);
+    }
+    ({ world, state } = layPorts({ world, state, ground }, g, anew));
   }
   applyGround(g.terrain, ground);
   // (Home 30) What was bought at a tag and drawn is a piece now: it is set down where it stood.

@@ -113,7 +113,7 @@ export default defineSystem<State>({
       fly(r.x, SEA_Y, r.z, yaw, 0, 0, SCALE, st.m3);
       const top = mulInto(st.m2, st.m3, place(0, ship.rig.masts[0] ? ship.rig.masts[0].head + 0.4 : 3, 0, 0, 1, 1, 1, st.m));
       [c.top.x, c.top.y, c.top.z] = [top[12]!, top[13]!, top[14]!];
-      if (r.at !== null) st.tops.set(r.at, c.top);
+      if (r.at !== null && !gone) st.tops.set(r.at, c.top);
       if (!rough() && r.pace > 0.3 && (c.wake += r.pace * dt) >= 1.2) {
         c.wake = 0;
         shipWake(st.stage, r.x, r.z, yaw, TRADER_HULL, way);

@@ -77,10 +77,14 @@ export type RareId = (typeof RARES)[number];
 /** (Sea 50) The patched sails, chosen among her dyes once found: the number after the last dye. */
 export const PATCHED = DYES;
 /** (Sea 54) What only the traders sell (src/life/lights/towns/stall): each once, hers for every ship, in no slot. */
-export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral'] as const;
+export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral', 'bluesails'] as const;
 export type OwnId = (typeof TRADERS)[number];
 /** (Sea 54) The dragon sails, chosen among her dyes as the patched ones are. */
 export const DRAGON = PATCHED + 1;
+/** (World 26) Kalliste's blue sails, the same way. */
+export const BLUE = DRAGON + 1;
+/** The canvases among her dyes that are a thing of the traders' own. */
+export const OWN_DYES: Readonly<Partial<Record<OwnId, number>>> = { dragonsails: DRAGON, bluesails: BLUE };
 /** (Fighting 41) Kept in her store for every ship, never fitted, and unlocked from the start. */
 export const STOCKED: readonly GearId[] = ['firework'];
 /** (Fighting 48) A glider bought here before planes had a runway. `bag`: `state.content.shop`, any shape. */
@@ -177,6 +181,8 @@ export const GEAR_FX = {
   carpenter: 2,
   powder: 0.9,
   admiral: 1.25,
+  /** (World 26) The ports' own (src/world/big/ports.ts): her ships' turning under Kalliste's sails. */
+  bluesails: 1.15,
 } as const;
 
 /** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4, (Sea 40) the ironclad 5 (the first boat 1, the pathfinder 2). */
@@ -221,7 +227,7 @@ export function readGear(saved: unknown): GearBag {
   const looks: Record<string, Look> = {};
   for (const [k, v] of Object.entries(rec(o.looks))) {
     if (!/^(first|\d+)$/.test(k)) continue;
-    const l = rec(v), dye = typeof l.dye === 'number' && Number.isInteger(l.dye) && l.dye >= 1 && l.dye <= DRAGON ? l.dye : 0;
+    const l = rec(v), dye = typeof l.dye === 'number' && Number.isInteger(l.dye) && l.dye >= 1 && l.dye <= BLUE ? l.dye : 0;
     if (dye || l.lanterns === true) looks[k] = { ...(dye ? { dye } : {}), ...(l.lanterns === true ? { lanterns: true as const } : {}) };
   }
   const rare = RARES.filter((id) => Array.isArray(o.rare) && o.rare.includes(id));
@@ -267,7 +273,7 @@ export const hasOwn = (bag: unknown, id: OwnId): boolean => {
   const list = rec(bag).own;
   return Array.isArray(list) && list.includes(id);
 };
-const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
+const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral' | 'bluesails'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
 /** (Sea 54) How fast her ships mend at sea, as a share; what a hit of the ships that follow her counts, besides their own shot. */
 export const mendShare = (bag: unknown): number => ownShare(bag, 'carpenter');
 export const fleetHitShare = (bag: unknown): number => ownShare(bag, 'admiral');
@@ -307,7 +313,7 @@ export function paceShare(bag: unknown, key: string | null): number {
 /** Her turn as a share of her kind's: a big rudder, topsails (1 with none). */
 export function turnShare(bag: unknown, key: string | null): number {
   const g = gearOn(bag, key);
-  return (hasRare(bag, 'wheel') ? GEAR_FX.wheel : 1) * (g.includes('rudder') ? GEAR_FX.rudder : 1) * (g.includes('topsails') ? GEAR_FX.topsails.turn : 1);
+  return (hasRare(bag, 'wheel') ? GEAR_FX.wheel : 1) * ownShare(bag, 'bluesails') * (g.includes('rudder') ? GEAR_FX.rudder : 1) * (g.includes('topsails') ? GEAR_FX.topsails.turn : 1);
 }
 
 /** Her hull's hits with iron plating: `of` × GEAR_FX.plating.hull, rounded (else `of`). */

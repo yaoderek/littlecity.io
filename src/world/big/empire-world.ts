@@ -49,6 +49,7 @@ import { geography, type Land } from './geography/geography';
 import { harbourIsland, type Harbour } from './harbour';
 import { island as natural, outline, type Isle, type IsleKind } from './isles/isle';
 import { laidAt, layIsle } from './isles/lay';
+import { stampPorts, type PortLaid } from './ports';
 import { farTree, NEAR_ISLES, NEAR_ISLETS, unlike } from './isles/waters';
 
 export type { Find, FindKind } from './finds';
@@ -208,6 +209,8 @@ export interface EmpireWorld {
   world: World;
   terrain: Terrain;
   plan: WorldPlan;
+  /** (World 26) The ports of the far sea as they were laid, for a kept Empire that has them not (./ports.ts). */
+  ports?: PortLaid[];
 }
 
 /** Runs fn on a map of `n` columns, then puts the map open before back. */
@@ -531,14 +534,18 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
       isles.push({ kind: i.kind, x: i.x + (i.w >> 1), z: i.z + (i.w >> 1), ...(i.stop && free(i.stop.x, i.stop.z) ? { stop: i.stop } : {}) });
     }
   }
+  // (World 26) The ports, last of all: whatever stood there makes way.
+  const ports = withWonders && land >= 4 && at.x > 0 ? stampPorts({ size, height, material, blocks, floors, edges, nextSeq: seq }, near.world.seed) : null;
   const great = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
-    world: { ...near.world, nextSeq: seq, blocks, floors, edges },
+    ...(ports ? { ports: ports.ports } : {}),
+    world: { ...near.world, nextSeq: ports?.nextSeq ?? seq, blocks, floors, edges },
     terrain: { ...near.terrain, height, material, ...(geo ? { shelf: shelfRound(geo.shelf, height, size) } : {}) },
     plan: {
       ...plan,
       size,
       landing,
+      ...(ports ? { towns: [...plan.towns, ...ports.towns] } : {}),
       wonders: stamped.wonders,
       places: placed.places,
       ...(isles.length ? { isles } : {}),

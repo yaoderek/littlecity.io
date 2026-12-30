@@ -18,7 +18,7 @@ import { key } from '@/core/grid';
 import { rand } from '@/core/rand';
 import { isPlanned } from '@/core/whole';
 import { atHelmOf, burnFoe, enemy, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
-import { COUNTED, DRAGON, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, PATCHED, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
+import { COUNTED, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, OWN_DYES, PATCHED, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
 import { hasItem, hasPlans, isItem, isSold, ITEM_IDS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
 import { at as rowAt, stageWith, TRIP, type Stage } from '@/empire/lights/sea/pay';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
@@ -26,7 +26,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { treasureOf } from '../../sea/treasure/treasure.rules';
 import { roundsOf } from '../rounds/rounds.rules';
-import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, OWN, OWN_IDS, ownPay, payFor, PLAN_KINDS, PLANS, STALL, tasteOf, type OwnId, type PlanKind } from './goods';
+import { askFor, backFor, FINDS, ITEMS_PAY, mapFor, OWN, OWN_IDS, ownPay, payFor, PLAN_KINDS, PLANS, soldAt, STALL, tasteOf, type OwnId, type PlanKind } from './goods';
 
 /** The player's own shore, as a port. */
 export const HOME = 'home';
@@ -148,7 +148,7 @@ export default defineRules<StallBag, Stall>({
       const r = (what: string): number => rand(seed, 'stall', port, call, what);
       const pick = <T>(list: readonly T[], what: string): T | undefined => list[Math.floor(r(what) * list.length)];
       const own = (upTo: number): OwnId | undefined => {
-        const left = OWN_IDS.filter((id) => OWN[id].from <= upTo && !owned(id) && !isSold(s.content, id) && !goods.some((g) => g.kind === 'own' && g.id === id));
+        const left = OWN_IDS.filter((id) => soldAt(id) === null && OWN[id].from <= upTo && !owned(id) && !isSold(s.content, id) && !goods.some((g) => g.kind === 'own' && g.id === id));
         // (Far out, not the small things of the first waters while there is better.)
         const far = left.filter((id) => OWN[id].from >= upTo - 1);
         return pick(far.length ? far : left, `own${goods.length}`);
@@ -169,7 +169,8 @@ export default defineRules<StallBag, Stall>({
         goods.push({ kind: 'lot', id });
         return true;
       };
-      const first = own(level);
+      // (World 26) A port's own thing first, always, till she has it.
+      const first = OWN_IDS.find((id) => soldAt(id) === port && !owned(id)) ?? own(level);
       if (first) goods.push({ kind: 'own', id: first });
       else item();
       const plan = r('plan') < 0.45 ? pick(PLAN_KINDS.filter((k) => PLANS[k].from <= level && !hasPlans(s.content, k)), 'which') : undefined;
@@ -223,7 +224,13 @@ export default defineRules<StallBag, Stall>({
         const ships = kinds().sort((p, q) => Number(shipKey(q.ship) === first) - Number(shipKey(p.ship) === first) || Number(q.ship === s.flagship) - Number(p.ship === s.flagship));
         return ships.find((q) => fitGear(b, g.id, shipKey(q.ship), q.kind))?.ship ?? true;
       }
-      if (isOwnId(g.id)) b.own.push(g.id);
+      if (isOwnId(g.id)) {
+        b.own.push(g.id);
+        bag.sold = bag.sold.filter((q) => q.id !== g.id);
+        // (A port's sails go straight up on the ship she sails.)
+        const dye = soldAt(g.id) === null ? undefined : OWN_DYES[g.id], helm = dye ? atHelmOf(ctx)?.craft : null, key = helm ? craftUpKey(helm) : null;
+        if (dye && key !== null) b.looks[key] = { ...b.looks[key], dye };
+      }
       else if (isRareId(g.id)) b.rare.push(g.id);
       if (g.kind === 'back') bag.sold = bag.sold.filter((q) => q.id !== g.id);
       return true;
@@ -242,7 +249,7 @@ export default defineRules<StallBag, Stall>({
       const row = (kind: Find['kind'], id: Find['id'], gold: number, n = 1): void => void out.push({ kind, id, gold, n, asks: gold >= STALL.asks });
       const on = rec(rec(s.content[ITEMS_BAG]).on);
       for (const id of ITEM_IDS) if (hasItem(s.content, id) && typeof on[id] !== 'number') row('item', id, ITEMS_PAY[id]);
-      for (const id of b.own) if (id !== 'dragonsails' || !worn(DRAGON)) row('own', id, ownPay(id));
+      for (const id of b.own) if (!OWN_DYES[id] || !worn(OWN_DYES[id])) row('own', id, ownPay(id));
       for (const id of b.rare) if (id !== 'patched' || !worn(PATCHED)) row('rare', id, FINDS[id]);
       for (const id of GEAR_IDS) if ((b.store[id] ?? 0) > 0 && !STOCKED.includes(id) && !COUNTED.includes(id) && payFor(id) >= STALL.row) row('gear', id, payFor(id), b.store[id]);
       return out.sort((p, q) => q.gold - p.gold);

@@ -246,7 +246,7 @@ export function thingsMesh(things: readonly (NearThing & { y: number })[]): Mesh
  * Lamplight lying on the water: from each lamp a broken road of light toward −Z on its own map, wider and fainter as it goes;
  * and under a row of lit windows the same, softer. One flat sheet at y = 0 in the overlay's lamplight (`edge`: 0 full light, 1 none).
  */
-export function gleamMesh(gleams: readonly { x: number; z: number; long: number; wide: number }[]): MeshData {
+export function gleamMesh(gleams: readonly { x: number; z: number; long: number; wide: number; south?: true }[]): MeshData {
   const b = new MeshBuilder({ ink: 'town-gleam' });
   b.setPattern(PATTERN.beam).setInk('gleam').setColor('#ffffff');
   const lens = (x: number, z: number, rx: number, rz: number, dim: number): void => {
@@ -257,11 +257,12 @@ export function gleamMesh(gleams: readonly { x: number; z: number; long: number;
     }
   };
   gleams.forEach((g, i) => {
-    lens(g.x, g.z - g.long * 0.5, g.wide * 2.3, g.long * 0.75, 0.3);
+    const way = g.south ? 1 : -1;
+    lens(g.x, g.z + way * g.long * 0.5, g.wide * 2.3, g.long * 0.75, 0.3);
     const N = Math.max(3, Math.round(g.long / 0.52));
     for (let k = 0; k < N; k++) {
       const u = (k + 0.4) / N, off = Math.sin(k * 2.4 + i * 1.7) * 0.16 * (0.4 + u);
-      lens(g.x + off, g.z - u * g.long, g.wide * (1.15 + 0.8 * u) * (0.8 + 0.2 * Math.sin(k * 5.1 + i)), 0.3, 0.38 * u);
+      lens(g.x + off, g.z + way * u * g.long, g.wide * (1.15 + 0.8 * u) * (0.8 + 0.2 * Math.sin(k * 5.1 + i)), 0.3, 0.38 * u);
     }
   });
   return b.build();

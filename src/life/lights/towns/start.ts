@@ -25,7 +25,7 @@ import { flatStart } from '@/render/sea/plan';
 import { soundAt } from '@/life/lights/sound/hooks';
 import { TOWN_COLOURS, type BannerBand } from '@/parts/lights/towns';
 import type { WorldPlan } from '@/world/big/empire-world';
-import type { WorldTown } from '@/world/big/towns';
+import { ofTown, type WorldTown } from '@/world/big/towns';
 import { BOW_OFF, crewAboard, drawnTrader, traderAt } from './towns.system';
 import { actTag, tagWords } from '../tag/tag';
 import { fishSpots, TraderBoat } from './trader';
@@ -151,7 +151,7 @@ export function startTowns(host: TownsHost): Towns {
   const docksOf = (w: World): Set<number> => {
     const out = new Set<number>();
     for (const c of cellsOfKind(w, 'dock')) {
-      if (keyY(c) !== 0 || towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) continue;
+      if (keyY(c) !== 0 || towns.some((t) => ofTown(t, keyX(c), keyZ(c)))) continue;
       if (!ruinUninhabitable(w.blocks.get(c)?.ruin)) out.add(keyX(c) + keyZ(c) * size);
     }
     return out;
@@ -268,7 +268,7 @@ export function startTowns(host: TownsHost): Towns {
   }
   // (Sea 54) The traders at her other ports: where towns and forts stand is told to their rules.
   const round: Rounds | null = contentOf(empire, rounds);
-  round?.know({ towns: towns.map((q) => ({ id: q.id, x: q.berth.x, z: q.berth.z })), forts: (plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z })) });
+  round?.know({ towns: towns.map((q) => ({ id: q.id, x: q.berth.x, z: q.berth.z, ...(q.trader ? { trader: q.trader } : {}) })), forts: (plan.nations ?? []).map((n) => ({ id: n.id, x: n.x, z: n.z })) });
   /** Every trader lying at a port of hers now. */
   function tradersNow(): { port: string; x: number; z: number; heading: number }[] {
     const out: { port: string; x: number; z: number; heading: number }[] = [], home = boat.state === 'moored' && empire.traderHere() ? traderAt(view.stage) : null;

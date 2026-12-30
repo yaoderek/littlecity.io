@@ -38,8 +38,12 @@ export const OWN = {
   powder: { price: 3000, from: 3 },
   dragonhead: { price: 9000, from: 4 },
   admiral: { price: 20000, from: 4 },
-} as const satisfies Record<OwnId, { price: number; from: Stage }>;
+  // (World 26) The far sea's ports' own: each at its port alone, on the gold cloth till it is bought.
+  bluesails: { price: 1200, from: 2, at: 'town:kalliste' },
+} as const satisfies Record<OwnId, { price: number; from: Stage; at?: string }>;
 export type { OwnId };
+/** The port a thing is sold at alone (null: any trader's). */
+export const soldAt = (id: OwnId): string | null => (OWN[id] as { at?: string }).at ?? null;
 export const OWN_IDS: readonly OwnId[] = TRADERS;
 
 /** The plans of the buildings she cannot build without them. */

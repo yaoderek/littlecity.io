@@ -297,6 +297,8 @@ export interface Town {
   seed: number;
   makes: Good;
   wants: Good;
+  /** (World 26) A far port's own price to join; none: JOIN.prices, the first town asked the cheapest. */
+  joins?: number;
 }
 /** Where the player stands with a town: wary under 25, neutral from 25, friendly from 50 (design 10). */
 export type Stance = 'wary' | 'neutral' | 'friendly';

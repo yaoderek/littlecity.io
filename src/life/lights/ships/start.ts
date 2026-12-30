@@ -33,7 +33,7 @@ import { raidsOf } from '@/life/raid/raids';
 import { anchorOf, launchedOn, onSlip, type ShipyardChain } from '@/life/town/chains/shipyard';
 import type { WorldPlan } from '@/world/big/empire-world';
 import { landDistance } from '@/world/big/finds';
-import { traderWay } from '@/world/big/towns';
+import { ofTown, traderWay } from '@/world/big/towns';
 import { addTapTargets, hitSphere, type TapTarget } from '../taps';
 import { PART_OF } from '@/empire/lights/sea/yard';
 import { rayBox, YardHover, yardBoxes, yardHit, yardOnScreen, type Pointed } from './yard-hover';
@@ -185,7 +185,7 @@ export function startShips(host: ShipsHost): Ships {
   const towns = plan.towns ?? [];
   const docks = (): Set<number> => {
     const out = new Set<number>();
-    for (const c of cellsOfKind(host.world(), 'dock')) if (keyY(c) === 0 && !towns.some((t) => Math.hypot(keyX(c) - t.x, keyZ(c) - t.z) <= 14)) out.add(keyX(c) + keyZ(c) * size);
+    for (const c of cellsOfKind(host.world(), 'dock')) if (keyY(c) === 0 && !towns.some((t) => ofTown(t, keyX(c), keyZ(c)))) out.add(keyX(c) + keyZ(c) * size);
     return out;
   };
   // (Worked out only when a ship sets out on a route: it reads the whole sea, never on an edit.)

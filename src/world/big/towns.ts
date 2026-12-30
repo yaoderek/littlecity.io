@@ -89,7 +89,15 @@ export interface WorldTown {
   lamp?: { x: number; y: number; z: number };
   /** ...and the head of its quay kept for the chain's harbour light. */
   mole?: { x: number; z: number };
+  /** (World 26) A port of the far sea (./ports.ts): its own trader lies there always, and the gold it asks to join. */
+  port?: true;
+  joins?: number;
+  trader?: { x: number; z: number; heading: number };
+  deed?: { x: number; z: number };
 }
+
+/** A column of a town's own: near its middle, or on one of its islands (its piers, not hers). */
+export const ofTown = (t: Pick<WorldTown, 'x' | 'z' | 'isles'>, x: number, z: number): boolean => Math.hypot(x - t.x, z - t.z) <= 14 || !!t.isles?.some((l) => Math.hypot(x - l.x, z - l.z) <= l.r);
 
 /** Plain, old-sounding names for the towns (proper names: not translated). */
 export const TOWN_NAMES: readonly string[] = [

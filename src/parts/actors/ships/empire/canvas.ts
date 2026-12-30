@@ -35,12 +35,14 @@ export const TOWN_CLOTHS: readonly ClothLook[] = [
 export const PATCHED_CLOTH: ClothLook = { cloth: '#d98a5e', emblem: '#6f93ad', seam: '#5d4238' };
 /** (Sea 54) The dragon sails a trader sells: deep red and gold, cloth by cloth. */
 export const DRAGON_CLOTH: ClothLook = { cloth: '#c23b33', emblem: '#f2c04a', seam: '#7c231f' };
-/** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes, then the towns', the patched, (Sea 54) the dragon's last. */
-export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED, ...TOWN_CLOTHS, PATCHED_CLOTH, DRAGON_CLOTH];
+/** (World 26) Kalliste's blue sails: the blue of its domes, white seams. */
+export const BLUE_CLOTH: ClothLook = { cloth: '#2f62c9', emblem: '#ffffff', seam: '#1c3a80' };
+/** By a spawn's `canvas`: 1 the stripes, 2 the ghost's, then the dyes, then the towns', the patched, (Sea 54) the dragon's, (World 26) the blue last. */
+export const CANVASES: readonly (ClothLook | null)[] = [null, STRIPE_CLOTH, GHOST_CLOTH, ...DYED, ...TOWN_CLOTHS, PATCHED_CLOTH, DRAGON_CLOTH, BLUE_CLOTH];
 /** The canvas of a town, by its seed (as its banner's own colour is picked). */
 export const canvasOfTown = (seed: number): number => 3 + DYED.length + (Math.abs(seed) % TOWN_CLOTHS.length);
-/** The canvas of a dye (0: her own; one past the last: the patched sails, two: the dragon's). */
-export const canvasOfDye = (dye: number): number => (dye > DYED.length ? CANVASES.length - 2 + Math.min(1, dye - DYED.length - 1) : dye > 0 ? 2 + dye : 0);
+/** The canvas of a dye (0: her own; one past the last: the patched sails, two: the dragon's, three: the blue). */
+export const canvasOfDye = (dye: number): number => (dye > DYED.length ? CANVASES.length - 3 + Math.min(2, dye - DYED.length - 1) : dye > 0 ? 2 + dye : 0);
 
 /** A livery with another canvas (its cloths in turn, up and down). */
 export function onCanvas(liv: Livery, canvas = 0): Livery {
