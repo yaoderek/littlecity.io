@@ -17,6 +17,7 @@ import { penmarsh } from './penmarsh/town';
 import { goldacre } from './ports/goldacre/town';
 import { kalliste } from './ports/kalliste/town';
 import { longwatch } from './ports/longwatch/town';
+import { saintMaren } from './ports/saint-maren/town';
 import { marmora } from './ports/marmora/town';
 
 setTownGrower((terrain, seed) => {
@@ -28,4 +29,4 @@ setTownGrower((terrain, seed) => {
 });
 
 // (World 21) The first town and the islands round it, composed (from landing 11). (World 26) The ports of the far sea.
-for (const [kind, make] of Object.entries({ haverstock, fisher, shepherd, wood, hall, reef, penmarsh, marsh, orchard, 'old-mill': millIslet, kalliste, goldacre, marmora, longwatch })) setNearMaker(kind, make);
+for (const [kind, make] of Object.entries({ haverstock, fisher, shepherd, wood, hall, reef, penmarsh, marsh, orchard, 'old-mill': millIslet, kalliste, goldacre, marmora, longwatch, 'saint-maren': saintMaren })) setNearMaker(kind, make);

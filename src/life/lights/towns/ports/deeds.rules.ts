@@ -4,12 +4,15 @@
 //   goldacre   the harvest run: its grain taken aboard, and unloaded at another port (RUNS)
 //   marmora    the arena's challenge: three ships fought off its harbour, each greater than the last (FIGHTS)
 //   longwatch  light its first beacon: the fire goes from tower to tower, and the waters they see are lit for good (SEES)
+//   saint-maren  ring the abbey's bell: every ship of hers that hears it is whole again, each time she rings it (HEARD)
 //
 // Offered once she has talked to the town, on the water where its recipe says (`deed`, src/world/big/near-places.ts), by E
 // (src/life/lights/sea/acts/deed.act.ts). All but a run and a fight are seen as a film of their own (./<port>/<port>.film.ts), again whenever she
 // asks; the gold is paid once, as the film turns for home. Begun and not over as she leaves the game, it is to do still.
 
 import { key } from '@/core/grid';
+import { hullLeft, mendShip } from '../../fighting/duel/duel.rules';
+import { fleetOf } from '../../fighting/fleet/fleet.rules';
 import { layWarship, warshipOf } from '../../fighting/foes/warship/warship.rules';
 import { defineRules } from '@/empire/lights/shared/content';
 
@@ -20,6 +23,7 @@ export const DEEDS: Readonly<Record<string, { gold: number }>> = {
   // (The last of its fights; the two before it: FIGHTS.)
   marmora: { gold: 3500 },
   longwatch: { gold: 1500 },
+  'saint-maren': { gold: 4000 },
 };
 /** Those that are a load for another port: which, the first of these there is (none of them: her first town). */
 export const RUNS: Readonly<Record<string, readonly string[]>> = {
@@ -28,6 +32,9 @@ export const RUNS: Readonly<Record<string, readonly string[]>> = {
 
 /** Those that show her the waters about: how far, round the port's middle. */
 export const SEES: Readonly<Record<string, number>> = { longwatch: 125 };
+
+/** Those that mend her ships: how far off one may lie, columns. */
+export const HEARD: Readonly<Record<string, number>> = { 'saint-maren': 70 };
 
 /** Those that are fought: a ship for each round (its tier: ../../fighting/foes/warship) and what the rounds before the last pay. */
 export const FIGHTS: Readonly<Record<string, { tiers: readonly number[]; gold: readonly number[] }>> = {
@@ -165,6 +172,10 @@ export default defineRules<DeedsBag, Deeds>({
         over(id, x, z) {
           if (now !== id) return;
           now = asked = null;
+          for (const v of HEARD[id] ? (fleetOf(ctx)?.ships() ?? []) : []) {
+            const craft = { kind: v.kind, ship: v.ship === 'first' ? null : v.ship };
+            if (Math.hypot(v.x - x, v.z - z) <= HEARD[id]!) mendShip(ctx, craft, hullLeft(ctx, craft)?.of ?? 0);
+          }
           pay(id, x, z);
         },
       },

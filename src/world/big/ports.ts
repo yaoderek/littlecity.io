@@ -47,6 +47,7 @@ export const PORTS: readonly PortDef[] = [
   { id: 'goldacre', name: 'Goldacre', x: 140, z: 282, version: 1, character: 'farming', makes: 'grain', wants: 'herbs', joins: 1500 },
   { id: 'marmora', name: 'Marmora', x: 722, z: 580, version: 1, character: 'marble', makes: 'herbs', wants: 'grain', joins: 6000 },
   { id: 'longwatch', name: 'Longwatch', x: 132, z: 536, version: 1, character: 'castle', makes: 'wool', wants: 'grain', joins: 3000 },
+  { id: 'saint-maren', name: 'Saint Maren', x: 910, z: 210, version: 1, character: 'harbour', makes: 'herbs', wants: 'grain', joins: 12000 },
 ];
 
 /** A port laid on the chart: its box, and what was there before it. */

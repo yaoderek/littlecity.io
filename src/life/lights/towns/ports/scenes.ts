@@ -11,9 +11,9 @@ import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { nearPlace } from '@/world/big/near-places';
 
 /** She has talked to the town already, and has the gold for its trader. */
-export function known(kit: SceneKit, id: string): void {
+export function known(kit: SceneKit, id: string, gold = 6000): void {
   const { st } = kit, snap = st.e.snapshot();
-  (snap as { gold: number }).gold = 6000;
+  (snap as { gold: number }).gold = gold;
   st.e = st.fresh(snap);
   neighboursOf(st.e).hail(id);
   st.look();

@@ -17,6 +17,7 @@ import { defineRules } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';
 import { SHIP_KINDS } from '@/empire/lights/sea/tuning';
 import { levelsOf, type Levels } from '@/empire/lights/sea/upgrades';
+import { raiseShare } from '@/empire/lights/sea/gear';
 import { directionOf } from '@/empire/voyage/sailing';
 import { hullLeft, hurtShip, duelTold } from '../../../fighting/duel/duel.rules';
 
@@ -96,7 +97,7 @@ export default defineRules<{ lost: LostShip[]; paid?: number }, Raise>({
     /** The yard's own price (../../../../../empire/lights/home/realm.ts), at the yard that built her, else at one she has. */
     const price: Raise['price'] = (id) => {
       const l = bag.lost.find((x) => x.id === id), yard = ctx.yardList.find((y) => y.key === l?.yard) ?? ctx.yardList[0] ?? ctx.boatyards[0];
-      return l ? Math.round(ctx.realm.shipPrice(l.kind, yard?.at ?? key(0, 0, 0)) * RAISE.price) || 0 : 0;
+      return l ? Math.round(ctx.realm.shipPrice(l.kind, yard?.at ?? key(0, 0, 0)) * RAISE.price * raiseShare(s.content.shop)) || 0 : 0;
     };
     const may: Raise['may'] = (id) => {
       const h = her(), l = bag.lost.find((x) => x.id === id);

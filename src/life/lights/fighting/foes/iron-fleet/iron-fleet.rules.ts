@@ -106,7 +106,8 @@ export const FLEET = {
   /** The world's squadrons: a route of points (a loop), a berth (where it mends), ships by kind. */
   squadrons: [
     { id: 'walls', route: round(60, [200, 250, 300, 340, 20, 70, 120, 160]), berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'ironclad', 'turret'] },
-    { id: 'anchorage', route: [[978, 300], [978, 486]], berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'turret'] },
+    // (World 26: it turned at 300, within gunshot of Saint Maren's quay.)
+    { id: 'anchorage', route: [[978, 392], [978, 486]], berth: [CITY.x + 57, CITY.z + 2], ships: ['ironclad', 'turret', 'turret'] },
   ] as readonly { id: string; route: readonly (readonly [number, number])[]; berth: readonly [number, number]; ships: readonly IronKind[] }[],
 } as const;
 

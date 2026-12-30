@@ -31,6 +31,7 @@ import { angleDelta, clamp01, easeIn, easeInOut, glide, lerp } from '@/life/moti
 import { fly, place } from '@/life/motion/pose';
 import { onTwos } from '@/life/motion/twos';
 import { BETWEEN, betweenVariant, makeBetween, type BetweenName } from './between';
+import { PORTS } from '@/world/big/ports';
 import { floeMesh, reefFishMesh, turtleFlipperMesh, turtleMesh, turtleUnderMesh } from './sealife.meshes';
 import { Residents, type Resident, type ResidentKind } from './residents';
 import { SeaGull } from './seabirds';
@@ -49,6 +50,8 @@ function landNear(w: Waters, x: number, z: number, r: number): boolean {
 
 /** (Look 09) Ice lies only under the snowy north. (At -0.55 it lay all down the east, off green islands with beaches: white plates on the water nobody took for ice.) */
 const FLOE_COLD = -0.85;
+/** (World 26) No ice in a port's own waters: palms stand on its shore. */
+const byPort = (x: number, z: number): boolean => PORTS.some((p) => Math.hypot(p.x + 48 - x, p.z + 48 - z) < 76);
 
 /**
  * Each kind: where it lives, how many are drawn and how far off. (Sea 31, Derek 2026-12-16: "a little too many … decrease
@@ -59,7 +62,7 @@ const FLOE_COLD = -0.85;
 export const KINDS = {
   turtle: { cell: 9, chance: 0.2, tries: 6, reach: 30, cap: [2, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.25 && w.depth(x, z) >= 0.6 && w.open(x, z, 2) },
   reef: { cell: 7, chance: 0.25, tries: 6, reach: 24, cap: [3, 2, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > 0.3 && w.depth(x, z) >= 0.8 && w.open(x, z, 1) },
-  floe: { cell: 6, chance: 0.45, tries: 4, reach: 40, cap: [10, 5, 3], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) < FLOE_COLD && w.open(x, z, 1) },
+  floe: { cell: 6, chance: 0.45, tries: 4, reach: 40, cap: [10, 5, 3], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) < FLOE_COLD && w.open(x, z, 1) && !byPort(x, z) },
   gulls: { cell: 22, chance: 0.3, tries: 20, reach: 40, cap: [1, 1, 1], suits: (w: Waters, x: number, z: number) => w.water(x, z) && landNear(w, x, z, 3) },
   tern: { cell: 16, chance: 0.25, tries: 6, reach: 34, cap: [2, 1, 0], suits: (w: Waters, x: number, z: number) => w.water(x, z) && w.warmth(x, z) > -0.3 && w.depth(x, z) >= 0.3 && w.open(x, z, 2) },
   sheep: { cell: 12, chance: 0.2, tries: 20, reach: 40, cap: [3, 2, 1], suits: (w: Waters, x: number, z: number) => w.warmth(x, z) > -0.3 && w.material(x, z) === MAT.grass && w.level(x, z) >= 1 && w.level(x, z) <= 5 && !w.coast(x, z) },
