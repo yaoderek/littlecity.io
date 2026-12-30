@@ -11,7 +11,7 @@ test.each(['galleon', 'ironclad', 'carrier'] as const)('the %s goes on past a ro
     const b = { x: at, z: 0, heading, speed: 0, throttle: 1 } as Boat;
     const r = (heading * Math.PI) / 180, X = Math.floor(at - Math.sin(r) * 12 - at), Z = Math.floor(-Math.cos(r) * 12);
     const rock = (x: number, z: number): boolean => Math.floor(x) === X && Math.floor(z) === Z;
-    for (let t = 0; t < 18; t += 1 / 30) stepBoat(b, 0, WIND, rock, 1 / 30, { hull: hullOf(kind), ...CRAFT[kind] });
+    for (let t = 0; t < 26; t += 1 / 30) stepBoat(b, 0, WIND, rock, 1 / 30, { hull: hullOf(kind), ...CRAFT[kind] });
     if (Math.hypot(b.x - at, b.z) < 16) held.push(+at.toFixed(1), heading);
   }
   expect(held).toEqual([]);

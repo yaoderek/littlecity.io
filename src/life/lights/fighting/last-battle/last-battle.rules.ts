@@ -29,8 +29,8 @@ import type { Ctx } from '@/empire/lights/shared/context';
 import { headingOf } from '@/empire/voyage/sailing';
 import { craftSea } from '@/empire/voyage/solid';
 import type { WarshipKind } from '@/parts/actors/ships/warships/plan';
-import { MID, placeOf, spotOf } from '../../wonders/great-lighthouse.plan';
-import { INNER_LINE, LINE, POSTS } from '../../wonders/walled-city/whole';
+import { MID, ORIGIN, placeOf, spotOf } from '../../wonders/great-lighthouse.plan';
+import { fromWall, INNER_LINE, LINE, POSTS } from '../../wonders/walled-city/whole';
 import { raiseDome } from '../blast/shield';
 import { navyOf, SENT, type NavyKind } from '../foes/grey-navy/grey-navy.rules';
 import { BIG } from '../foes/squadrons/plan';
@@ -372,10 +372,17 @@ export default defineRules<LastBag, LastBattle>({
     };
     const flagship = (): War | undefined => [...(warshipsOf(ctx)?.now?.ships ?? []), ...(warshipsOf(ctx)?.asleep ?? [])].find((p) => p.berth === FLAGSHIP && p.phase !== 'sunk');
     const markAt = (id: string, p: Spot | null, y: number): Mark | null => p && { id: `last-${id}`, x: p.x, y, z: p.z };
+    let within = 0;
+    /** How far in she is, for what she is told: in a wall's hole she counts as through it till she is well out again (turning there, it would say one thing and the other). */
+    const sideFor = (p: Spot): number => {
+      const at = sideAt(p.x, p.z);
+      if (at < within && fromWall(within === 2 ? 'inner' : 'outer', Math.floor(p.x) - ORIGIN.x, Math.floor(p.z) - ORIGIN.z) < 10) return within;
+      return (within = at);
+    };
     const nowFor = (from: Spot): { word: LastWord; mark: Mark | null } => {
       const core = markAt('generator', GENERATOR, (GENERATOR.top + 1) * CELL_H);
       if (broken.has(GENERATOR.id)) return { word: 'flagship', mark: markAt('flagship', flagship() ?? null, 9) };
-      const side = sideAt(from.x, from.z);
+      const side = sideFor(from);
       if (side === 2) return { word: 'shield', mark: core };
       if (pressed) {
         const p = POSTS.find((q) => q.id === pressed!.id)!;
