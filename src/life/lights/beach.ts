@@ -541,8 +541,8 @@ const TRIES = 8;
  * first of the clock's next seeds whose landing is good. `look`: a seed's landing faults (the shell hands it
  * in: the landing is the world's to make, the roof square the guide's to choose).
  */
-export function landingSeed(now: number, look: (seed: number) => string[]): number {
-  for (let k = 0; k < TRIES; k++) {
+export function landingSeed(now: number, look: (seed: number) => string[], tries = TRIES): number {
+  for (let k = 0; k < tries; k++) {
     const seed = (k === 0 ? hash(now | 0, "empire") : hash(now | 0, "empire", k)) | 0;
     if (look(seed).length === 0) return seed;
   }

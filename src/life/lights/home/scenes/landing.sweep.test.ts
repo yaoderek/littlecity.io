@@ -19,7 +19,7 @@ import { columnIndex, inColumnBounds, key, keyX, keyZ, setMapSize } from '@/core
 import { MAT, type World } from '@/core/world';
 import { hash } from '@/core/rand';
 import { loadContentRules } from '@/empire/lights/shared/content';
-import { goodLanding, runLights, type LightsBoot } from '@/app/lights';
+import { asComposed, goodLanding, runLights, type LightsBoot } from '@/app/lights';
 import { landingSeed, layBeach } from '@/life/lights/beach';
 import { plotTrees } from '@/life/lights/shore/pencil';
 import { plotFor } from '@/life/lights/shore/pencil.system';
@@ -192,6 +192,11 @@ test('a new Empire is never given a refused landing while the clock has a good o
   expect(looked).toEqual([hashSeed(0), hashSeed(1), hashSeed(2)]);
   expect(landingSeed(5, () => [])).toBe(hashSeed(0));
   expect(landingSeed(5, () => ['no'])).toBe(hashSeed(0));
+});
+
+test('the opening film is told from its mirror by the beach: seed 7 is the way it was approved, seed 2 its mirror', () => {
+  expect(asComposed(7)).toEqual([]);
+  expect(asComposed(2)).toEqual(['the opening film is seen in a mirror']);
 });
 
 /** The clock's k-th seed at 5 ms (beach.ts `landingSeed`). */

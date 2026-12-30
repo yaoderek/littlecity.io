@@ -18,6 +18,7 @@
 
 import { hash } from '@/core/rand';
 import { landingFaults, landingSeed, layBeach } from '@/life/lights/beach';
+import { mirrors } from '@/life/lights/opening/voyage';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { partPhases } from '@/life/signals';
 import { SEASON } from '@/style/season';
@@ -94,6 +95,12 @@ export interface LightsBoot {
   save?: string;
 }
 
+/** A seed's landing alone, as a new Empire's world shapes it, and the wreck on it. */
+function landingAt(seed: number) {
+  const land = generateLanding(seed, { landing: LANDING }), g = { seed, height: land.terrain.height, material: land.terrain.material };
+  return { land, g, wreck: layBeach(g, land.landing, seed).wreck };
+}
+
 /** Null without `?empire`; else the empire to open (the map is left open at its size). */
 /**
  * (Home 06a6) What is wrong with seed's landing for the first ten minutes (empty: good): the landing alone, as a
@@ -101,9 +108,7 @@ export interface LightsBoot {
  * and of the grass for the Orchard (src/life/lights/beach.ts `landingFaults`).
  */
 export function goodLanding(seed: number): string[] {
-  const land = generateLanding(seed, { landing: LANDING });
-  const g = { seed, height: land.terrain.height, material: land.terrain.material };
-  const fire = land.landing.fire, wreck = layBeach(g, land.landing, seed).wreck;
+  const { land, g, wreck } = landingAt(seed), fire = land.landing.fire;
   const taken = new Set<number>();
   for (const k of land.blocks.keys()) taken.add(columnIndex(keyX(k), keyZ(k)));
   const level = (x: number, z: number): number => (inColumnBounds(x, z) ? (g.height[columnIndex(x, z)] ?? 0) : 0);
@@ -161,7 +166,20 @@ export function startLights(params: URLSearchParams, now: number): void {
 }
 
 /** The seed of a new Empire begun at the game's own address: the address's, or the clock's first whose landing plays. */
-const seedAt = (params: URLSearchParams, now: number): number => (params.has('seed') ? Number(params.get('seed')) | 0 : landingSeed(now, goodLanding));
+const seedAt = (params: URLSearchParams, now: number): number => {
+  if (params.has('seed')) return Number(params.get('seed')) | 0;
+  // (And whose beach shows the opening film the way it was composed, never in a mirror; a third of them do, hence the tries.)
+  const seed = landingSeed(now, asComposed, 24);
+  return asComposed(seed).length ? landingSeed(now, goodLanding) : seed;
+};
+/** The builder's view as a town opens (degrees). */
+const OPENS_AT = 45;
+/** What is wrong with a seed's landing, the opening film seen in a mirror there among it. */
+export function asComposed(seed: number): string[] {
+  const { land, wreck } = landingAt(seed), h = land.terrain.height;
+  if (mirrors((x, z) => !inColumnBounds(x, z) || (h[columnIndex(x, z)] ?? 0) > 0, wreck, OPENS_AT)) return ['the opening film is seen in a mirror'];
+  return goodLanding(seed);
+}
 
 /** (Platform 31) The near sea from a worker, unless a copy is kept (then null: the kept one is read as before). */
 async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shape): Promise<unknown> {

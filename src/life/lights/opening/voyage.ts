@@ -21,7 +21,7 @@
 import { CELL_H, SEA_Y } from '@/core/grid';
 import { stormLift, type SeaStorm } from '@/render/sea-storm';
 import { ease, OPENING } from './beats';
-import { BOW_REACH, type Course } from './course';
+import { BOW_REACH, stormCourse, type Course } from './course';
 
 /** The great wave: how tall (columns), how fast it comes (columns a second), when it rises and when it has broken (seconds from the strike). */
 export const GREAT = { height: 1.2, speed: 4.5, rises: -4.4, risen: -2.6, breaks: -0.8, broken: -0.1, gone: 0.95 } as const;
@@ -99,6 +99,23 @@ function washAt(u: number, w: { from: number; top: number; back: number }): { fr
   const up = clamp((u - w.from) / (w.top - w.from)), down = clamp((u - w.top) / (w.back - w.top));
   const front = (1 - (1 - up) * (1 - up)) * (1 - 0.8 * ease(down));
   return { front, k: Math.min(1, up * 5) * (1 - ease(down)) };
+}
+
+/**
+ * The side of her wake the eye stands on: the side it will come round to (toward where the builder's view stands, `yaw` degrees), so
+ * its move up to the beach carries on the way it already leans. 1: the drawn film is seen in a mirror (./trailer/landing.ts `other`).
+ */
+export function wakeSide(dir: { x: number; z: number }, yaw: number): 1 | -1 {
+  const hy = (yaw * Math.PI) / 180;
+  return dir.z * Math.sin(hy) - dir.x * Math.cos(hy) >= 0 ? 1 : -1;
+}
+
+/**
+ * The film would be seen in a mirror on this beach (the beast's eye on the right). It was composed, and approved, the other way, so
+ * a new Empire is given a beach where it plays so (src/app/lights.ts `seedAt`): 25 worlds of the first 40 mirrored it.
+ */
+export function mirrors(land: VoyageWorld['land'], wreck: Parameters<typeof voyageOf>[2], yaw: number): boolean {
+  return wakeSide(voyageOf(stormCourse(land, wreck), { land }, wreck).dir, yaw) === 1;
 }
 
 export function voyageOf(c: Course, w: VoyageWorld, wreck: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }): Voyage {
