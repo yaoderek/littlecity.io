@@ -565,7 +565,8 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const townsLit = new Set<string>();
   const lightTowns = (): void => {
     for (const t of towns) {
-      if (townsLit.has(t.id) || !field.seen(Math.round(t.x), Math.round(t.z))) continue;
+      // (Home 43) One that is hers is lit whatever was seen of it: three ports of hers stood dark, and refused every house, as she came back.
+      if (townsLit.has(t.id) || !(joined.has(t.id) || field.seen(Math.round(t.x), Math.round(t.z)))) continue;
       townsLit.add(t.id);
       addGreat(...townLights(t).map((l) => allyLight(l, joined.has(t.id))));
     }

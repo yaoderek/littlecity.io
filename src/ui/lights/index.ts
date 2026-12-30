@@ -103,6 +103,7 @@ import { createGunOffers, type GunOffers } from './works/gun-offer';
 import { createTellsUi, type TellsUi } from './works/tells-ui';
 import { createRoadsUi, type RoadsUi } from './works/roads-ui';
 import { STEP } from '@/empire/lights/home/tuning';
+import blockworksLines from './works/blockworks.lines';
 import { createWorksUi, type WorksUi } from './works/works-ui';
 import logbookLines from './logbook.lines';
 import { neighboursOf } from '@/empire/lights/neighbours/rules';
@@ -303,6 +304,8 @@ export interface LightsUi {
   attach(tray: Tray, root: HTMLElement, canvas: HTMLCanvasElement): void;
   /** If the last refused edit was the Empire's, shows it and returns true. */
   showRefusal(x: number, y: number): boolean;
+  /** (Home 43) Nothing goes there, and no rule had a word for it: one plain line. */
+  cannot(x: number, y: number): void;
   /** A click on the town, first offered to the town's own taps (a ripe bubble): true if taken. */
   tap(stage: LifeStage, ray: Ray): boolean;
   /** Closes the cards and the tag; true if any was open. */
@@ -487,7 +490,7 @@ export function createLightsUi(o: {
         for (const tw of src.list) {
           if (!states.find((s) => s.id === tw.id)?.met) continue;
           const c = { x: tw.x + 0.5, y: 2, z: tw.z + 0.5 };
-          out.push({ hit: (o2, d) => hitSphere(o2, d, c, TOWN_TAP), act: () => void (towns.openTown(tw.id) && (only(almanac), almanac.close())) });
+          out.push({ hit: (o2, d) => hitSphere(o2, d, c, TOWN_TAP), act: () => void (towns.openTown(tw.id) && (only(almanac), almanac.close())), card: true });
         }
         return out;
       }),
@@ -1292,6 +1295,7 @@ export function createLightsUi(o: {
         );
       count.show();
     },
+    cannot: (x, y) => o.say(blockworksLines.line('blockworks.no-here'), x, y),
     showRefusal(x, y) {
       const r = refusal;
       refusal = null;
@@ -1322,8 +1326,9 @@ export function createLightsUi(o: {
       // (Fighting 40) With a mouse, a click on a gun whose upgrade is up buys it.
       if (holds('(pointer: coarse)') && !pieceHeld()) tells?.tap(r);
       else if (!pieceHeld() && tells?.click(r)) return true;
-      // Stage 3: a tap on a met survivor town opens its card (their town is never built on).
-      if (!towns) return false;
+      // Stage 3: a tap on a met survivor town opens its card. (Home 43) Not with a piece in hand: a town of hers is built on as home is,
+      // and every click within 12 squares of its middle went to the card, nothing laid and nothing said.
+      if (!towns || pieceHeld()) return false;
       const dy = r.dir[1];
       if (!(dy < -1e-3)) return false;
       const k = (CELL_H - r.origin[1]) / dy;

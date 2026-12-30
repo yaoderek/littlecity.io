@@ -1088,7 +1088,9 @@ export function createInterface(host: InterfaceHost): Interface {
 
   const refuse = (reason: string, x: number, y: number): void => {
     // Empire on the one world: Blocks or gold refused it (./lights/gate.ts), shown its own way.
-    if (lightsUi?.showRefusal(x, y) || reason === kit?.LIGHTS_REFUSED) return;
+    if (lightsUi?.showRefusal(x, y)) return;
+    // (Home 43) A click with a piece in hand lays it or says why not, never nothing.
+    if (lightsUi && (!reason || reason === kit?.LIGHTS_REFUSED)) return lightsUi.cannot(x, y);
     // (Home 36) In the dark the pointer says why already: the bar shakes its head, nothing is said twice.
     if (hoverAt && claimAt?.dark && kit?.refusedByMist(reason)) return tray.shake();
     const r = canvas.getBoundingClientRect();
@@ -1127,7 +1129,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (plan.wiggle) {
         const structure = game.shape.structureAt.get(plan.at);
         if (structure !== undefined) wiggle(view.stage, structure, plan.at);
-      } else if (plan.refusal) refuse(plan.refusal, x, y);
+      } else if (plan.refusal || (lightsUi && !isToolId(tray.state.item))) refuse(plan.refusal ?? '', x, y);
       return false;
     }
     if (plan.steps && plan.steps.length > 1) {
@@ -1531,7 +1533,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const placeRun = (x: number, y: number, seen: { pick: Pick; ctx: ActionContext }, length: number): void => {
     const run = planRun(tool(), seen.pick, seen.ctx, length);
     if (run.edits.length === 0) {
-      if (run.refusal) refuse(run.refusal, x, y);
+      if (run.refusal || lightsUi) refuse(run.refusal ?? '', x, y);
       return;
     }
     placingRun = true;
@@ -1545,7 +1547,7 @@ export function createInterface(host: InterfaceHost): Interface {
     }
     // Empire: the gate refused all of it (none left): shown as a single piece's refusal is (design 6.1: the
     // count shakes and its price tag opens). Clicking a square with none left did nothing at all.
-    if (placed === 0 && lightsUi) lightsUi.showRefusal(x, y);
+    if (placed === 0 && lightsUi) refuse('', x, y);
     if (hoverAt) updateGhost();
   };
 
@@ -1709,7 +1711,8 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const onCanvasDown = (e: PointerEvent): void => {
     recentre = null;
-    dismissing = closePopups(true);
+    // (Home 43) Empire, a piece in hand: the press puts the card away and the piece is laid all the same. That click did nothing, and said nothing.
+    dismissing = closePopups(true) && !(lightsUi && !tray.state.idle && !isToolId(tray.state.item));
     copying = e.altKey && e.pointerType === 'mouse' && e.button === 0;
     lastUse.shift = e.shiftKey;
   };
@@ -1797,7 +1800,7 @@ export function createInterface(host: InterfaceHost): Interface {
           }
           // The whole of it or nothing (never a house without its kiln).
           if (!lightsUi?.canLay(s.edits) || handGame.editAll(s.edits) === 0) {
-            lightsUi?.showRefusal(x, y);
+            refuse('', x, y);
             return false;
           }
           laidWorks = s;
@@ -1808,7 +1811,7 @@ export function createInterface(host: InterfaceHost): Interface {
           // (One colour for the whole part, the clicked square's, so its Houses stand as one house.)
           const color = first.color === 'auto' ? bareGroundColor(game.world.seed, first.cell, first.kind) : first.color;
           const placed = handGame.editRun(part.map((cell) => ({ ...first, cell, color, from: null })));
-          if (placed === 0) lightsUi?.showRefusal(x, y);
+          if (placed === 0) refuse('', x, y);
           return placed > 0;
         }
         if (length !== null && length > 1 && !isLandTool(item)) {
