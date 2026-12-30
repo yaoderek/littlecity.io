@@ -35,14 +35,23 @@
       "title": "The final battle: a walled city of real blocks",
       "area": "World & sea",
       "ref": "Wonders 03",
-      "state": "review",
-      "what": "The drawn fortress is out. A sprawling red-roofed city behind a long winding wall, all of the game's own blocks, and any part of the wall can be blasted open. One playable corner is ready to try; the whole city follows only after a yes.",
+      "state": "building",
+      "what": "The drawn fortress is out. A sprawling red-roofed city behind a long winding wall, all of the game's own blocks, and any part of the wall can be blasted open. Derek loves the first corner; the whole city is being built.",
       "links": [
         {
           "label": "The corner",
           "url": "https://yaoderek.github.io/littlecity-dev/?v=211&empire=new&ready=city-corner"
         }
       ]
+    },
+    {
+      "id": "six-towns",
+      "title": "Six towns from Global Village",
+      "area": "World & sea",
+      "ref": "World 26",
+      "state": "building",
+      "what": "The blue-roofed bay, the colosseum, the wheat hills, the great wall, the tidal abbey and the football village, each a port like Haverstock with its own trader, item and thing to do.",
+      "links": []
     },
     {
       "id": "last-battle-fight",
