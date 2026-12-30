@@ -51,6 +51,8 @@ export interface NearPlace extends Place {
   trader?: { x: number; z: number; heading: number };
   /** (World 26) Where on the water she lies for the one thing there is to do there (src/life/lights/towns/ports/deeds.rules.ts). */
   deed?: { x: number; z: number };
+  /** (World 26) Set into a coast: 1 where its harbour is open water, whatever lay there (as `height` is indexed). */
+  clear?: Uint8Array;
   roofs?: readonly (readonly [CellKey, number])[];
 }
 

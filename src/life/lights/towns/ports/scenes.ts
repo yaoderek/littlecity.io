@@ -26,6 +26,8 @@ export function before(kit: SceneKit, id: string, [x, z]: readonly [number, numb
   st.field.look(Math.round(at.x + mid), Math.round(at.z + mid), seen);
   st.e.addSeaLight({ id: `hail:${t.id}`, x: at.x + mid, z: at.z + mid, reach: seen });
   st.look();
+  // (A wonder whose waters reach here has been met: its own film does not begin over the port's.)
+  state.seaWondersSeen = (st.g.plan.wonders ?? []).filter((w) => Math.hypot(w.x - at.x - mid, w.z - at.z - mid) < 160).map((w) => w.id);
   state.voyage = { x: at.x + x, z: at.z + z, heading: headingOf(tx - x, tz - z) };
   return { x: at.x + x, z: at.z + z, zoom: 2.2, on: 'boat' };
 }

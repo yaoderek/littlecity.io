@@ -42,6 +42,11 @@ const OWN_ART: Readonly<Record<OwnId, string>> = {
     `<path d="M14 27c-2.500-9 2-17 11-17 5 0 8 2.500 11 5l6 2.500-1 4.500-12 1.500 9.500 3-2 4.500C28 32 21 33 14 27z" fill="#4fae86" ${INK}/>` +
     `<path d="M29 23.500l1.500 2.700 1.700-2.900 1.600 2.300 1.500-2.600" fill="#fff" stroke="#3a2f2a" stroke-width="1.100" stroke-linejoin="round"/><circle cx="26" cy="16.500" r="2.600" fill="#ffe28a" ${INK}/><path d="M26 15.300v2.600" stroke="#3a2f2a" stroke-width="1.500"/><circle cx="38" cy="17.700" r=".9" fill="#3a2f2a"/>` +
     `<path d="M39 25c3-.5 4 1.500 7 .5-1 2.300-.5 3.500 0 5-2.300-.4-3 1.500-5.500 1.500 1 1.500 0 3 0 4.500-3-1.500-5.500-5.500-1.500-11.500z" fill="#f28a35" ${INK}/><path d="M40.500 27.500c1.500 0 2 .8 3 .8-.8 1-2.300 1.600-3.700 2.200z" fill="#ffe28a"/>`,
+  // A little sack, open, golden grain heaped in it and an ear of wheat over it.
+  goldenseed:
+    `<path d="M12 22c-6 8-6 21 1 23h22c7-2 7-15 1-23z" fill="#d9b98a" ${INK}/><path d="M11 22c4-9 22-9 26 0-4 4-22 4-26 0z" fill="#f4bf3a" ${INK}/><path d="M14 27c6 3 14 3 20 0" fill="none" stroke="#a8713f" stroke-width="2" stroke-linecap="round"/>` +
+    `<path d="M25 18V4" fill="none" stroke="#3a2f2a" stroke-width="3.600" stroke-linecap="round"/><path d="M25 18V4" fill="none" stroke="#c98a2a" stroke-width="1.500" stroke-linecap="round"/><path d="M25 7c-5 0-6-3-6-5 4 0 6 2 6 5zM25 7c5 0 6-3 6-5-4 0-6 2-6 5zM25 13c-5 0-6-3-6-5 4 0 6 2 6 5zM25 13c5 0 6-3 6-5-4 0-6 2-6 5z" fill="#ffd75e" stroke="#3a2f2a" stroke-width="1.500" stroke-linejoin="round"/>` +
+    `<circle cx="24" cy="35" r="4.200" fill="#f4bf3a" stroke="#a8713f" stroke-width="1.600"/>`,
   // A blue sail, white seams, the wind in it.
   bluesails:
     `<path d="M9 45V4" fill="none" stroke="#3a2f2a" stroke-width="4.600" stroke-linecap="round"/><path d="M9 45V4" fill="none" stroke="#a8713f" stroke-width="1.800" stroke-linecap="round"/>` +

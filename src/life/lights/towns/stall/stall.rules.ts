@@ -227,6 +227,8 @@ export default defineRules<StallBag, Stall>({
       if (isOwnId(g.id)) {
         b.own.push(g.id);
         bag.sold = bag.sold.filter((q) => q.id !== g.id);
+        // (What her fields pay is counted anew.)
+        if (g.id === 'goldenseed') ctx.restaff();
         // (A port's sails go straight up on the ship she sails.)
         const dye = soldAt(g.id) === null ? undefined : OWN_DYES[g.id], helm = dye ? atHelmOf(ctx)?.craft : null, key = helm ? craftUpKey(helm) : null;
         if (dye && key !== null) b.looks[key] = { ...b.looks[key], dye };

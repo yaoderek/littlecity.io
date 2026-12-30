@@ -77,7 +77,7 @@ export type RareId = (typeof RARES)[number];
 /** (Sea 50) The patched sails, chosen among her dyes once found: the number after the last dye. */
 export const PATCHED = DYES;
 /** (Sea 54) What only the traders sell (src/life/lights/towns/stall): each once, hers for every ship, in no slot. */
-export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral', 'bluesails'] as const;
+export const TRADERS = ['pennant', 'stormglass', 'carpenter', 'dragonsails', 'powder', 'dragonhead', 'admiral', 'bluesails', 'goldenseed'] as const;
 export type OwnId = (typeof TRADERS)[number];
 /** (Sea 54) The dragon sails, chosen among her dyes as the patched ones are. */
 export const DRAGON = PATCHED + 1;
@@ -183,6 +183,8 @@ export const GEAR_FX = {
   admiral: 1.25,
   /** (World 26) The ports' own (src/world/big/ports.ts): her ships' turning under Kalliste's sails. */
   bluesails: 1.15,
+  /** (Goldacre's) What her fields and herb gardens pay. */
+  goldenseed: 2,
 } as const;
 
 /** Slots by kind: a skiff 1, a cog 2, a frigate 3, a galleon 4, (Sea 40) the ironclad 5 (the first boat 1, the pathfinder 2). */
@@ -273,8 +275,10 @@ export const hasOwn = (bag: unknown, id: OwnId): boolean => {
   const list = rec(bag).own;
   return Array.isArray(list) && list.includes(id);
 };
-const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral' | 'bluesails'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
+const ownShare = (bag: unknown, id: 'pennant' | 'stormglass' | 'carpenter' | 'powder' | 'admiral' | 'bluesails' | 'goldenseed'): number => (hasOwn(bag, id) ? GEAR_FX[id] : 1);
 /** (Sea 54) How fast her ships mend at sea, as a share; what a hit of the ships that follow her counts, besides their own shot. */
+/** What a field of hers pays, by its kind (1: no field, or no golden seed). */
+export const fieldShare = (bag: unknown, kind: string): number => (kind === 'wheat-field' || kind === 'herb-garden' ? ownShare(bag, 'goldenseed') : 1);
 export const mendShare = (bag: unknown): number => ownShare(bag, 'carpenter');
 export const fleetHitShare = (bag: unknown): number => ownShare(bag, 'admiral');
 

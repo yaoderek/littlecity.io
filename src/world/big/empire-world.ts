@@ -535,7 +535,7 @@ function onChart(near: EmpireWorld, withWonders: boolean, at: { x: number; z: nu
     }
   }
   // (World 26) The ports, last of all: whatever stood there makes way.
-  const ports = withWonders && land >= 4 && at.x > 0 ? stampPorts({ size, height, material, blocks, floors, edges, nextSeq: seq }, near.world.seed) : null;
+  const ports = withWonders && land >= 4 && at.x > 0 ? stampPorts({ size, height, material, shelf: geo ? (x, z, n) => shelfPatch(geo.shelf, height, size, x, z, n) : undefined, blocks, floors, edges, nextSeq: seq }, near.world.seed) : null;
   const great = new Set(lit.filter((l) => l.kind === 'great').map((l) => l.id));
   return {
     ...(ports ? { ports: ports.ports } : {}),
@@ -1794,6 +1794,19 @@ function tideOf(bed: { x: number; z: number; yaw: number }, f: { x: number; z: n
     places.push({ x: c.x, z: c.z });
   }
   return places.length >= TIDE.n ? { places, strand } : null;
+}
+
+/** (World 26) A square of them alone, worked out from the land as it is now (a shore reaches 10 columns). */
+function shelfPatch(shelf: Uint8Array, height: Uint8Array, size: number, x0: number, z0: number, across: number): Uint8Array {
+  const M = 11, A = across + 2 * M, s = new Uint8Array(A * A), h = new Uint8Array(A * A), out = new Uint8Array(across * across);
+  for (let z = 0; z < A; z++) {
+    const from = x0 - M + (z0 - M + z) * size;
+    s.set(shelf.subarray(from, from + A), z * A);
+    h.set(height.subarray(from, from + A), z * A);
+  }
+  const r = shelfRound(s, h, A);
+  for (let z = 0; z < across; z++) out.set(r.subarray(M + (z + M) * A, M + (z + M) * A + across), z * across);
+  return out;
 }
 
 /**

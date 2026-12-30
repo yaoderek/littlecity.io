@@ -44,6 +44,7 @@ export interface PortDef {
 /** In the order they were added; add at the end. */
 export const PORTS: readonly PortDef[] = [
   { id: 'kalliste', name: 'Kalliste', x: 484, z: 184, version: 1, character: 'marble', makes: 'herbs', wants: 'grain', joins: 1500 },
+  { id: 'goldacre', name: 'Goldacre', x: 140, z: 282, version: 1, character: 'farming', makes: 'grain', wants: 'herbs', joins: 1500 },
 ];
 
 /** A port laid on the chart: its box, and what was there before it. */
@@ -54,6 +55,8 @@ export interface PortLaid {
   /** Its box's ground without it. */
   height: Uint8Array;
   material: Uint8Array;
+  /** The map's shallows without it, `SHELF` columns further round (none on a chart without). */
+  shelf?: Uint8Array;
   /** Its own pieces, and those of the world's that made way for it. */
   blocks: (readonly [CellKey, Block])[];
   floors: (readonly [CellKey, FloorKind])[];
@@ -62,6 +65,9 @@ export interface PortLaid {
   /** The tiles asked for, by the first piece of what they roof. */
   roofs: ReadonlyMap<CellKey, number>;
 }
+
+/** How far a shore reaches into the map's shallows (./empire-world.ts `shelfRound`), columns. */
+const SHELF = 11;
 
 const inBox = ([x0, z0, x1, z1]: PortLaid['box'], x: number, z: number): boolean => x >= x0 && z >= z0 && x < x1 && z < z1;
 const inside = (box: PortLaid['box'], c: CellKey): boolean => inBox(box, keyX(c), keyZ(c));
@@ -76,6 +82,8 @@ interface Chart {
   size: number;
   height: Uint8Array;
   material: Uint8Array;
+  /** The map's shallows for a square patch of it as it stands. */
+  shelf?: ((x: number, z: number, across: number) => Uint8Array) | undefined;
   blocks: Map<CellKey, Block>;
   floors: Map<CellKey, FloorKind>;
   edges: Map<number, EdgeKind>;
@@ -90,13 +98,14 @@ export function stampPorts(o: Chart, seed: number): { ports: PortLaid[]; towns: 
     const p = nearPlace(def.id), laid = layNear(def.id, 0, def.x, def.z), A = laid.w;
     const box = [def.x, def.z, def.x + A, def.z + A] as const;
     const height = new Uint8Array(A * A), material = new Uint8Array(A * A);
+    const shelf = o.shelf?.(box[0] - SHELF, box[1] - SHELF, A + 2 * SHELF);
     const lies = new Set<number>();
     for (let z = 0; z < A; z++)
       for (let x = 0; x < A; x++) {
         const i = x + def.x + (z + def.z) * o.size, j = x + z * A;
         height[j] = o.height[i]!;
         material[j] = o.material[i]!;
-        if (!laid.height[j]) continue;
+        if (!laid.height[j] && !p.clear?.[j]) continue;
         o.height[i] = laid.height[j]!;
         o.material[i] = laid.material[j]!;
         lies.add(i);
@@ -122,7 +131,7 @@ export function stampPorts(o: Chart, seed: number): { ports: PortLaid[]; towns: 
     });
     for (const [c, f] of laid.floors) o.floors.set(c, f);
     for (const [e, k] of laid.edges) o.edges.set(e, k);
-    ports.push({ id: def.id, version: def.version, box, height, material, blocks, floors: laid.floors, edges: laid.edges, gone, roofs });
+    ports.push({ id: def.id, version: def.version, box, height, material, ...(shelf ? { shelf } : {}), blocks, floors: laid.floors, edges: laid.edges, gone, roofs });
     const berth = p.berth!, lamp = p.lamp;
     towns.push({
       id: def.id, name: def.name, x: def.x + p.middle.x, z: def.z + p.middle.z, landmass: -1, seed: hash(def.id.length, 'port', def.name) >>> 0,
@@ -179,6 +188,8 @@ export function refusePorts(kept: Kept, g: EmpireWorld): void {
         height[x + z * size] = p.height[x - x0 + (z - z0) * A]!;
         material[x + z * size] = p.material[x - x0 + (z - z0) * A]!;
       }
+    const S = A + 2 * SHELF;
+    if (p.shelf && g.terrain.shelf) for (let k = 0; k < S; k++) g.terrain.shelf.set(p.shelf.subarray(k * S, (k + 1) * S), x0 - SHELF + (z0 - SHELF + k) * size);
     for (const [c] of p.blocks) blocks.delete(c);
     for (const [c] of p.floors) floors.delete(c);
     for (const [e] of p.edges) edges.delete(e);
@@ -240,7 +251,7 @@ export function layPorts<T extends Kept>(kept: T, g: EmpireWorld, anew: boolean)
     has[p.id] = p.version;
   }
   if (empire) {
-    if (seq > from) empire.laid = [...laid, [from, seq]];
+    if (seq > from) empire.laid = laid.at(-1)?.[1] === from ? [...laid.slice(0, -1), [laid.at(-1)![0], seq]] : [...laid, [from, seq]];
     if (Array.isArray(empire.naturalEdges)) empire.naturalEdges = [...new Set([...(empire.naturalEdges as unknown[]).filter((e): e is number => typeof e === 'number' && edges.has(e)), ...natural])].sort((a, b) => a - b);
   }
   state.ports = has;

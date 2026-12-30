@@ -10,8 +10,9 @@ afterAll(() => setMapSize(48));
 describe('the empire world', () => {
   // (Platform 37) v178 went out with landing 14: a game begun there keeps its land, a town short or not.
   test('start 8 is a town short at landing 14 for good, and never from 15 on', () => {
-    expect(generateEmpireWorld(8, { landing: 14 }).plan.towns).toHaveLength(2);
-    expect(generateEmpireWorld(8, { landing: 15 }).plan.towns).toHaveLength(3);
+    const towns = (landing: 14 | 15) => generateEmpireWorld(8, { landing }).plan.towns.filter((t) => !t.port);
+    expect(towns(14)).toHaveLength(2);
+    expect(towns(15)).toHaveLength(3);
   }, 60_000);
   test('start 4 has no Red Sails at landing 14 for good, and always from 15 on', () => {
     expect(generateEmpireWorld(4, { landing: 14 }).plan.nations).toHaveLength(0);

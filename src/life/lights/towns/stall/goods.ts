@@ -39,6 +39,7 @@ export const OWN = {
   dragonhead: { price: 9000, from: 4 },
   admiral: { price: 20000, from: 4 },
   // (World 26) The far sea's ports' own: each at its port alone, on the gold cloth till it is bought.
+  goldenseed: { price: 900, from: 1, at: 'town:goldacre' },
   bluesails: { price: 1200, from: 2, at: 'town:kalliste' },
 } as const satisfies Record<OwnId, { price: number; from: Stage; at?: string }>;
 export type { OwnId };

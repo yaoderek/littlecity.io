@@ -51,7 +51,8 @@ import { HUNG, PERCHES, RING, ROOM, TEETH, turned, VOICES } from './place';
 export const SPOTS: readonly { id: string; x: number; z: number }[] = [
   // (The first has the most open water about it; the last three lie nearer guarded places: only when the rest is seen.)
   { id: 'far-south', x: 412, z: 808 },
-  { id: 'north-east', x: 560, z: 244 },
+  // (World 26: a little on from where it was, for the port of Kalliste.)
+  { id: 'north-east', x: 592, z: 242 },
   { id: 'low-south', x: 576, z: 776 },
   { id: 'corner', x: 944, z: 220 },
   { id: 'west', x: 244, z: 728 },
