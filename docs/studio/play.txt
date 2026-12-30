@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+opening-film | NEW: the intro, with new music and a faster cut | 28 seconds. For sound, click while it is still loading (a click later skips it).
 plane-blimp | CHANGED: the blimp and the planes go down much sooner | The blimp falls to about a third of the hits it stood. Dodge the rings.
 fleet-sinking | NEW: gold coins in the wreckage | Sink a ship: coins float with the timber. Health bars have no flag now.
 first-road | NEW: houses near a shop count | Take a House and move it round the stall: the figure is what it adds.
@@ -111,7 +112,6 @@ ashore-chest | NEW: a chest on the shore | Sail close, then E.
 ashore-hermit | NEW: a hermit | E asks the way to somewhere new.
 ashore-village | NEW: a tiny village | E says hello, and they give you something.
 ashore-bones | NEW: something just to look at | Old bones on a beach.
-opening-film | NEW: the opening film, one single shot | From the lantern to your beach. For sound, click while it is still loading (a click later skips it).
 firecracker | NEW: the Firecracker, a rocket ship | Click to launch a rocket, WASD to fly it, click to burst it. Then the next.
 firecracker-night | NEW: the Firecracker by night | The same, with lanterns.
 firecracker-fleet | NEW: she fights by herself | She sends up rockets beside your fleet.
