@@ -186,6 +186,8 @@ const SHADE_REACH = 2.75;
 const STORM_REACH = 8;
 /** Milliseconds a call that a big map's first dressing builds its items in view (firstBuild). (Platform 36: 8, of which most frames behind the loader were spent waiting for the next.) */
 const FIRST_BUILD_MS = 28;
+/** (Platform 44) An opening's storm that has not begun by then (ms since the page was asked for) is not coming. */
+const STORM_BY = 90_000;
 /**
  * (Platform 14b) Milliseconds a frame that a big map builds the items come into view after that (a district dressed
  * as she came near: its houses' and trees' meshes): the rest the frames after, not all in one long frame.
@@ -3608,8 +3610,16 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     renderer.compile(all, camera);
     if (starting) for (const m of materials) starting.add(m);
   };
-  compile(surfaceMaterial, moverMaterial, overlayMaterial, shadeMaterial, heightMaterial, paperMaterial, ...(unpackMaterial ? [unpackMaterial] : []));
-  queueMicrotask(() => compile(compositeMaterial, ...(halfInk ? [inkMaterial] : [])));
+  // (Platform 44) An Empire's page and overlay have the mist in them from its first frame: asked for with it in. (Without it each was
+  // built for nothing, and again as the mist was laid, which the first frame then stood waiting for.)
+  const misted = (m: THREE.RawShaderMaterial, defines: Defines): THREE.RawShaderMaterial => {
+    const c = m.clone();
+    c.uniforms = m.uniforms;
+    c.defines = defines;
+    return c;
+  };
+  compile(surfaceMaterial, moverMaterial, blocksMist ? misted(overlayMaterial, { ...overlayMaterial.defines, LIGHT_MIST: 1 } as Defines) : overlayMaterial, shadeMaterial, heightMaterial, paperMaterial, ...(unpackMaterial ? [unpackMaterial] : []));
+  queueMicrotask(() => compile(blocksMist && !mistTex ? misted(compositeMaterial, pageDefines({ halfInk, fine: superSample > 1, mist: true, big: bigWorld, blocks: blocksMist })) : compositeMaterial, ...(halfInk ? [inkMaterial] : [])));
   /** Packed only: whether the first frame's shaders are built, asked without waiting for them. */
   const shadersReady = (): boolean => {
     if (!starting) return true;
@@ -3645,7 +3655,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * and none looks different (nothing told, nothing drawn). Both twins are kept (`keep`), so a change either way later
    * finds its program built. Where programs cannot be built in the background the storm's code stays in, as before.
    */
-  let stormCode = seaDepthOn && opts.storm !== false;
+  let stormCode = seaDepthOn && opts.storm !== false, stormTold = false;
   const stormKept = new Map<THREE.RawShaderMaterial, { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial }>();
   const stormMaterials = (): THREE.RawShaderMaterial[] => [surfaceMaterial, bareMaterial, moverMaterial, ...(persp ? [persp.surface, persp.bare, persp.movers] : [])];
   const keepStorm = (m: THREE.RawShaderMaterial): { calm: THREE.RawShaderMaterial; stormy: THREE.RawShaderMaterial } => {
@@ -3670,7 +3680,10 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return !!program && program.isReady();
   };
   function stormCodeStep(told: boolean): void {
+    stormTold ||= told;
     if (!seaDepthOn || told === stormCode || starting) return;
+    // (Platform 44) Packed: an opening's storm is still to be told, and its programs come first. (None after all: a minute and a half on.)
+    if (packed && opts.stormAt && !stormTold && performance.now() < STORM_BY) return;
     if (!told && !buildsAhead) return;
     const mats = stormMaterials();
     const twins = mats.map(keepStorm);
@@ -3983,7 +3996,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // (Platform 24) And the twins no mesh wears until something shows them (three compiles what is shown): the
       // ships' caps (first drawn as she lands from fly mode, 58 ms cold) and the bare trees.
       const twins = perspMaterials();
-      compiling.push(renderer.compileAsync(stillScene().add(screenMesh(twins.cap), ...(buildsAhead ? [screenMesh(twins.bare)] : [])), perspCamera));
+      compiling.push(renderer.compileAsync(stillScene().add(screenMesh(twins.cap), ...(buildsAhead && !packed ? [screenMesh(twins.bare)] : [])), perspCamera));
       renderer.setRenderTarget(null);
       compiling.push(renderer.compileAsync(postScene, postCamera), renderer.compileAsync(overlayScene, perspCamera));
       if (halfInk) {
@@ -4024,7 +4037,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // And what is first drawn in the middle of play, in one frame: rain and snow, a ship at the edge of the
       // map, the leaves coming down.
       void renderer.compileAsync(precip.scene, camera).catch(() => undefined);
-      void renderer.compileAsync(stillScene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : [])), camera).catch(() => undefined);
+      void renderer.compileAsync(stillScene().add(screenMesh(capMaterial), ...(buildsAhead ? [screenMesh(bareMaterial)] : []), ...(buildsAhead && packed && persp ? [screenMesh(persp.bare)] : [])), camera).catch(() => undefined);
       // (Platform 24) And the map's marks (made now, not at the first M), compiled as they are drawn, to the screen.
       if (worldMapOn()) {
         const marks = (mapMarks ??= createMapMarks());
@@ -4138,6 +4151,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (persp) {
           persp.composite.defines = atEye(compositeMaterial.defines as Defines, revz);
           persp.composite.needsUpdate = true;
+        }
+        // (Platform 44) Packed: the first frame waits for these too, without stopping the page (`starting`).
+        if (packed && mistTex && !shownYet) {
+          starting ??= new Set();
+          compile(compositeMaterial, overlayMaterial);
+          for (const m of mistBlocks?.above ?? []) starting.add(m);
         }
       }
     },

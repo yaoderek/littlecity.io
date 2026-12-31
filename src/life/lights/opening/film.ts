@@ -34,6 +34,7 @@ import { AT } from './trailer/way';
 
 export { DAWN_AT, OPENING } from './beats';
 export { FILM } from './trailer/beats';
+export { sendForInk } from '../films/ink/stage';
 export { sendForTower } from './trailer/tower';
 
 export interface OpeningHandle {
@@ -67,7 +68,7 @@ const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** Seconds the title takes to go after a tap. */
 const HUSH = 0.3;
 /** Seconds, at most, the loading drawing waits for the film's first picture (or, held at one moment by a tool, for all of it); the dark for what comes after it: then the film goes on without what is missing; the wave for the beach; the loading drawing, once the film could begin, for the game under it. */
-const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3, game: 3 } as const;
+const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3, programs: 33, game: 3 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
 const DARK = 0.35, OFF = 0.15;
 /** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
@@ -319,6 +320,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       film.world.rock += d / 1000;
       inDark += d;
     }
+    // (Platform 44) The beach, a moment; the game's own programs, half a minute more: Direct3D takes seconds over each, and with none there is nothing under the wave.
+    const wait = (gameUp() && storm?.ready !== false ? PATIENCE.beach : PATIENCE.programs) * 1000;
     const clock = (): { t: number; white: number } => {
       const s = (at - t0) / 1000;
       if (held !== null) return { t: held, white: 0 };
@@ -333,7 +336,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     let { t, white } = clock();
     // It waits for the beach and the game's own first picture, if they are not up: in the breath under the wave, or as it was when a tap came.
-    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= FILM.under - 0.1 && t < FILM.under) && inWait < PATIENCE.beach * 1000) {
+    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= FILM.under - 0.1 && t < FILM.under) && inWait < wait) {
       inWait += d;
       if (film && !skip) film.world.rock += d / 1000;
       t0 += d;

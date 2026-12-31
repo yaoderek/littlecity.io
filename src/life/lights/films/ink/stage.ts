@@ -227,11 +227,52 @@ function noiseBytes(n: number): Uint8Array {
 /** Corners sent to a phone's card in one piece (InkStage.sends). */
 const PIECE = 300000;
 
+interface Asked {
+  canvas: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  pending: Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>;
+}
+/** A canvas of its own, and all its programs asked for at once, so the browser builds them side by side. */
+function askInk(): Asked {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('ink: no webgl2');
+  gl.getExtension('KHR_parallel_shader_compile');
+  const pending: Asked['pending'] = new Map();
+  for (const name of Object.keys(SOURCES) as ProgName[]) {
+    const [vs, fs] = SOURCES[name], p = gl.createProgram();
+    const make = (kind: number, src: string): WebGLShader => {
+      const s = gl.createShader(kind)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+      return s;
+    };
+    const v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
+    gl.linkProgram(p);
+    pending.set(name, { p, v, f });
+  }
+  gl.flush();
+  return { canvas, gl, pending };
+}
+let soon: Asked | null = null;
+/**
+ * (Platform 44) The next stage's programs, asked for ahead of it: the opening's, as soon as a new Empire is known. Asked for as the film
+ * is made they stood behind some forty of the game's, seconds each where Windows draws (Direct3D), and the first picture is the film's.
+ */
+export function sendForInk(): void {
+  try {
+    soon ??= askInk();
+  } catch {
+    // (Asked for again, and said, when the film is made.)
+  }
+}
+
 export class InkStage {
   readonly canvas: HTMLCanvasElement;
   readonly gl: WebGL2RenderingContext;
   private readonly progs = new Map<ProgName, Prog>();
-  private readonly pending = new Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>();
+  private readonly pending: Asked['pending'];
   private noise: WebGLTexture;
   /** Its lumps alone, for the sums that must say what a shader says. */
   private readonly lump: Uint8Array;
@@ -256,33 +297,16 @@ export class InkStage {
   private shadowVP: M4 | null = null;
 
   constructor(parent: HTMLElement, z = 2147482980) {
-    this.canvas = document.createElement('canvas');
-    this.canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;z-index:${z};pointer-events:none;`;
-    this.canvas.dataset.ui = 'ink';
-    parent.append(this.canvas);
-    const gl = this.canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    if (!gl) {
-      this.canvas.remove();
-      throw new Error('ink: no webgl2');
-    }
+    const { canvas, gl, pending } = soon ?? askInk();
+    soon = null;
+    this.canvas = canvas;
     this.gl = gl;
+    this.pending = pending;
+    canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;z-index:${z};pointer-events:none;`;
+    canvas.dataset.ui = 'ink';
+    parent.append(canvas);
     // (Or WebKit writes a list of every corner again for each drawing: the lighthouse's 37 MB held 450 on an iPhone's card.)
     firstCorner(gl);
-    // (All asked for at once, so the browser builds them side by side.)
-    gl.getExtension('KHR_parallel_shader_compile');
-    for (const name of Object.keys(SOURCES) as ProgName[]) {
-      const [vs, fs] = SOURCES[name], p = gl.createProgram();
-      const make = (kind: number, src: string): WebGLShader => {
-        const s = gl.createShader(kind)!;
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        gl.attachShader(p, s);
-        return s;
-      };
-      const v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
-      gl.linkProgram(p);
-      this.pending.set(name, { p, v, f });
-    }
     this.noise = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_3D, this.noise);
     const N = 48, bytes = noiseBytes(N);
