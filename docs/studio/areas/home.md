@@ -83,3 +83,63 @@ things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag:
   home, which makes layout matter and ends "one green solves it". A till that fills ends gold piling up while away.
 - Orders 02 to 08 are in `home/orders/`. Sea prices the boat (150 gold); the second settlement's boat act is an Ask to Sea.
 - 2026-12-30, building again (Home 43): what changed, the numbers and what is left are in `home/building.md`.
+
+## Home 44: every mission, 2026-12-30
+
+Derek: "have some of them be more dynamic… 'discover xyz town' kind of sucks as a mission, it would happen organically… sinking ships
+is good, finding animals is good… 'discover new waters' only points to one spot whereas i could go any direction". The rule now: **a
+mission is a fun thing to do, her own way. What happens by itself as she plays is no mission. A pin only where there truly is one
+place.** Four rows before "more" (`mixed` in `src/ui/lights/missions/missions.ts`): one of the story's or the next light, two hunts,
+one job or place, no two alike; a fight in sight still leads.
+
+**Hunts** (`src/life/lights/sea/hunts`): three on offer, counted whether picked or not, paid on the spot, another kind in its place.
+Never the kind just done, never one she cannot do. Let go of, another comes after 90 s. They begin once she is past the start (chapter 4,
+or three voyages, and the shipwrecked brought home).
+
+| Hunt | Offered | How it counts |
+|---|---|---|
+| Sink N ships (2, 3, 3, 4); without being hit; with the mortar, a missile, a plane | from a cog on; the last three only with it | any enemy ship whose last hit is hers or her fleet's |
+| Knock out N watchtowers | enough left in her waters | any |
+| Shoot sharks, swordfish; beat a giant crab | with a gun | the deck tries them first when a fight is due |
+| Meet a whale | from a cog on | within 7 columns; hunted, one comes within 45 s of deep water and stays up blowing |
+| Sail with dolphins, glide with a giant ray, the old turtle's chest | any ship | 8 s at her bow; 2 s beside it; its gift. The deck tries them first |
+| Visit the seals | while she sails cold water | within 7 columns of one ashore |
+| Catch fish, search wrecks, a chest on a beach, things afloat, people on a raft | a net; enough left in her waters | as their own rules count them |
+| Ride out a storm; escape a whirlpool | a cog; a frigate and one seen | 8 s in the thick of it, or 2.5 s in its pull, then out, afloat |
+| Win a race | the racers' dock found, a quick boat | any race |
+
+**Pay** (`PAY.hunts`): 70, 180, 450, 1,000, 2,000 by her stage, times 0.7 to 1.5 by how hard: about a minute of what her whole town
+earns. One done every 5 to 7 minutes at sea takes the campaign from 4.1 h to 3.9 to 4.0 h (sailing 60% of the time), 4.6 h to 4.5 h
+(35%): 2 to 5% (`economy/model.py`, "Home 44"). A missile's own 1,000 is on top of its hunt.
+
+Every mission before, and what became of it:
+
+| Mission | Now | Why |
+|---|---|---|
+| The first minutes (house, second house, tree, new ground, stall, orchard) | kept | the guided start works as it did |
+| Mend the boat, set sail, the first sail's errand | kept | the start |
+| A shop, a stall, a bakery while she waits for gold; bread | kept, one of the story's at a time | each shows what it earns |
+| Dock, shipyard, first ship, take the helm, sail out | kept, one at a time | the story's spine |
+| Light the next lighthouse | kept, always there | the spine |
+| The great wonders | new: up to three more she can reach, under "more" | always there to pick, in her own order |
+| Discover new waters (one spot) | now "Explore somewhere new": no pin, any new area does it | any direction |
+| Talk to a town | dropped | finding one happens by itself |
+| Ask a town to join; make up with it | kept, only within 70 columns of it | a choice, not a visit |
+| Take a town that fights her; a town's own deed | kept (near only already) | a fight; a choice |
+| Next ship | kept, under "more" | a goal, not something to do now |
+| First charter, trade route, great work, earner | kept as the one job when they can be done | hers to choose |
+| Mend broken buildings | kept, below the story's | a chore, but how they work again |
+| Guard the harbour; the fleet's lesson | kept | once each, a new thing to do |
+| Buy a fishing net; unlock the mortar | dropped | shopping is no mission; the first wreck gives a net |
+| Fish here (first shoal) | dropped: a hunt | fish anywhere |
+| Dolphins speed her along | dropped: a hunt | it named what was happening already |
+| Watchtowers (the nearest, wherever it was) | only in a tower's sight; else a hunt | any of them |
+| Race in the Stacks | now "Win a race in the Stacks", until she has | it ended as she found the dock, and paid nothing then |
+| A merchant's cargo; a raider with a price; treasure map; an old chart's area; red pair; grey navy | kept; they take turns as the one job | real places, or ships to sink |
+| A trader with a rare thing | kept (near only already) | a choice |
+| Warships, harpooners and the ship they took, kraken, serpent, Angler and its light, Sirens, town attacked | kept as they were | fights that come upon her |
+| The Iron City, a wonder's task, gold afloat at a wonder | kept as they were | what she is in the middle of |
+| Storm, whirlpool (keep clear) | kept, a danger's line | a way out, no mission |
+
+A save that had picked a row that is gone lets it go without a word. The hunts' bag (`state.content.hunts`) is new and reads empty when
+broken. Scenes: `missions-hunts`, `hunt-whale`.

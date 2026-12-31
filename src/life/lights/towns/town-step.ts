@@ -1,9 +1,10 @@
 // The one thing to do for a town in sight now (Neighbours 09), read by the Missions (src/ui/lights/guide/todo.ts
 // `townStops`). Owner: Neighbours.
 //
-// Of the towns in sight (./start.ts notes them, nearest to Home first) the first that has something to do:
+// Of the towns in sight (./start.ts notes those near her boat, the nearest first) the first that has a
+// choice to make. (Home 44, Derek, 2026-12-30: "'discover xyz town' kind of sucks as a mission, it would happen organically":
+// finding and hailing one is no mission.)
 //
-//   hail   not hailed yet                          "Talk to Haverstock"; done the moment she is hailed
 //   sorry  she has fired on it (Neighbours 10)     "Say sorry to Haverstock: 200 gold"; done once it is made up
 //   join   hailed, not wary of her, not joined      "Ask Haverstock to join you: 800 gold" (short of gold too: the gold is
 //                                                  the way forward); done the moment she joins
@@ -18,15 +19,15 @@ import townsLines from '../sea/acts/towns.lines';
 import { ringOf, townsAtSea, townsSighted } from './hail';
 import moodLines from './mood/mood.lines';
 
-export type TownAct = 'hail' | 'join' | 'sorry';
+export type TownAct = 'join' | 'sorry';
 
 export interface TownStep {
   /** `town-<her id>:<act>`. */
   id: string;
   town: WorldTown;
   act: TownAct;
-  /** (join, sorry) Its price now. */
-  gold?: number;
+  /** Its price now. */
+  gold: number;
   /** Where it is done: her ring on the water by her pier (columns). */
   at: { x: number; z: number };
 }
@@ -44,12 +45,11 @@ export function stepFor(tw: WorldTown): TownStep | null {
   const at = { x: ring.x, z: ring.z };
   const sorry = n.sorryPrice(tw.id);
   if (sorry !== null) return { id: idOf(tw.id, 'sorry'), town: tw, act: 'sorry', gold: sorry, at };
-  if (!n.hailed(tw.id)) return { id: idOf(tw.id, 'hail'), town: tw, act: 'hail', at };
-  if (why === null || why === 'gold') return { id: idOf(tw.id, 'join'), town: tw, act: 'join', gold: n.joinPrice(tw.id) ?? 0, at };
+  if (n.hailed(tw.id) && (why === null || why === 'gold')) return { id: idOf(tw.id, 'join'), town: tw, act: 'join', gold: n.joinPrice(tw.id) ?? 0, at };
   return null;
 }
 
-/** The first town in sight with something to do now, and that step; null: none. */
+/** The first town near her boat with a choice to make now, and that step; null: none. */
 export function townStep(): TownStep | null {
   for (const tw of townsSighted()) {
     const step = stepFor(tw);
@@ -60,15 +60,15 @@ export function townStep(): TownStep | null {
 
 /** Whether a town step (by its id) is done now; null: not a town step's id, or no towns at sea. */
 export function townStepDone(id: string): boolean | null {
-  const m = /^town-(.+):(hail|join|sorry)$/.exec(id);
+  const m = /^town-(.+):(join|sorry)$/.exec(id);
   const s = townsAtSea();
   if (!m || !s || !s.towns.some((q) => q.id === m[1])) return null;
   const n = neighboursOf(s.empire);
-  return m[2] === 'sorry' ? n.grudge(m[1]!) === null : m[2] === 'hail' ? n.hailed(m[1]!) : n.joinWhy(m[1]!) === 'joined';
+  return m[2] === 'sorry' ? n.grudge(m[1]!) === null : n.joinWhy(m[1]!) === 'joined';
 }
 
 /** A step's line in the Missions. */
 export function stepText(step: Pick<TownStep, 'act' | 'town' | 'gold'>): string {
-  const town = step.town.name, gold = num(step.gold ?? 0);
-  return step.act === 'hail' ? townsLines.line('towns.hail', { town }) : step.act === 'sorry' ? moodLines.line('mood.todo', { town, gold }) : townsLines.line('towns.join', { town, gold });
+  const town = step.town.name, gold = num(step.gold);
+  return step.act === 'sorry' ? moodLines.line('mood.todo', { town, gold }) : townsLines.line('towns.join', { town, gold });
 }

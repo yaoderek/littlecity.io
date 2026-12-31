@@ -15,7 +15,7 @@ export default defineLines('race', {
     'race.place-1': '1st of {of}', 'race.place-2': '2nd of {of}', 'race.place-3': '3rd of {of}', 'race.place-4': '4th of {of}', 'race.place-5': '5th of {of}',
     'race.best-now': 'Your best yet. It was {t}.', 'race.gold-is': 'Gold! No one here sails it better.', 'race.next-medal': 'The next medal: {t}', 'race.you': 'You',
     'race.marten': 'Marten', 'race.oda': 'Oda', 'race.finn': 'Finn', 'race.pell': 'Pell', 'race.brask': 'Brask',
-    'race.todo': 'Race in the Stacks', 'race.todo-hint': 'Sail your fast boat to the Racers’ Dock, far to the south',
+    'race.todo': 'Win a race in the Stacks', 'race.todo-hint': 'Sail your fast boat to the Racers’ Dock, far to the south',
   },
   zh: {
     'race.stacks': '穿越石林', 'race.stacks-is': '一路到底：石塔、急流、一次飞跃，还有身后崩塌的悬崖。',
@@ -29,7 +29,7 @@ export default defineLines('race', {
     'race.place-1': '第 1 / {of}', 'race.place-2': '第 2 / {of}', 'race.place-3': '第 3 / {of}', 'race.place-4': '第 4 / {of}', 'race.place-5': '第 5 / {of}',
     'race.best-now': '新的最佳成绩，之前是 {t}。', 'race.gold-is': '金牌！这里没人比你更快。', 'race.next-medal': '下一枚奖牌：{t}', 'race.you': '你',
     'race.marten': '马滕', 'race.oda': '奥达', 'race.finn': '芬恩', 'race.pell': '佩尔', 'race.brask': '布拉斯克',
-    'race.todo': '去石林比赛', 'race.todo-hint': '驾快船去南方远处的赛船码头',
+    'race.todo': '在石林赢一场比赛', 'race.todo-hint': '驾快船去南方远处的赛船码头',
   },
   es: {
     'race.stacks': 'A través de los Farallones', 'race.stacks-is': 'Una sola carrera larga: torres, corrientes, un salto y los acantilados cayendo a tu espalda.',
@@ -43,7 +43,7 @@ export default defineLines('race', {
     'race.place-1': '1.º de {of}', 'race.place-2': '2.º de {of}', 'race.place-3': '3.º de {of}', 'race.place-4': '4.º de {of}', 'race.place-5': '5.º de {of}',
     'race.best-now': 'Tu mejor tiempo. Antes era {t}.', 'race.gold-is': '¡Oro! Nadie aquí navega mejor.', 'race.next-medal': 'La siguiente medalla: {t}', 'race.you': 'Tú',
     'race.marten': 'Marten', 'race.oda': 'Oda', 'race.finn': 'Finn', 'race.pell': 'Pell', 'race.brask': 'Brask',
-    'race.todo': 'Compite en los Farallones', 'race.todo-hint': 'Lleva tu barco rápido al Muelle de Regatas, lejos al sur',
+    'race.todo': 'Gana una carrera en los Farallones', 'race.todo-hint': 'Lleva tu barco rápido al Muelle de Regatas, lejos al sur',
   },
   fr: {
     'race.stacks': 'À travers les Piliers', 'race.stacks-is': 'Une seule longue course : des tours, des courants, un saut, et les falaises qui s’écroulent derrière vous.',
@@ -57,7 +57,7 @@ export default defineLines('race', {
     'race.place-1': '1er sur {of}', 'race.place-2': '2e sur {of}', 'race.place-3': '3e sur {of}', 'race.place-4': '4e sur {of}', 'race.place-5': '5e sur {of}',
     'race.best-now': 'Votre meilleur temps. C’était {t}.', 'race.gold-is': 'L’or ! Personne ici ne fait mieux.', 'race.next-medal': 'Prochaine médaille : {t}', 'race.you': 'Vous',
     'race.marten': 'Marten', 'race.oda': 'Oda', 'race.finn': 'Finn', 'race.pell': 'Pell', 'race.brask': 'Brask',
-    'race.todo': 'Courir dans les Aiguilles', 'race.todo-hint': 'Menez votre bateau rapide au Quai des Régates, loin au sud',
+    'race.todo': 'Gagne une course dans les Aiguilles', 'race.todo-hint': 'Menez votre bateau rapide au Quai des Régates, loin au sud',
   },
   pt: {
     'race.stacks': 'Pelas Torres de Pedra', 'race.stacks-is': 'Uma só corrida longa: torres, correntes, um salto e as falésias a cair atrás de você.',
@@ -71,7 +71,7 @@ export default defineLines('race', {
     'race.place-1': '1.º de {of}', 'race.place-2': '2.º de {of}', 'race.place-3': '3.º de {of}', 'race.place-4': '4.º de {of}', 'race.place-5': '5.º de {of}',
     'race.best-now': 'Seu melhor tempo. Era {t}.', 'race.gold-is': 'Ouro! Ninguém aqui navega melhor.', 'race.next-medal': 'A próxima medalha: {t}', 'race.you': 'Você',
     'race.marten': 'Marten', 'race.oda': 'Oda', 'race.finn': 'Finn', 'race.pell': 'Pell', 'race.brask': 'Brask',
-    'race.todo': 'Corra nos Rochedos', 'race.todo-hint': 'Leve seu barco rápido ao Cais das Regatas, longe ao sul',
+    'race.todo': 'Vença uma corrida nos Rochedos', 'race.todo-hint': 'Leve seu barco rápido ao Cais das Regatas, longe ao sul',
   },
   ja: {
     'race.stacks': '奇岩群を抜けて', 'race.stacks-is': 'ひと続きの長いレース。岩の塔、急流、大ジャンプ、そして背後で崩れる崖。',
@@ -85,7 +85,7 @@ export default defineLines('race', {
     'race.place-1': '{of}隻中1位', 'race.place-2': '{of}隻中2位', 'race.place-3': '{of}隻中3位', 'race.place-4': '{of}隻中4位', 'race.place-5': '{of}隻中5位',
     'race.best-now': '自己ベスト更新。前は{t}でした。', 'race.gold-is': '金メダル！ここで一番の腕前です。', 'race.next-medal': '次のメダル：{t}', 'race.you': 'あなた',
     'race.marten': 'マルテン', 'race.oda': 'オーダ', 'race.finn': 'フィン', 'race.pell': 'ペル', 'race.brask': 'ブラスク',
-    'race.todo': '石柱群でレースをする', 'race.todo-hint': '速い船で、はるか南のレース桟橋へ',
+    'race.todo': '石柱群のレースで勝つ', 'race.todo-hint': '速い船で、はるか南のレース桟橋へ',
   },
   ko: {
     'race.stacks': '바위 숲을 지나', 'race.stacks-is': '한 번에 달리는 긴 경주: 바위탑, 급류, 한 번의 도약, 그리고 뒤에서 무너지는 절벽.',
@@ -99,7 +99,7 @@ export default defineLines('race', {
     'race.place-1': '{of}척 중 1등', 'race.place-2': '{of}척 중 2등', 'race.place-3': '{of}척 중 3등', 'race.place-4': '{of}척 중 4등', 'race.place-5': '{of}척 중 5등',
     'race.best-now': '최고 기록이에요. 전에는 {t}였어요.', 'race.gold-is': '금메달! 여기서 가장 빨라요.', 'race.next-medal': '다음 메달: {t}', 'race.you': '나',
     'race.marten': '마르텐', 'race.oda': '오다', 'race.finn': '핀', 'race.pell': '펠', 'race.brask': '브라스크',
-    'race.todo': '바위기둥에서 경주하기', 'race.todo-hint': '빠른 배로 먼 남쪽의 경주 부두에 가세요',
+    'race.todo': '바위기둥 경주에서 이기기', 'race.todo-hint': '빠른 배로 먼 남쪽의 경주 부두에 가세요',
   },
   de: {
     'race.stacks': 'Durch die Felsnadeln', 'race.stacks-is': 'Ein einziger langer Lauf: Türme, Strömungen, ein Sprung und Klippen, die hinter dir einstürzen.',
@@ -113,7 +113,7 @@ export default defineLines('race', {
     'race.place-1': '1. von {of}', 'race.place-2': '2. von {of}', 'race.place-3': '3. von {of}', 'race.place-4': '4. von {of}', 'race.place-5': '5. von {of}',
     'race.best-now': 'Deine Bestzeit. Vorher: {t}.', 'race.gold-is': 'Gold! Niemand hier segelt besser.', 'race.next-medal': 'Die nächste Medaille: {t}', 'race.you': 'Du',
     'race.marten': 'Marten', 'race.oda': 'Oda', 'race.finn': 'Finn', 'race.pell': 'Pell', 'race.brask': 'Brask',
-    'race.todo': 'Rennen in den Felsnadeln', 'race.todo-hint': 'Segle dein schnelles Boot zum Regattasteg, weit im Süden',
+    'race.todo': 'Gewinne ein Rennen in den Felsnadeln', 'race.todo-hint': 'Segle dein schnelles Boot zum Regattasteg, weit im Süden',
   },
   tr: {
     'race.stacks': 'Kaya Kulelerinin İçinden', 'race.stacks-is': 'Tek uzun bir yarış: kuleler, akıntılar, bir atlayış ve arkanda çöken kayalıklar.',
@@ -127,6 +127,6 @@ export default defineLines('race', {
     'race.place-1': '{of} teknede 1.', 'race.place-2': '{of} teknede 2.', 'race.place-3': '{of} teknede 3.', 'race.place-4': '{of} teknede 4.', 'race.place-5': '{of} teknede 5.',
     'race.best-now': 'En iyi süren. Önceki: {t}.', 'race.gold-is': 'Altın! Burada senden iyisi yok.', 'race.next-medal': 'Sıradaki madalya: {t}', 'race.you': 'Sen',
     'race.marten': 'Marten', 'race.oda': 'Oda', 'race.finn': 'Finn', 'race.pell': 'Pell', 'race.brask': 'Brask',
-    'race.todo': 'Kaya Kuleleri’nde yarış', 'race.todo-hint': 'Hızlı tekneni uzak güneydeki Yarış İskelesi’ne götür',
+    'race.todo': 'Kaya Kuleleri’nde bir yarış kazan', 'race.todo-hint': 'Hızlı tekneni uzak güneydeki Yarış İskelesi’ne götür',
   },
 });

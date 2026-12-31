@@ -1,9 +1,8 @@
-// `?empire=new&ready=hail-from-missions` (Neighbours 09): the town the Missions name, as a player meets her. Chapter 4
-// (from the trader's scene), the nearest survivor town not met (her standing back at the start), her water seen as her
-// boat saw it sailing up, and the boat at the helm some fourteen columns off her pier, bow toward it: out of the hail's
-// reach, so the player sails in. The Missions (top right, at the helm) read "Talk to <name>" with "Sail to her pier and
-// press E." under it; at her pier the word is "Talk to <name>"; E hails her, the line ticks, and "Ask <name> to join you: 800
-// gold" comes next.
+// `?empire=new&ready=hail-from-missions` (Neighbours 09): the nearest survivor town as a player first meets her. Chapter 4 (from the
+// trader's scene), the town not met (her standing back at the start), her water seen as her boat saw it sailing up, and the boat at
+// the helm some fourteen columns off her pier, bow toward it: out of the hail's reach, so the player sails in. (Home 44) The
+// Missions say nothing of her yet: to find a town is no mission. At her pier the word is "Talk to <name>"; E hails her, and "Ask
+// <name> to join you: 800 gold" comes to the Missions, a choice while she is near.
 
 import { defineScene } from '@/app/ready/scene';
 import { STANDING } from '@/empire/lights/tuning';
@@ -15,8 +14,8 @@ export const MISSIONS_OFF = 14;
 
 export default defineScene({
   id: 'hail-from-missions',
-  name: 'Hail the town the Missions name',
-  sees: 'Chapter 4 at the helm, fourteen columns off the nearest survivor town’s pier, bow toward it; the Missions read "Talk to <name>" with "Sail to the pier and press E." under it. Sail in: her pier wears "Talk to <name>"; E hails her, the line ticks, and "Ask <name> to join you: 800 gold" comes next.',
+  name: 'Hail a town, and its choice in the Missions',
+  sees: 'Chapter 4 at the helm, fourteen columns off the nearest survivor town’s pier, bow toward it; the Missions do not name it. Sail in: her pier wears "Talk to <name>"; E hails her, and "Ask <name> to join you: 800 gold" is in the Missions while you are near.',
   from: 'trader',
   make(kit) {
     const { st, look } = kit;

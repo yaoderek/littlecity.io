@@ -200,8 +200,8 @@ describe('what it pays and keeps', () => {
     saved.content.race = { races: { needle: { best: 'x', medal: 'tin', won: -1 } }, seen: 1, won: 'x' };
     expect(contentOf(empire(saved as never), rules)!.of('needle')).toEqual({ best: null, medal: null, won: 0 });
   });
-  test('the Mission: once a quick boat is afloat, till the dock is seen', () => {
-    const at = (kind: string, state = 'idle', seen = false): number => raceTodos(seen, [{ kind, state }]).length;
+  test('the Mission: once a quick boat is afloat, till she has won there', () => {
+    const at = (kind: string, state = 'idle', won = false): number => raceTodos(won, [{ kind, state }]).length;
     expect([at('cog'), at('sloop', 'building'), at('sloop'), at('catamaran'), at('sloop', 'idle', true)]).toEqual([0, 0, 1, 1, 0]);
   });
 });

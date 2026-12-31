@@ -66,7 +66,7 @@ export interface TownsAtSea {
 }
 
 let inUse: TownsAtSea | null = null;
-/** The towns in sight, nearest to Home first (./start.ts keeps them): the logbook's stop is the first one's with something to do (./town-step.ts). */
+/** The towns near her boat, the nearest first (./start.ts keeps them): the Missions' stop is the first one's with something to do (./town-step.ts). */
 let sighted: readonly string[] = [];
 /** Her lines waiting to be said, in order, and the seconds until the next. */
 let queue: { text: string; x: number; y: number; z: number; ui: string }[] = [];
@@ -84,20 +84,14 @@ export function townsAtSea(): TownsAtSea | null {
   return inUse;
 }
 
-/** (./start.ts) The towns in sight now, nearest to Home first (one id, or none: null). */
+/** (./start.ts) The towns near her boat now, the nearest first (one id, or none: null). */
 export function noteSighted(ids: string | readonly string[] | null): void {
   sighted = ids === null ? [] : typeof ids === 'string' ? [ids] : [...ids];
 }
 
-/** The towns in sight, nearest to Home first. */
+/** The towns near her boat, the nearest first. */
 export function townsSighted(): WorldTown[] {
   return sighted.map((id) => inUse?.towns.find((q) => q.id === id)).filter((q): q is WorldTown => !!q);
-}
-
-/** The nearest town to Home in sight, with the rules' word on her, or null. */
-export function townInSight(): { town: WorldTown; empire: Empire } | null {
-  const tw = townsSighted()[0];
-  return tw && inUse ? { town: tw, empire: inUse.empire } : null;
 }
 
 /** One of the things it says when first talked to, its name to it, filled in: the gold. */

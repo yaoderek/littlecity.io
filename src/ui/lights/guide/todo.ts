@@ -261,10 +261,10 @@ export function boatStops(f: Facts): TodoStop[] {
 }
 
 /**
- * (Neighbours 03) The town in sight's one stop: "Talk to Haverstock" while she is not hailed, "Ask Haverstock to join you:
- * 800 gold" once hailed (Neighbours 09: not wary of her; short of gold too, the gold is the way on); with her picture.
- * Of the towns in sight, the nearest to Home with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
- * names her and the act (`town-town-1:hail`): done is the rules' word, so the line is ticked as she is hailed or joins.
+ * (Neighbours 03) The one stop of the town near her boat (Home 44: a choice, never a visit): "Ask Haverstock to join you: 800
+ * gold" once hailed (Neighbours 09: not wary of her; short of gold too, the gold is the way on); with her picture.
+ * Of the towns near, the nearest with something to do (src/life/lights/towns/town-step.ts); none while none has. Its id
+ * names her and the act (`town-town-1:join`): done is the rules' word, so the line is ticked as she joins.
  * A tap on it says how (the guide's `town` step) and points at her, or at the boat.
  */
 export function townStops(): TodoStop[] {
@@ -281,7 +281,7 @@ export function townStops(): TodoStop[] {
       done: () => townStepDone(step.id) === true,
       text: () => text,
       picture: () => ({ icon: `town-${tw.character}` }),
-      ...(step.act !== 'hail' ? { cost: () => ({ gold: step.gold ?? 0 }) } : {}),
+      cost: () => ({ gold: step.gold }),
       at: step.at,
     },
   ];

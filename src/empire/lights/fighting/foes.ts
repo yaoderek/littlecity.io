@@ -248,10 +248,15 @@ interface Registry {
   /** (Fighting 31) Foes a bell dazed: until when. */
   daze?: Map<string, number>;
   /** (Home 41) Who is told as a foe takes its last hit. */
-  fell?: ((foe: Foe) => void)[];
+  fell?: ((foe: Foe, arm: Arm | null) => void)[];
+  /** (Home 44) What strikes now, when it is no gun (`struckWith`). */
+  arm?: Arm | null;
   /** (Sea 29) Foes fire shot set burning: until when, and when the fire's next hit comes. */
   burn?: Map<string, { until: number; next: number }>;
 }
+
+/** (Home 44) What a last hit came from, when from no gun of hers. */
+export type Arm = 'mortar' | 'missile' | 'plane';
 
 /** A circle of water no gun laid at a ship inside draws tighter than wide (columns). */
 export interface Veil {
@@ -550,13 +555,27 @@ export function strikeFoe(ctx: Ctx, id: string): boolean {
   if (!foe) return false;
   const last = foe.taken < foe.hits && foe.taken + 1 >= foe.hits;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
-  if (last) registryOf(ctx).fell?.forEach((f) => f(foe));
+  if (last) fallen(ctx, foe);
   return true;
 }
 
-/** (Home 41) Told of every foe whose last hit was one of hers or her fleet's. */
-export function onFell(ctx: Ctx, f: (foe: Foe) => void): void {
+const fallen = (ctx: Ctx, foe: Foe): void => {
+  const reg = registryOf(ctx);
+  reg.fell?.forEach((f) => f(foe, reg.arm ?? null));
+};
+/** (Home 41) Told of every foe whose last hit was one of hers or her fleet's, and (Home 44) of what it came from (null: a gun). */
+export function onFell(ctx: Ctx, f: (foe: Foe, arm: Arm | null) => void): void {
   (registryOf(ctx).fell ??= []).push(f);
+}
+/** (Home 44) Whatever `run` strikes is struck with this. */
+export function struckWith<T>(ctx: Ctx, arm: Arm, run: () => T): T {
+  const reg = registryOf(ctx), was = reg.arm;
+  reg.arm = arm;
+  try {
+    return run();
+  } finally {
+    reg.arm = was;
+  }
 }
 
 /** One great blow of `hits` at once, never past what it has left. False: no such foe now. */
@@ -567,7 +586,7 @@ export function blowFoe(ctx: Ctx, id: string, hits: number): boolean {
   if (hands.blow) {
     const last = n > 0 && foe.taken + n >= foe.hits;
     hands.blow(foe.id, n);
-    if (last) registryOf(ctx).fell?.forEach((f) => f(foe));
+    if (last) fallen(ctx, foe);
   }
   else for (let i = 0; i < n; i++) if (!strikeFoe(ctx, id)) break;
   return true;

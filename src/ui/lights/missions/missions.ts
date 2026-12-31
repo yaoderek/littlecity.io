@@ -33,6 +33,7 @@ import areaRules from '@/life/lights/sea/areas/areas.rules';
 import { areaName } from '@/life/lights/sea/areas/names';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
 import { onMissionKey, onPick, setPin } from '@/life/lights/sea/chart/goals';
+import hunts from '@/life/lights/sea/hunts/hunts.rules';
 import jobLines from '@/life/lights/sea/jobs/jobs.lines';
 import jobs from '@/life/lights/sea/jobs/jobs.rules';
 import { portName } from '@/life/lights/sea/jobs/jobs.show';
@@ -61,7 +62,10 @@ import lines from './missions.lines';
 import './missions.css';
 
 /** Rows listed, and how many of them before "2 more". */
-const LIST = { most: 8, few: 4 } as const;
+const LIST = { most: 11, few: 4 } as const;
+/** (Home 44) Of those before "2 more": this many hunts, one of the story's or a light, one job or place. And the wonders listed beside the next light. */
+const HUNTS = 2, WONDERS = 3;
+const EXPLORE = 'explore:', HUNT = 'show-hunt-';
 /** Metres to a column (../../../life/lights/sea/chart/goal-arrow.show.ts); nearer than this many columns, no distance is said. */
 const FAR = { metres: 4, near: 8 } as const;
 /** Seconds a picked mission that is gone may be away before it is over: its show may not have begun yet, as a game opens. */
@@ -77,12 +81,20 @@ const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent',
 /** (Sea 55) How it went with the Sirens. */
 const sirensEnd = (q: Sirens | null | undefined): { ending: string } | null => (q?.now?.phase === 'won' ? { ending: 'won' } : null);
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
-const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', 'show-angler-bait', LIGHT_ID, 'show-jobs-cargo', 'trader:', 'town-', 'realm-', 'waters:', 'next-ship-', 'show-jobs-bounty', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
+const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'story', 'show-angler-bait', LIGHT_ID, HUNT, 'show-mending', 'trader:', 'town-', 'show-deed-', 'realm-', 'show-jobs-cargo', EXPLORE, 'show-jobs-bounty', 'next-ship-', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
 const rankOf = (s: OpenStop): number => {
   if (s.line?.lead) return -1;
   const i = ORDER.findIndex((k) => s.id.startsWith(k));
   return i < 0 ? ORDER.indexOf('story') : i;
 };
+
+/** (Home 44) What a row is like: no two alike stand before "2 more". */
+const likeOf = (id: string): string =>
+  id.startsWith('show-towers') || id.startsWith(`${HUNT}towers`) ? 'tower' : /^show-(jobs-bounty|red-pair|grey-navy|warships|hunt-(ships|unhurt|mortar|missile|plane))/.test(id) ? 'sink' : id.startsWith(EXPLORE) || id.startsWith('show-wreck-chart-') ? 'explore' : id.startsWith('show-race-dock') || id.startsWith(`${HUNT}race`) ? 'race' : id;
+/** Done in town: at the helm it is under "more". */
+const ASHORE = /^(realm-|show-(mending|guard-harbour))/;
+/** Work that is always there: a different one of it stands before "2 more" as she does them. */
+const TURNS = /^(explore:|show-(jobs-|treasure|race-dock|red-pair|grey-navy|wreck-chart-))/;
 
 export interface Missions {
   readonly el: HTMLElement;
@@ -154,6 +166,9 @@ export function createMissions(o: MissionsOptions): Missions {
   };
 
   function pick(id: string | null): void {
+    // (Home 44) A hunt let go of: another comes after a while.
+    const was = picks()?.id;
+    if (id === null && was?.startsWith(HUNT)) contentOf(o.empire(), hunts)?.drop(Number(was.split('-').at(-1)));
     picks()?.pick(id);
     held = null;
     seenPicked = id !== null;
@@ -168,11 +183,11 @@ export function createMissions(o: MissionsOptions): Missions {
     const e = o.empire();
     if (id.startsWith('show-jobs-')) return contentOf(e, jobs)?.paid.filter((p) => id.includes(p.what)).at(-1);
     if (id === 'show-treasure') return contentOf(e, treasure)?.dug.length;
-    if (id.startsWith('waters:') || id.startsWith('show-wreck-chart-')) return contentOf(e, areaRules)?.found;
+    if (id.startsWith(EXPLORE) || id.startsWith('show-wreck-chart-')) return contentOf(e, areaRules)?.found;
     if (id.startsWith('show-towers:')) return contentOf(e, towers)?.count().taken;
     return undefined;
   };
-  const proven = (id: string): boolean => id.startsWith('show-jobs-') || id === 'show-treasure' || id.startsWith('waters:') || id.startsWith('show-wreck-chart-') || id.startsWith('show-towers:');
+  const proven = (id: string): boolean => id.startsWith('show-jobs-') || id === 'show-treasure' || id.startsWith(EXPLORE) || id.startsWith('show-wreck-chart-') || id.startsWith('show-towers:');
   /** It has left the list: done, or why not (null: nothing to say). */
   const endOf = (r: Row): { done: true } | { why: string | null; told?: true } => {
     const e = o.empire(), id = r.s.id;
@@ -187,14 +202,13 @@ export function createMissions(o: MissionsOptions): Missions {
       return now?.ending === 'won' ? { done: true } : { why: word('missions.away') };
     }
     if (id === 'show-town-attack') return contentOf(e, townAttack)?.now?.over === 'beaten' ? { done: true } : { why: null };
-    if (id === 'show-sealife-dolphins') return { why: null };
     return id.startsWith('show-') ? { done: true } : { why: word('missions.gone') };
   };
 
   /** The picked one while its owner lists another in its place (the town in sight, the nearest light, tower or area): still hers. */
   const still = (id: string): OpenStop | null => {
     const e = o.empire();
-    const town = /^town-(.+):(hail|join|sorry)$/.exec(id);
+    const town = /^town-(.+):(join|sorry)$/.exec(id);
     if (town) {
       const tw = townsAtSea()?.towns.find((t) => t.id === town[1]), step = tw && stepFor(tw);
       return step?.id === id ? { id, text: stepText(step), picture: { icon: `town-${step.town.character}` }, steps: ['town'], pays: null, at: step.at } : null;
@@ -203,7 +217,6 @@ export function createMissions(o: MissionsOptions): Missions {
       const l = lightNumbered(e, Number(id.slice(LIGHT_ID.length)));
       return l && { id, text: l.text, picture: { icon: 'lighthouse' }, steps: ['light'], pays: null, at: l.at };
     }
-    if (id.startsWith('waters:')) return waters(id.slice(7));
     if (id.startsWith('show-towers:')) {
       const t = contentOf(e, towers), p = t?.all().find((q) => `show-towers:${q.id}` === id);
       const like = rows.find((r) => r.s.id === id)?.s;
@@ -212,21 +225,23 @@ export function createMissions(o: MissionsOptions): Missions {
     return null;
   };
 
-  /** (Sea 49) The nearest area she has not found, in water her ships are made for: it pays as she sails in. */
-  function waters(want?: string): OpenStop | null {
-    const e = o.empire(), a = contentOf(e, areaRules), map = a?.map, from = home();
-    if (!a || !map || !from || !a.homeOpen) return null;
-    const most = reachOf(e);
-    let best = -1, near = Infinity;
-    for (const [i, q] of map.list.entries()) {
-      if (a.has(i) || (want !== undefined && q.id !== want)) continue;
-      const d = Math.hypot(q.x - from.x, q.z - from.z);
-      if (d >= near || (want === undefined && waterAt(d) > most)) continue;
-      [best, near] = [i, d];
-    }
-    if (best < 0) return null;
-    return { id: `waters:${map.list[best]!.id}`, text: word('missions.waters'), picture: { icon: 'compass' }, steps: [], pays: null, at: map.middle(best) };
-  }
+  /** (Home 44; Derek, 2026-12-30: "only points to one spot whereas i could go any direction") Any area not found yet will do: no place, no pin. */
+  const explore = (): OpenStop | null => {
+    const a = contentOf(o.empire(), areaRules);
+    return a?.map && a.homeOpen ? { id: `${EXPLORE}${a.found}`, text: word('missions.explore'), picture: { icon: 'compass' }, steps: [], pays: null } : null;
+  };
+
+  /** (Home 44) The lights that may be lit now beside the next one: the wonders her ships can reach, the nearest first. */
+  const wonders = (next: string | undefined, said: ReadonlySet<string | undefined>): OpenStop[] => {
+    const e = o.empire(), most = reachOf(e);
+    return !next
+      ? []
+      : e.lighthouses()
+          .filter((l) => l.state !== 'lit' && l.id.startsWith('wonder-') && `${LIGHT_ID}${l.n}` !== next && !said.has(`${LIGHT_ID}${l.n}`) && waterAt(farHome(l)) <= most)
+          .sort((p, q) => farHome(p) - farHome(q))
+          .slice(0, WONDERS)
+          .flatMap((l) => still(`${LIGHT_ID}${l.n}`) ?? []);
+  };
 
   /** (Sea 54) A trader lying near her with a thing sold nowhere else: `trader:<port>|<kind>-<id>`, so a thing bought is one done. */
   function traders(picked: string | null): OpenStop[] {
@@ -257,6 +272,7 @@ export function createMissions(o: MissionsOptions): Missions {
     const e = o.empire(), reward = rewardsOf(e, s, farHome);
     if (!reward.length) return null;
     const view: MissionView = { id: s.id, picture: pictureOf(s.picture), name: s.text, reward };
+    if (!s.at) view.anywhere = true;
     const b = boat(), d = s.at && b ? Math.hypot(s.at.x + 0.5 - b.x, s.at.z + 0.5 - b.z) : 0;
     if (d > FAR.near) view.far = chartLines.line('chart.far', { n: goldText(Math.round((d * FAR.metres) / 10) * 10) }).replace(' ', '\u00a0');
     const cost = [...(s.cost?.blocks ? [logLines.line('logbook.cost-blocks', { n: s.cost.blocks })] : []), ...(s.cost?.gold ? [logLines.line('logbook.cost-gold', { gold: goldText(s.cost.gold) })] : [])].join(tellsLines.line('tells.and'));
@@ -279,6 +295,7 @@ export function createMissions(o: MissionsOptions): Missions {
       const what = s.text.replace(/^[^:：]*[:：]\s*/, '');
       view.name = what.charAt(0).toLocaleUpperCase() + what.slice(1);
     } else if (s.id === 'show-treasure') view.name = word('missions.dig');
+    else if (s.id.startsWith(EXPLORE)) view.now = word('missions.explore-how');
     else if (s.line?.hint) view.now = s.line.hint;
     else if (s.id.startsWith(LIGHT_ID)) {
       // (Nothing holding it, there is nothing to say but its name.)
@@ -286,6 +303,38 @@ export function createMissions(o: MissionsOptions): Missions {
       if (held) view.now = held;
     }
     return view;
+  };
+
+  /**
+   * (Home 44) A good mix before "2 more": what leads (a fight in sight), then one of the story's or the next light, two hunts
+   * (the one nearest done first), one job or place; no two alike. The rest after them, as they rank.
+   */
+  const mixed = (list: readonly Row[], top: string | null, picked: string | null): Row[] => {
+    const first = list.filter((r) => r.s.id === top || r.s.id === picked || r.s.line?.lead), rest = list.filter((r) => !first.includes(r));
+    const like = new Set(first.map((r) => likeOf(r.s.id))), out: Row[] = [], room = LIST.few - first.filter((r) => r.s.line?.lead).length;
+    const take = (from: readonly Row[], n: number): void => {
+      for (const r of from) {
+        if (n <= 0 || out.length >= room) return;
+        if (out.includes(r) || like.has(likeOf(r.s.id))) continue;
+        out.push(r);
+        like.add(likeOf(r.s.id));
+        n--;
+      }
+    };
+    const isHunt = (r: Row): boolean => r.s.id.startsWith(HUNT), story = (r: Row): boolean => r.s.id.startsWith(LIGHT_ID) || (!r.s.line && rankOf(r.s) === ORDER.indexOf('story'));
+    const hunting = contentOf(o.empire(), hunts)?.on ?? [], far = (r: Row): number => {
+      const h = hunting.find((q) => r.s.id === `${HUNT}${q.k}-${q.n}`);
+      return h ? h.have / h.of : 0;
+    };
+    const jobs = rest.filter((r) => !isHunt(r) && !story(r)), turns = jobs.filter((r) => TURNS.test(r.s.id)), now = jobs.filter((r) => !turns.includes(r) && !r.s.id.startsWith(NEXT_ID) && !(helm() && ASHORE.test(r.s.id)));
+    const turn = turns.length ? ((contentOf(o.empire(), areaRules)?.found ?? 0) + (hunting.length ? Math.max(...hunting.map((h) => h.n)) : 0)) % turns.length : 0;
+    take(rest.filter(story), 1);
+    take(rest.filter(isHunt).sort((p, q) => far(q) - far(p)), HUNTS);
+    take([...now, ...turns.slice(turn), ...turns.slice(0, turn)], 1);
+    take(rest, LIST.few);
+    // (Of the rest the wonders come after the hunt and the work of the sea: the numbers at the helm end at 9.)
+    const more = rest.filter((r) => !out.includes(r)), late = (r: Row): boolean => !isHunt(r) && !turns.includes(r) && !now.includes(r);
+    return [...first, ...out, ...more.filter((r) => !late(r)), ...more.filter(late)];
   };
 
   /** The missions now, the picked one and the top ones among them, in the order they are listed. */
@@ -304,9 +353,9 @@ export function createMissions(o: MissionsOptions): Missions {
       const s = all.find((q) => q.id === now.guided), view = s && viewOf(s);
       return { list: s && view ? [{ s, view }] : [], live: new Set(all.map((q) => q.id)), top: view ? now.guided : null, danger, ready: true };
     }
-    const near = waters();
-    if (near && !all.some((s) => s.id.startsWith('show-wreck-chart-'))) all.push(near);
-    all.push(...traders(picked));
+    const any = explore();
+    if (any) all.push(any);
+    all.push(...wonders(now.stops.find((s) => s.id.startsWith(LIGHT_ID))?.id, said), ...traders(picked));
     if (picked && !all.some((s) => s.id === picked)) {
       const s = still(picked);
       if (s) all.push(s);
@@ -315,7 +364,7 @@ export function createMissions(o: MissionsOptions): Missions {
     const b = boat(), from = b ?? home(), far = (s: OpenStop): number => (s.at && from ? Math.hypot(s.at.x - from.x, s.at.z - from.z) : Infinity);
     // (World 25) What can wait comes high only as the nearest thing to do; else it is under "more".
     const nearest = all.filter((s) => s.at && s !== top).sort((p, q) => far(p) - far(q))[0];
-    const place = (s: OpenStop): number => (s === top ? -3 : s.id === picked ? -2 : s.line?.waits ? ORDER.indexOf(s === nearest ? 'story' : 'waters:') + 0.5 : rankOf(s));
+    const place = (s: OpenStop): number => (s === top ? -3 : s.id === picked ? -2 : s.line?.waits ? ORDER.indexOf(s === nearest ? 'story' : EXPLORE) + 0.5 : rankOf(s));
     const list = all
       .filter((s) => s === top || s.id === picked || s.line?.lead || s.id.startsWith('trader:') || s.id === 'show-angler-bait' || !s.at || waterAt(farHome(s.at)) <= most)
       .map((s, i) => ({ s, i, at: place(s) }))
@@ -324,9 +373,7 @@ export function createMissions(o: MissionsOptions): Missions {
         const view = viewOf(s);
         return view ? [{ s, view }] : [];
       });
-    // (The story's own do not fill the list: two of them, the next ones after.)
-    let story = 0;
-    return { list: list.filter((r) => r.s.id === picked || rankOf(r.s) !== ORDER.indexOf('story') || ++story <= 2).slice(0, LIST.most), live: new Set(all.map((s) => s.id)), top: top?.id ?? null, danger, ready: true };
+    return { list: mixed(list, top?.id ?? null, picked).slice(0, LIST.most), live: new Set(all.map((s) => s.id)), top: top?.id ?? null, danger, ready: true };
   };
 
   /** The card stands in the town's column, or at the helm in the helm's (a phone: a line of its own beside the way out). */
