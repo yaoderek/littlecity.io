@@ -2,6 +2,7 @@
 // seals are only drawn; how near she is to a ray, how deep in a storm; what there still is to find in her waters. Owner: Home.
 
 import { contentOf } from '@/empire/lights/shared/content';
+import type { Empire } from '@/empire/lights-api';
 import { stageWith, waterAt } from '@/empire/lights/sea/pay';
 import { waterWarmth } from '@/core/warmth';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -54,7 +55,7 @@ export default defineSystem<State>({
     const v = seaOf(st.stage)?.voyage, b = v?.boat;
     if ((st.t -= dt) <= 0 && b) {
       st.t = ROUND;
-      const fire = landingOf(st.stage)?.fire ?? b, stage = stageWith(e.ships()), near = (p: { x: number; z: number }): boolean => waterAt(Math.hypot(p.x - fire.x, p.z - fire.z)) <= stage;
+      const fire = landingOf(st.stage)?.fire ?? b, stage = stageWith((e as Partial<Empire>).ships?.() ?? []), near = (p: { x: number; z: number }): boolean => waterAt(Math.hypot(p.x - fire.x, p.z - fire.z)) <= stage;
       const t = contentOf(e, towers), chests = contentOf(e, ashore)?.stops.filter((q) => q.what === 'chest') ?? [], opened = chests.filter((q) => contentOf(e, ashore)!.done(q.id)).length;
       api.around({
         towers: t?.all().filter((p) => !t.taken(p.id) && near(p)).length ?? 0,
