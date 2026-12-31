@@ -96,8 +96,8 @@ export interface HelmTarget {
   roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number; near: number } | null;
   /** (Sea 55) Something tall stands near her: how many degrees lower the eye stands for it, looking so much higher (its `TALL` ease is the helm's); 0: nothing. */
   tall?(x: number, z: number): number;
-  /** (Fighting 60) She is up in the air (a giant has her in its hand): how high over the water, and the share of its way off her the eye at (ex, ez) may stand and be clear of it; null: she is afloat. The view goes up and down with her and never turns for it. */
-  aloft?(ex: number, ez: number, x: number, z: number): { y: number; near: number } | null;
+  /** (Fighting 60) She is up in the air (a giant has her in its hand): how high over the water, and the share of its way off her the eye at (ex, ez) may stand and be clear of it; `top`: a giant stands over her, and the eye keeps under this height. Null: open sky, and she is afloat. The view never turns for it. */
+  aloft?(ex: number, ez: number, x: number, z: number): { y: number; near: number; top?: number } | null;
   /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
   shake?(dt: number): readonly [number, number] | null;
   /**
@@ -341,7 +341,7 @@ export function helmJob(): HelmJob {
   let race = 0, quick = 0, raced = false;
   let lift = 0;
   /** (Sea 44) How far the eye keeps down under an arch (0 to 1), how low, and how near her (a share of its way off). */
-  let duck = 0, under = 0, nigh = 1, aloft = 0;
+  let duck = 0, under = 0, nigh = 1, aloft = 0, stoop = 0, low = 0;
   let near = 0;
   /** How far the eye is out at a wonder's look round (0: her own view; 1: round the wonder). */
   let wonderK = 0;
@@ -592,11 +592,13 @@ export function helmJob(): HelmJob {
       if (roof) under = roof.y;
       const air = target.aloft?.(ex, ez, boat.x, boat.z) ?? null, room = Math.min(1, roof?.near ?? 1, air?.near ?? 1);
       aloft += ((air?.y ?? 0) - aloft) * Math.min(1, dt * ALOFT);
+      if (air?.top !== undefined) stoop = air.top;
+      low += ((air?.top !== undefined ? 1 : 0) - low) * Math.min(1, dt * 3);
       nigh += (room - nigh) * Math.min(1, dt * (room < nigh ? (air ? 4 : 12) : 2));
       ex = boat.x + (ex - boat.x) * nigh;
       ez = boat.z + (ez - boat.z) * nigh;
       duck += ((roof?.k ?? 0) - duck) * Math.min(1, dt * 7);
-      const open = base + lift + bob + aloft, ey = open + Math.min(0, under - open) * duck;
+      const open = base + lift + bob + aloft, ey = open + Math.min(0, under - open) * duck + Math.min(0, stoop - open) * low;
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;

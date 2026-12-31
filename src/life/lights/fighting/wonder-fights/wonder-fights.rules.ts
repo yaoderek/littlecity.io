@@ -13,8 +13,8 @@ export interface WonderFights {
   readonly held: Readonly<{ x: number; y: number; z: number }> | null;
   /** Degrees the helm's eye stands lower for the wonder fighting her. */
   readonly tall: number;
-  /** She is up in the air: how high over the water, and the share of its way from her the eye may stand; null: she is afloat. */
-  aloft(ex: number, ez: number, x: number, z: number): { y: number; near: number } | null;
+  /** She is up in the air (how high over the water, and the share of its way from her the eye may stand), or under a giant (`top`: the eye keeps below it); null: neither. */
+  aloft(ex: number, ez: number, x: number, z: number): { y: number; near: number; top?: number } | null;
   /** Great waves running now. */
   readonly crests: readonly Crest[];
   /** What to shoot of the wonder fighting her now. */
@@ -62,6 +62,8 @@ export default defineRules<Record<string, never>, WonderFights>({
           for (const f of fightsOf(ctx)) {
             const h = f.holds?.();
             if (h) return { y: h.y, near: f.room?.(ex, ez, x, z) ?? 1 };
+            const top = f.under?.(ex, ez, x, z) ?? null;
+            if (top !== null) return { y: 0, near: 1, top };
           }
           return null;
         },

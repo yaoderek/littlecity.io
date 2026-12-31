@@ -186,7 +186,8 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.py = -6.2 * on - 0.6 * near;
       if (q && f) w.pz = within((q.z - PLACE.middle.z - f[2]) * 0.3, 3) * on;
       w.hipRoll = REST.hipRoll - 0.12 * s;
-      w.pitch = 0.5;
+      // (Bent right over, to see her between its legs: its cloak swings up behind it, out of her sight.)
+      w.pitch = 0.5 + 0.75 * (k.phase === 'tread' ? on : near);
       w.nod = 0.42;
       w.wrath = 1;
       w.lids = 0.75;
@@ -194,13 +195,16 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       break;
     }
     case 'roar': {
-      const up = easeOut(clamp01(k.pt / 0.45)) * (1 - easeInOut(clamp01((k.pt - COLOSSUS.roars + 0.45) / 0.45)));
-      w.pitch = -0.3 * up + 0.02 * Math.sin(t * 40) * up;
-      w.nod = -0.55 * up;
-      w.py = 0.5 * up;
-      w.lids = 1;
+      const up = 1 - easeInOut(clamp01((k.pt - COLOSSUS.roars + 0.45) / 0.45));
+      // Reared back a moment; then down on her, its face over the water, shaking with it.
+      const rear = Math.sin(clamp01(k.pt / 0.5) * Math.PI), down = easeInOut(clamp01((k.pt - 0.35) / 0.45)) * up;
+      w.pitch = -0.3 * rear + (1.25 + 0.03 * Math.sin(t * 40)) * down;
+      w.nod = -0.3 * rear - 0.85 * down;
+      w.py = -13 * down;
+      w.pz = 1.5 * down;
+      w.lids = 0.9;
       w.wrath = 1;
-      quick = 3;
+      quick = 4;
       break;
     }
     case 'whirl': {

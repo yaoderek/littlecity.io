@@ -91,7 +91,7 @@ export const COLOSSUS = {
   grab: { sign: 1.8, near: 8, out: 21.5, side: 13, round: 2.9, closes: 0.28, lifts: 1.7, looks: 2.3, winds: 0.55, flies: 1.5, high: 35, far: [38, 33, 28, 23], takes: 0.5, drops: 0.8, dropTakes: 0.2, rests: 1.2 },
   /** A foot come down on her: how far from its hip it goes (columns), its round, how long it stands there and is drawn back. */
   tread: { sign: 1.55, reach: 10.2, round: 2.9, falls: 0.2, stands: 0.55, back: 0.7 },
-  roars: 1.7,
+  roars: 2.4,
   /** The ball whirled overhead: its round is a wide one. */
   whirl: { sign: 2.3, round: 4.3, drops: 0.34 },
   /** The share of stamps that come twice, with one chain left and with two: before it, and under it, where she has less room. */
@@ -598,9 +598,11 @@ export default defineRules<ColossusBag, Colossus>({
     // (Wonders 02) Marked asleep too: its two posts, and the ball where it is.
     const marks = () => CHAINS.filter((c) => !broken(c)).map((c) => (c === 'wrist' ? { id: `${OWNER}-wrist`, x: now.ball.x, y: now.ball.y + 3.2, z: now.ball.z } : { id: `${OWNER}-${c}`, x: PLACE.posts[c].x, y: 3.6, z: PLACE.posts[c].z }));
     // The helm's eye lower while it fights her out before it, so that it stands in the picture; lower still as it bends to her, and level with its face.
-    const tall = (): number => (!awake() || !before ? 0 : now.phase === 'held' || now.phase === 'thrown' ? 42 : now.phase === 'grab-sign' || now.phase === 'grab' ? 20 : now.phase === 'whirl' ? 26 : 16);
+    const tall = (): number => (!awake() || !before ? 0 : now.phase === 'held' || now.phase === 'thrown' ? 42 : now.phase === 'grab-sign' || now.phase === 'grab' ? 20 : now.phase === 'whirl' ? 26 : now.phase === 'reel' || now.phase === 'roar' ? 34 : 16);
     const room = (ex: number, ez: number, x: number, z: number): number => (ez > M.z - 7 && ez > z && Math.abs(ex - M.x) < 15 ? Math.max(0.4, Math.min(1, (M.z - 7 - z) / (ez - z))) : 1);
-    claimFight(ctx, { slot: 'colossus', won: () => bag.won, marks, says: () => lines.line('colossus.mission'), hint: () => lines.line(broken('wrist') ? 'colossus.hint-under' : 'colossus.hint-ball'), count: () => ({ n: CHAINS.filter(broken).length, of: CHAINS.length }), lightsAfter: COLOSSUS.frees, awake, stay, push: () => push, holds: () => now.held, tall, room, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
+    // (Its kilt and its cloak hang to about ten over the water when it comes down on a foot.)
+    const under = (ex: number, ez: number, x: number, z: number): number | null => (awake() && Math.abs(x - M.x) < 16 && z > M.z - 9 && z < M.z + 26 && Math.abs(ex - M.x) < 17 && ez > M.z - 13 && ez < M.z + 21 ? 9 : null);
+    claimFight(ctx, { slot: 'colossus', won: () => bag.won, marks, says: () => lines.line('colossus.mission'), hint: () => lines.line(broken('wrist') ? 'colossus.hint-under' : 'colossus.hint-ball'), count: () => ({ n: CHAINS.filter(broken).length, of: CHAINS.length }), lightsAfter: COLOSSUS.frees, awake, stay, push: () => push, holds: () => now.held, tall, room, under, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
 
     const sleep = (): void => {
       if (now.phase !== 'asleep') tell('sleeps', M.x, M.z);

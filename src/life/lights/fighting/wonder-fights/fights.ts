@@ -44,6 +44,8 @@ export interface WonderFight {
   tall?(): number;
   /** While it holds her: the share of its way from her (x, z) the eye at (ex, ez) may stand, clear of its body. */
   room?(ex: number, ez: number, x: number, z: number): number;
+  /** She is under it: the height the eye at (ex, ez) keeps below, to see her and not its insides; null: it stands clear. */
+  under?(ex: number, ez: number, x: number, z: number): number | null;
   /** What to shoot now (../under-fire lists them). `y`: over its top. */
   targets?(): readonly Mark[];
   /** (Wonders 02) What still stands to be beaten, marked while she is in its waters, asleep or awake (../wonder-task); left out: `targets`. */

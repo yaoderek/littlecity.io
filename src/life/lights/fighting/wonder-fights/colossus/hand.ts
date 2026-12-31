@@ -58,10 +58,14 @@ export function handFor(k: Readonly<ColossusNow>, p: Pose, t: number, heading: n
       if (flung) {
         p.wrist = way(h.x - M.x, h.z - M.z);
         // (With her till she leaves it, then on through and down.)
-        if (k.pt < 0.22) set(h.x - M.x, SEA_Y + h.y, h.z - M.z + 1);
+        if (k.pt < 0.2) {
+          p.hand = 'cup';
+          p.wrist = (-heading * Math.PI) / 180;
+          set(h.x - M.x, SEA_Y + h.y - 0.35, h.z - M.z);
+        }
         else set(-9 + 5 * u, 42 - 14 * u * u, -6 - 9 * Math.sin(u * Math.PI * 0.7));
       } else set(-15, 38, -4);
-      return flung && k.pt < 0.22 ? 25 : 9;
+      return flung && k.pt < 0.2 ? 1000 : 9;
     }
     case 'roar':
       if (k.chains.wrist < 1) return 0;
