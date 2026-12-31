@@ -547,9 +547,9 @@ export function createInterface(host: InterfaceHost): Interface {
     guide: () => guide.toggle(),
     showGuide: isPhone,
     ...(whatsNewItems.length > 0 ? { whatsNew: () => showWhatsNew('menu') } : {}),
-    // (Asked each time the menu opens: the row is there once the card has been.)
+    // (On every computer, whether the card has been or not: Derek, 2026-12-31.)
     get empireBeta() {
-      return empire === 'row' ? () => toEmpire('menu') : undefined;
+      return empire !== 'none' ? () => toEmpire('menu') : undefined;
     },
     // The red dots (./dots.ts): Grow a town until first chosen, and the Almanac's row on a phone.
     dot: (row) => (row === 'grow' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),

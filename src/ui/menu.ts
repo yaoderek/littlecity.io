@@ -81,7 +81,7 @@ export interface MenuActions {
   setRaiders?(on: boolean): void;
   /** "What's new" again (./whats-new.ts). Left out of the menu when absent. */
   whatsNew?(): void;
-  /** To the Empire beta (./empire-card.ts), for whoever was invited. Left out of the menu when absent. */
+  /** To the Empire beta (./empire-card.ts), on a computer. Left out of the menu when absent. */
   empireBeta?(): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
@@ -222,13 +222,13 @@ export function createMenu(actions: MenuActions): Menu {
   const showItems = (): void => {
     panel.replaceChildren(
       ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
+      ...(actions.empireBeta ? [item('empire', 'lighthouse', t('Empire (beta)'), actions.empireBeta), el('div', { class: 'lc-menu-rule' })] : []),
       item('grow', 'grow', t('Grow a town'), showGrow, true),
       item('new', 'island', t('New island'), showIslandKinds, true),
       ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
       el('div', { class: 'lc-menu-rule' }),
       item('share-save', 'share', t('Share and save'), showShare, true),
       item('settings', 'tune', t('Settings'), showSettings, true),
-      ...(actions.empireBeta ? [item('empire', 'lighthouse', t('Empire (beta)'), actions.empireBeta)] : []),
       ...(actions.whatsNew ? [item('whats-new', 'sparkle', t('What’s new'), actions.whatsNew)] : []),
       // Phones only: Derek, 2026-11-25, wanted it in the menu there, not on the town.
       ...(isPhone()
