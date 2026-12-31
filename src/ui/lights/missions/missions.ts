@@ -62,7 +62,7 @@ import lines from './missions.lines';
 import './missions.css';
 
 /** Rows listed, and how many of them before "2 more". */
-const LIST = { most: 9, few: 4 } as const;
+const LIST = { most: 11, few: 4 } as const;
 /** (Home 44) Of those before "2 more": this many hunts, one of the story's or a light, one job or place. And the wonders listed beside the next light. */
 const HUNTS = 2, WONDERS = 3;
 const EXPLORE = 'explore:', HUNT = 'show-hunt-';
@@ -332,7 +332,9 @@ export function createMissions(o: MissionsOptions): Missions {
     take(rest.filter(isHunt).sort((p, q) => far(q) - far(p)), HUNTS);
     take([...now, ...turns.slice(turn), ...turns.slice(0, turn)], 1);
     take(rest, LIST.few);
-    return [...first, ...out, ...rest.filter((r) => !out.includes(r))];
+    // (Of the rest the wonders come after the hunt and the work of the sea: the numbers at the helm end at 9.)
+    const more = rest.filter((r) => !out.includes(r)), late = (r: Row): boolean => !isHunt(r) && !turns.includes(r) && !now.includes(r);
+    return [...first, ...out, ...more.filter((r) => !late(r)), ...more.filter(late)];
   };
 
   /** The missions now, the picked one and the top ones among them, in the order they are listed. */
