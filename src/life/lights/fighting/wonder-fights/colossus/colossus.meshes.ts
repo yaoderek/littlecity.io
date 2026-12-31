@@ -59,6 +59,24 @@ export function rubbleMesh(): MeshData {
     return b.build();
   });
 }
+/** (Fighting 60) A boulder it has torn out of its headland, about 1 across its half: flat broken faces, its underside darker with earth. */
+export function boulderMesh(look: number): MeshData {
+  return cached(`colossus-boulder-${look}`, () => {
+    const b = new MeshBuilder({ ink: 'colossus-boulder' }), n = 7, rows = 4;
+    const at = (i: number, j: number): Vec3 => {
+      const v = (j / rows) * Math.PI, end = j === 0 || j === rows, a = ((i % n) / n) * Math.PI * 2 + 0.35 * j, k = 1 + (end ? 0 : 0.2 * Math.sin((i % n) * 2.9 + j * 4.7 + look * 1.9) + 0.1 * Math.sin((i % n) * 5.1 + j + look));
+      return [Math.sin(v) * Math.cos(a) * k * 1.08, -Math.cos(v) * k * 0.86, Math.sin(v) * Math.sin(a) * k];
+    };
+    b.setPattern(airborne(PATTERN.none)).setInk('stone');
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+      b.setColor(mixColor(j === 0 ? '#8f7a5c' : '#d8c4a0', '#b39d78', ((i * 5 + j * 3 + look) % 4) / 5));
+      if (j === 0) b.tri(at(i, 0), at(i, 1), at(i + 1, 1));
+      else if (j === rows - 1) b.tri(at(i, j), at(i, rows), at(i + 1, j));
+      else b.quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+    }
+    return b.build();
+  });
+}
 /** (Fighting 60) A drop of the sea run off a hull that is up in the air. */
 export function dripMesh(): MeshData {
   return cached('colossus-drip', () => {
