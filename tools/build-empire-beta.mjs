@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const out = path.resolve(process.argv[2] ?? '');
 if (!process.argv[2]) throw new Error('usage: node tools/build-empire-beta.mjs <out>');
 const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim();
-execFileSync('npx', ['vite', 'build', '--base=/empire/', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], {
+execFileSync('npx', ['vite', 'build', '--base=/empire/', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn', '--manifest'], {
   cwd: root,
   stdio: 'inherit',
   shell: process.platform === 'win32',
@@ -27,6 +27,25 @@ const written = path.join(out, 'assets', 'world.bin');
 execFileSync('node', [path.join(root, 'tools/bake-world.mjs'), written], { cwd: root, stdio: 'inherit' });
 const world = `world-${createHash('sha256').update(fs.readFileSync(written)).digest('base64url').slice(0, 8)}.bin`;
 fs.renameSync(written, path.join(out, 'assets', world));
+
+// All of the code a new Empire's start asks for, by what its parts name: the page sends for it in one go (start.js). Asked for as each
+// part was read, it came in four waves, each a journey to the server and back.
+const made = JSON.parse(fs.readFileSync(path.join(out, '.vite/manifest.json'), 'utf8'));
+fs.rmSync(path.join(out, '.vite'), { recursive: true });
+const needs = (...from) => {
+  const files = new Set(), seen = new Set(), look = (id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const m = made[id];
+    if (!m) throw new Error(`${id}: not in the build`);
+    m.imports?.forEach(look);
+    for (const f of [m.file, ...(m.css ?? [])]) files.add(`/empire/${f}`);
+  };
+  from.forEach(look);
+  return [...files];
+};
+const first = ['src/app/lights-main.ts', 'src/empire/lights/shared/content-all.ts', 'src/life/content-all.ts', 'src/i18n/content-all.ts', 'src/life/lights/opening/film.ts'];
+const langs = Object.fromEntries(['en', ...fs.readdirSync(path.join(root, 'src/i18n/locales')).map((f) => f.slice(0, 2))].map((l) => [l, needs(...Object.keys(made).filter((id) => id === `src/i18n/locales/${l}.json` || id.endsWith(`virtual:lines/${l}`)))]));
 
 const page = path.join(out, 'index.html');
 let html = fs.readFileSync(page, 'utf8');
@@ -51,7 +70,8 @@ put('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="robot
 // (Who leaves before the game is up is told of by start.js itself: the game's own analytics is not there yet.)
 const env = fs.readFileSync(path.join(root, '.env.production'), 'utf8'), setting = (k) => process.env[k] ?? new RegExp(`^${k}=(.*)$`, 'm').exec(env)?.[1]?.trim() ?? '';
 const tell = { key: setting('VITE_POSTHOG_KEY'), host: setting('VITE_POSTHOG_HOST') || 'https://us.i.posthog.com', build: `empire-${sha}` };
-put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, world: `/empire/assets/${world}`, tell })};\n${js('start.js')}</script>\n  </body>`);
+const more = needs(...first).filter((f) => f !== main && !preload.includes(f) && !html.includes(f));
+put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, langs, world: `/empire/assets/${world}`, tell })};\n${js('start.js')}</script>\n  </body>`);
 html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
 // What a link to it shows (Derek, 2026-12-30): the card's ten seconds, silent, and its picture where no film plays; the card's words.
 const line = 'A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands.';

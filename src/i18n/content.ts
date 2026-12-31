@@ -10,7 +10,8 @@
 // files. `npm run translate` and src/i18n/locales/*.json know nothing of these: a content's lines travel
 // with it, and a key here never stands for a line of the shared files (the shared files are read first).
 
-import { addLines, LANGS, t, type Entry, type Lang, type Vars } from './index';
+import { addLines, currentLang, LANGS, t, type Entry, type Lang, type Vars } from './index';
+import { linesOf } from './split';
 
 export type LinesByLang<K extends string> = { readonly [L in Lang]: Readonly<Record<K, Entry>> };
 
@@ -96,16 +97,25 @@ export function tapped(c: ContentLines): LinesByLang<string> {
   return Object.fromEntries(LANGS.map((l) => [l, own(c.byLang[l])])) as unknown as LinesByLang<string>;
 }
 
+const NONE = Object.fromEntries(LANGS.map((l) => [l, {}])) as unknown as LinesByLang<string>;
 let loaded: Promise<ContentLines[]> | null = null;
 
 /** Finds every `*.lines.ts` and adds its lines to what `t()` reads (once; later calls wait on the first). */
 export function loadContentLines(): Promise<ContentLines[]> {
   return (loaded ??= (async () => {
     // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
-    const found = collectLines((await import('./content-all')).default);
+    const [all, own] = await Promise.all([import('./content-all'), linesOf?.(currentLang())]);
+    const found = collectLines(all.default), finger = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    if (own) {
+      // (Platform 44) A built page: the files hold none of their words, which came in her language alone (./split.ts).
+      const only = (table: Record<string, Entry>): LinesByLang<string> => ({ ...NONE, [currentLang()]: table });
+      addLines(only(own));
+      if (finger) addLines(only(Object.fromEntries(Object.entries(own).flatMap(([k, v]) => (k.startsWith('tap.') ? [[k.slice(4), v]] : [])))));
+      return found;
+    }
     for (const c of found) addLines(c.byLang);
     const tap = found.find((c) => c.name === 'tap');
-    if (tap && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) addLines(tapped(tap));
+    if (tap && finger) addLines(tapped(tap));
     return found;
   })());
 }
