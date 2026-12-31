@@ -44,8 +44,8 @@ import '@/life/lights/towns/grow';
 import { nearKeep } from './near-keep';
 import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, landOf, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { nearSoon } from './near-soon';
-import { bakedComes, bakedWorld } from './baked-world';
-export { bakedTaken } from './baked-world';
+import { bakedComes, bakedWorld, lightsOwed } from './baked-world';
+export { bakedTaken, lightsKnown } from './baked-world';
 import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
 import { packSteps, readRecord, toRecord, versionOf, worldsSeq, type PackedLists } from '@/world/big/save';
@@ -439,7 +439,10 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
   const joinedNow = (): void => {
     for (const t of (empire as Partial<Pick<Empire, 'towns'>>).towns?.() ?? []) if ((t as { joined?: boolean }).joined) joined.add(t.id);
   };
-  const lightsNow = (w: World, s: ShapePlan): Light[] => lightsOf(w, s, great, joined.size ? towns.filter((t) => !joined.has(t.id)) : towns);
+  const lightsNow = (w: World, s: ShapePlan): Light[] => {
+    const all = lightsOf(w, s, great, joined.size ? towns.filter((t) => !joined.has(t.id)) : towns);
+    return boot.fresh ? all.concat(lightsOwed(w, s)) : all;
+  };
   let lights = lightsNow(world, shape);
   const field = maskOf(boot.plan.size, lights, boot.seen);
   // Voyage (Stage 2, marked): the boat's lamp shows what she is beside in colour, but clears nothing to

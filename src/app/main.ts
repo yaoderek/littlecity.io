@@ -473,6 +473,7 @@ const mineNow = ((): ((w: World) => boolean) | null => {
 // first frame, a few milliseconds a frame (`grew` below). The focus that follows the camera replaces this one
 // once the view has its camera.
 const PHONE_FIRST_NEAR = 48;
+const nearFirst = !!lightsBoot?.fresh && L!.lightsKnown();
 if (lightsBoot && mineNow) {
   const fire = lightsBoot.plan.landing.fire;
   // (Fighting 47) The craft she sails, which is not always the first boat: with her frigate at the Iron City and the boat at
@@ -483,8 +484,8 @@ if (lightsBoot && mineNow) {
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
   // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
-  // (Platform 44) Nor is more wanted of a new Empire: all past her own shore lies under the mist, and under the film.
-  const reach = phoneEmpire ? PHONE_FIRST_NEAR : lightsBoot.fresh ? L!.FIRST_SHAPES : SHAPE_NEAR;
+  // (Platform 44) Nor is more wanted of a new Empire, if what the rest light is known (./baked-world.ts): it lies under the film.
+  const reach = phoneEmpire ? PHONE_FIRST_NEAR : nearFirst ? L!.FIRST_SHAPES : SHAPE_NEAR;
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
     lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= reach;
   // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
@@ -1241,7 +1242,7 @@ if (lightsBoot && mineNow) {
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
     get shapeNear() {
-      return phoneEmpire ? PHONE_NEAR : lightsBoot.fresh && !loaderGoneAt ? L!.FIRST_SHAPES : undefined;
+      return phoneEmpire ? PHONE_NEAR : nearFirst && !loaderGoneAt ? L!.FIRST_SHAPES : undefined;
     },
     get dressDrop() {
       return phoneEmpire ? 2 * PHONE_NEAR : atCity() ? CITY_DRESS_DROP : undefined;

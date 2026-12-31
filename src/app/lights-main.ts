@@ -4,7 +4,7 @@
 // (tools/free-graph.mjs, held at none by src/app/free-entry.test.ts). Add a name here, never an import in main.ts.
 
 export { stormSearch } from '@/ui/lights/debug-address';
-export { atWalledCity, bakedTaken, bootLights, FIRST_SHAPES, freshSoon, startLights, runLights, lookedAt, skyNow, skyStart, startLightsDefence, startLightsJobs } from './lights';
+export { atWalledCity, bakedTaken, bootLights, FIRST_SHAPES, freshSoon, lightsKnown, startLights, runLights, lookedAt, skyNow, skyStart, startLightsDefence, startLightsJobs } from './lights';
 export { seeableDistricts } from './seeable';
 export { townPlays } from '@/ui/lights/town';
 export { findsFromPlan } from '@/life/lights/finds/finds';
