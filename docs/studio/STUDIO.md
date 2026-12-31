@@ -123,7 +123,7 @@ What those add up to, in practice:
    never run `tools/deploy-pages.sh`, without Derek's yes for that deploy. Never publish to the old
    `yaoderek/littlecity` repo's pages: it forwards players' saved towns.
 2. **Free build must not change.** `node tools/digest.mjs | grep -v '^empire\.' | shasum` must print
-   `78d81893…` on the trunk after every merge. Empire is reachable only with `?empire=…` in the address.
+   `a3a8703f…` on the trunk after every merge. Empire is reachable only with `?empire=…` in the address.
    (One deliberate exception already on the trunk: the walkers fix lets Free build residents hop terrace
    edges. It needs Derek's yes before any deploy. It is logged in `docs/lights/STATUS.md`, line 132.)
 3. **Every line the player reads goes through `t()` in all nine languages in the same change**

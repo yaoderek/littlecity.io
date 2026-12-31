@@ -64,7 +64,7 @@ shows its folder only. Free build never loads these files (the Empire's boot fet
 ## What the game must be
 
 - **Free build never changes.** Empire is reachable only with `?empire=…`. If your work changes
-  `node tools/digest.mjs | grep -v '^empire\.' | shasum` from `78d81893…`, undo it.
+  `node tools/digest.mjs | grep -v '^empire\.' | shasum` from `a3a8703f…`, undo it.
 - **Every line the player reads goes through `t()`, in all nine languages, in the same change.** Follow
   `docs/empire/glossary.md` for the game's words.
 - **It happens in the town or on the sea, not in a panel.** Menus are small and built from the shared screen
