@@ -222,11 +222,11 @@ export const SERVES: Readonly<Partial<Record<ProducerKind, number>>> = {
 export const EARNERS = { glassworks: 'frigate', exchange: 'galleon', mint: 'ironclad' } as const;
 
 /**
- * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
- * dearer: ten cost 194, the next ten 381); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
- * trading makes no gold. A step home each BLOCK_EASE. `price`: what the post costs; `swing`: how many steps lay the arrow right over.
+ * (Home 45, Derek: no price that drifts) The market post: what a Block costs there and what one sells for, always. `buy`:
+ * what each of ten cost there on average before. `sell`: a works whose every Block is sold pays for itself slowly, far
+ * under what sailing brings.
  */
-export const MARKET = { home: 14, growth: 1.07, sell: 12, fall: 0.96, swing: 20 } as const;
+export const MARKET = { buy: 20, sell: 5 } as const;
 
 /** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
 export const FLAG_TOWN = { apart: 40 } as const;

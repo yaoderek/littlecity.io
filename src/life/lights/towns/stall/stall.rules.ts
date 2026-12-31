@@ -6,6 +6,8 @@
 //                2  (now and then, till she has them) the plans of a building; else a Shop item she has none of, that fits a ship of hers, at a price her voyages pay
 //                3  a treasure map while there is a next one, by turns with another item (at a port, one call in three)
 //                4  a thing she sold before, or a second of the traders' own on a rare call, or three rockets or spears
+//   asks       the plain price (`plain`), the same for everyone. The trader of a town the player fired on asks SORE.asks times
+//              it, till they have made it up (../../../../empire/lights/neighbours/memory.ts): nothing else moves a price
 //   sells      `buy`: the gold is taken only once the thing is hers; a Shop item goes straight on a ship with room for it
 //   buys       `finds`: whatever is not on a ship. What pays under STALL.row is one row together (`rest`); what pays
 //              STALL.asks or more waits for a second click (the card's). What there is only one of is remembered (`sold`):
@@ -20,6 +22,8 @@ import { isPlanned } from '@/core/whole';
 import { atHelmOf, burnFoe, enemy, foesOf, onFell, strikeFoe } from '@/empire/lights/fighting/foes';
 import { COUNTED, fitGear, fitsKind, GEAR_FX, GEAR_IDS, giveGear, hasRare, LOOKS, openIn, OWN_DYES, PATCHED, purseOf, STOCKED, type GearBag, type GearId, type GearKind, type RareId } from '@/empire/lights/sea/gear';
 import { hasItem, hasPlans, isItem, isSold, ITEM_IDS, ITEMS_BAG, type ItemId } from '@/empire/lights/sea/items';
+import { isSore, shelfSays } from '@/empire/lights/neighbours/memory';
+import { SORE } from '@/empire/lights/neighbours/tuning';
 import { at as rowAt, stageWith, TRIP, type Stage } from '@/empire/lights/sea/pay';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
 import { defineRules } from '@/empire/lights/shared/content';
@@ -82,8 +86,12 @@ export interface Breath {
 export interface Stall {
   /** What lies on the stall of the trader at this port now (none here: empty). */
   goods(port: string): readonly Good[];
-  /** What she asks for it, or null: it cannot be had now. */
-  price(g: Good): number | null;
+  /** What she asks for it at this port, or null: it cannot be had now. */
+  price(g: Good, port: string): number | null;
+  /** (Home 45) What it costs where nobody is cross with the player. */
+  plain(g: Good): number | null;
+  /** (Home 45) The town whose trader this is, while it asks more for having been fired on; or null. */
+  sore(port: string): string | null;
   buy(port: string, i: number): Bought;
   finds(): readonly Find[];
   rest(): Rest | null;
@@ -196,7 +204,7 @@ export default defineRules<StallBag, Stall>({
       return l?.call === call ? l : (bag.at[port] = { call, goods: draw(port, call) });
     };
 
-    const price = (g: Good): number | null => {
+    const plain = (g: Good): number | null => {
       if (g.kind === 'own') return owned(g.id) ? null : OWN[g.id].price;
       if (g.kind === 'plan') return hasPlans(s.content, g.id) ? null : PLANS[g.id].price;
       if (g.kind === 'gear' || g.kind === 'lot') return askFor(g.id, openIn(gear(), g.id));
@@ -207,6 +215,20 @@ export default defineRules<StallBag, Stall>({
       const was = bag.sold.find((q) => q.id === g.id);
       return was ? backFor(was.paid) : null;
     };
+    const townAt = (port: string): string | null => (port === HOME ? (s.trader.here?.town ?? null) : port.startsWith('town:') ? port.slice(5) : null);
+    const sore = (port: string): string | null => {
+      const town = townAt(port);
+      return town !== null && isSore(ctx, town) && !ctx.townOf(town).joined ? town : null;
+    };
+    const price = (g: Good, port: string): number | null => {
+      const gold = plain(g);
+      return gold !== null && sore(port) !== null ? gold * SORE.asks : gold;
+    };
+    shelfSays(ctx, (town) => {
+      if (!s.content.shop) return null;
+      const all = [HOME, `town:${town}`].flatMap((port) => (townAt(port) === town ? (laid(port)?.goods ?? []) : [])).flatMap((g) => (g.got ? [] : [(plain(g) ?? 0) * (SORE.asks - 1)]));
+      return Math.max(0, ...all) || null;
+    });
     /** Hers: true, or the ship it went on. False: it could not be given. */
     const give = (g: Good): boolean | 'first' | number => {
       const b = gear();
@@ -279,11 +301,13 @@ export default defineRules<StallBag, Stall>({
     const api: Stall = {
       goods: (port) => laid(port)?.goods ?? [],
       price,
+      plain,
+      sore,
       buy(port, i) {
         const g = laid(port)?.goods[i];
         if (!g) return { why: 'gone' };
         if (g.got) return { why: 'got' };
-        const gold = price(g);
+        const gold = price(g, port);
         if (gold === null) return { why: 'gone' };
         if (s.gold < gold) return { why: 'gold' };
         const did = give(g);

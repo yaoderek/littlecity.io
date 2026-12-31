@@ -46,13 +46,12 @@ export function installClock(ctx: Ctx): void {
     if (ctx.cutTick(works)) changed = true;
     if (ctx.warTick()) changed = true;
     // The bought blocks' price eases back a step each minute of play without buying (mend 5).
-    const ease = s.bought.blocks > 0 ? BLOCK_EASE / Math.max(1, ctx.realm.count('marketpost')) : BLOCK_EASE;
-    while (s.bought.blocks > 0 && s.played - s.eased >= ease) {
+    while (s.bought.blocks > 0 && s.played - s.eased >= BLOCK_EASE) {
       s.bought.blocks--;
-      s.eased += ease;
+      s.eased += BLOCK_EASE;
       changed = true;
     }
-    if (s.bought.blocks === 0 && s.played - s.eased > ease) s.eased = s.played;
+    if (s.bought.blocks === 0 && s.played - s.eased > BLOCK_EASE) s.eased = s.played;
     // Stumps grow back.
     if (s.stumps.length > 0 && s.stumps.some((t) => t.back <= s.played)) {
       s.stumps = s.stumps.filter((t) => t.back > s.played);

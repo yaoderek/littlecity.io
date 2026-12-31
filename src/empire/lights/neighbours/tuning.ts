@@ -66,3 +66,6 @@ export const TRADE = {
  * ten minutes of play.
  */
 export const JOIN = { prices: [1000, 2500] } as const;
+
+/** (Home 45) A town she has fired on asks this many times the plain price for all it sells; sorry costs at most this share of what the dearest thing there costs her more. */
+export const SORE = { asks: 2, sorry: 0.6 } as const;

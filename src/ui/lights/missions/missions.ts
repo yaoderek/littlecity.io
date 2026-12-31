@@ -249,10 +249,10 @@ export function createMissions(o: MissionsOptions): Missions {
     if (!stall) return [];
     const lying = [...(mine ? [{ port: HOME, x: mine.x, z: mine.z }] : []), ...(contentOf(e, rounds)?.lying() ?? [])];
     return lying.flatMap((q): OpenStop[] => {
-      const g = stall.goods(q.port).find((w) => rareOf(w) && !w.got && stall.price(w) !== null), id = `trader:${q.port}|${g ? rareOf(g) : ''}`;
+      const g = stall.goods(q.port).find((w) => rareOf(w) && !w.got && stall.price(w, q.port) !== null), id = `trader:${q.port}|${g ? rareOf(g) : ''}`;
       if (!g || (id !== picked && (b ? Math.hypot(q.x - b.x, q.z - b.z) > TRADER : q.port !== HOME))) return [];
       const place = q.port === HOME ? jobLines.line('jobs.home') : traderPort(e, townsAtSea()?.towns ?? [], q.port);
-      return [{ id, text: stallLines.line('stall.here', { place }), picture: { icon: 'dock' }, steps: [], cost: { gold: stall.price(g)! }, pays: null, at: { x: q.x - 0.5, z: q.z - 0.5 } }];
+      return [{ id, text: stallLines.line('stall.here', { place }), picture: { icon: 'dock' }, steps: [], cost: { gold: stall.price(g, q.port)! }, pays: null, at: { x: q.x - 0.5, z: q.z - 0.5 } }];
     });
   }
   /** She bought it: it lies there sold. */

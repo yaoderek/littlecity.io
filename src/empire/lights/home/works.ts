@@ -8,14 +8,13 @@
 //   the factory  (Home 19) Blocks in bulk for a great deal of gold, two levels of its own, any ground (FACTORY).
 //   one more     (Home 33) of a kind that pays gold pays a third of the one before, whichever town it is in (FURTHER): said
 //                before it is placed (`nextShare`). A works always makes in full: it is the price that climbs.
-//   the market   buys and sells Blocks. One number, `lean`: up as she buys, down as she sells, a step home a minute.
-//                Selling pays a little under what buying costs at every step, so no gold is made of trading (works.test.ts).
+//   the market   (Home 45) buys and sells Blocks, at one fixed price each way (MARKET). Selling pays far under what buying
+//                costs, so no gold is made of trading.
 //
 // (Home 18's `kept`, the pieces an older empire had, is read and written still; nothing pays by it since Home 33: what a
 // building says is what every such building pays.)
 
 import type { ProducerKind } from '../../lights-api';
-import { BLOCK_PRICE } from '../shared/tuning';
 import { DIR4, keyX, keyZ, type CellKey } from '@/core/grid';
 import { FACTORY, FURTHER, GROWS, MARKET, PIER_MORE, RATE, REACH_PAYS, SIZE, WORKS } from './tuning';
 
@@ -31,10 +30,6 @@ export interface WorksBag {
   level: Record<string, 2 | 3>;
   /** Pieces placed before this one (their placing order) keep their full pay; null: a new empire, none. */
   kept: number | null;
-  /** Blocks sold at the post and not yet eased back. */
-  sold: number;
-  /** The seconds of play the sold count last eased at. */
-  eased: number;
 }
 
 /** Its place in the save (`@`: never a piece of content's name, as ideas.ts's). */
@@ -52,7 +47,7 @@ export function readWorks(saved: unknown, old: boolean, nextSeq: number): WorksB
     const kind = k.slice(0, k.indexOf('@'));
     if ((v === 2 || v === 3) && isWork(kind)) level[k] = Math.min(v, topLevel(kind)) as 2 | 3;
   }
-  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null, sold: num(o?.sold) ?? 0, eased: num(o?.eased) ?? 0 };
+  return { level, kept: o ? (o.kept === -1 ? nextSeq : num(o.kept)) : old ? nextSeq : null };
 }
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
@@ -153,30 +148,7 @@ export const fullRate = (kind: ProducerKind): number => RATE[kind];
 
 // ── the market post ──────────────────────────────────────────────────────
 
-/** The i-th Block bought's price without the post (ledger.ts). */
-const plainPrice = (i: number): number => BLOCK_PRICE.first * BLOCK_PRICE.growth ** i * Math.min(1, BLOCK_PRICE.ease.from + BLOCK_PRICE.ease.by * i);
-/** One Block's price at the post, `i` bought and not eased back: never dearer than without it. */
-export const buyOne = (i: number): number => Math.min(plainPrice(i), MARKET.home * MARKET.growth ** i);
-/** What one Block sells for at the post, `i` sold and not eased back. */
-export const sellOne = (i: number): number => MARKET.sell * MARKET.fall ** i;
-
-/** What selling back gives of what buying costs. */
-const BACK = MARKET.sell / MARKET.home;
-
-/**
- * Gold for `n` Blocks bought there. One price, one line: each one bought is a step up it, each one sold a step down, and at
- * every step she is paid `BACK` of what she would pay. So whatever is traded, and in what order, no gold comes of it.
- */
-export function buyPrice(n: number, bought: number, sold: number): number {
-  let sum = 0;
-  for (let i = 0; i < n; i++) sum += i < sold ? Math.min(plainPrice(0), sellOne(sold - 1 - i) / BACK) : buyOne(bought + i - sold);
-  return Math.ceil(sum - 1e-9);
-}
-/** Gold for `n` Blocks sold there. */
-export function sellPrice(n: number, bought: number, sold: number): number {
-  let sum = 0;
-  for (let i = 0; i < n; i++) sum += i < bought ? MARKET.sell * MARKET.growth ** (bought - 1 - i) : sellOne(sold + i - bought);
-  return Math.floor(sum + 1e-9);
-}
-/** Where the arrow points, −1 (Blocks cheap to sell: she sold many) to 1 (dear to buy: she bought many). 0: home. */
-export const leanOf = (bought: number, sold: number): number => Math.max(-1, Math.min(1, (bought - sold) / MARKET.swing));
+/** Gold for `n` Blocks bought there: one price, always. */
+export const buyPrice = (n: number): number => MARKET.buy * n;
+/** Gold for `n` Blocks sold there: one price, always, well under what buying costs. */
+export const sellPrice = (n: number): number => MARKET.sell * n;

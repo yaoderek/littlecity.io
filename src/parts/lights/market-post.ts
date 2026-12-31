@@ -1,6 +1,5 @@
 // The market post (Home 18), meshes only: the Free game's own market stall, and beside it the big scales it goes by: a post
-// with a beam, a stack of Blocks in one pan and gold in the other. The beam tips as Blocks grow dear or cheap (the pan of
-// Blocks goes down as they grow dear). Origin: the middle of the stall's square; the counter faces +Z, the scales stand on the square at −X. Owner: Home.
+// with a beam, a stack of Blocks in one pan and gold in the other. Origin: the middle of the stall's square; the counter faces +Z, the scales stand on the square at −X. Owner: Home.
 
 import { S } from '@/core/grid';
 import { translation, type Vec3 } from '@/core/mat4';
@@ -13,8 +12,6 @@ import { YARD } from './work-yard';
 
 /** The scales, from the stall's middle: the post's foot, the beam's height, each pan's distance along it and drop below. */
 export const SCALES = { x: -0.9, z: 0.12, y: 1.16, arm: 0.36, drop: 0.5 } as const;
-/** How far the beam tips at the most (radians). */
-export const TIP = 0.3;
 
 const ROPE = '#d9c7a0';
 const BRASS = '#d9a63a';

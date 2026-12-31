@@ -125,7 +125,6 @@ export interface Served {
 /** (Home 18) The market post: whether it stands, what it costs, where the arrow points (−1 she sold many … 1 she bought many). */
 export interface MarketState {
   stands: boolean;
-  lean: number;
 }
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */

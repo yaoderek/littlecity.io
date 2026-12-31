@@ -1,13 +1,11 @@
 // The market post's card (Home 18; Home 30: she sets a post down from the build bar, as many as she likes). Owner: Home.
 //
-//   the card   a click on the standing post: what a Block costs now with one arrow (up: dear for now, down: cheap for now;
-//              it drifts home by itself), Blocks bought by one or ten, and sold by one or ten
+//   the card   a click on the standing post: Blocks bought by one or ten, and sold by one or ten, at a fixed price each way
 //
 //      ┌──────────────────────────┐
 //      │ ⚖ Market post          ✕ │
-//      │ A Block costs ●14  ▲ dear for now │
-//      │ Buy Blocks    [1 ●14] [10 ●168] │
-//      │ Sell Blocks   [1 ●11] [10 ●92]  │
+//      │ Buy    [1 ●20] [10 ●200] │
+//      │ Sell   [1 ●5]  [10 ●50]  │
 //      └──────────────────────────┘
 //
 // Nothing here decides anything: every price is the rules' (src/empire/lights/home/works.ts).
@@ -31,12 +29,6 @@ import blockLines from './blockworks.lines';
 const SCALES_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M7 20h10M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/><circle cx="12" cy="4" r="1"/></svg>';
 const BLOCK = blockIcon('lc-works-block');
-/** Under this lean the price is the usual one. */
-const USUAL = 0.06;
-
-/** Which way the arrow points. */
-export const arrowOf = (lean: number): 'up' | 'down' | 'level' => (lean > USUAL ? 'up' : lean < -USUAL ? 'down' : 'level');
-
 export interface MarketUi {
   readonly el: HTMLElement;
   readonly isOpen: boolean;
@@ -90,10 +82,9 @@ export function createMarketUi(o: {
   const offTaps = addTapTargets(o.stage, () => marketPosts(o.stage).map((p) => ({ hit: (ro: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }) => rayBox(ro, d, boxOf(p)), act: () => void openPost(p), card: true })));
 
   const fill = (): void => {
-    const e = o.empire(), m = e.market();
+    const e = o.empire();
     const p = { b1: e.blockPrice(1), b10: e.blockPrice(10), s1: e.sellPrice(1), s10: e.sellPrice(10) };
-    const way = arrowOf(m.lean);
-    const k = `${Object.values(p).join()}|${way}|${e.gold >= p.b1}|${e.gold >= p.b10}|${e.blocks >= 1}|${e.blocks >= 10}`;
+    const k = `${Object.values(p).join()}|${e.gold >= p.b1}|${e.gold >= p.b10}|${e.blocks >= 1}|${e.blocks >= 10}`;
     if (k === drawn) return;
     drawn = k;
     const button = (act: 'buy' | 'sell', n: number, gold: number, can: boolean): HTMLElement => {
@@ -106,11 +97,6 @@ export function createMarketUi(o: {
     };
     const row = (act: 'buy' | 'sell', a: HTMLElement, b: HTMLElement): HTMLElement => el('div', { class: 'lc-market-row' }, [el('span', { text: lines.line(act === 'buy' ? 'market.buy' : 'market.sell') }), a, b]);
     body.replaceChildren(
-      el('p', { class: 'lc-market-now', attrs: { 'data-way': way } }, [
-        el('span', { class: 'lc-market-rate', html: `${BLOCK}<b>=</b>${COIN}<b>${goldText(p.b1)}</b>`, attrs: { role: 'img', 'aria-label': lines.line('market.one', { gold: goldText(p.b1) }) } }),
-        el('span', { class: 'lc-market-arrow', attrs: { 'aria-hidden': 'true' }, html: '<svg viewBox="0 0 16 16"><path d="M8 2.4 L13.4 8.6 L10 8.6 L10 13.6 L6 13.6 L6 8.6 L2.6 8.6 Z"/></svg>' }),
-        el('span', { class: 'lc-market-word', text: lines.line(way === 'up' ? 'market.dear' : way === 'down' ? 'market.cheap' : 'market.usual') }),
-      ]),
       row('buy', button('buy', 1, p.b1, e.gold >= p.b1), button('buy', 10, p.b10, e.gold >= p.b10)),
       row('sell', button('sell', 1, p.s1, e.blocks >= 1), button('sell', 10, p.s10, e.blocks >= 10)),
       lack,

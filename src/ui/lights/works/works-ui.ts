@@ -78,7 +78,6 @@ export const noWorksLine = (no: NoWorks | null): string | null => (!no || no ===
 
 /** (Home 30) What one more of a building of her harbour does for her, with those that stand. */
 export function givesText(kind: HarbourKind, stand: number): string {
-  if (kind === 'marketpost' && stand > 0) return greatLines.line('great.marketpost-more', { n: stand + 1 });
   return greatLines.line(`great.${kind}`, { n: stand + 2 });
 }
 

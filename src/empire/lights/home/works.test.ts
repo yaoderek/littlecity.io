@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { key as cellKey, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import { Stage } from '@/app/lights-ready';
 import { loadContentRules } from '@/empire/lights/shared/content';
-import { BLOCK_EASE } from '@/empire/lights/shared/tuning';
-import { MARKET, WORKS } from './tuning';
-import { SPECIAL } from '@/empire/lights/shared/tuning';
+import { BLOCK_PRICE, SPECIAL } from '@/empire/lights/shared/tuning';
+import { TRIP } from '@/empire/lights/sea/pay';
+import { FACTORY, MARKET, WORKS } from './tuning';
 import { applyEdit, setBuildGate } from '@/world/world';
 import { blocksAt, buyPrice, makingPrice, newMakes, paidAt, paidWith, readWorks, sellPrice, shareOf } from './works';
 
@@ -45,70 +45,17 @@ describe('the sums', () => {
   });
   test('(Home 33) buying Blocks is never the best way: a works pays for itself against the market in well under the stage it is bought in', () => {
     // Gold for a Block at the market with none bought lately, against a works' whole price over the Blocks of two hours.
-    for (const made of [2, 6, 10, 14]) expect(makingPrice(made, 1) / 120, `making ${made}`).toBeLessThan(MARKET.home);
+    for (const made of [2, 6, 10, 14]) expect(makingPrice(made, 1) / 120, `making ${made}`).toBeLessThan(MARKET.buy);
     expect(WORKS.price.growth).toBe(1.17);
   });
-  test('(Home 19) no gold machine: a Factory whose every Block is sold for four hours does not earn back its price', () => {
-    for (const [level, price] of [[1, makingPrice(2, 12)], [2, makingPrice(2, 20)]] as const) {
-      let sold = 0, gold = 0;
-      for (let m = 0; m < 240; m++) {
-        const n = blocksAt('factory', level, false);
-        gold += sellPrice(n, 0, sold);
-        // (The count sold eases back one a step.)
-        sold = Math.max(0, sold + n - 60 / BLOCK_EASE);
-      }
-      expect(gold, `level ${level}`).toBeLessThan(price);
-    }
-  });
-  test('the market makes no gold, whatever is traded, in what order, with whatever waiting between', () => {
-    // Every trade up to 14 long of: buy 1, buy 7, sell 1, sell 7, wait three minutes; by a fixed row of chances.
-    let seed = 5;
-    const roll = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    let best = -Infinity;
-    for (let run = 0; run < 3000; run++) {
-      let [bought, sold, blocks, gold] = [0, 0, 0, 0];
-      const buy = (n: number): void => {
-        gold -= buyPrice(n, bought, sold);
-        blocks += n;
-        const back = Math.min(sold, n);
-        [bought, sold] = [bought + n - back, sold - back];
-      };
-      const sell = (n: number): void => {
-        gold += sellPrice(n, bought, sold);
-        blocks -= n;
-        const back = Math.min(bought, n);
-        [bought, sold] = [bought - back, sold + n - back];
-      };
-      for (let k = 0; k < 14; k++) {
-        const r = roll();
-        if (r < 0.25) buy(1);
-        else if (r < 0.45) buy(7);
-        else if (r < 0.65) sell(1);
-        else if (r < 0.85) sell(7);
-        else [bought, sold] = [Math.max(0, bought - 3), Math.max(0, sold - 3)];
-      }
-      // Even again: as many Blocks as she began with.
-      if (blocks < 0) buy(-blocks);
-      else if (blocks > 0) sell(blocks);
-      best = Math.max(best, gold);
-    }
-    expect(best).toBeLessThanOrEqual(0);
-  });
-  test('one price: dearer to buy and better to sell once she has bought, cheaper both ways once she has sold', () => {
-    expect(buyPrice(1, 20, 0)).toBeGreaterThan(3 * buyPrice(1, 0, 0));
-    expect(sellPrice(1, 20, 0)).toBeGreaterThan(sellPrice(1, 0, 0));
-    expect(buyPrice(1, 0, 20)).toBeLessThan(buyPrice(1, 0, 0));
-    expect(sellPrice(1, 0, 20)).toBeLessThan(sellPrice(1, 0, 0));
-    for (const [b, s] of [[0, 0], [20, 0], [0, 20], [3, 0]] as const) for (const n of [1, 10]) expect(sellPrice(n, b, s)).toBeLessThan(buyPrice(n, b, s));
-  });
-  test('ten at once cost what ten one by one do, near enough (whole gold)', () => {
-    let one = 0;
-    for (let i = 0; i < 10; i++) one += buyPrice(1, i, 0);
-    expect(one - buyPrice(10, 0, 0)).toBeGreaterThanOrEqual(0);
-    expect(one - buyPrice(10, 0, 0)).toBeLessThanOrEqual(10);
+  test('(Home 45) one price each way: no gold comes of trading, and a Factory whose every Block is sold is far under sailing', () => {
+    expect(sellPrice(1)).toBeLessThan(buyPrice(1));
+    // Never more than the cheapest Block bought without the post, however it is carried about.
+    expect(MARKET.sell).toBeLessThan(BLOCK_PRICE.first * BLOCK_PRICE.ease.from);
+    expect(sellPrice(FACTORY.level[1])).toBeLessThan(TRIP.gold[2]! / TRIP.minutes[2]!);
   });
   test('a broken bag takes new values; an older empire is told apart', () => {
-    expect(readWorks({ level: { 'sawpit@5': 9, 'stall@2': 2, 'quarry@7': 3 }, kept: 'x', sold: -4 }, true, 77)).toEqual({ level: { 'quarry@7': 3 }, kept: null, sold: 0, eased: 0 });
+    expect(readWorks({ level: { 'sawpit@5': 9, 'stall@2': 2, 'quarry@7': 3 }, kept: 'x', sold: -4 }, true, 77)).toEqual({ level: { 'quarry@7': 3 }, kept: null });
     expect(readWorks(undefined, true, 77).kept).toBe(77);
     // Saved again before its town was read: still an older empire.
     expect(readWorks(readWorks(undefined, true, -1), true, -1).kept).toBe(-1);
@@ -169,7 +116,6 @@ describe('in a town', () => {
       expect(e.market().stands).toBe(true);
       const g0 = e.gold, b0 = e.blocks;
       expect(e.sellBlocks(10)).toBe(true);
-      expect(e.market().lean).toBeLessThan(0);
       expect(e.buyBlocks(10)).toBe(true);
       expect(e.blocks).toBe(b0);
       expect(e.gold).toBeLessThan(g0);

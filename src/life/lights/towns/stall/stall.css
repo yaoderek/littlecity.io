@@ -14,6 +14,11 @@
 .lc-stall-good > span { margin: 1px 0 6px; font-size: 11px; line-height: 1.2; opacity: 0.75; min-height: 40px; }
 .lc-welcome .lc-stall-buy { width: 100%; min-height: 30px; padding: 3px 2px; margin-top: auto; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .lc-stall-buy[aria-disabled='true'] { opacity: 0.5; }
+.lc-stall-buy s { font-weight: 600; font-size: 0.9em; opacity: 0.6; text-decoration-thickness: 1.6px; }
+/* A town the player fired on: why it is dearer, and sorry beside it. */
+.lc-stall-sore { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; padding: 6px 8px 6px 10px; border-radius: 10px; background: #ffe9cf; }
+.lc-lights-card-body .lc-stall-sore p { flex: 1; margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.lc-stall-sore .lc-text-btn { flex: none; font-weight: 700; }
 .lc-stall-coin { display: inline-flex; line-height: 0; }
 .lc-stall-coin svg { width: 14px; height: 14px; }
 .lc-lights-card-body p.lc-stall-word { font-size: 12px; font-weight: 700; opacity: 0.7; margin: 0 0 5px; }

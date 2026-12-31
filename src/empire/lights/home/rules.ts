@@ -27,7 +27,7 @@ import { fieldShare } from '../sea/gear';
 import { FIRST_DUSK, IN_BLOCKS, PIER_MORE, SERVES, SIZE } from './tuning';
 import { IDLE } from '../shared/tuning';
 import { customersAt, joinedOf, paidTo, roadTimes, sells, wouldJoin } from './roads';
-import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, sizeAt, leanOf, makingPrice, newMakes, paidAt, readWorks, reachTimes, sellPrice, shareOf, sizeTimes, topLevel, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
+import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, sizeAt, makingPrice, newMakes, paidAt, readWorks, reachTimes, sellPrice, shareOf, sizeTimes, topLevel, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
 import { ledgerApi } from '../shared/ledger';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
@@ -71,12 +71,12 @@ export function installHome(ctx: Ctx): void {
   ctx.pay = (gold, at, why) => {
     if (goldKnown()) payAll(gold, at, why);
   };
-  // (Home 18) The works' levels, what an older save keeps, and the market post's count (./works.ts).
+  // (Home 18) The works' levels, and what an older save keeps (./works.ts).
   const works = readWorks(s.content[WORKS_BAG], s.played > 0, -1);
   // (Kept from the first moment played: a save without it is an older empire's.)
   if (s.played > 0) s.content[WORKS_BAG] = works;
   const plainPrice = ctx.blockPrice;
-  ctx.blockPrice = (n) => (ctx.realm.count('marketpost') > 0 ? buyPrice(n, s.bought.blocks, works.sold) : plainPrice(n));
+  ctx.blockPrice = (n) => (ctx.realm.count('marketpost') > 0 ? buyPrice(n) : plainPrice(n));
   /** (Home 33) Blocks a minute her works make (before the share of anything fitted), as the last count found them. */
   let made = 0;
   /** Works of hers that stand nowhere now (held, or in ruins): each as a new one, so nothing is cheaper for being taken up. */
@@ -435,16 +435,7 @@ export function installHome(ctx: Ctx): void {
       ctx.restaff();
       changed = true;
     }
-    // (Home 18) The post's sold count eases home a step a minute, as the bought one does (clock.ts).
     if (s.content[WORKS_BAG] !== works) s.content[WORKS_BAG] = works;
-    // (Home 30) Each post more brings it home one time faster (clock.ts too).
-    const ease = works.sold > 0 ? BLOCK_EASE / Math.max(1, ctx.realm.count('marketpost')) : BLOCK_EASE;
-    while (works.sold > 0 && s.played - works.eased >= ease) {
-      works.sold--;
-      works.eased += ease;
-      changed = true;
-    }
-    if (works.sold === 0) works.eased = s.played;
     for (const p of ctx.list) {
       if (!isWork(p.kind) || !p.work) continue;
       let t = (s.cut[p.key] ?? 0) + dt * p.work.blocks;
@@ -592,13 +583,10 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     priceInBlocks: (p) => (p === 'stall' || p === 'windmill' ? (IN_BLOCKS[p] ?? null) : null),
     buyBlocks(n) {
       if (!home.ideas.knows('gold')) return false;
-      const sold = home.works.sold;
       const was = s.bought.blocks;
       if (!ledger.buyBlocks!(n)) return false;
-      // (Home 18) What she sold at the post is walked back first: only the rest leans the price up.
-      const back = Math.min(sold, Math.floor(n));
-      home.works.sold = sold - back;
-      s.bought.blocks = was + Math.floor(n) - back;
+      // (Home 45) At the post the price is fixed: what is bought there makes no Block dearer anywhere.
+      if (ctx.realm.count('marketpost') > 0) s.bought.blocks = was;
       return true;
     },
     // (Home 18) The works, the falling pay, the market post (./works.ts).
@@ -627,19 +615,13 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       emit('changed', null);
       return true;
     },
-    market: () => ({
-      stands: ctx.realm.count('marketpost') > 0,
-      lean: leanOf(s.bought.blocks, home.works.sold),
-    }),
+    market: () => ({ stands: ctx.realm.count('marketpost') > 0 }),
     realm: ctx.realm,
-    sellPrice: (n) => sellPrice(Math.max(0, Math.floor(n)), s.bought.blocks, home.works.sold),
+    sellPrice: (n) => sellPrice(Math.max(0, Math.floor(n))),
     sellBlocks(n) {
       n = Math.floor(n);
       if (ctx.realm.count('marketpost') === 0 || !(n >= 1) || ctx.blocksLeft() < n) return false;
-      const gold = sellPrice(n, s.bought.blocks, home.works.sold), back = Math.min(s.bought.blocks, n);
-      s.bought.blocks -= back;
-      if (home.works.sold === 0) home.works.eased = s.played;
-      home.works.sold += n - back;
+      const gold = sellPrice(n);
       s.lost.blocks += n;
       // (Told of as any sum that comes in at once: its coins pour out at the post.)
       const post = [...(ctx.ownerWorld ?? ctx.world)?.blocks ?? []].find(([, b]) => b.kind === 'marketpost');

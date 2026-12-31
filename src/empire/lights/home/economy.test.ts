@@ -302,14 +302,9 @@ describe('an older save', () => {
 describe('no mint', () => {
   test('a works’ Blocks sold for two hours never earn back what the works cost in the stage it is bought in, and no ship sold makes gold', () => {
     // (Buying and selling at the post: ./works.test.ts.) A Block a minute more, every one sold, with six made already.
-    let sold = 0, gold = 0;
-    for (let m = 0; m < 120; m++) {
-      gold += sellPrice(1, 0, sold);
-      sold = Math.max(0, sold + 1 - 1);
-    }
-    expect(gold / 120).toBeLessThanOrEqual(12);
+    expect(sellPrice(1)).toBeLessThanOrEqual(12);
     // Bought and sold back: less, always.
-    expect(sellPrice(10, 10, 0)).toBeLessThan(buyPrice(10, 0, 0));
+    expect(sellPrice(10)).toBeLessThan(buyPrice(10));
     expect(blocksAt('sawpit', 1, true)).toBe(2);
   });
   test('what comes back again pays less a minute than sailing on: races, shoals, the Red pair', () => {
