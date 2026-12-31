@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// node tools/empire-beta/shaders.mjs <built folder> [chromium flags]: a first visit to the built beta, and every shader program it builds:
+// when it was asked for, how long until the driver had it, whether that was before the first picture, and every call to the card
+// that held the page up. For Direct3D, which takes seconds over what a Mac does in a blink (.github/workflows/empire-beta.yml): compare
+// a run only with another of the same machine. Owner: Platform.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const [dir, ...flags] = process.argv.slice(2), SLOW = 300_000;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => {
+  const f = path.join(dir, new URL(q.url, 'http://x').pathname.replace(/^\/empire\//, '') || 'index.html');
+  if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end();
+  r.writeHead(200, { 'content-type': T[path.extname(f)] ?? 'application/octet-stream' });
+  fs.createReadStream(f).pipe(r);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const b = await chromium.launch({ headless: true, args: flags }), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+await p.route(/posthog/, (r) => r.abort());
+p.on('pageerror', (e) => console.log('ERROR', e.message));
+await p.addInitScript(() => {
+  const G = window.WebGL2RenderingContext.prototype, now = () => Math.round(performance.now()), DONE = 0x91b1;
+  const all = (window.lcPrograms = []), held = (window.lcHeld = []), of = new WeakMap(), sources = new WeakMap(), parts = new WeakMap(), pages = [];
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'multiDrawElementsWEBGL', 'getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'getAttribLocation', 'clientWaitSync', 'getSyncParameter', 'readPixels', 'texImage3D', 'finish', 'compileShader', 'linkProgram', 'useProgram', 'clear', 'getError', 'checkFramebufferStatus']) {
+    const was = G[k];
+    if (!was) continue;
+    G[k] = function (...a) {
+      const t = performance.now(), out = was.apply(this, a), ms = performance.now() - t;
+      if (k === 'useProgram') this.lcNow = a[0];
+      if (ms > 30) held.push({ call: k, at: Math.round(t), ms: Math.round(ms), of: of.get(k.startsWith('getP') || k.startsWith('getA') || k.startsWith('getU') || k === 'linkProgram' ? a[0] : this.lcNow)?.name });
+      return out;
+    };
+  }
+  const { shaderSource, attachShader, linkProgram, getProgramParameter } = G;
+  G.shaderSource = function (s, text) { sources.set(s, text); return shaderSource.call(this, s, text); };
+  G.attachShader = function (q, s) { (parts.get(q) ?? parts.set(q, []).get(q)).push(s); return attachShader.call(this, q, s); };
+  G.linkProgram = function (q) {
+    if (!pages.includes(this.canvas)) pages.push(this.canvas);
+    const text = (parts.get(q) ?? []).map((s) => sources.get(s) ?? ''), frag = text[1] ?? '';
+    const defines = [...frag.matchAll(/^#define (\w+)(?: (\S+))?$/gm)].map((m) => (m[2] && m[2] !== '1' ? `${m[1]}=${m[2]}` : m[1])).filter((d) => !/^(SHADER_|varying|texture|gl_|PI|RECIP|EPS|LN|saturate|white)/.test(d));
+    const uniforms = [...frag.matchAll(/^uniform \w+ \w+ (\w+)/gm)].map((m) => m[1]).slice(0, 5);
+    const row = { name: `${pages.indexOf(this.canvas) ? 'film ' : ''}#${all.length} ${defines.slice(0, 9).join(' ')} {${uniforms.join(' ')}}`, kb: Math.round((text.join('').length / 1024) * 10) / 10, asked: now(), built: null };
+    of.set(q, row);
+    all.push(row);
+    const out = linkProgram.call(this, q);
+    this.getExtension('KHR_parallel_shader_compile');
+    const look = setInterval(() => { if (getProgramParameter.call(this, q, DONE) !== false) { row.built = now(); clearInterval(look); } }, 25);
+    return out;
+  };
+  // The first picture: the loading drawing gone, or gone clear over the film.
+  const see = () => { const l = document.querySelector('.lc-loading'); if (l) window.lcWas = true; if (window.lcWas && (!l || l.style.opacity === '0')) window.lcDrawn = now(); else setTimeout(see, 20); };
+  see();
+});
+await p.goto(`http://127.0.0.1:${server.address().port}/empire/`);
+await p.waitForFunction(() => window.lcDrawn && lcParts.spent?.().drawn !== null, null, { timeout: SLOW }).catch(() => console.log('no picture in five minutes'));
+await p.waitForFunction(() => window.lcPrograms.every((r) => r.built) && (document.querySelector('.lc-loading')?.dataset.state ?? 'done') === 'done', null, { timeout: 60_000 }).catch(() => console.log('not all built, or the game not up, a minute later'));
+await p.waitForTimeout(3000);
+const { all, held, drawn, spent, marks, gpu } = await p.evaluate(() => ({ all: window.lcPrograms, held: window.lcHeld, drawn: window.lcDrawn, spent: lcParts.spent?.(), marks: performance.getEntriesByType('mark').filter((m) => m.name.startsWith('lc:')).map((m) => `${m.name.slice(3)} ${Math.round(m.startTime)}`), gpu: (() => { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return `${g.getParameter(e.UNMASKED_RENDERER_WEBGL)}; parallel: ${!!g.getExtension('KHR_parallel_shader_compile')}`; })() }));
+console.log(gpu);
+console.log('where the time went, s', JSON.stringify(spent), '\nfirst picture at', drawn, 'ms\n' + marks.join(' | '));
+console.log(`${all.length} programs, ${all.filter((r) => r.asked < drawn).length} asked for and ${all.filter((r) => r.built && r.built <= drawn).length} built before the first picture`);
+console.log('  asked   built    took  source');
+for (const r of all) console.log(`${String(r.asked).padStart(7)} ${String(r.built ?? '-').padStart(7)} ${String(r.built ? r.built - r.asked : '-').padStart(7)}  ${r.kb} KB  ${r.name.slice(0, 170)}`);
+console.log(`calls that held the page over 30 ms: ${held.length}, ${held.reduce((n, h) => n + h.ms, 0)} ms`);
+for (const h of held) console.log(`${String(h.at).padStart(7)} ${String(h.ms).padStart(6)} ms  ${h.call}  ${(h.of ?? '').slice(0, 90)}`);
+await b.close();
+server.close();
