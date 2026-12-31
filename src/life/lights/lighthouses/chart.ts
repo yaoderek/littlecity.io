@@ -1,5 +1,5 @@
-// The lights on the map (Lighthouses 10): a light she knows and has not lit is a dark lamp, a lit one glows, the
-// goal is ringed, and by the Great Lighthouse stands how many of
+// The lights on the map (Lighthouses 10): a light she knows and has not lit is a dark lamp, a lit one glows, and
+// by the Great Lighthouse stands how many of
 // the wonders it wants are lit. The map's own renderer draws each one's small tower and its name
 // (src/render/mapmarks.ts); the interface of the finds (src/ui/lights/finds.ts) lays these over it. Pure.
 
@@ -16,7 +16,7 @@ export interface LightMark {
   x: number;
   z: number;
   lit: boolean;
-  /** The one to steer for: ringed. */
+  /** The one to steer for (the mission's pin says so). */
   goal: boolean;
   great: boolean;
   /** Which of the chain's own towers it is (Lighthouses 11): Firstlight, the Fallen Tower, Wreckers' Rock. Left out: a plain one. */
@@ -68,32 +68,11 @@ export function watchedFoes(empire: Pick<Empire, 'foes' | 'lightPower'>, her: { 
 /** Where a mark's ink sits about its point on the map (CSS px): each tower's foot stands `foot` under the point. */
 export const CHART = {
   foot: 6,
-  /** The ring round the goal: its middle above the point, its radius, its line. */
-  ring: { up: 11, r: 25, line: 2.6 },
   /** A lit lamp: its middle above the point; its glow's radius. */
   glow: { up: 25, r: 30 },
   /** The Great one: that many times a light's tower. */
   great: 1.55,
 } as const;
-
-/** A pencil's ring of radius `r` about (0, 0): not quite round, its end running a little past its start. */
-export function ringPath(r: number, seed = 1): string {
-  const pts: string[] = [];
-  const n = 34, past = 0.45;
-  for (let i = 0; i <= n; i++) {
-    const k = i / n;
-    const a = -2.3 + k * (Math.PI * 2 + past);
-    const rr = r * (1 + 0.04 * Math.sin(a * 2 + seed) + 0.018 * Math.sin(a * 5 + seed * 3)) + (k - 0.5) * 1.6;
-    pts.push(`${(Math.cos(a) * rr).toFixed(1)} ${(Math.sin(a) * rr).toFixed(1)}`);
-  }
-  return `M${pts.join('L')}`;
-}
-
-/** The goal's ring (inline SVG, its middle at the box's middle). */
-export function ringSvg(): string {
-  const { r, line } = CHART.ring, box = r + 5;
-  return `<svg class="lc-chain-ring" viewBox="${-box} ${-box} ${box * 2} ${box * 2}" width="${box * 2}" height="${box * 2}" aria-hidden="true"><path d="${ringPath(r)}" fill="none" stroke="${INK}" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-}
 
 /**
  * A light's own tower on the map (inline SVG in a box of `glow.r` round its lamp, its foot `foot` under the point): lit,
