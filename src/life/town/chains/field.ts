@@ -30,6 +30,7 @@
 // they stand, the ball stays where it is if the court is still there, else
 // it goes with a puff). Players taken away by anything else end the game too.
 
+import { structuresOf } from '@/resolve/parts';
 import { CELL_H, key, keyY, type CellKey, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
@@ -380,8 +381,7 @@ export function fieldChain(): FieldChain {
       if (!shape) return;
       const before = venues;
       const next: Venue[] = [];
-      for (const s of shape.structures.values()) {
-        if (s.kind !== 'field') continue;
+      for (const s of structuresOf(shape, 'field')) {
         const court = fieldCourtOf(shape, s, CELL_H);
         if (!court) continue;
         const sport = SPORTS[court.role];

@@ -12,6 +12,7 @@
 
 import { positionOf, type Mat4 } from '@/core/mat4';
 import { SEA_Y } from '@/core/grid';
+import { actorsOf } from '@/resolve/parts';
 import type { ActorOf } from '@/resolve/plan';
 import type { ShipKind } from '@/parts/actors/ships/rig';
 import { mapEdge, seaAhead } from '@/rules/life/ship-routes';
@@ -77,7 +78,7 @@ export default defineSystem<State>({
   sync(state, next, _prev, ctx) {
     // In the Empire no cargo ship (L38-F's freighter) calls: a survivor town's quay stands bare.
     const bare = empireOf(ctx.stage) !== null;
-    const calls = (next.dressing?.actors ?? []).filter((a): a is ActorOf<'ship-call'> => a.type === 'ship-call' && !(bare && a.variant === 'freighter'));
+    const calls = (next.dressing ? actorsOf(next.dressing, 'ship-call') as readonly ActorOf<'ship-call'>[] : []).filter((a) => !(bare && a.variant === 'freighter'));
     // ── still ships (anchored calls) ──
     const seen = new Set<string>();
     for (const call of calls) {

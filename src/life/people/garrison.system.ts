@@ -31,7 +31,7 @@ import { poseOf, rigMatrices, sitDrop, type Pose } from '@/parts/people/pose';
 import { MeshBuilder, PATTERN } from '@/gen/mesh';
 import { findCastles, type Castle } from '@/rules/life/castle.lib';
 import type { ShapePlan, DressingPlan, NavGraph } from '@/resolve/plan';
-import { dressingParts } from '@/resolve/parts';
+import { dressingParts, dressingsOf, keptBy, socketsOf } from '@/resolve/parts';
 import { PLACE_BITS, walksOf } from '@/resolve/walks';
 import { PERSON } from '@/style/people';
 import type { Mat4Like } from '@/core/mat4';
@@ -227,18 +227,19 @@ function* castlesIn(shape: ShapePlan, dressing: DressingPlan): Generator<void, C
   return out;
 }
 
+const troopsIn = keptBy((d: DressingPlan) => d.actors.filter((a) => a.type === 'garrison' || a.type === 'rider'));
 /** The garrisons of a town, a castle a step. */
 function* build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Parameters<typeof createTroop>[3]): Generator<void, Garrison[]> {
   const nav = walksOf(dressing);
   // (Platform 23) No garrison and no rider: no castles to find (the whole plan's castles, each dressing).
-  if (!dressing.actors.some((a) => a.type === 'garrison' || a.type === 'rider')) return [];
+  const troops = dressingsOf(dressing).flatMap(troopsIn);
+  if (troops.length === 0) return [];
   const castles = yield* castlesIn(shape, dressing);
   // (Platform 14b) The router and the squares only when a rider rides (each costs the whole world's graph).
   let router: ReturnType<typeof createRouter> | null = null;
   let squares: number[] | null = null;
   const out: Garrison[] = [];
-  for (const a of dressing.actors) {
-    if (a.type !== 'garrison' && a.type !== 'rider') continue;
+  for (const a of troops) {
     const castle = castles.find((c) => c.id === a.home);
     if (!castle?.gate) continue;
     let g = out.find((x) => x.castle.id === castle.id);
@@ -260,7 +261,7 @@ function* build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Pa
       yield;
     } else {
       router ??= createRouter(nav);
-      squares ??= dressing.sockets.filter((s) => s.type === 'haunt-square').map((s) => nav.nodeAt.get(s.cell)).filter((n): n is number => n !== undefined);
+      squares ??= socketsOf(dressing, 'haunt-square').map((s) => nav.nodeAt.get(s.cell)).filter((n): n is number => n !== undefined);
       const track = rideOf(nav, router, castle, squares);
       // Nowhere to ride (no street from the gate): the horse still stands tethered by it.
       const tether = tetherOf(nav, castle);

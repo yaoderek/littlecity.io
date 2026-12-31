@@ -32,7 +32,8 @@
 
 import { hash, rand } from '@/core/rand';
 import { leftOut, TINY_SIZE, tinyAt, tinyCullOn, tinyKind } from './tiny';
-import type { Actor, Prop } from '@/resolve/plan';
+import { dressingsOf, keptBy } from '@/resolve/parts';
+import type { Actor, DressingPlan, Prop } from '@/resolve/plan';
 import type {
   Behaviour,
   InstanceHandle,
@@ -121,7 +122,16 @@ class Posed implements InstanceHandle {
   }
 }
 
+interface Lively {
+  category: 'prop' | 'actor';
+  item: Prop | Actor;
+  behaviour: Behaviour;
+  key: string;
+}
+
 interface Running {
+  /** The last telling of a town it was in. */
+  told: number;
   behaviour: Behaviour;
   state: unknown;
   ctx: LifeContext;
@@ -164,6 +174,14 @@ export function stateKey(category: 'prop' | 'actor', item: Prop | Actor): string
 export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions = {}): Life {
   const behaviours = new Map<string, Behaviour>();
   for (const b of opts.behaviours ?? allBehaviours()) behaviours.set(`${b.category}:${b.type}`, b);
+  /** (Platform 43) A district's things that have a behaviour, each with its key: written once, not for every thing of the world at every change. */
+  const lively = (category: 'prop' | 'actor', list: readonly (Prop | Actor)[]): readonly Lively[] => list.flatMap((item) => {
+    const behaviour = behaviours.get(`${category}:${item.type}`);
+    return behaviour ? [{ category, item, behaviour, key: stateKey(category, item) }] : [];
+  });
+  const livelyProps = keptBy((d: DressingPlan) => lively('prop', d.props)), livelyActors = keptBy((d: DressingPlan) => lively('actor', d.actors));
+  /** How many times the behaviours were told of a town: one not told this time has gone. */
+  let tellings = 0;
   let systems = [...(opts.systems ?? allSystems())];
   const systemState = new Map<System, unknown>();
   const running = new Map<string, Running>();
@@ -217,18 +235,17 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
   function* syncItems(next: Town): Generator<number, void> {
     const dressing = next.dressing;
     if (!dressing) return; // keep everything alive until the new dressing arrives
-    const seen = new Set<string>();
+    const now = ++tellings, failed = new Set<string>();
     let ended = false;
-    const visit = (category: 'prop' | 'actor', item: Prop | Actor): void => {
-      const behaviour = behaviours.get(`${category}:${item.type}`);
-      if (!behaviour || stage.detached?.(item)) return;
-      let k = stateKey(category, item);
+    const visit = ({ category, item, behaviour, key }: Lively): void => {
+      if (stage.detached?.(item)) return;
+      let k = key;
       // Two items of one type on one socket: the second keeps its own state under its own id.
-      if (seen.has(k)) k = `${category}:${item.id}`;
-      seen.add(k);
+      if (running.get(k)?.told === now || failed.has(k)) k = `${category}:${item.id}`;
       const real = stage.instance(item.id) ?? NO_INSTANCE;
       const old = running.get(k);
       if (old && old.behaviour === behaviour) {
+        old.told = now;
         old.ctx.item = item;
         old.ctx.shape = next.shape;
         old.ctx.dressing = dressing;
@@ -242,6 +259,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
           } catch (error) {
             report(`${category} '${item.type}' (changed)`, error);
             running.delete(k);
+            failed.add(k);
             ended = true;
           }
         }
@@ -264,16 +282,17 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       };
       try {
         const [x, z] = placeOf(real);
-        running.set(k, { behaviour, state: behaviour.hooks.create(item, ctx), ctx, hash: item.hash, itemId: item.id, x, z });
+        running.set(k, { behaviour, state: behaviour.hooks.create(item, ctx), ctx, hash: item.hash, itemId: item.id, x, z, told: now });
       } catch (error) {
         running.delete(k);
+        failed.add(k);
         report(`${category} '${item.type}' (create)`, error);
       }
     };
     let n = 0;
-    for (const [category, list] of [['prop', dressing.props], ['actor', dressing.actors]] as const) {
-      for (const item of list) {
-        visit(category, item);
+    for (const lively of [livelyProps, livelyActors]) {
+      for (const d of dressingsOf(dressing)) for (const it of lively(d)) {
+        visit(it);
         if (++n % ITEMS_AT_ONCE !== 0) continue;
         // (One that has just been let go is not stepped again meanwhile.)
         if (ended) active = active.filter((r) => running.get(stateKey(r.behaviour.category, r.ctx.item)) === r || running.get(`${r.behaviour.category}:${r.itemId}`) === r);
@@ -282,7 +301,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       }
     }
     for (const [k, r] of running) {
-      if (seen.has(k)) continue;
+      if (r.told === now) continue;
       dispose(r);
       running.delete(k);
     }

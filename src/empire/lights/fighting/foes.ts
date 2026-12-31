@@ -426,8 +426,9 @@ const seenOnce = (ctx: Ctx): (() => readonly SeenShip[]) => {
 /**
  * Every foe claimed, in the owners' order (by name); a claim whose list throws or lies has none. (Platform 14d:
  * the owners' order kept between claims, her ships seen asked once a listing, and no object made but the foe.)
+ * (Platform 43) `may`: a claim it says no to is left out before a foe is made of it (asked of the claim as it was given, so it says no only to what is wrong for sure).
  */
-export function foesOf(ctx: Ctx): Foe[] {
+export function foesOf(ctx: Ctx, may?: (f: FoeClaim) => boolean): Foe[] {
   const out: Foe[] = [];
   const reg = registryOf(ctx);
   const veiled = reg.veils.size > 0 ? veilsOf(ctx) : [];
@@ -435,7 +436,7 @@ export function foesOf(ctx: Ctx): Foe[] {
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
     const made = sameList(reg, owner, list);
-    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, heldOr(reg, owner, list[i]!), veiled, seen, made, i));
+    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!) && (!may || may(list[i]!))) out.push(foeKept(owner, heldOr(reg, owner, list[i]!), veiled, seen, made, i));
   }
   return out;
 }

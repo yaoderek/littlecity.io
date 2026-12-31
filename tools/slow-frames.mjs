@@ -5,7 +5,7 @@
 //   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3] [--whole 0.2: what every frame does, from so many ms up]
 //        [--brief: sky only as far as the drags] [--browser "js-flags=--trace-gc": the browser's own switches, without their dashes]
 //        [--auto [high|ultra]: as a player has it, with what the line at ?fps says each second] [--calm s: left alone so long before]
-//        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json]
+//        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json] [--cpu-raw file: the profile itself]
 // (`alone`: a timing means something only while no other browser runs, and any other one seen is told of. `gpu` does to find a cause.)
 // --bare: no profiler (it costs a little itself): only the frames' times. A frame of 33 ms is one missed refresh, 50 two.
 // A cause of `(program)` or `(idle)`: the page itself had nothing to do, the card or the browser had.
@@ -506,6 +506,7 @@ try {
       const lines = (await page.evaluate(() => window.__lines)).map(([t, l]) => [(t - from) / 1000, ...(/(\d+) fps · late (\d+) · page ([\d.]+) ms · card ([\d.?]+)(?: ms)? · (.*?) · ([\d.]+)x/.exec(l) ?? []).slice(1)]);
       if (flags.alloc) { const { profile: made } = await cdp.send('HeapProfiler.stopSampling'); tellAlloc(made, (mark - from) / 1000); if (flags['alloc-raw']) fs.writeFileSync(String(flags['alloc-raw']), JSON.stringify({ seconds: (mark - from) / 1000, ...made })); }
       const profile = flags.bare ? null : (await cdp.send('Profiler.stop')).profile;
+      if (profile && flags['cpu-raw']) fs.writeFileSync(String(flags['cpu-raw']), JSON.stringify(profile));
       if (flags.shots) { fs.mkdirSync(String(flags.shots), { recursive: true }); await page.screenshot({ path: path.join(String(flags.shots), `${name}-${flags.label ?? 'end'}.png`) }); }
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
       const count = (ms) => slow.filter((f) => f.gap > ms).length;

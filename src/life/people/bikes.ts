@@ -37,6 +37,7 @@
 import { DIR4, edgeOf, key, keyX, keyY, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import type { Kind } from '@/core/kinds';
 import type { TimeSignal } from '@/life/api';
+import { propsOf } from '@/resolve/parts';
 import type { DressingPlan, NavDoor, ShapePlan, StructureId } from '@/resolve/plan';
 import type { Walks } from '@/resolve/walks';
 import { BIKE } from '@/style/people';
@@ -356,10 +357,13 @@ export function createBikes(host: BikeHost, opts: BikeOptions = {}): Bikes {
       shape = sh;
       const seen = new Set<string>();
       const next: Bike[] = [];
-      for (const prop of dressing.props) {
-        if (prop.type !== 'door-bike' || !('socket' in prop.at)) continue;
-        const socket = prop.at.socket;
-        const door = graph.doors.find((d) => d.socket === socket) ?? null;
+      // (Platform 43) Their doors in one pass over the graph's, not one for each bike of the town.
+      const props = propsOf(dressing, 'door-bike'), doorAt = new Map<string, NavDoor | null>();
+      for (const prop of props) if ('socket' in prop.at) doorAt.set(prop.at.socket, null);
+      if (doorAt.size > 0) for (const d of graph.doors) if (d.socket !== undefined && doorAt.get(d.socket) === null) doorAt.set(d.socket, d);
+      for (const prop of props) {
+        if (!('socket' in prop.at)) continue;
+        const door = doorAt.get(prop.at.socket) ?? null;
         if (!door || door.node < 0) continue;
         seen.add(prop.id);
         const params = (prop.params ?? {}) as { paint?: number; steps?: number };

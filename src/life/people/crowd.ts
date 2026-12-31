@@ -30,7 +30,7 @@ import { hash, rand } from '@/core/rand';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
-import { keptBy, shapeParts } from '@/resolve/parts';
+import { actorsOf, dressingsOf, keptBy, shapeParts } from '@/resolve/parts';
 import type { Actor, DressingPlan, NavDoor, ShapePlan, StructureId } from '@/resolve/plan';
 import { walksOf, type Walks } from '@/resolve/walks';
 import { asleepAt, lifeFocus } from '../focus';
@@ -52,6 +52,9 @@ import type { BeachWear } from '@/parts/people/beachwear';
 import type { Barbarian } from '@/parts/people/barbarian';
 import { buildWalk, doorDirs, nearestNode, nodeCentre, nodeHeight, pieceAt, type DoorPlace, type Piece, type Point } from './walk';
 import { shutHooksOf } from '../lights/work/hooks'; // Lights, Round A: Hands wanted (Free build never sets it)
+
+/** (Platform 43) A district's sockets people go to: read of it once, not of the whole world at every change. */
+const hauntSockets = keptBy((d: DressingPlan) => d.sockets.filter((s) => s.type.startsWith('haunt-') || s.type === 'arrival' || s.type === 'way-out' || s.type === 'workplace'));
 
 export type Mode = 'home' | 'walk' | 'linger' | 'visit' | 'hop' | 'wait' | 'gone' | 'thrown';
 
@@ -1624,11 +1627,20 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     haunts = [];
     hauntById = new Map();
     stranded = new Set();
-    for (const s of dressing.sockets) {
-      if (!s.type.startsWith('haunt-') && s.type !== 'arrival' && s.type !== 'way-out' && s.type !== 'workplace') continue;
+    for (const d of dressingsOf(dressing)) for (const s of hauntSockets(d)) {
       const node = nav!.nodeAt.get(s.cell);
       if (node === undefined) continue;
-      const user = old.get(s.id)?.user ?? null;
+      const was = old.get(s.id), user = was?.user ?? null;
+      // (Platform 43) Empire: the same place in the same spot is the same haunt, on the new graph. All of them were
+      // made anew each time a district came near or went, thousands a second under a moving view.
+      if (was && opts.households && was.type === s.type && was.cell === s.cell && was.dir === s.dir && was.structure === s.structure && was.name === s.name && !hauntById.has(s.id)) {
+        was.node = node;
+        if (user?.mode === 'gone') was.user = null;
+        haunts.push(was);
+        hauntById.set(was.id, was);
+        if (was.type === 'haunt-stoop' && was.structure !== undefined) stranded.add(was.structure);
+        continue;
+      }
       const h: Haunt = {
         id: s.id,
         type: s.type,
@@ -1895,7 +1907,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     let walkers = 0;
     // One world: the walkers are the residents of the homes nearest the middle of the view (../focus.ts).
     const focus = SIZE_X > MAP_DEFAULT ? lifeFocus() : null;
-    let residents: readonly Actor[] = dressing.actors;
+    let residents = actorsOf(dressing, 'resident');
     if (living) residents = residents.filter((a) => a.type === 'resident' && a.home !== undefined && (((a.params ?? {}) as { index?: number }).index ?? 0) < (living.get(a.home) ?? 0));
     if (focus) {
       const far = (a: Actor): number => {

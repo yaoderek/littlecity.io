@@ -9,6 +9,7 @@
 // Cost per step: a distance per big ship on the water; a few comparisons per
 // waver while it lasts.
 
+import { socketsOf } from '@/resolve/parts';
 import { phrase } from '@/core/phrase';
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
@@ -98,7 +99,7 @@ export function welcomeChain(shipsOf: (stage: LifeStage | null) => readonly BigS
     },
     sync(board) {
       const nav = board.nav;
-      ends = nav ? (board.dressing?.sockets ?? []).filter((s) => s.type === 'way-out' && surfaceAt(nav, s.cell) === 'deck').map((s) => s.cell) : [];
+      ends = nav ? (board.dressing ? socketsOf(board.dressing, 'way-out') : []).filter((s) => surfaceAt(nav, s.cell) === 'deck').map((s) => s.cell) : [];
       if (ship && (at === null || !ends.includes(at))) finish(board);
     },
     step(_dt, time, board) {

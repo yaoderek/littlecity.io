@@ -18,6 +18,7 @@ import { CELL_H, key } from '@/core/grid';
 import { positionOf } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import type { PropType } from '@/core/vocab';
+import { dressingsOf, keptBy } from '@/resolve/parts';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { DUSKY, MOTION } from '@/style/animation';
 import { defineSystem, type InstanceHandle, type LifeStage } from '../api';
@@ -111,6 +112,8 @@ export function catching(since: number): number {
   return [0.75, 0.3, 0.9, 0.55, 1][Math.min(4, frame)]!;
 }
 
+const lampsIn = keptBy((d: DressingPlan) => d.props.filter((p) => LAMP_TYPES.has(p.type)));
+
 export default defineSystem<State>({
   id: 'dusk.lamps',
   order: 20,
@@ -124,8 +127,7 @@ export default defineSystem<State>({
     if (!dressing || dressing === state.dressing) return;
     state.dressing = dressing;
     const found: { id: string; pos: [number, number, number]; handle: InstanceHandle | null; bright: number }[] = [];
-    for (const p of dressing.props) {
-      if (!LAMP_TYPES.has(p.type)) continue;
+    for (const d of dressingsOf(dressing)) for (const p of lampsIn(d)) {
       const handle = ctx.stage.instance(p.id);
       found.push({ id: p.id, handle, pos: handle ? positionOf(handle.base) : [0, 0, 0], bright: SOFT[p.type] ?? 1 });
     }

@@ -53,7 +53,7 @@
 import { SEA_Y } from '@/core/grid';
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
-import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, keepLead, leadCarried, slowFoe, strikeFoe, type Foe, type FoeHer, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
+import { atHelmOf, letHerGo, burnFoe, claimShips, craftKey, enemy, goneOf, FOE_HULL, foeById, foesOf, keepLead, leadCarried, slowFoe, strikeFoe, type Foe, type FoeClaim, type FoeHer, type FoeCraft, type ShipClaim } from '@/empire/lights/fighting/foes';
 import { wrecksOf } from '@/empire/lights/fighting/hulls';
 import { gunsStill } from '@/empire/lights/fighting/shaken';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
@@ -798,7 +798,9 @@ export default defineRules<FleetBag, Fleet>({
     const threats = (keys: readonly string[]): Foe[] => {
       const at = keys.map((k) => bag.out[k]!);
       const by = new Set([target, focus, ...at.map((o) => (o.order?.kind === 'fire' ? o.order.foe : null))]);
-      return foesOf(ctx).filter((f) => {
+      // (Platform 43: asked several times a tick while nobody is at a helm, and nearly every foe of the world is far off: those are not made.)
+      const may = (f: FoeClaim): boolean => !!f.armed && f.afloat !== false && at.some((o) => !(hyp(f.x - o.x, f.z - o.z) > Math.max(FLEET_FIGHT.leash, f.armed!.reach + 2)));
+      return foesOf(ctx, may).filter((f) => {
         if (!f.armed || !f.afloat || !enemy(f) || f.taken >= f.hits) return false;
         const within = by.has(f.id) ? FLEET_FIGHT.leash : f.armed.reach + 2;
         return at.some((o) => hyp(f.x - o.x, f.z - o.z) <= within);
