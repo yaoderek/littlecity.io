@@ -119,6 +119,18 @@ export type SendRoom = { left: number };
 /** (Platform 33) Frames without a change after which a pool out of sight is taken to be whole for now. */
 const QUIET = 8;
 
+/** Dev (F8): a face standing over a point (`covers`): whose it is, its colour and corners, and where its slot puts it. */
+export interface Covering {
+  key: string;
+  y: number;
+  slot: number;
+  pattern: number;
+  colour: number[];
+  vertices: number;
+  face: number[];
+  matrix: number[];
+}
+
 export class PoolMesh {
   readonly pool: VertexPool;
   readonly mesh: THREE.Mesh;
@@ -209,6 +221,40 @@ export class PoolMesh {
     this.shownOver = this.overlay.visible;
     this.mesh.visible &&= this.seen.solid.n > 0;
     this.overlay.visible &&= this.seen.beams.n > 0;
+  }
+
+  /**
+   * Dev (F8): what of this pool, as it truly lies on the card, covers the point (x, z) with a level face between the heights
+   * `lo` and `hi`: each entry's key, or 'nobody' for vertices no entry owns. Slow: it reads the card back.
+   */
+  covers(x: number, z: number, lo: number, hi: number, slots: Float32Array): Covering[] {
+    const gl = this.gl, n = this.pool.count, out: Covering[] = [];
+    if (!gl || !this.cardBufs[0] || n === 0) return out;
+    const pos = new Float32Array(n * 3), col = new Uint8Array(n * 4), own = new Uint16Array(this.cardSlot ? n : 0);
+    for (const [b, to] of [[this.cardBufs[0], pos], [this.cardBufs[2]!, col], [this.cardSlot, own]] as const) {
+      if (!b) continue;
+      gl.bindBuffer(gl.COPY_READ_BUFFER, b);
+      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, to);
+    }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    const p = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let v = 0; v + 2 < n; v += 3) {
+      for (let i = 0; i < 3; i++) {
+        const k = (v + i) * 3, s = own.length ? own[v + i]! * 16 : 0, a = pos[k]!, b = pos[k + 1]!, c = pos[k + 2]!;
+        for (let r = 0; r < 3; r++) p[i * 3 + r] = s > 0 ? slots[s + r * 4]! * a + slots[s + r * 4 + 1]! * b + slots[s + r * 4 + 2]! * c + slots[s + r * 4 + 3]! : pos[k + r]!;
+      }
+      const y = (p[1]! + p[4]! + p[7]!) / 3;
+      if (!(y > lo && y < hi)) continue;
+      const side = (i: number, j: number): number => (p[j]! - p[i]!) * (z - p[i + 2]!) - (p[j + 2]! - p[i + 2]!) * (x - p[i]!);
+      const d = [side(0, 3), side(3, 6), side(6, 0)];
+      if (!(d.every((q) => q > 0) || d.every((q) => q < 0))) continue;
+      let key = 'nobody', vertices = 0;
+      for (const e of this.pool.entries.values()) if (v >= e.offset && v < e.offset + e.count) [key, vertices] = [e.key, e.count];
+      const slot = own.length ? own[v]! : 0;
+      out.push({ key, y, slot, pattern: col[v * 4 + 3]! & 127, colour: [...col.subarray(v * 4, v * 4 + 3)], vertices, face: [...p], matrix: slot > 0 ? [...slots.subarray(slot * 16, slot * 16 + 12)] : [] });
+      if (out.length > 40) break;
+    }
+    return out;
   }
 
   /** (Platform 33) It holds nothing, everything it did hold is let go on the card and in the grounding picture, and it is a chunk's or tile's: nothing to look at until something is put there. */

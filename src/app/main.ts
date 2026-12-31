@@ -59,7 +59,7 @@ import { createPace } from './pace';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { dressedByDistance, DRESS_NEAR, setDressFocus, SHAPE_NEAR } from '@/resolve/districts';
 import { liftOf } from '@/render/stream';
-import { isFilming, isCovered } from '@/render/sea-storm';
+import { isFilming, isCovered, seaStorm } from '@/render/sea-storm';
 import { asSettled } from '@/life/ships/ferry.system';
 import { buildScenario, scenarioResolveOptions, type CameraSpec, type Scenario } from '@/scenario';
 import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainGen } from '@/terrain/terrain';
@@ -274,6 +274,13 @@ let graphicsChoice: GraphicsChoice = ((): GraphicsChoice => {
   const asked = params.get('graphics') ?? (autoQuality ? storage()?.getItem(GRAPHICS_KEY) : null);
   return isGraphics(asked) ? asked : 'auto';
 })();
+// (Dev site: F8 keeps what is drawn round her ship, for a picture nobody can make again. Before the helm's own keys, which let no other through.)
+if (import.meta.env.DEV || import.meta.env.BASE_URL === '/littlecity-dev/')
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'F8' || ev.repeat || !lightsBoot) return;
+    ev.preventDefault();
+    void import('./caught').then((m) => m.caught(view, sea?.voyage.boat ?? null, { graphics: graphicsNow, storm: seaStorm() !== null, when: new Date().toISOString() }));
+  }, true);
 let graphicsNow: Graphics = graphicsChoice === 'auto' ? 'high' : graphicsChoice;
 if (empireSoon) {
   setDetail(detailFor(graphicsNow, phoneEmpire));
