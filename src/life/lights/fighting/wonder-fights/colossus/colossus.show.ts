@@ -166,10 +166,14 @@ function hideAll(st: State): void {
   for (const w of st.wounds) w.h.setMatrix(HIDDEN);
   heldBy(st.stage, null);
   for (const c of CHAINS) st.chains[c].hide();
-  st.over.west.hide(), st.over.east.hide();
+  st.over.west.hide();
+  st.over.east.hide();
   st.signs.begin();
   st.signs.end();
-  for (const p of st.stones) p.begin(), p.end();
+  for (const p of st.stones) {
+    p.begin();
+    p.end();
+  }
   st.waves?.draw([]);
   st.laid = false;
 }
@@ -769,7 +773,8 @@ export default defineSystem<State>({
     for (const w of st.wounds) w.h.release();
     for (const p of st.stones) p.release();
     for (const c of CHAINS) st.chains[c].release();
-    st.over.west.release(), st.over.east.release();
+    st.over.west.release();
+    st.over.east.release();
     st.signs.release();
     st.waves?.release();
     st.fx.release();

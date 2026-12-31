@@ -382,7 +382,7 @@ export default defineRules<ColossusBag, Colossus>({
         const h = offPost(way.ahead(her, (signs + H.flies) * lead));
         // (Close in by its stone: on her where she lies.)
         if ((lead > 0 && !wet(h.x, h.z, 0.8)) || Math.hypot(h.x - M.x, h.z - M.z) > H.far) continue;
-        const all = [{ x: h.x, z: h.z, lands: H.flies, down: false }];
+        const all: ColossusNow['stones'] = [{ x: h.x, z: h.z, lands: H.flies, down: false }];
         for (let i = 1; i < most; i++) {
           const a = a0 + ((i - 1) / (most - 1)) * Math.PI * 2, r = 4.5 + 1.6 * rand(seed, 'colossus', now.attacks, 'stone', i), q = offPost({ x: h.x + Math.sin(a) * r, z: h.z + Math.cos(a) * r });
           if (wet(q.x, q.z)) all.push({ ...q, lands: H.flies + all.length * H.apart, down: false });
