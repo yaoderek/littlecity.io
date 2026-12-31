@@ -170,7 +170,7 @@ export class VertexPool {
       this.retire(old);
       if (old.slot !== 0) this.slotted--;
       this.entries.delete(key); // before reserve(), so a compaction reclaims its range
-      this.order = null;
+      this.unlist(old);
       this.flatIs = false;
     }
     const hole = this.takeHole(n);
@@ -220,7 +220,7 @@ export class VertexPool {
     else this.garbage -= n;
     const entry: PoolEntry = { key, hash, offset, count: n, slot, beams, solid, x: 0, y: 0, z: 0, r: 0 };
     this.entries.set(key, entry);
-    this.order = null;
+    this.order?.splice(this.placeOf(offset), 0, entry);
     this.flatIs = false;
     if (slot !== 0) this.slotted++;
     if (beams) this.beamEntries++;
@@ -248,6 +248,25 @@ export class VertexPool {
   }
   protected note(e: PoolEntry): void {
     if (e.count > 0) this.changes?.push({ slot: e.slot, x: e.x, y: e.y, z: e.z, r: e.r });
+  }
+
+  /** (Platform 43) Where in `order` the entries from `offset` on begin. */
+  private placeOf(offset: number): number {
+    const list = this.order!;
+    let a = 0, b = list.length;
+    while (a < b) {
+      const m = (a + b) >> 1;
+      if (list[m]!.offset < offset) a = m + 1;
+      else b = m;
+    }
+    return a;
+  }
+  /** (Platform 43) An entry taken out of `order`, the rest as they lie: each thing that came or went had all of a pool's thousands sorted again. */
+  private unlist(e: PoolEntry): void {
+    if (!this.order) return;
+    let i = this.placeOf(e.offset);
+    while (i < this.order.length && this.order[i] !== e) i++;
+    this.order.splice(i, 1);
   }
 
   /** (Platform 33) The entries in the order their vertices lie in the arrays (the same list until one comes, goes or is made again). */
@@ -291,7 +310,7 @@ export class VertexPool {
     this.retire(old);
     if (old.slot !== 0) this.slotted--;
     this.entries.delete(key);
-    this.order = null;
+    this.unlist(old);
     this.flatIs = false;
     this.maybeCompact();
     return true;

@@ -21,7 +21,8 @@
 
 import { columnIndex, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { Mat4, Mat4Like } from '@/core/mat4';
-import type { Actor } from '@/resolve/plan';
+import { dressingsOf, keptBy } from '@/resolve/parts';
+import type { Actor, DressingPlan } from '@/resolve/plan';
 import { mapEdge } from '@/rules/life/ship-routes';
 import { routeLength, alongRoute, clearRun, waterMask, waterRoute, type Pt } from '@/rules/life/waterway';
 import { TERRAIN } from '@/style/terrain';
@@ -34,6 +35,7 @@ import { noteFloat, standAside } from './news';
 import { removalPuff } from './puff';
 
 const TYPES = new Set(['rowboat', 'sailboat', 'fishing-boat', 'rower']);
+const boatsIn = keptBy((d: DressingPlan) => d.actors.filter((a) => TYPES.has(a.type)));
 const poses = new WeakMap<LifeStage, Map<string, Mat4>>();
 
 /** A small boat's behaviour says where it drew the boat (so a stand-in can take its place if it goes). */
@@ -227,11 +229,13 @@ export default defineSystem<State>({
     if (next.dressing) state.dressed = true;
     // (A district let go because she sailed far from it (asSettled) takes its boats with it, unseen: none leaves.)
     if (prev?.dressing && next.dressing && settling === 0) {
-      const now = new Set(next.dressing.actors.map((a) => a.id));
+      // (Platform 43) Only the boats are asked after, and every other thing's name only when one of them is gone.
+      const boats = new Set(dressingsOf(next.dressing).flatMap(boatsIn).map((a) => a.id)), left = dressingsOf(prev.dressing).flatMap(boatsIn).filter((a) => !boats.has(a.id));
+      const now = left.length > 0 ? new Set(next.dressing.actors.map((a) => a.id)) : boats;
       const at = poses.get(ctx.stage);
-      for (const a of prev.dressing.actors) {
+      for (const a of left) {
         // (A boat anchored to a cell is a still life for the gallery: it never sails off.)
-        if (!TYPES.has(a.type) || now.has(a.id) || (a.at !== null && 'cell' in a.at)) continue;
+        if (now.has(a.id) || (a.at !== null && 'cell' in a.at)) continue;
         const m = at?.get(a.id);
         if (!m) continue;
         at!.delete(a.id);

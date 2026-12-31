@@ -24,7 +24,7 @@ import { multiply, type Mat4Like } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
 import type { MeshData } from '@/gen/mesh';
 import { curtainMesh, silhouetteMesh } from '@/parts/people/extras';
-import { keptBy, shapeParts } from '@/resolve/parts';
+import { actorsOf, keptBy, shapeParts } from '@/resolve/parts';
 import type { DressingPlan, ShapePlan, StructureId } from '@/resolve/plan';
 import { defineSystem, type InstanceHandle } from '../api';
 import { easeInOut } from '../motion/ease';
@@ -128,8 +128,8 @@ function readWindows(state: State, next: { shape: ShapePlan; dressing: DressingP
   windows.sort((a, b) => (a.socket < b.socket ? -1 : a.socket > b.socket ? 1 : 0));
   // Only houses with a window light (the plan's), so a silhouette is never in a house nobody lights.
   state.houses = new Map();
-  for (const a of next.dressing?.actors ?? []) {
-    if (a.type !== 'window-light' || a.home === undefined) continue;
+  for (const a of next.dressing ? actorsOf(next.dressing, 'window-light') : []) {
+    if (a.home === undefined) continue;
     state.houses.set(a.home, houseOf((a.params ?? {}) as Record<string, unknown>, hash(next.shape.world.seed, a.id)));
   }
   state.windows = windows.filter((w) => state.houses.has(w.house));

@@ -21,6 +21,7 @@
 
 import { keyY } from '@/core/grid';
 import { rand } from '@/core/rand';
+import { actorsOf } from '@/resolve/parts';
 import type { ShapePlan } from '@/resolve/plan';
 import { defineSystem, type TimeSignal } from '../api';
 import { eveningSeconds } from '../dusk/evening';
@@ -207,7 +208,7 @@ export default defineSystem<State>({
   sync(state, next) {
     state.shape = next.shape;
     // How many gulls the town keeps (they are only heard where there are gulls).
-    state.gulls = next.dressing ? next.dressing.actors.filter((x) => x.type === 'gull').length : state.gulls;
+    state.gulls = next.dressing ? actorsOf(next.dressing, 'gull').length : state.gulls;
   },
   update(state, dt, signals, ctx) {
     const a = state.audio;

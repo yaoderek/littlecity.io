@@ -6,7 +6,7 @@
 
 import { keyX, keyZ, type CellKey } from '@/core/grid';
 import type { Fact } from './facts/api';
-import type { DressingPlan, ShapePlan, Socket, Structure } from './plan';
+import type { Actor, DressingPlan, Prop, ShapePlan, Socket, Structure } from './plan';
 
 export interface DressedPart {
   dressing: DressingPlan;
@@ -92,6 +92,24 @@ export function keptBy<P extends object, T>(read: (plan: P) => T): (plan: P) => 
     return k.v;
   };
 }
+
+function byType<T extends { readonly type: string }>(read: (d: DressingPlan) => readonly T[]): (dressing: DressingPlan, type: T['type']) => readonly T[] {
+  const kept = keptBy((d: DressingPlan): ReadonlyMap<string, readonly T[]> => {
+    const out = new Map<string, T[]>();
+    for (const v of read(d)) {
+      const l = out.get(v.type);
+      if (l) l.push(v);
+      else out.set(v.type, [v]);
+    }
+    return out;
+  });
+  return (dressing, type) => {
+    const parts = dressingsOf(dressing);
+    return parts.length === 1 ? kept(parts[0]!).get(type) ?? [] : parts.flatMap((d) => kept(d).get(type) ?? []);
+  };
+}
+/** (Platform 43) A dressing's props, actors or sockets of one type, in its order: a district's are sorted once, and the world's joined list (made again whenever a district comes near or goes) is not asked for. */
+export const propsOf = byType<Prop>((d) => d.props), actorsOf = byType<Actor>((d) => d.actors), socketsOf = byType<Socket>((d) => d.sockets);
 
 const byKind = keptBy((part: ShapePlan): ReadonlyMap<Structure['kind'], readonly Structure[]> => {
   const out = new Map<Structure['kind'], Structure[]>();

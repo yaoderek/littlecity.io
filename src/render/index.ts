@@ -1559,6 +1559,19 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    */
   const unseen = new Map<string, { item: Prop | Actor; span: number }>();
   /**
+   * (Platform 43) Those of them on a big map that life or the plan hides, by slot: every frame went through all of them, thousands
+   * (the festival's lights, the plan's people), to pass them by. They are looked at again when shown.
+   */
+  const hiddenYet = new Map<number, { item: Prop | Actor; span: number }>();
+  const show = (slot: number, visible: boolean): void => {
+    slots.setVisible(slot, visible);
+    const what = visible && hiddenYet.size > 0 ? hiddenYet.get(slot) : undefined;
+    if (!what) return;
+    hiddenYet.delete(slot);
+    const it = items.get(what.item.id);
+    if (it?.slot === slot && !it.drawn && !unseen.has(what.item.id)) unseen.set(what.item.id, what);
+  };
+  /**
    * (Platform 09b) A big map's first dressing: its items in view are built a few milliseconds a call, behind
    * the loader (`started` is false until the first dressing has come and they are all built), not all in the
    * first frame (on seed 7's scenes 150 ms of a 270 ms first frame). 'waiting' until a dressing comes, 'building' while its items in
@@ -1734,6 +1747,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     }
     items.clear();
     unseen.clear();
+    hiddenYet.clear();
     farThings?.clear();
     anchorFrames.clear();
     layout = lastLayout = null;
@@ -3119,7 +3133,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     setVisible(v) {
       const s = slot();
-      if (s > 0) slots.setVisible(s, v);
+      if (s > 0) show(s, v);
     },
     setParams(a, b, c, d) {
       const s = slot();
@@ -3216,7 +3230,13 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const [x, z] = farThings ? streamCentre() : [0, 0], far = farThings && !chartingNow() ? FAR_OFF + farMore() : Infinity;
     for (const [id, what] of unseen) {
       const { item, span } = what, it = items.get(id);
-      if (it && !slots.isVisible(it.slot)) continue;
+      if (it && !slots.isVisible(it.slot)) {
+        if (SIZE_X > MAP_DEFAULT) {
+          unseen.delete(id);
+          hiddenYet.set(it.slot, what);
+        }
+        continue;
+      }
       if (it && farThings && farFrom(it, x, z) > far) {
         unseen.delete(id);
         farThings.set(id, what);
@@ -3276,7 +3296,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       slots.setMatrix(it.slot, base);
       // An anchored item whose anchor is gone has nowhere to be; free-roaming actors start at the origin
       // and are shown: their behaviour places them.
-      slots.setVisible(it.slot, placed !== null || item.at === null);
+      show(it.slot, placed !== null || item.at === null);
     };
     for (const p of only?.props ?? next.props) visit(p, 'prop');
     for (const a of only?.actors ?? next.actors) visit(a, 'actor');

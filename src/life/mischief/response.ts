@@ -28,7 +28,8 @@
 
 import { CELL_H, columnIndex, DIR4, inBounds, inColumnBounds, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { rand } from '@/core/rand';
-import type { StructureId } from '@/resolve/plan';
+import { partBox, shapeParts } from '@/resolve/parts';
+import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinMending } from '@/world/damage';
 import type { Person } from '../people/crowd';
 import type { Load } from '../people/errand';
@@ -324,6 +325,8 @@ export function fireChain(given?: Director): FireChain {
   // ── the pump cart ─────────────────────────────────────────────────────────
   let pump: PumpCart | null = null;
 
+  /** Houses counted round a water post, with the districts they were counted in. */
+  const housesRound = new Map<CellKey, { near: readonly ShapePlan[]; n: number }>();
   /** Where the town keeps its cart: beside the well or fountain with the most of the town round it. */
   const cartHome = (board: Board): PumpCart['home'] | null => {
     const shape = board.shape;
@@ -332,12 +335,26 @@ export function fireChain(given?: Director): FireChain {
     if (posts.length === 0) return null;
     // (Platform 33) The houses round each post asked of their places, once: it went through every piece of the town.
     const score = new Map<CellKey, number>();
+    // (Platform 43) And counted again only where a district round the post changed.
+    const parts = shapeParts(shape);
     for (const { cell: c } of posts) {
+      const x = keyX(c), z = keyZ(c);
+      const near = parts.filter((p) => {
+        const [x0, z0, x1, z1] = partBox(p);
+        return x0 <= x + 8 && x1 >= x - 8 && z0 <= z + 8 && z1 >= z - 8;
+      });
+      const had = housesRound.get(c);
+      if (had && had.near.length === near.length && near.every((p, i) => p === had.near[i])) {
+        score.set(c, had.n);
+        continue;
+      }
       let n = 0;
       for (let dz = -8; dz <= 8; dz++)
         for (let dx = Math.abs(dz) - 8; dx <= 8 - Math.abs(dz); dx++) for (let y = 0; y <= 3; y++) if (inBounds(keyX(c) + dx, y, keyZ(c) + dz) && shape.kinds.get(key(keyX(c) + dx, y, keyZ(c) + dz)) === 'house') n++;
+      housesRound.set(c, { near, n });
       score.set(c, n);
     }
+    for (const c of housesRound.keys()) if (!score.has(c)) housesRound.delete(c);
     const best = [...posts].sort((a, b) => score.get(b.cell)! - score.get(a.cell)! || a.cell - b.cell)[0]!;
     const c = middle(board, best.cell);
     const [dx, dz] = best.dir !== undefined ? DIR4[best.dir]! : [0, 1];

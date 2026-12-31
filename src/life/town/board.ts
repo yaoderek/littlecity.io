@@ -19,6 +19,7 @@
 
 import { DIR4, keyX, keyY, keyZ, CELL_H, type CellKey, type Dir4 } from '@/core/grid';
 import type { InstanceHandle, LifeStage, TimeSignal } from '@/life/api';
+import { dressingsOf, keptBy } from '@/resolve/parts';
 import type { DressingPlan, ShapePlan, Socket, StructureId } from '@/resolve/plan';
 import { walksOf, type Walks } from '@/resolve/walks';
 import { place } from '../motion/pose';
@@ -360,13 +361,7 @@ export function createBoard(opts: BoardOptions): Board {
       if (!nextDressing) return;
       dressing = nextDressing;
       posts = new Map();
-      for (const s of nextDressing.sockets) {
-        // The chains' own posts, and the places other builders mark for activities (disc1-fill:
-        // `activity` sockets named dance, fetch-water, vend, browse, hang-washing, basket, pick, ford…),
-        // read as posts of the chain 'activity' with the socket's name as the role and its owner prop as ref.
-        if (s.type !== 'errand' && s.type !== 'activity') continue;
-        const post = s.type === 'activity' ? { id: s.id, chain: 'activity', role: s.name ?? '', ref: s.owner ?? '', cell: s.cell, ...(s.dir !== undefined ? { dir: s.dir } : {}), ...(s.structure !== undefined ? { structure: s.structure } : {}) } : readPost(s);
-        if (!post) continue;
+      for (const d of dressingsOf(nextDressing)) for (const post of postsIn(d)) {
         const list = posts.get(post.chain);
         if (list) list.push(post);
         else posts.set(post.chain, [post]);
@@ -403,6 +398,22 @@ export function createBoard(opts: BoardOptions): Board {
   void time;
   return board;
 }
+
+/**
+ * The chains' own posts, and the places other builders mark for activities (disc1-fill:
+ * `activity` sockets named dance, fetch-water, vend, browse, hang-washing, basket, pick, ford…),
+ * read as posts of the chain 'activity' with the socket's name as the role and its owner prop as ref.
+ * (Platform 43) Read of a district once.
+ */
+const postsIn = keptBy((d: DressingPlan): readonly Post[] => {
+  const out: Post[] = [];
+  for (const s of d.sockets) {
+    if (s.type !== 'errand' && s.type !== 'activity') continue;
+    const post = s.type === 'activity' ? { id: s.id, chain: 'activity', role: s.name ?? '', ref: s.owner ?? '', cell: s.cell, ...(s.dir !== undefined ? { dir: s.dir } : {}), ...(s.structure !== undefined ? { structure: s.structure } : {}) } : readPost(s);
+    if (post) out.push(post);
+  }
+  return out;
+});
 
 function readPost(s: Socket): Post | null {
   const [chain, role = '', ref = ''] = (s.name ?? '').split('|');

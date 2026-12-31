@@ -3,8 +3,9 @@
 // (Platform 38) Single slow frames: plays a moment by script on the BUILT page and names what held up each frame over 33 ms.
 //   npx vite build --sourcemap --outDir <dir>
 //   tools/turn.sh alone node tools/slow-frames.mjs open,tree,shop --dist <dir> [--runs 1] [--cpu 1] [--top 6] [--min 3] [--whole 0.2: what every frame does, from so many ms up]
+//        [--brief: sky only as far as the drags] [--browser "js-flags=--trace-gc": the browser's own switches, without their dashes]
 //        [--auto [high|ultra]: as a player has it, with what the line at ?fps says each second] [--calm s: left alone so long before]
-//        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json]
+//        [--deep 16] [--bare] [--shots dir] [--quality high] [--cold] [--phone] [--out file.json] [--cpu-raw file: the profile itself]
 // (`alone`: a timing means something only while no other browser runs, and any other one seen is told of. `gpu` does to find a cause.)
 // --bare: no profiler (it costs a little itself): only the frames' times. A frame of 33 ms is one missed refresh, 50 two.
 // A cause of `(program)` or `(idle)`: the page itself had nothing to do, the card or the browser had.
@@ -98,6 +99,55 @@ const fight = async (page) => {
   }
   await page.keyboard.up('w');
 };
+/** (Platform 43) The wheel, `n` notches one way in the middle of the view. */
+const wheel = async (p, n, by, every = 90) => { for (let i = 0; i < n; i++) { await p.mouse.wheel(0, by); await wait(every); } };
+const held = async (p, keys, ms) => { for (const k of keys) { await p.keyboard.down(k); await wait(ms); await p.keyboard.up(k); } };
+const zoomNow = (p) => p.evaluate(() => { const c = window.__lc.view.getCamera(); return `zoom ${c.zoom.toFixed(2)} at ${c.target[0].toFixed(0)},${c.target[2].toFixed(0)}`; });
+async function skyView(p) {
+  const { width: W, height: H } = p.viewportSize();
+  await p.mouse.move(W / 2, H / 2);
+  await say(p, '@at the helm'); await p.keyboard.down('w'); await wait(3000); await p.keyboard.up('w');
+  await say(p, '@Esc'); await p.keyboard.press('Escape'); await wait(2500);
+  await say(p, '@out'); await wheel(p, Number(flags.out1 ?? 8), 120); await wait(700); await say(p, await zoomNow(p));
+  if (flags.shots) await p.screenshot({ path: path.join(String(flags.shots), `sky-${flags.label ?? 'end'}-out.png`) });
+  await say(p, '@about'); await held(p, ['w', 'd', 's', 'a', 'w'], 2600); await say(p, await zoomNow(p));
+  await say(p, '@dragged');
+  for (let i = 0; i < 5; i++) { await p.mouse.move(W * 0.75, H * 0.7); await p.mouse.down(); await p.mouse.move(W * 0.25, H * 0.35, { steps: 18 }); await p.mouse.up(); await wait(350); }
+  await say(p, await zoomNow(p));
+  if (flags.brief) return void (await say(p, '@-'));
+  await say(p, '@in'); await p.mouse.move(W / 2, H / 2); await wheel(p, 14, -120); await wait(3000); await say(p, await zoomNow(p));
+  await say(p, '@low, about'); await held(p, ['s', 'a'], 2600); await say(p, await zoomNow(p));
+  await say(p, '@to the map'); await wheel(p, 26, 120); await wait(2500); await say(p, await zoomNow(p));
+  await say(p, '@from the map'); await wheel(p, 26, -120); await wait(3500); await say(p, await zoomNow(p));
+  await say(p, '@-');
+}
+async function bigTown(p) {
+  const { width: W, height: H } = p.viewportSize();
+  await p.evaluate(() => window.__lc.lights.debug?.topUp?.(200000, 2000));
+  await p.mouse.move(W / 2, H / 2);
+  await say(p, '@still'); await wait(6000);
+  await say(p, '@panned'); await held(p, ['w', 'd', 's', 'a'], 1500);
+  await say(p, '@zoomed'); await wheel(p, 7, 120); await wait(1500); await say(p, await zoomNow(p)); await wheel(p, 7, -120); await wait(2000);
+  for (const item of ['house', 'field']) {
+    await say(p, `@${item}`);
+    const n0 = await p.evaluate(() => window.__lc.world().blocks.size + window.__lc.world().floors.size);
+    await p.evaluate((i) => { window.__lc.ui.tray.select(i); window.__lc.ui.tray.setIdle(false); }, item);
+    let got = 0;
+    for (let i = 0; i < 60 && got < 4; i++) {
+      await p.mouse.move(W * (0.3 + 0.4 * ((i * 0.618) % 1)), H * (0.25 + 0.5 * ((i * 0.381) % 1)), { steps: 3 }); await wait(50);
+      if (!(await p.evaluate(() => { const g = window.__lc.ui.debug().ghost; return g && g.show.length && g.refuse === null; }))) continue;
+      await p.mouse.down(); await wait(20); await p.mouse.up(); await wait(900); got++;
+    }
+    await say(p, `${got} ${item} clicks, ${(await p.evaluate(() => window.__lc.world().blocks.size + window.__lc.world().floors.size)) - n0} squares`);
+  }
+  await p.evaluate(() => window.__lc.ui.tray.setIdle(true));
+  await say(p, '@blast');
+  for (const [dx, dz] of [[3, 3], [-6, 4]]) {
+    await say(p, `struck: ${await p.evaluate(([dx, dz]) => { const lc = window.__lc, t = lc.view.getCamera().target; try { return String((lc.mischief.director ?? lc.mischief).dropBomb([t[0] + dx, t[1] + 1, t[2] + dz])); } catch (e) { return String(e); } }, [dx, dz])}`);
+    await wait(6000);
+  }
+  await say(p, '@-');
+}
 /** Each moment: `q` the address, `settle` seconds up before it is watched, `run` what is done. */
 const MOMENTS = {
   open: { q: 'empire=new&seed=7', settle: 0, async run(p) { await wait(3000); await p.keyboard.press('Escape'); await say(p, 'film skipped'); await wait(27000); } },
@@ -113,6 +163,13 @@ const MOMENTS = {
   bomb: { q: 'ready=plane-glider', settle: 5, async run(p) { await p.click('[data-ui="plane-glider"]'); await wait(5000); for (let i = 0; i < 3; i++) { await say(p, `bomb, glider ${await p.evaluate(() => window.__lc.sea.debug().plane ? 'up' : 'NOT UP')}`); await p.mouse.click(1280, 760); await wait(1500); } await wait(14000); } },
   // (Fighting 48) A plane (`--plane blimp`): up, a bomb, shot down, and home.
   plane: { q: `ready=plane-${flags.plane ?? 'blimp'}`, settle: 4, async run(p) { await p.click(`[data-ui="plane-${flags.plane ?? 'blimp'}"]`); await say(p, 'off'); await wait(9000); await p.keyboard.press('Space'); await say(p, 'bomb'); await wait(3000); await p.evaluate(() => { const o = window.__lc.sea.debug().plane; if (o) { o.whole = 1; o.shots.push({ x: o.p.x, y: o.p.y, z: o.p.z, vx: 0, vy: 0, vz: 0, age: 0 }); } }); await say(p, 'shot down'); await wait(12000); } },
+  // (Platform 43) Moving fast over the world, a mouse and keys all along. sky: Esc at the helm, out, about, in over another place, out to the map and back.
+  sky: { q: `ready=${flags.scene ?? 'late-empire'}`, helm: 1, settle: 4, run: (p) => skyView(p) },
+  // Her planes at full speed, turning: at the Star Fortress, `--plane blimp` the slow one.
+  flight: { q: `ready=${flags.scene ?? 'plane-fortress'}`, settle: 4, async run(p) { await p.keyboard.press({ glider: 'j', biplane: 'k', blimp: 'l' }[flags.plane ?? 'biplane']); await say(p, '@off'); await wait(4000); await say(p, '@flying'); await p.keyboard.down('Shift'); await p.evaluate(() => { const from = performance.now(), step = () => { const t = (performance.now() - from) / 1000; if (window.__lc.sea.debug().plane) window.__lc.jobs.frame.testInput({ moveX: t % 9 < 2.4 ? (t % 18 < 9 ? 0.8 : -0.8) : 0, moveY: t < 1.5 ? 0.6 : 0 }); if (t < 60) requestAnimationFrame(step); }; step(); }); for (let i = 0; i < Number(flags.secs ?? 30); i++) { await wait(1000); if (i % 6 === 5) await say(p, `plane ${await p.evaluate(() => { const o = window.__lc.sea.debug().plane; return o ? `at ${o.p.x.toFixed(0)},${o.p.y.toFixed(0)},${o.p.z.toFixed(0)}` : 'NOT UP'; })}`); } await p.keyboard.up('Shift'); } },
+  great: { q: 'ready=missile-great', settle: 4, async run(p) { await say(p, '@missile'); await fly(p, { up: 22 }); await wait(24000); } },
+  // The biggest town: standing, panned, zoomed, a house, a field, a blast.
+  big: { q: `ready=${flags.scene ?? 'late-empire'}`, settle: 5, run: (p) => bigTown(p) },
   tree: { q: 'ready=missile-tree', settle: 5, async run(p) { await fly(p, { up: 26 }); await wait(24000); } },
   colossus: { q: 'ready=missile-colossus', settle: 5, async run(p) { await fly(p, { up: 30 }); await wait(24000); } },
   ship: { q: 'ready=shipyard-shop', settle: 4, async run(p) { await press(p, '[data-ui="unlock-frigate"]', 'frigate unlocked'); await wait(5000); await p.keyboard.press('Escape'); await wait(1200); await press(p, '[data-ui="build-skiff"]', 'skiff bought'); await wait(28000); } },
@@ -239,7 +296,7 @@ process.on('exit', () => server.kill());
 await wait(1000);
 /** Other headless browsers at work now (their gpu processes, ours not counted). */
 const others = (mine) => execSync('ps -Ao pcpu,command').toString().split('\n').filter((l) => l.includes('--type=gpu-process') && /headless/.test(l)).length - mine;
-const browser = await launchBrowser(), maps = new Map(), kept = [];
+const browser = await launchBrowser(flags.browser ? String(flags.browser).split(' ').map((a) => `--${a}`) : []), maps = new Map(), kept = [];
 const mapOf = (url) => {
   const f = url.split('/').pop();
   if (!maps.has(f)) {
@@ -319,6 +376,21 @@ function partsOf(profile, a, b) {
     if (dt > 0) out.set(partOf(id), (out.get(partOf(id)) ?? 0) + dt);
   });
   return out;
+}
+
+/** What each function made (MB a second), and what each made with all it called. */
+function tellAlloc(profile, seconds) {
+  const own = new Map(), whole = new Map(), mb = (b) => (b / 1048576 / seconds).toFixed(2);
+  const add = (m, k, v) => m.set(k, (m.get(k) ?? 0) + v);
+  const walk = (n, over) => {
+    const name = nameOf(n.callFrame), fresh = !over.has(name), all = n.children.reduce((a, c) => a + walk(c, fresh ? new Set(over).add(name) : over), n.selfSize);
+    add(own, name, n.selfSize);
+    if (fresh) add(whole, name, all);
+    return all;
+  };
+  const total = walk(profile.head, new Set());
+  console.log(`  made: ${mb(total)} MB a second`);
+  for (const [what, m, n] of [['by itself', own, 45], ['with all it calls', whole, 70]]) console.log(`  ${what}:\n${[...m].sort((p, q) => q[1] - p[1]).slice(0, n).map(([k, v]) => `     ${mb(v)} ${k}`).join('\n')}`);
 }
 
 /** The profile's clock less the page's (ms), by the marked call at the end. */
@@ -420,6 +492,9 @@ try {
         if (m.settle) await wait(1500);
       }
       if (!m.settle) console.log(`\n(${name}: the loader gone ${((performance.now() - opened) / 1000).toFixed(1)} s after the address)`);
+      // (--alloc: who makes what the browser has to clear away, by function, what is gone again counted in; `old`: only what lasted
+      // long enough to be cleared in the long pauses. An unminified build for names. --alloc-raw: the profile, to a file.)
+      if (flags.alloc) await cdp.send('HeapProfiler.startSampling', { samplingInterval: 32768, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: flags.alloc !== 'old' });
       const from = await page.evaluate(() => performance.now()), crowd = others(1);
       // (--at 3.5,5: pictures by the way, so many seconds in. Not beside a timing: each holds the page up.)
       const views = String(flags.at ?? '').split(',').filter(Boolean).map((t) => wait(Number(t) * 1000).then(() => page.screenshot({ path: path.join(String(flags.shots ?? '.context'), `${name}-${flags.label ?? 'end'}-${t}.png`) })));
@@ -429,7 +504,9 @@ try {
       const mark = await page.evaluate(function slowFramesMark() { const a = performance.now(); while (performance.now() - a < 12); return a; });
       const { fr, said, towns } = await page.evaluate(() => ({ fr: window.__fr, said: [...window.__said, ...performance.getEntriesByType('mark').filter((m) => m.name.startsWith('lc:first:')).map((m) => [m.startTime, `drew ${m.name.slice(9)}`])].sort((a, b) => a[0] - b[0]), towns: window.__towns ?? [] }));
       const lines = (await page.evaluate(() => window.__lines)).map(([t, l]) => [(t - from) / 1000, ...(/(\d+) fps · late (\d+) · page ([\d.]+) ms · card ([\d.?]+)(?: ms)? · (.*?) · ([\d.]+)x/.exec(l) ?? []).slice(1)]);
+      if (flags.alloc) { const { profile: made } = await cdp.send('HeapProfiler.stopSampling'); tellAlloc(made, (mark - from) / 1000); if (flags['alloc-raw']) fs.writeFileSync(String(flags['alloc-raw']), JSON.stringify({ seconds: (mark - from) / 1000, ...made })); }
       const profile = flags.bare ? null : (await cdp.send('Profiler.stop')).profile;
+      if (profile && flags['cpu-raw']) fs.writeFileSync(String(flags['cpu-raw']), JSON.stringify(profile));
       if (flags.shots) { fs.mkdirSync(String(flags.shots), { recursive: true }); await page.screenshot({ path: path.join(String(flags.shots), `${name}-${flags.label ?? 'end'}.png`) }); }
       const also = Math.max(crowd, others(1)), seen = fr.filter((f) => f.at >= from), slow = seen.filter((f) => f.gap > 30);
       const count = (ms) => slow.filter((f) => f.gap > ms).length;

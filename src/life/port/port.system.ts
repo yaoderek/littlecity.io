@@ -16,6 +16,7 @@
 import { below, CELL_H, columnIndex, inColumnBounds, key, keyX, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { ruinCause, ruinMending, ruinProgress, ruinStage } from '@/world/damage';
 import { rand } from '@/core/rand';
+import { actorsOf } from '@/resolve/parts';
 import type { ActorOf, ShapePlan, StructureId } from '@/resolve/plan';
 import { portCell, portPlanOfStructure, type PortPlan } from '@/rules/roles/port-shape';
 import { PORT } from '@/style/port';
@@ -228,7 +229,7 @@ export default defineSystem<State>({
     // In the Empire a survivor town's quay stands bare: no crane, no stacks, no dock workers. The
     // plan still has them (the world is the same world); they are only never drawn or run here.
     if (empireOf(ctx.stage)) {
-      for (const a of next.dressing?.actors ?? []) if (a.type === 'port-crane') ctx.stage.instance(a.id)?.setVisible(false);
+      for (const a of next.dressing ? actorsOf(next.dressing, 'port-crane') : []) ctx.stage.instance(a.id)?.setVisible(false);
       return;
     }
     // ── the yards, as soon as the shape says where the ports are ──
@@ -279,8 +280,7 @@ export default defineSystem<State>({
       state.craneAt.delete(id);
       state.spec.delete(id);
     };
-    for (const a of next.dressing.actors) {
-      if (a.type !== 'port-crane') continue;
+    for (const a of actorsOf(next.dressing, 'port-crane')) {
       const actor = a as ActorOf<'port-crane'>;
       seen.add(actor.id);
       const p = actor.params ?? {};

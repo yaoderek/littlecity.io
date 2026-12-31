@@ -20,6 +20,7 @@ import { bubbleMesh, castLine, castLineMesh, floatMesh, kiteMesh, lineMesh, TOOL
 import { wakeRing } from '../boats/afloat';
 import { buildPerson, DESIGN_HEIGHT, lookOf, PIECES, rigOf, type Look, type Rig } from '@/parts/people/person';
 import { poseOf, rigMatrices, sitDrop } from '@/parts/people/pose';
+import { actorsOf, dressingsOf, keptBy } from '@/resolve/parts';
 import type { DressingPlan, NavDoor } from '@/resolve/plan';
 import { PEOPLE, PERSON } from '@/style/people';
 import { obstaclesOf, setCrowd, setDoorTable } from '../doors/table';
@@ -403,9 +404,10 @@ const ROWBOAT_ROOM = 0.85;
 const BERTH_ROOM = 0.75;
 
 /** The boats at rest in a dressing plan, from their moorings (rowboats) and berths (the fishing boat). */
+const boatActors = keptBy((d: DressingPlan) => d.actors.filter((a) => a.type === 'rowboat' || a.type === 'fishing-boat'));
 function boatsOf(dressing: DressingPlan | null, stage: LifeStage): Sea['boats'] {
   const out: [number, number, number][] = [];
-  for (const a of dressing?.actors ?? []) {
+  for (const d of dressing ? dressingsOf(dressing) : []) for (const a of boatActors(d)) {
     if (a.type === 'rowboat' && a.at && 'socket' in a.at) {
       const m = stage.socket(a.at.socket);
       if (m) out.push([m[12]!, m[14]!, ROWBOAT_ROOM]);
@@ -849,8 +851,7 @@ export default defineSystem<State>({
       return;
     }
     state.standIns = [];
-    for (const a of next.dressing.actors) {
-      if (a.type !== 'resident') continue;
+    for (const a of actorsOf(next.dressing, 'resident')) {
       const h = ctx.stage.instance(a.id);
       if (h) state.standIns.push(h);
     }
