@@ -17,7 +17,10 @@ export default defineScene({
   make(kit) {
     const look = seaWork.make(kit);
     huntsOn(kit, [['whale', 0, 1], ['ships', 1, 3], ['fish', 0, 2]], 'show-hunt-whale-0');
-    return helmIn(kit, 'hunt-whale', 150, 250, 300, 250) ?? look;
+    // (The frigate, where that puts her first boat.)
+    const { state } = kit, craft = (state.voyage as { craft: number }).craft, at = helmIn(kit, 'hunt-whale', 150, 250, 300, 250);
+    if (at) state.voyage = { craft, ships: { [String(craft)]: state.voyage } };
+    return at ?? look;
   },
   up(lc) {
     lc.sea?.takeHelm();
