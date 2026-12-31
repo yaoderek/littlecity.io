@@ -1062,7 +1062,7 @@ export function createDockUi(o: {
         if (no) o.say(no, at0?.x ?? 0, at0?.y ?? 0);
         fillHover(s);
       })] : []),
-      row('hover-card', lines.line('dock.upgrade'), 'click', () => void api.openShip(s.ship)),
+      ...(isTrader(s.kind) ? [] : [row('hover-card', lines.line('dock.upgrade'), 'click', () => void api.openShip(s.ship))]),
     ];
     hoverEl.dataset.ship = String(s.ship);
     // (How whole she is, not how her hull is beside the best there is: this is where a hurt ship is seen.)
@@ -1072,7 +1072,7 @@ export function createDockUi(o: {
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : dockKindWord(s.kind) })]),
       hoverHull,
       statRow(lines.line('dock.speed'), st.speed, full.speed, null),
-      statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
+      ...(isTrader(s.kind) ? [] : [statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0')]),
       ...(st.slots > 0 ? [gear] : []),
       el('div', { class: 'lc-act-rows' }, rows),
     );

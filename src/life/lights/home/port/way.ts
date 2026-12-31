@@ -15,12 +15,16 @@ export interface Water {
   open(x: number, z: number): boolean;
   size: number;
   lying: readonly Lying[];
+  /** Another's way over it, to keep off. */
+  lane?: readonly Pt[];
 }
 
 /** What a column costs her by how many it is from the nearest that is not open water; the last for all farther. */
 const NEAR = [Infinity, 45, 16, 5, 2, 1] as const;
 /** What water a ship lies on, or close by one, costs her: she goes round if there is any way round. */
 const SHIP = 70;
+/** And the lane of a way the other way, this near. */
+const LANE = { cost: 9, near: 3 } as const;
 /** Columns round the two ends her way is looked for in. */
 const ROUND = 26;
 
@@ -54,6 +58,14 @@ export function waysFrom(w: Water, from: Pt, to: readonly Pt[]): { cost(p: Pt): 
       if (i >= 0) price[i] = Math.max(price[i]!, SHIP);
     }
   }
+  const near = new Uint8Array(N);
+  for (const q of w.lane ?? [])
+    for (let dz = -LANE.near; dz <= LANE.near; dz++) for (let dx = -LANE.near; dx <= LANE.near; dx++) {
+      const i = at({ x: q.x + dx, z: q.z + dz });
+      if (i < 0 || near[i]) continue;
+      near[i] = 1;
+      price[i]! += LANE.cost;
+    }
   const cost = new Float32Array(N).fill(Infinity), back = new Int32Array(N).fill(-1), start = at(from);
   const heap: [number, number][] = [];
   const push = (c: number, i: number): void => {

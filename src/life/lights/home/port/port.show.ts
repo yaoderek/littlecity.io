@@ -18,6 +18,7 @@ import { nextJob, type Visit } from '@/life/port/work';
 import { APRON, Yard } from '@/life/port/yard';
 import { lifeFocus } from '@/life/focus';
 import type { Ship } from '@/life/ships/visit';
+import { craftSea } from '@/empire/voyage/solid';
 import type { ShapePlan } from '@/resolve/plan';
 import { portPoint, yardOf, type Port, type PortPlan } from '@/rules/roles/port-shape';
 import { empireOf } from '../../empire';
@@ -127,7 +128,9 @@ function raze(p: HerPort, puff: boolean): void {
   else p.yard.release();
 }
 
-/** The ships of hers lying still, but these. */
+/** Open water that nothing is built over: a pier, the dry dock and the port's own quay are none. */
+const seaOf = (st: State, show: ShipsShow): ((x: number, z: number) => boolean) => craftSea(show.open, st.shape!.world) ?? show.open;
+/** The ships of hers lying still, but this one. */
 function lyingBut(st: State, e: Pick<Empire, 'ships'>, but: number): Lying[] {
   return e.ships().flatMap((s): Lying[] => {
     const d = s.state === 'idle' && s.id !== but ? drawnOf(st.stage, s.id) : null, [long, beam] = hullOf(s.kind);
@@ -138,24 +141,26 @@ function lyingBut(st: State, e: Pick<Empire, 'ships'>, but: number): Lying[] {
  * The way there and back: off ahead, out to open sea, about, and in from astern. Where one of the two is shut in (a pier close by her
  * bow) she keeps to the other for both, and backs out or in on it.
  */
-function wayOf(show: ShipsShow, p: HerPort, lying: readonly Lying[]): Round {
+function wayOf(show: ShipsShow, sea: Water['open'], p: HerPort, lying: readonly Lying[]): Round {
   const { port } = p.plan, at = (a: number, b: number): Pt => {
     const [x, z] = portPoint(port, 3.5 + a, -b);
     return { x, z };
   };
-  const water: Water = { open: (x, z) => show.open(x, z), size: show.size, lying }, wet = (q: Pt): boolean => show.open(Math.floor(q.x), Math.floor(q.z));
+  const water: Water = { open: sea, size: show.size, lying }, wet = (q: Pt): boolean => sea(Math.floor(q.x), Math.floor(q.z));
   const side = (s: 1 | -1): Pt => [at(s * 8, OFF + 1.6), at(s * 6, OFF + 1.4), at(s * 4, OFF + 1.2)].find(wet) ?? at(s * 2, OFF + 1);
   const ahead = side(1), astern = side(-1), berth = at(0, OFF);
   for (let r = FAR.out as number; r >= FAR.least; r -= 10) {
     const turn = [0, 0.35, -0.35, 0.7, -0.7].find((a) => [0, 5, -5].every((k) => wet(at(Math.sin(a) * r + k, 5 + Math.cos(a) * r))));
     if (turn === undefined) continue;
     const f = (k: number, more = 0): Pt => at(Math.sin(turn) * (r + more) + k, 5 + Math.cos(turn) * (r + more));
-    const go = waysFrom(water, f(5), [ahead, astern]), come = waysFrom(water, f(-5), [ahead, astern]);
+    const go = waysFrom(water, f(5), [ahead, astern]), home = waysFrom(water, f(-5), [ahead, astern]);
     // (Shut in: half as dear again as the other side, both ways.)
-    const a = go.cost(ahead) + come.cost(ahead), b = go.cost(astern) + come.cost(astern);
+    const a = go.cost(ahead) + home.cost(ahead), b = go.cost(astern) + home.cost(astern);
     if (!Number.isFinite(Math.min(a, b))) continue;
     const out = a > b * 1.5 ? astern : ahead, back = b > a * 1.5 ? ahead : astern;
-    const way = new SeaRoute(dense([berth, ...go.path(out), f(3, 3), f(-3, 3), ...come.path(back).reverse(), berth]));
+    // (Home by water of its own, so that the port's two ships pass each other clear.)
+    const gone = go.path(out), come = waysFrom({ ...water, lane: gone.filter((q) => Math.hypot(q.x - berth.x, q.z - berth.z) > 12) }, f(-5), [ahead, astern]);
+    const way = new SeaRoute(dense([berth, ...gone, f(3, 3), f(-3, 3), ...come.path(back).reverse(), berth]));
     if (way.length <= FAR.longest || r - 10 < FAR.least) return { way, backOut: out === astern, backIn: back === ahead };
   }
   return { way: new SeaRoute(dense([berth, ahead, at(5, 18), at(0, 21), at(-5, 18), astern, berth])), backOut: false, backIn: false };
@@ -187,8 +192,8 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm' | 'ships'>, id
   if (!s || s.port !== port.work.first) {
     // (New out of the dock: the fleet has her first, then she sails.)
     if (!her && st.fresh.has(id)) return;
-    st.ships.set(id, (s = { port: port.work.first, round: wayOf(show, port, lyingBut(st, e, id)), k: trip, trips: s?.trips ?? 0, loaded: false, old: !st.fresh.has(id), join: null }));
-    if (her) s.join = joinFrom(show, port, s.round, her, trip, lyingBut(st, e, id));
+    st.ships.set(id, (s = { port: port.work.first, round: wayOf(show, seaOf(st, show), port, lyingBut(st, e, id)), k: trip, trips: s?.trips ?? 0, loaded: false, old: !st.fresh.has(id), join: null }));
+    if (her) s.join = joinFrom(show, seaOf(st, show), port, s.round, her, trip, lyingBut(st, e, id));
     st.fresh.delete(id);
   }
   // Eased to the rules' own count (told by the tick, a few times a second or every frame).
@@ -197,7 +202,7 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm' | 'ships'>, id
   if (ahead < -0.5) {
     s.k -= 1;
     s.trips++;
-    s.round = wayOf(show, port, lyingBut(st, e, id));
+    s.round = wayOf(show, seaOf(st, show), port, lyingBut(st, e, id));
     s.loaded = false;
     ahead += 1;
   }
@@ -227,7 +232,7 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm' | 'ships'>, id
   lead(st.stage, id, at);
 }
 /** Her way from where she lies to where her trip has her by the time she is there: on ahead first, and round in a curve if that is behind her. */
-function joinFrom(show: ShipsShow, port: HerPort, round: Round, her: { x: number; z: number; yaw: number }, trip: number, lying: readonly Lying[]): Sailing['join'] {
+function joinFrom(show: ShipsShow, sea: Water['open'], port: HerPort, round: Round, her: { x: number; z: number; yaw: number }, trip: number, lying: readonly Lying[]): Sailing['join'] {
   const water: Water = { open: (x, z) => show.open(x, z), size: show.size, lying }, fx = Math.sin(her.yaw), fz = Math.cos(her.yaw);
   const on = (a: number, b: number): Pt => ({ x: her.x + fx * a + fz * b, z: her.z + fz * a - fx * b }), wet = (q: Pt): boolean => show.open(Math.floor(q.x), Math.floor(q.z));
   let of: number = JOIN.least, way: SeaRoute | null = null;
