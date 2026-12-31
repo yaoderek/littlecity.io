@@ -1,14 +1,27 @@
 // Last thing on the page of the Empire beta (./head.js): fetches the game, or says why not. `lcParts` is written by the build.
 (function (parts) {
   if (window.lcMayPlay) {
-    parts.preload.forEach(function (href) {
-      var l = document.createElement('link');
-      l.rel = 'modulepreload'; l.crossOrigin = ''; l.href = href;
+    var ask = function (href) {
+      var l = document.createElement('link'), css = /\.css$/.test(href);
+      l.rel = css ? 'preload' : 'modulepreload'; l.crossOrigin = ''; l.href = href;
+      if (css) l.as = 'style';
       document.head.appendChild(l);
-    });
+    };
+    parts.preload.forEach(ask);
     var s = document.createElement('script');
     s.type = 'module'; s.crossOrigin = ''; s.src = parts.main;
     document.body.appendChild(s);
+    // And all that it will ask for in its turn, at once: the Empire's code, its words in her language (as src/i18n pickLang finds it:
+    // a wrong guess costs a file), and the world every new Empire opens in (tools/bake-world.main.ts; src/app/baked-world.ts takes it).
+    var lang = 'en', said = [new URLSearchParams(location.search).get('lang')];
+    try { said.push(localStorage.getItem('little-city.lang')); } catch (e) { /* not known */ }
+    said = said.concat(navigator.languages || [navigator.language]);
+    for (var i = 0; i < said.length; i++) {
+      var tag = said[i] && String(said[i]).toLowerCase().split(/[-_]/)[0];
+      if (tag && parts.langs[tag]) { lang = tag; break; }
+    }
+    parts.more.concat(parts.langs[lang]).forEach(ask);
+    if (parts.world && window.fetch) parts.worldSoon = fetch(parts.world).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
     // How long it took to be up, or that the player left before it was: one event a visit, `empire_loaded` {seconds, up, broke, and `spent`}.
     var since = Date.now(), told = false, broke = '', up = 0, drawn = null;
     // Where the time went: whole seconds since the page was asked for, null for what had not come yet. `page`: this script ran. `fetched`:

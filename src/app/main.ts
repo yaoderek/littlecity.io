@@ -400,6 +400,8 @@ if (lightsBoot) {
   if (!params.has('season') && !params.has('time')) signals.setYear(sky.year);
 }
 let life: LifeRuntime = createLife(view.stage, signals);
+// (Platform 44) What a new Empire's first island does not need comes behind it.
+if (lightsBoot?.fresh) L!.showsBehind((more) => life.add(more));
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
 const statsWatch = createStatsWatch({ shape: () => game.shape });
@@ -473,6 +475,7 @@ const mineNow = ((): ((w: World) => boolean) | null => {
 // first frame, a few milliseconds a frame (`grew` below). The focus that follows the camera replaces this one
 // once the view has its camera.
 const PHONE_FIRST_NEAR = 48;
+const nearFirst = !!lightsBoot?.fresh && L!.lightsKnown();
 if (lightsBoot && mineNow) {
   const fire = lightsBoot.plan.landing.fire;
   // (Fighting 47) The craft she sails, which is not always the first boat: with her frigate at the Iron City and the boat at
@@ -483,7 +486,8 @@ if (lightsBoot && mineNow) {
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
   // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
-  const reach = phoneEmpire ? PHONE_FIRST_NEAR : SHAPE_NEAR;
+  // (Platform 44) Nor is more wanted of a new Empire, if what the rest light is known (./baked-world.ts): it lies under the film.
+  const reach = phoneEmpire ? PHONE_FIRST_NEAR : nearFirst ? L!.FIRST_SHAPES : SHAPE_NEAR;
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
     lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= reach;
   // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
@@ -581,6 +585,8 @@ const game = createGame(tiered(start), {
     autosave.schedule();
   },
 }, { lasting: lightsBoot !== null });
+// (Platform 44) What was worked out beforehand of a new Empire's island has been taken by now.
+if (lightsBoot) L!.bakedTaken();
 
 gameNow = game;
 
@@ -1237,7 +1243,9 @@ if (lightsBoot && mineNow) {
       warm: () => !view.getEyeCamera(),
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
-    ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
+    get shapeNear() {
+      return phoneEmpire ? PHONE_NEAR : nearFirst && !loaderGoneAt ? L!.FIRST_SHAPES : undefined;
+    },
     get dressDrop() {
       return phoneEmpire ? 2 * PHONE_NEAR : atCity() ? CITY_DRESS_DROP : undefined;
     },

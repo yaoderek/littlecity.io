@@ -161,37 +161,65 @@ function noiseBytes(n: number): Uint8Array {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
-  const lattice = (m: number): Float32Array => Float32Array.from({ length: m * m * m }, roll);
-  const smoothAt = (g: Float32Array, m: number, x: number, y: number, z: number): number => {
-    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
-    const u = f(x - i), v = f(y - j), w = f(z - k);
-    let r = 0;
-    for (let c = 0; c < 8; c++) {
-      const a = c & 1, b = (c >> 1) & 1, d = c >> 2;
-      r += g[((i + a) % m) + ((j + b) % m) * m + ((k + d) % m) * m * m]! * (a ? u : 1 - u) * (b ? v : 1 - v) * (d ? w : 1 - w);
+  // (Platform 44) What a point asks of its place along one way is the same for its whole row: worked out once a grain.
+  const f = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
+  const along = (m: number): { i: Int32Array; u: Float64Array; f: Float64Array } => {
+    const i = new Int32Array(n), u = new Float64Array(n), e = new Float64Array(n);
+    for (let x = 0; x < n; x++) {
+      const at = (x / n) * m;
+      i[x] = Math.floor(at);
+      u[x] = at;
+      e[x] = f(at - i[x]!);
     }
-    return r;
+    return { i, u, f: e };
   };
-  const cells = (m: number): Float32Array => Float32Array.from({ length: m * m * m * 3 }, roll);
-  const lumpAt = (g: Float32Array, m: number, x: number, y: number, z: number): number => {
-    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
-    let best = 9;
-    for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-      const o = (((i + a + m) % m) + ((j + b + m) % m) * m + ((k + c + m) % m) * m * m) * 3;
-      const dx = i + a + g[o]! - x, dy = j + b + g[o + 1]! - y, dz = k + c + g[o + 2]! - z, d = dx * dx + dy * dy + dz * dz;
-      if (d < best) best = d;
-    }
-    return Math.max(0, 1 - Math.sqrt(best));
+  const smooth = (m: number): ((x: number, y: number, z: number) => number) => {
+    const g = Float32Array.from({ length: m * m * m }, roll), { i: I, f: F } = along(m);
+    return (x, y, z) => {
+      const i = I[x]!, j = I[y]!, k = I[z]!, u = F[x]!, v = F[y]!, w = F[z]!, i1 = (i + 1) % m;
+      const j0 = j * m, j1 = ((j + 1) % m) * m, k0 = k * m * m, k1 = ((k + 1) % m) * m * m;
+      return (
+        g[i + j0 + k0]! * (1 - u) * (1 - v) * (1 - w) + g[i1 + j0 + k0]! * u * (1 - v) * (1 - w) +
+        g[i + j1 + k0]! * (1 - u) * v * (1 - w) + g[i1 + j1 + k0]! * u * v * (1 - w) +
+        g[i + j0 + k1]! * (1 - u) * (1 - v) * w + g[i1 + j0 + k1]! * u * (1 - v) * w +
+        g[i + j1 + k1]! * (1 - u) * v * w + g[i1 + j1 + k1]! * u * v * w
+      );
+    };
   };
-  const a1 = lattice(5), a2 = lattice(11), b1 = lattice(13), b2 = lattice(16), c1 = cells(5), c2 = cells(9);
+  const lump = (m: number): ((x: number, y: number, z: number) => number) => {
+    const g = Float32Array.from({ length: m * m * m * 3 }, roll), { i: I, u: U } = along(m);
+    return (px, py, pz) => {
+      const i = I[px]!, j = I[py]!, k = I[pz]!, x = U[px]!, y = U[py]!, z = U[pz]!, fx = x - i, fy = y - j, fz = z - k;
+      let best = 9;
+      // (Its own box first; one whose nearest side is no nearer than the best so far holds nothing.)
+      for (let c = 0; c < 3; c++) {
+        const cc = c === 2 ? -1 : c, wz = cc < 0 ? fz : cc > 0 ? 1 - fz : 0;
+        if (wz * wz >= best) continue;
+        const kk = ((k + cc + m) % m) * m * m;
+        for (let b = 0; b < 3; b++) {
+          const bb = b === 2 ? -1 : b, wy = bb < 0 ? fy : bb > 0 ? 1 - fy : 0;
+          if (wz * wz + wy * wy >= best) continue;
+          const jj = kk + ((j + bb + m) % m) * m;
+          for (let a = 0; a < 3; a++) {
+            const aa = a === 2 ? -1 : a, wx = aa < 0 ? fx : aa > 0 ? 1 - fx : 0;
+            if (wz * wz + wy * wy + wx * wx >= best) continue;
+            const o = (jj + ((i + aa + m) % m)) * 3;
+            const dx = i + aa + g[o]! - x, dy = j + bb + g[o + 1]! - y, dz = k + cc + g[o + 2]! - z, d = dx * dx + dy * dy + dz * dz;
+            if (d < best) best = d;
+          }
+        }
+      }
+      return Math.max(0, 1 - Math.sqrt(best));
+    };
+  };
+  const a1 = smooth(5), a2 = smooth(11), b1 = smooth(13), b2 = smooth(16), c1 = lump(5), c2 = lump(9);
+  const spread = (v: number): number => Math.max(0, Math.min(255, (0.5 + (v - 0.5) * 1.7) * 255));
   let o = 0;
   for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const at = (m: number): [number, number, number] => [(x / n) * m, (y / n) * m, (z / n) * m];
-    const spread = (v: number): number => Math.max(0, Math.min(255, (0.5 + (v - 0.5) * 1.7) * 255));
-    out[o++] = spread(smoothAt(a1, 5, ...at(5)) * 0.66 + smoothAt(a2, 11, ...at(11)) * 0.34);
-    out[o++] = spread(smoothAt(b1, 13, ...at(13)) * 0.6 + smoothAt(b2, 16, ...at(16)) * 0.4);
-    out[o++] = Math.min(255, lumpAt(c1, 5, ...at(5)) * 255);
-    out[o++] = Math.min(255, lumpAt(c2, 9, ...at(9)) * 255);
+    out[o++] = spread(a1(x, y, z) * 0.66 + a2(x, y, z) * 0.34);
+    out[o++] = spread(b1(x, y, z) * 0.6 + b2(x, y, z) * 0.4);
+    out[o++] = Math.min(255, c1(x, y, z) * 255);
+    out[o++] = Math.min(255, c2(x, y, z) * 255);
   }
   return out;
 }
@@ -199,11 +227,59 @@ function noiseBytes(n: number): Uint8Array {
 /** Corners sent to a phone's card in one piece (InkStage.sends). */
 const PIECE = 300000;
 
+interface Asked {
+  canvas: HTMLCanvasElement;
+  gl: WebGL2RenderingContext;
+  pending: Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>;
+}
+/** The card's pixels to a length of the page's: two to a point at most. */
+const pixels = (length: number): number => Math.max(2, Math.round(length * Math.min(2, window.devicePixelRatio || 1)));
+/** A canvas of its own, and all its programs asked for at once, so the browser builds them side by side. */
+function askInk(): Asked {
+  const canvas = document.createElement('canvas'), page = document.documentElement;
+  // (Platform 44) As large as it will be over the page (InkStage.size), before it has a card's picture: made larger after its programs were
+  // asked for, the page stood till every one was built.
+  [canvas.width, canvas.height] = [page.clientWidth, page.clientHeight].map(pixels) as [number, number];
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('ink: no webgl2');
+  gl.getExtension('KHR_parallel_shader_compile');
+  // (Platform 44) And the other it will want (firstCorner), before any shader: asked for the first time after them, the page stood till all were built.
+  gl.getExtension('WEBGL_provoking_vertex');
+  const pending: Asked['pending'] = new Map();
+  for (const name of Object.keys(SOURCES) as ProgName[]) {
+    const [vs, fs] = SOURCES[name], p = gl.createProgram();
+    const make = (kind: number, src: string): WebGLShader => {
+      const s = gl.createShader(kind)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+      return s;
+    };
+    const v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
+    gl.linkProgram(p);
+    pending.set(name, { p, v, f });
+  }
+  gl.flush();
+  return { canvas, gl, pending };
+}
+let soon: Asked | null = null;
+/**
+ * (Platform 44) The next stage's programs, asked for ahead of it: the opening's, as soon as a new Empire is known. Asked for as the film
+ * is made they stood behind some forty of the game's, seconds each where Windows draws (Direct3D), and the first picture is the film's.
+ */
+export function sendForInk(): void {
+  try {
+    soon ??= askInk();
+  } catch {
+    // (Asked for again, and said, when the film is made.)
+  }
+}
+
 export class InkStage {
   readonly canvas: HTMLCanvasElement;
   readonly gl: WebGL2RenderingContext;
   private readonly progs = new Map<ProgName, Prog>();
-  private readonly pending = new Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>();
+  private readonly pending: Asked['pending'];
   private noise: WebGLTexture;
   /** Its lumps alone, for the sums that must say what a shader says. */
   private readonly lump: Uint8Array;
@@ -228,33 +304,16 @@ export class InkStage {
   private shadowVP: M4 | null = null;
 
   constructor(parent: HTMLElement, z = 2147482980) {
-    this.canvas = document.createElement('canvas');
-    this.canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;z-index:${z};pointer-events:none;`;
-    this.canvas.dataset.ui = 'ink';
-    parent.append(this.canvas);
-    const gl = this.canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    if (!gl) {
-      this.canvas.remove();
-      throw new Error('ink: no webgl2');
-    }
+    const { canvas, gl, pending } = soon ?? askInk();
+    soon = null;
+    this.canvas = canvas;
     this.gl = gl;
+    this.pending = pending;
+    canvas.style.cssText = `position:fixed;inset:0;width:100%;height:100%;z-index:${z};pointer-events:none;`;
+    canvas.dataset.ui = 'ink';
+    parent.append(canvas);
     // (Or WebKit writes a list of every corner again for each drawing: the lighthouse's 37 MB held 450 on an iPhone's card.)
     firstCorner(gl);
-    // (All asked for at once, so the browser builds them side by side.)
-    gl.getExtension('KHR_parallel_shader_compile');
-    for (const name of Object.keys(SOURCES) as ProgName[]) {
-      const [vs, fs] = SOURCES[name], p = gl.createProgram();
-      const make = (kind: number, src: string): WebGLShader => {
-        const s = gl.createShader(kind)!;
-        gl.shaderSource(s, src);
-        gl.compileShader(s);
-        gl.attachShader(p, s);
-        return s;
-      };
-      const v = make(gl.VERTEX_SHADER, vs), f = make(gl.FRAGMENT_SHADER, fs);
-      gl.linkProgram(p);
-      this.pending.set(name, { p, v, f });
-    }
     this.noise = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_3D, this.noise);
     const N = 48, bytes = noiseBytes(N);
@@ -420,7 +479,7 @@ export class InkStage {
   eased = false;
   private size(): void {
     const gl = this.gl, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cw = Math.max(2, Math.round(this.canvas.clientWidth * dpr)), ch = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
+    const cw = pixels(this.canvas.clientWidth), ch = pixels(this.canvas.clientHeight);
     if (this.canvas.width !== cw || this.canvas.height !== ch) [this.canvas.width, this.canvas.height] = [cw, ch];
     // (A screen of two pixels to a point, or a very large one, is already fine: never drawn larger than itself there.)
     const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale * (ch > 1200 ? (this.eased ? 0.64 : 0.8) : 1);

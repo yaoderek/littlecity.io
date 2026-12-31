@@ -46,6 +46,8 @@ const LAYOUT = {
 type Name = keyof typeof LAYOUT;
 /** three's types take only BufferAttributes on a geometry; it draws a GLBufferAttribute all the same. */
 const onGeometry = (a: THREE.GLBufferAttribute): THREE.BufferAttribute => a as unknown as THREE.BufferAttribute;
+/** (Platform 44) Told to the shaders as the whole numbers they are (./packed.ts `wholeInputs`; three asks an attribute's gpuType). */
+const asWhole = <T extends object>(a: T): T => Object.assign(a, { gpuType: THREE.IntType });
 const DATA: readonly Exclude<Name, 'slot'>[] = ['position', 'normal', 'color', 'ink'];
 
 /** (Platform 25) The shared zeros on the card, a context's own: as zeroSlots, a buffer made empty (the card's are zeros). */
@@ -59,7 +61,7 @@ function zerosOf(gl: WebGL2RenderingContext): CardZeros {
   if (!z) cardZeros.set(gl, (z = { now: null, users: new Map() }));
   return z;
 }
-function takeCardZeros(gl: WebGL2RenderingContext, capacity: number): THREE.GLBufferAttribute {
+function takeCardZeros(gl: WebGL2RenderingContext, capacity: number, wholes: boolean): THREE.GLBufferAttribute {
   const z = zerosOf(gl);
   if (!z.now || z.now.count < capacity) {
     const n = Math.max(capacity, 1536, (z.now?.count ?? 0) * 2);
@@ -69,6 +71,7 @@ function takeCardZeros(gl: WebGL2RenderingContext, capacity: number): THREE.GLBu
     gl.bufferData(gl.COPY_WRITE_BUFFER, n * LAYOUT.slot.bytes, gl.STATIC_DRAW);
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     z.now = new THREE.GLBufferAttribute(b!, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, n, false);
+    if (wholes) asWhole(z.now);
   }
   z.users.set(z.now, (z.users.get(z.now) ?? 0) + 1);
   return z.now;
@@ -173,6 +176,8 @@ export class PoolMesh {
     alone = false,
     /** (Platform 33) And what it is made of kept packed, for a lost context: nobody else can make it again. */
     keeps: boolean | ((key: string) => boolean) = false,
+    /** (Platform 44) Its ink and slots read by the shaders as whole numbers (./packed.ts `wholeInputs`); only with a context. */
+    private readonly wholes = false,
   ) {
     this.pool = alone && gl ? new CardPool(keeps) : new VertexPool();
     this.mesh = new THREE.Mesh(this.geometry, material);
@@ -308,6 +313,12 @@ export class PoolMesh {
   }
   private quiet = 0;
   private quietAt = -1;
+
+  /** One of its buffers on the card, as its geometry has it. */
+  private onCard(name: Name, buf: WebGLBuffer): THREE.BufferAttribute {
+    const l = LAYOUT[name], a = new THREE.GLBufferAttribute(buf, l.type, l.size, (l.bytes / l.size) as 1 | 2 | 4, this.pool.capacity, l.normalized);
+    return onGeometry(this.wholes && l.type === LAYOUT.slot.type ? asWhole(a) : a);
+  }
 
   /** Brings the GPU buffers up to date with the pool. Call once per frame, before drawing. Returns whether anything changed. `room`: `syncHeld`. */
   sync(room: SendRoom | null = null): boolean {
@@ -452,7 +463,7 @@ export class PoolMesh {
         if (carry) this.send(gl, pool[name], l.size, l.bytes, data);
         else this.sendWhole(gl, pool[name], l.size, pool.count);
         this.cardBufs[i] = buf;
-        g.setAttribute(name, onGeometry(new THREE.GLBufferAttribute(buf, l.type, l.size, (l.bytes / l.size) as 1 | 2 | 4, pool.capacity, l.normalized)));
+        g.setAttribute(name, this.onCard(name, buf));
       }
       this.cardSlot = null;
       if (pool.slotted > 0) {
@@ -460,8 +471,8 @@ export class PoolMesh {
         this.cardSlot = this.cardBuffer(gl, LAYOUT.slot.bytes, keep ? oldSlot : null, plan);
         if (keep) this.send(gl, pool.slot, 1, LAYOUT.slot.bytes, slots);
         else this.sendWhole(gl, pool.slot, 1, pool.count);
-        g.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
-      } else g.setAttribute('slot', onGeometry(takeCardZeros(gl, pool.capacity)));
+        g.setAttribute('slot', this.onCard('slot', this.cardSlot));
+      } else g.setAttribute('slot', onGeometry(takeCardZeros(gl, pool.capacity, this.wholes)));
       gl.bindBuffer(gl.COPY_READ_BUFFER, null);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
       if (this.cardZero) dropCardZeros(gl, this.geometry, this.cardZero);
@@ -496,7 +507,7 @@ export class PoolMesh {
       this.cardZero = null;
       this.cardSlot = this.cardBuffer(gl, LAYOUT.slot.bytes, null, null);
       this.sendWhole(gl, pool.slot, 1, pool.count);
-      this.geometry.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
+      this.geometry.setAttribute('slot', this.onCard('slot', this.cardSlot));
       changed = true;
     }
     gl.bindBuffer(gl.COPY_READ_BUFFER, null);
@@ -529,13 +540,13 @@ export class PoolMesh {
       const old = this.cardBufs.slice(), oldSlot = this.cardSlot;
       const put = (name: Name, from: WebGLBuffer | null): WebGLBuffer => {
         const l = LAYOUT[name], buf = this.cardBuffer(gl, l.bytes, from, plan);
-        g.setAttribute(name, onGeometry(new THREE.GLBufferAttribute(buf, l.type, l.size, (l.bytes / l.size) as 1 | 2 | 4, pool.capacity, l.normalized)));
+        g.setAttribute(name, this.onCard(name, buf));
         return buf;
       };
       for (let i = 0; i < DATA.length; i++) this.cardBufs[i] = put(DATA[i]!, old[i]!);
       slotsWhole = slotted && !oldSlot;
       this.cardSlot = slotted ? put('slot', oldSlot) : null;
-      if (!slotted) g.setAttribute('slot', onGeometry(takeCardZeros(gl, pool.capacity)));
+      if (!slotted) g.setAttribute('slot', onGeometry(takeCardZeros(gl, pool.capacity, this.wholes)));
       if (this.cardZero) dropCardZeros(gl, this.geometry, this.cardZero);
       this.cardZero = slotted ? null : (g.getAttribute('slot') as unknown as THREE.GLBufferAttribute);
       this.geometry.dispose();
@@ -558,7 +569,7 @@ export class PoolMesh {
         dropCardZeros(gl, this.geometry, this.cardZero);
         this.cardZero = null;
         this.cardSlot = this.cardBuffer(gl, LAYOUT.slot.bytes, null, null);
-        this.geometry.setAttribute('slot', onGeometry(new THREE.GLBufferAttribute(this.cardSlot, LAYOUT.slot.type, 1, LAYOUT.slot.bytes, pool.capacity, false)));
+        this.geometry.setAttribute('slot', this.onCard('slot', this.cardSlot));
         slotsWhole = true;
       }
     }

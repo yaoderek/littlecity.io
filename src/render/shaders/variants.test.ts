@@ -23,7 +23,7 @@ const town = (sea: boolean): Defines[] =>
 const over = once([OVER_PASSES.ghost, ...everyEye(OVER_PASSES.overlay), ...everyEye({ ...OVER_PASSES.overlay, LIGHT_MIST: 1 })]);
 const page = (big: boolean): Defines[] =>
   once([
-    ...[0, 1, 2].flatMap((ink) => [false, true].flatMap((mist) => [false, true].flatMap((blocks) => everyEye(pageDefines({ halfInk: ink === 1, fine: ink === 2, mist, big, blocks }))))),
+    ...[0, 1, 2, 3].flatMap((ink) => [false, true].flatMap((mist) => [false, true].flatMap((blocks) => everyEye(pageDefines({ halfInk: ink === 1, fine: ink === 3 ? 'asked' : ink === 2, mist, big, blocks }))))),
     ...everyEye(MIST_PASS),
     ...(big ? everyEye(SEA_PASS) : []),
     ...everyEye(INK_PASS),

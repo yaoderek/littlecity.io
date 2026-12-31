@@ -37,6 +37,14 @@ export function packOutputs(fragment: string): string {
   return fragment.replace(TWO, 'vec4 oColor;\nvec4 oId;\nlayout(location = 0) out highp uvec4 oPacked;').replace(MAIN, 'void lcMain(){') + PACK;
 }
 
+/**
+ * (Platform 44) A vertex shader that reads the pools' ink and slots as the whole numbers they are (./poolmesh.ts `wholes`), and makes the
+ * same floats of them itself (a macro is not opened again inside itself, so each name stands for its own float). Direct3D has no such attribute as a short read as a float: ANGLE built the whole vertex stage a second time
+ * for it at the first draw with each program, and the page stood meanwhile.
+ */
+export const wholeInputs = (vertex: string): string =>
+  vertex.replace('in vec2 ink;', 'in uvec2 ink;\n#define ink vec2(ink)').replace('in float slot;', 'in uint slot;\n#define slot float(slot)');
+
 /** Splits the packed target into the colour and the ink ids. */
 export const unpackFragment = /* glsl */ `
 precision highp float;
@@ -51,5 +59,5 @@ void main(){
 `;
 
 /** What the renderer keeps about a material (three's own record of it). */
-export type Compiled = { currentProgram?: { isReady(): boolean } };
+export type Compiled = { currentProgram?: { isReady(): boolean; program?: WebGLProgram; getUniforms(): unknown } };
 export type Properties = { get(m: THREE.Material): Compiled };

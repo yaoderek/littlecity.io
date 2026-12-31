@@ -34,6 +34,7 @@ import { AT } from './trailer/way';
 
 export { DAWN_AT, OPENING } from './beats';
 export { FILM } from './trailer/beats';
+export { sendForInk } from '../films/ink/stage';
 export { sendForTower } from './trailer/tower';
 
 export interface OpeningHandle {
@@ -67,7 +68,7 @@ const TAIL = ['pointerup', 'click', 'pointerdown'] as const;
 /** Seconds the title takes to go after a tap. */
 const HUSH = 0.3;
 /** Seconds, at most, the loading drawing waits for the film's first picture (or, held at one moment by a tool, for all of it); the dark for what comes after it: then the film goes on without what is missing; the wave for the beach; the loading drawing, once the film could begin, for the game under it. */
-const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3, game: 3 } as const;
+const PATIENCE = { begin: 8, held: 40, dark: 2, beach: 3, programs: 33, game: 3 } as const;
 /** Seconds the loading page takes to go down into the dark, and the dark to come off the film. */
 const DARK = 0.35, OFF = 0.15;
 /** The film's second, just before the great lamp is lit, at which its clock waits for what is not built yet. */
@@ -247,7 +248,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   let from = film ? 0 : FILM.sand;
   const born = t0;
   let begun = false, isHeld = false, rested = false, ashore = false, started = false;
-  let firstAt = 0, lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0;
+  let firstAt = 0, lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0, tried = false;
   /** The film cannot go on (its card, its programs, its lighthouse): the morning comes, from here. */
   const drop = (at: number): void => {
     console.warn('the opening film goes straight to its morning');
@@ -291,6 +292,9 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const step = (tick: number): void => {
     const at = performance.now();
     const beach = landfallFilm(stage), storm = stormFilm(stage), d = at - lastAt;
+    // (Platform 44) A rehearsal the game drew nothing for, its shaders not built yet (Direct3D), was none: it is tried again.
+    if (tried && o.view.drew?.() === false) rehearsed--;
+    tried = false;
     const shoreUp = !!beach?.beach && !!storm && storm.ready !== false, all = calm || held !== null;
     film?.land(storm?.shore ?? null, handle.t);
     if (film && (film.lost() || (!started && !firstAt && at - born > (held !== null ? PATIENCE.held : PATIENCE.begin) * 1000))) drop(at);
@@ -319,6 +323,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
       film.world.rock += d / 1000;
       inDark += d;
     }
+    // (Platform 44) The beach, a moment; the game's own programs, half a minute more: Direct3D takes seconds over each, and with none there is nothing under the wave.
+    const wait = (gameUp() && storm?.ready !== false ? PATIENCE.beach : PATIENCE.programs) * 1000;
     const clock = (): { t: number; white: number } => {
       const s = (at - t0) / 1000;
       if (held !== null) return { t: held, white: 0 };
@@ -333,7 +339,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     }
     let { t, white } = clock();
     // It waits for the beach and the game's own first picture, if they are not up: in the breath under the wave, or as it was when a tap came.
-    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= FILM.under - 0.1 && t < FILM.under) && inWait < PATIENCE.beach * 1000) {
+    if (held === null && !(shoreUp && gameUp() && (!film || film.shore)) && (white > 0 || !film ? t < FILM.sand + 0.1 : t >= FILM.under - 0.1 && t < FILM.under) && inWait < wait) {
       inWait += d;
       if (film && !skip) film.world.rock += d / 1000;
       t0 += d;
@@ -347,7 +353,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // (Rehearsed under the dark, every other picture with her in it: before the lamp is lit, and what was not up by then once it has gone out.)
     // (And once more under the drawing that is held as the wave has her: the game has not drawn for twenty seconds, and its first picture after that is slow.)
     const may = held === null && !calm && !skip && !!film?.shore && gameUp();
-    const trial = may && unlit(t) && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
+    tried = may && unlit(t) && rehearsed < REHEARSED;
+    const trial = tried ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
     if (beach?.beach) {
       storm?.at(shore(trial ?? b), true);
       storm?.tell({ eye: soft || !storm.shore ? null : (film?.view(trial ?? t) ?? ((trial ?? t) >= FILM.sand ? resting(storm.shore, mirrored, trial ?? t) : null)), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });

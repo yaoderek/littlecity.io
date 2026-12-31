@@ -201,6 +201,32 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
    */
   const told = new Map<System, Town>();
 
+  /** (Platform 44) The town last told of, and what came late and waits for a frame of its own. */
+  let latest: Town | null = null, coming: System[] = [], rests = 0;
+  /** One that came late: made, told of the town as it is, and put in its place. (A new list: a sync under way goes on over the old one.) */
+  const join = (s: System, ctx: SystemContext): void => {
+    const t0 = performance.now();
+    try {
+      systemState.set(s, s.create(ctx));
+    } catch (error) {
+      report(`system '${s.id}' (create)`, error);
+      return;
+    }
+    if (latest) {
+      try {
+        s.sync?.(systemState.get(s), latest, null, ctx);
+      } catch (error) {
+        report(`system '${s.id}' (sync)`, error);
+      }
+      told.set(s, latest);
+      synced.add(s);
+    }
+    const o = s.order ?? 0, at = systems.findIndex((x) => (x.order ?? 0) > o || ((x.order ?? 0) === o && x.id > s.id));
+    systems = at < 0 ? [...systems, s] : [...systems.slice(0, at), s, ...systems.slice(at)];
+    // (One that took long is followed by a few frames without.)
+    rests = Math.min(30, Math.floor(performance.now() - t0));
+  };
+
   const reported = new Set<string>();
   const report = (what: string, error: unknown): void => {
     if (reported.has(what)) return;
@@ -366,6 +392,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
 
   /** One system's sync a step (see LifeRuntime.syncSteps). */
   function* syncSteps(next: Town, standing = false): Generator<number, void> {
+    latest = next;
     if (!systemCtx) {
       systemCtx = { stage, signals, seed: next.shape.world.seed, letGo };
       const ok: System[] = [];
@@ -409,6 +436,10 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     },
     syncSteps,
     posed,
+    add(more) {
+      const here = new Set([...systems, ...coming].map((s) => s.id));
+      coming.push(...more.filter((s) => !here.has(s.id)));
+    },
     update(frame) {
       const dt = frame;
       newReading();
@@ -416,6 +447,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       // update is timed. Nothing is done otherwise.
       const census = (globalThis as { __lcCensus?: { sys(id: string, ms: number): void } }).__lcCensus;
       if (systemCtx) {
+        if (coming.length > 0 && rests-- <= 0) join(coming.shift()!, systemCtx);
         const turns = detail()?.turns ?? 1;
         round++;
         for (let i = 0; i < systems.length; i++) {
@@ -495,6 +527,8 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       systemState.clear();
       systemCtx = null;
       told.clear();
+      coming = [];
+      latest = null;
     },
   };
 }

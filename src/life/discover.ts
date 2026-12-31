@@ -12,7 +12,7 @@ const behaviourModules = import.meta.glob('/src/life/**/*.behaviour.ts', { eager
 // the content's drawings by the Empire's boot (loadContentShows). In Free build there is no Empire for them to run.
 const systemModules = import.meta.glob(['/src/life/**/*.system.ts', '!/src/life/lights/**'], { eager: true });
 let shows: Record<string, unknown> = {};
-let showing: Promise<void> | null = null;
+let showing: Promise<void> | null = null, later: Promise<System[]> | null = null;
 
 export function collectBehaviours(modules: Record<string, unknown>): Behaviour[] {
   const found = collectExports(modules, isBehaviour).map((b) => b.item);
@@ -46,14 +46,30 @@ export function allSystems(): readonly System[] {
 }
 
 /**
- * Loads the Empire's systems (every *.system.ts under src/life/lights) and every content's drawing (`*.show.ts`) into
- * allSystems() (once; later calls wait on the first). The Empire's boot awaits it before any empire is made.
+ * Loads the Empire's systems (every *.system.ts under src/life/lights) and the contents' drawings (`*.show.ts`) a new Empire starts with
+ * into allSystems() (once; later calls wait on the first). The Empire's boot awaits it before any empire is made.
  */
-export function loadContentShows(): Promise<void> {
-  return (showing ??= (async () => {
-    // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
-    const all = (await import('./content-all')).default;
-    shows = Object.fromEntries(Object.keys(all).sort().map((f) => [f, all[f]]));
-    systems = null;
-  })());
+export function loadFirstShows(): Promise<void> {
+  // (Platform 31) All of them in one module, one fetch (./content-all.ts), not a file each.
+  return (showing ??= import('./content-all').then((m) => take(m.default)));
+}
+/** (Platform 44) The drawings a first island does not need (./content-later.ts), into allSystems() too: those are given back, for a life already made (LifeRuntime.add). */
+export function loadLaterShows(): Promise<System[]> {
+  return (later ??= import('./content-later').then(
+    (m) => {
+      take(m.default);
+      return collectSystems(m.default);
+    },
+    (error) => {
+      later = null;
+      throw error;
+    },
+  ));
+}
+/** All of them. */
+export const loadContentShows = async (): Promise<void> => void (await Promise.all([loadFirstShows(), loadLaterShows()]));
+
+function take(all: Record<string, unknown>): void {
+  shows = Object.fromEntries(Object.entries({ ...shows, ...all }).sort(([a], [b]) => (a < b ? -1 : 1)));
+  systems = null;
 }

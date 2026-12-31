@@ -36,6 +36,7 @@ import { setTowerBoxes } from '@/render/mist';
 import type { ShapePlan } from '@/resolve/plan';
 import { slotOf } from '@/world/big/chart';
 import { ruinStage } from '@/world/damage';
+import { cellsOfKind } from '@/world/standing';
 import gun from '../sea/acts/gun.rules';
 import { noseOf } from '../sea/missile/flight';
 import { missileOn } from '../sea/missile/pilot';
@@ -161,7 +162,7 @@ function stand(st: State, l: Lighthouse): Pick<Tower, 'look' | 'foot' | 'lamp'> 
     return { look: 'pharos', foot, lamp: { x: foot.x, y: foot.y + towerSize('pharos').lamp, z: foot.z } };
   }
   if (slot) {
-    st.lamps ??= wonderLamps(shape.world.blocks);
+    st.lamps ??= wonderLamps(cellsOfKind(shape.world, 'lighthouse').map((c) => [c, { kind: 'lighthouse' }] as const));
     const lamp = st.lamps.get(slot);
     return lamp ? { look: null, foot: { x: lamp.x, y: 0, z: lamp.z, yaw: 0 }, lamp } : null;
   }

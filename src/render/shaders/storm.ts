@@ -17,7 +17,7 @@
 // uStorm[3]  the white water on the strand: x its front (columns past the landing), y how much of it (0 to 1),
 //            z how far the sand is wet, w how wet
 // uStorm[4]  x, z her hull's middle, z her heading (radians), w the white water round her (0 none to 1)
-// uStorm[5]  (Home 16) x 1 on a slow device: the white water's cells from four neighbours, not nine (stormFoamAt), no churned rings
+// uStorm[5]  (Home 16) x 1 on a slow device: the white water's cells from four neighbours, not nine (stormFoamRead), no churned rings
 
 /** Half her hull's length and beam at the waterline (columns), for the white water round her. */
 export const STORM_HULL = { half: 1.5, beam: 0.52 } as const;
@@ -180,17 +180,25 @@ float stormSteep(float y, float from, float to){
   float rise = length(vec2(dFdx(y), dFdy(y))), run = length(vec2(length(dFdx(vW.xz)), length(dFdy(vW.xz))));
   return smoothstep(from, to, rise / max(run, 1e-5));
 }
-float stormFoamAt(vec2 xz, float cover, float t){
-  if (cover <= 0.01) return 0.0;
+// (Platform 44) Its pattern at a point (stormFoamRead: the cell, its softness, its patches), then as much of it as is asked (stormFoamOf).
+// Every white water of the sea lies in the one pattern: read once for all of them, where each read its own, and Direct3D took four
+// seconds longer over the shader the opening's first picture waits for.
+vec4 gStormCell = vec4(0.0);
+void stormFoamRead(vec2 xz, float t){
   // (Its cells of every size: the lattice they lie on is pulled about.)
   vec2 pull = (vec2(n2(xz * 0.55 + 2.0), n2(xz * 0.55 + 9.0)) - 0.5) * 2.8;
   // (Home 16) On a slow device the four nearest cells, not nine: the same pattern, a rare thread out of place.
   vec2 cell = uStorm[5].x > 0.5 ? stormCells4(xz * 2.5 + pull, t) : stormCells(xz * 2.5 + pull, t);
-  float aa = max(fwidth(cell.x) * 1.2, 0.01);
+  gStormCell = vec4(cell, max(fwidth(cell.x) * 1.2, 0.01), n2(xz * 0.8 + vec2(t * 0.1, 0.0)));
+}
+float stormFoamOf(float cover){
+  if (cover <= 0.01) return 0.0;
+  vec2 cell = gStormCell.xy;
+  float aa = gStormCell.z;
   float threads = 1.0 - smoothstep(0.05 + 0.1 * cover - aa, 0.05 + 0.1 * cover + aa, cell.y);
   float hole = mix(0.62, 0.2, smoothstep(0.3, 1.0, cover));
   float body = smoothstep(hole - aa, hole + aa, cell.x) * smoothstep(0.3, 0.55, cover);
-  float patchy = smoothstep(0.42 - cover * 0.9, 0.56 - cover * 0.9, n2(xz * 0.8 + vec2(t * 0.1, 0.0)));
+  float patchy = smoothstep(0.42 - cover * 0.9, 0.56 - cover * 0.9, gStormCell.w);
   // (Home 15: where the surface stands steep, the sea's sheet drawn up against a bank or a bank's own face, a pattern
   // laid from above is drawn out down it in stripes, and an eye low on the water sees that face square on: there the
   // white water is plain, and thinner.)
@@ -263,8 +271,7 @@ vec3 stormSea(vec3 c, vec2 xz, float edge){
   float rag = (n2(vec2(v * 2.2, idx * 7.0 + t * 0.6)) - 0.5) + (n2(vec2(v * 6.5, idx * 3.0 - t * 0.9)) - 0.5) * 0.4;
   float reachF = (0.2 + 0.45 * taper + 0.3 * rag) * taper;
   float cap = on * smoothstep(-0.16 - fwa, -0.16 + fwa, a + 0.1 * rag) * (1.0 - smoothstep(reachF - fwa, reachF + fwa, a)) * step(0.12, taper);
-  float trail = stormFoamAt(xz, on * taper * 0.42 * smoothstep(-2.0, -0.9, a) * (1.0 - smoothstep(-0.25, -0.1, a)), t);
-  float crest = max(cap, trail) * sw * fade(0.4);
+  float trailCover = on * taper * 0.42 * smoothstep(-2.0, -0.9, a) * (1.0 - smoothstep(-0.25, -0.1, a));
   // ... and the pencil along the top of every crest, lifting here and there.
   float top = 1.0 - smoothstep(0.0, 1.0, abs(hu) / max(fwidth(hu) * 1.6, 1e-4));
   gStormInk = top * step(abs(a), 0.9) * smoothstep(0.4, 0.62, n2(vec2(v * 0.9, idx + 7.0))) * 0.3 * sw * (1.0 - cap) * fade(0.5);
@@ -279,11 +286,10 @@ vec3 stormSea(vec3 c, vec2 xz, float edge){
   // (Its back behind the crest: white water thinning to lace down it; as it breaks, more of it, further down.)
   float backCover = (1.0 - smoothstep(-0.2 - 3.6 * mix(0.55, 1.0, C.w), -0.2, -ahead - 0.0) ) ;
   backCover = step(ahead, 0.0) * (1.0 - smoothstep(0.0, 1.0, -ahead / (1.6 + 2.4 * C.w))) * mix(0.62, 1.0, C.w) * smoothstep(0.2, 0.6, info.y + 0.3);
-  float great = max(lip, stormFoamAt(xz, backCover, t)) * gr;
   gStormInk = max(gStormInk * (1.0 - lip * gr), top * step(abs(ahead + 0.2), 0.5) * 0.4 * gr * (1.0 - lip));
   // Her hull: froth where her sides meet the sea (more under her bow the harder she is driven), a thin ring off her
   // sides, two lines of wake opening astern with churned water between; and her shade on the water.
-  float hull = 0.0;
+  float hull = 0.0, wakeCover = 0.0;
   if (H.w > 0.0) {
     vec2 r = xz - H.xy;
     float sn = sin(H.z), cs = cos(H.z);
@@ -297,26 +303,29 @@ vec3 stormSea(vec3 c, vec2 xz, float edge){
     // (Her bow wave: a stroke down each side from her stem, standing off her a little, breaking up toward her quarter.)
     float stroke = band(dh + wob * 0.8 - 0.2 - 0.12 * H.w, 0.03) * smoothstep(-0.55, 0.1, l.y / ab.y) * step(0.3, n2(vec2(l.y * 2.6 - t * 1.4, l.x * 2.0))) * H.w;
     float astern = -l.y - ab.y * 0.75;
-    float wk = 0.0;
     if (astern > 0.0) {
       float open = ab.x * 0.85 + 0.14 * astern;
-      wk = stormFoamAt(xz, (1.0 - smoothstep(0.0, 2.0 + 2.5 * H.w, astern)) * (1.0 - smoothstep(open * 0.6, open, abs(l.x) + wob)) * (0.45 + 0.35 * H.w), t);
+      wakeCover = (1.0 - smoothstep(0.0, 2.0 + 2.5 * H.w, astern)) * (1.0 - smoothstep(open * 0.6, open, abs(l.x) + wob)) * (0.45 + 0.35 * H.w);
     }
-    hull = max(max(froth, stroke), wk) * smoothstep(0.0, 0.15, H.w);
+    hull = max(froth, stroke);
     c *= 1.0 - (1.0 - smoothstep(0.0, 0.32, dh + wob)) * 0.28;
   }
   // The white water off the strand as the great wave breaks and its washes run back: foam lying in lines along the
   // strand, drifting out and breaking up, churned white close in.
-  float apron = 0.0;
+  float apronCover = 0.0;
   float wk2 = max(W.y, C.w);
   if (wk2 > 0.0) {
     vec2 fl = xz - C.xy;
     float su = dot(fl, D), sv = dot(fl, P);
     float r = -su + 0.3 * sin(sv * 1.1 + 0.7) + (n2(xz * 0.7) - 0.5) * 0.9 + 0.07 * sv * sv;
     float reach = 1.5 + 3.5 * wk2;
-    apron = stormFoamAt(xz, (1.0 - smoothstep(reach * 0.35, reach, r)) * step(-1.0, r) * wk2, t);
+    apronCover = (1.0 - smoothstep(reach * 0.35, reach, r)) * step(-1.0, r) * wk2;
   }
-  float foam = clamp(max(max(crest, great), max(hull, apron)), 0.0, 1.0);
+  if (max(max(trailCover, backCover), max(wakeCover, apronCover)) > 0.01) stormFoamRead(xz, t);
+  float crest = max(cap, stormFoamOf(trailCover)) * sw * fade(0.4);
+  float great = max(lip, stormFoamOf(backCover)) * gr;
+  hull = max(hull, stormFoamOf(wakeCover)) * smoothstep(0.0, 0.15, H.w);
+  float foam = clamp(max(max(crest, great), max(hull, stormFoamOf(apronCover))), 0.0, 1.0);
   // (White water is churned: the sea's colour shows in it in little rings.)
   gStormFoam = foam * (1.0 - 0.45 * stormChurn(xz));
   return c;
@@ -347,7 +356,8 @@ vec3 stormWash(vec3 col, vec3 n, inout float pen){
   float wob = (n2(vW.xz * 2.6 + vec2(t * 0.3, 0.0)) - 0.5) * 0.22;
   float lip = sheet * (1.0 - smoothstep(0.08, 0.12, inside + wob * 0.4)) * level;
   float carried = sheet * W.y * (1.0 - 0.45 * smoothstep(0.0, 2.5, inside));
-  float white = max(lip, mix(carried * 0.5, stormFoamAt(vW.xz, carried, t), level));
+  if (carried > 0.01) stormFoamRead(vW.xz, t);
+  float white = max(lip, mix(carried * 0.5, stormFoamOf(carried), level));
   col = mix(col, uFoam, white * 0.96);
   pen = max(pen * (1.0 - sheet * 0.7), (1.0 - smoothstep(0.5, 1.6, abs(inside) / fwi)) * 0.32 * k * level);
   return col;

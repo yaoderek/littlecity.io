@@ -67,6 +67,8 @@ export const buildingAt = (id: string): Building | undefined => BUILDINGS.find((
 
 /** A building's own blocks on the chart by its levels, as the city was built. */
 const cells = new Map<string, CellKey[][]>();
+/** (Platform 44) The same as the page's build found them: the city's recipe, half a second of a slow laptop's start, is followed only where it is asked for. */
+export const giveLevels = (made: readonly (readonly [string, CellKey[][]])[]): void => made.forEach(([id, l]) => cells.set(id, l));
 export function levelsOf(b: Building): readonly (readonly CellKey[])[] {
   let out = cells.get(b.id);
   if (out) return out;
