@@ -107,6 +107,10 @@ div > .lc-safe-row:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .lc-roads { position: absolute; inset: 0; pointer-events: none; }
 .lc-road-lift {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
   translate: -50% -100%;
   font-size: 21px;
   font-weight: 800;
@@ -117,6 +121,8 @@ div > .lc-safe-row:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
   opacity: 0;
   animation: lc-road-lift 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
+.lc-road-lift svg, .lc-road-lift .lc-works-block { width: 22px; height: 22px; flex: none; -webkit-text-stroke: 0; }
+.lc-road-lift span + .lc-works-block { margin-left: 6px; }
 .lc-road-lift.lc-road-first { font-size: 29px; animation-duration: 1.9s; }
 @keyframes lc-road-lift {
   0% { opacity: 0; margin-top: -18px; scale: 0.7; }

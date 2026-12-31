@@ -3,11 +3,12 @@
 // Derek, 2026-12-22: "Add more mechanisms in the middle game to balance out gold production and block production."
 //
 //   the works    a sawpit, a quarry and a brickworks each make Blocks: 1, 2, then 4 a minute by level (WORKS.level), on
-//                its best ground one more a minute (../home/ground.ts). (Home 33) A yard or a level costs gold alone, by the
-//                Blocks a minute it adds and those she makes already: each further one dearer (`makingPrice`).
+//                its best ground one more a minute (../home/ground.ts). (Home 47) It costs gold alone, its first price and
+//                a fifth of it more for each of its own kind she has (`priceOf`); a level, the share of a new one it adds
+//                (`levelPrice`). Houses near it or joined by road make it faster, as they make a shop earn (./roads.ts).
 //   the factory  (Home 19) Blocks in bulk for a great deal of gold, two levels of its own, any ground (FACTORY).
-//   one more     (Home 33) of a kind that pays gold pays a third of the one before, whichever town it is in (FURTHER): said
-//                before it is placed (`nextShare`). A works always makes in full: it is the price that climbs.
+//   one more     (Home 47) what is bought (CLIMB) pays in full however many stand: its price climbs. What is built from Blocks alone
+//                pays a little less each (FURTHER).
 //   the market   (Home 45) buys and sells Blocks, at one fixed price each way (MARKET). Selling pays far under what buying
 //                costs, so no gold is made of trading.
 //
@@ -16,7 +17,7 @@
 
 import type { ProducerKind } from '../../lights-api';
 import { DIR4, keyX, keyZ, type CellKey } from '@/core/grid';
-import { FACTORY, FURTHER, GROWS, MARKET, PIER_MORE, RATE, REACH_PAYS, SIZE, WORKS } from './tuning';
+import { CLIMB, FACTORY, FURTHER, GROWS, MARKET, PIER_MORE, RATE, REACH_PAYS, SIZE, WORKS } from './tuning';
 
 export type WorkKind = 'sawpit' | 'quarry' | 'brickworks' | 'factory';
 export const WORK_KINDS: readonly WorkKind[] = ['sawpit', 'quarry', 'brickworks', 'factory'];
@@ -52,11 +53,15 @@ export function readWorks(saved: unknown, old: boolean, nextSeq: number): WorksB
 
 const cents = (x: number): number => Math.round(x * 100) / 100;
 
+/** Is each further one of this kind dearer (and so paid in full)? */
+export const climbs = (kind: string): kind is keyof typeof CLIMB => kind in CLIMB;
+/** (Home 47) What her next one of a kind costs, `first` being the first's price, when she has `n`: even steps, by its own kind alone. */
+export const priceOf = (kind: keyof typeof CLIMB, first: number, n: number): number => Math.round(first * (1 + CLIMB[kind] * n));
+
 /** What share of its full pay her `n`-th of a kind pays (n from 0). */
-export function shareOf(kind: ProducerKind, n: number): number {
-  if (isWork(kind)) return 1;
-  return n < FURTHER.full ? 1 : Math.max(FURTHER.least, FURTHER.fall ** (n - FURTHER.full + 1));
-}
+export const shareOf = (kind: ProducerKind, n: number): number => (climbs(kind) ? 1 : Math.max(FURTHER.least, cents(1 - FURTHER.fall * n)));
+/** The same of one that stands in a town that joined her, `n` paying better anywhere. */
+export const joinedShare = (kind: ProducerKind, n: number): number => (isWork(kind) ? 1 : Math.max(FURTHER.few, FURTHER.joined ** n));
 
 /** Gold a second at that share, as it is said and paid: never nothing. (Home 39: a house more is felt in it; never under the whole hundredths it once was.) */
 export const paidAt = (full: number, share: number): number => (full <= 0 ? 0 : share === 1 ? full : Math.max(0.01, cents(full * share), Math.round(full * share * 1e4) / 1e4));
@@ -96,16 +101,8 @@ export function blocksAt(kind: WorkKind, level: 1 | 2 | 3, good: boolean, share 
   return cents((WORKS.level[level - 1]! * WORKS.size[kind] + (good ? WORKS.ground : 0)) * share);
 }
 
-/**
- * (Home 33) Gold for `more` Blocks a minute when she makes `made` already: WORKS.price.first for the one after the first
- * two, `growth` times that for each after, parts of one by the same curve. The first works of all cost the first price.
- */
-export function makingPrice(made: number, more: number): number {
-  const { first, growth, free } = WORKS.price, upTo = (n: number): number => (first * (growth ** Math.max(0, n - free) - 1)) / (growth - 1);
-  return Math.max(first, Math.round((upTo(made + more) - upTo(made)) / 5) * 5);
-}
-/** (Home 33) The Blocks a minute a new one of a kind is priced as: its first level, on its best ground. */
-export const newMakes = (kind: WorkKind): number => blocksAt(kind, 1, true);
+/** (Home 47) Gold for a level that adds `more` Blocks a minute, when a new one costs `price`: the share of a new one (at its first level, on its best ground) that it adds. */
+export const levelPrice = (kind: WorkKind, price: number, more: number): number => Math.max(5, Math.round((price * more) / blocksAt(kind, 1, true) / 5) * 5);
 
 // ── (Home 30) the more is built onto one, the more it is ─────────────────
 

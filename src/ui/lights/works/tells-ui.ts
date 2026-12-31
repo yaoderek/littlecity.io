@@ -89,7 +89,7 @@ export function reachText(x: Tells, sails: boolean): string {
 export function whyText(x: Tells, sails: boolean): string[] {
   const out: string[] = [], roads = x.roads, reach = reachText(x, sails);
   if (x.own !== undefined && ((roads?.houses ?? 0) > 0 || (x.reach?.times ?? 1) > 1)) out.push(lines.line('tells.own', { n: rateNumber(x.own) }));
-  if (roads) out.push(roadsText(roads.houses, roads.most, roads.adds, STEP));
+  if (roads) out.push(roadsText(roads.houses, roads.most, roads.adds, STEP, x.blocks > 0));
   if (reach) out.push(reach);
   return out;
 }

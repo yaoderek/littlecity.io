@@ -1,7 +1,7 @@
 // What a building will make, and a block works' card (Home 18). Owner: Home.
 //
 //   the piece in hand     by the pointer, what this one will make where it would stand: "2 Blocks a minute · deep woods",
-//                         "14 a minute", and less for a further one of a kind; a House or a Path, what its customers are worth ("+6/min", Home 43). Where a
+//                         "14 a minute", and less for a further one of a kind; a House or a Path, what its customers are worth, and its help at a works ("+6/min", Home 43, 47). Where a
 //                         works does not go, why, in one line ("Needs 3 trees close by"). Under a finger, which has no
 //                         hover, it is said for a moment over what was just laid.
 //   a field in hand       (Home 39) what it would pay more with these squares, and their Blocks: "+18/min"; the same while it is drawn
@@ -12,12 +12,11 @@
 // Nothing here decides anything: what a building makes and what a level costs are the rules'
 // (src/empire/lights/home/works.ts), where a works goes is ./stamp.ts.
 
-import { CELL_H, keyX, keyY, keyZ, neighbor, type CellKey, type Dir4 } from '@/core/grid';
+import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { yardAt } from '@/empire/lights/home/ground';
 import { isHarbour, type HarbourKind } from '@/core/whole';
 import { isWork, topLevel, type WorkKind } from '@/empire/lights/home/works';
-import { RATE } from '@/empire/lights/home/tuning';
+import { RATE, STEP } from '@/empire/lights/home/tuning';
 import { say, t } from '@/i18n';
 import { MIST_REFUSAL } from '@/empire/light';
 import type { LifeStage } from '@/life/api';
@@ -42,7 +41,7 @@ import lines from './blockworks.lines';
 import skyLines from '@/life/lights/sky/sky.lines';
 import greatLines from './great.lines';
 import tellsLines from './tells.lines';
-import { joinsRoads } from './roads-ui';
+import { gainHtml, joinsRoads, roadsText, type Gain } from './roads-ui';
 import type { NoWorks, Stamp } from './stamp';
 import './works.css';
 
@@ -125,8 +124,8 @@ export function createWorksUi(o: {
   shortGold(): void;
   shortBlocks(): void;
   track(event: string, props: Record<string, string | number>): void;
-  /** (Home 43) What a house, or road, on these squares would earn by the customers it brings: gold a second (./roads-ui.ts). */
-  customers?(item: string, cells: readonly CellKey[]): number;
+  /** (Home 43) What a house, or road, on these squares would earn by the customers it brings, and make at her works (./roads-ui.ts). */
+  customers?(item: string, cells: readonly CellKey[]): Gain;
   /** (Home 43) The piece in hand was laid (./roads-ui.ts). */
   laid?(): void;
 }): WorksUi {
@@ -157,28 +156,12 @@ export function createWorksUi(o: {
       const s = shape.structures.get(y.structure);
       if (!s) continue;
       const list: Box3[] = [];
-      if (y.whole) {
-        // (Home 19: the furnace and its shed; the hall, and its low bay. 19b: the saw shed; the rail, and the cut face.)
-        const { x, z, yaw } = y.at, dx = Math.sin(yaw), dz = Math.cos(yaw);
-        for (const c of s.cells) {
-          const along = Math.round((keyX(c) + 0.5 - x) * dx + (keyZ(c) + 0.5 - z) * dz);
-          const tall = TALL[y.kind][along] ?? 0.92;
-          list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + tall, z1: keyZ(c) + 1 });
-        }
-        boxes.set(y.key, list);
-        continue;
-      }
-      const top = Math.max(...s.cells.map((c) => keyY(c)));
-      for (const c of s.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === top ? 0.6 : 0), z1: keyZ(c) + 1 });
-      const yard = yardAt(shape, s, y.cell);
-      for (const c of yard) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + 0.85, z1: keyZ(c) + 1 });
-      // (A brickworks' kiln: the tower beside its yard.)
-      const beside = new Set(yard.flatMap((c) => ([0, 1, 2, 3] as Dir4[]).map((d) => shape.structureAt.get(neighbor(c, d)))));
-      for (const id of beside) {
-        const kiln = id !== undefined && shape.roles.get(id)?.role === 'brick-kiln' ? shape.structures.get(id) : undefined;
-        if (!kiln) continue;
-        const up = Math.max(...kiln.cells.map(keyY));
-        for (const c of kiln.cells) list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: (keyY(c) + 1) * CELL_H + (keyY(c) === up ? 0.9 : 0), z1: keyZ(c) + 1 });
+      // (Home 19: the furnace and its shed; the hall, and its low bay. 19b: the saw shed; the rail, and the cut face.)
+      const { x, z, yaw } = y.at, dx = Math.sin(yaw), dz = Math.cos(yaw);
+      for (const c of s.cells) {
+        const along = Math.round((keyX(c) + 0.5 - x) * dx + (keyZ(c) + 0.5 - z) * dz);
+        const tall = TALL[y.kind][along] ?? 0.92;
+        list.push({ x0: keyX(c), y0: keyY(c) * CELL_H, z0: keyZ(c), x1: keyX(c) + 1, y1: keyY(c) * CELL_H + tall, z1: keyZ(c) + 1 });
       }
       boxes.set(y.key, list);
     }
@@ -260,11 +243,8 @@ export function createWorksUi(o: {
   const growsHtml = (gold: number, blocks: number): string =>
     (gold > 0 ? `${COIN}<span>${rateText(gold)}</span>` : '') + (blocks > 0 ? `${BLOCK}<span>${blocks}</span>` : '');
   const fieldHtml = (item: ItemId, cells: readonly CellKey[]): string => {
-    // (Home 43) A house, or a road: what the customers it brings are worth.
-    if (joinsRoads(item)) {
-      const gold = o.customers?.(item, cells) ?? 0;
-      return gold < 0 ? `${COIN}<span class="lc-pays-less">−${rateText(-gold).replace(/^\+/, '')}</span>` : growsHtml(gold, 0);
-    }
+    // (Home 43) A house, or a road: what the customers it brings are worth, (Home 47) and the Blocks a minute it adds.
+    if (joinsRoads(item)) return gainHtml(o.customers?.(item, cells) ?? { gold: 0, blocks: 0 });
     if (item !== 'garden' && item !== 'tree') return '';
     const e = o.empire(), gold = e.wouldGrow?.(cells, item) ?? 0;
     return item === 'garden' ? growsHtml(gold, contentOf(e, breadRules)?.costOf(cells.length) ?? 0) : gold > 0 ? growsHtml(gold, 0) : '';
@@ -311,7 +291,7 @@ export function createWorksUi(o: {
     if (!p) return void api.close();
     const e = o.empire(), kind = p.kind as WorkKind, w = p.work, next = w.next;
     const short = next ? { gold: Math.max(0, Math.ceil(next.gold - e.gold)), blocks: Math.max(0, next.blocks - e.blocks) } : null;
-    const k = `${key}|${w.level}|${w.blocks}|${w.good}|${p.share}|${next?.gold}|${next?.blocks}|${next?.makes}|${short ? short.gold > 0 : ''}|${short ? short.blocks > 0 : ''}`;
+    const k = `${key}|${w.level}|${w.blocks}|${w.good}|${w.houses.n}|${next?.gold}|${next?.blocks}|${next?.makes}|${short ? short.gold > 0 : ''}|${short ? short.blocks > 0 : ''}`;
     if (k === drawn) return;
     drawn = k;
     title.replaceChildren(el('span', { class: 'lc-works-pic', html: icon(kind), attrs: { 'aria-hidden': 'true' } }), el('span', { text: lines.line('blockworks.level', { name: trayItem(kind, true).label, n: w.level, of: topLevel(kind) }) }));
@@ -321,6 +301,7 @@ export function createWorksUi(o: {
     ];
     const why = kind === 'factory' ? null : w.good ? goodLine(kind) : lines.line(`blockworks.more-${kind}`);
     if (why) rows.push(el('p', { class: `lc-works-ground${w.good ? ' lc-works-good' : ''}`, text: why }));
+    rows.push(el('p', { class: 'lc-works-ground', text: roadsText(w.houses.n, w.houses.most, w.houses.adds, STEP, true) }));
     if (next) {
       const lacks = short!.gold > 0 || short!.blocks > 0;
       const b = el('button', { class: 'lc-text-btn lc-primary lc-works-grow', attrs: { type: 'button', 'data-act': 'grow', 'aria-disabled': String(lacks) } }, [

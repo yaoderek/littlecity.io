@@ -31,5 +31,7 @@ export const rateText = (rate: number): string => t('+{n}/min', { n: rateNumber(
 /** (Home 39) The same to a tenth, for the moment it counts up as a house is joined: "+25.4/min". */
 export const rateFine = (rate: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, rate) * 600) / 10).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
 
+/** (Home 47) The same to a hundredth: what one house adds at a works, "+0.05/min". */
+export const blocksFine = (n: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, n) * 100) / 100).toLocaleString(locale(), { maximumFractionDigits: 2 }) });
 /** (Home 31) "+3/min": Blocks a minute, whole where they are whole. */
 export const blocksRateText = (n: number): string => t('+{n}/min', { n: (Math.round(Math.max(0, n) * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }) });

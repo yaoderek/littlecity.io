@@ -22,7 +22,7 @@
 // 0.46 tall. Built once and cached where they do not vary.
 
 import { CELL_H } from '@/core/grid';
-import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
+import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { PALETTE, RAMPS } from '@/style/palette';
@@ -52,13 +52,8 @@ export const YARD = {
 export const SAW = { logY: 0.6, logR: 0.075, eave: 0.74, ridge: 1.14, trestle: 0.525 } as const;
 /** Where along the yard (z) the log lies, and the stretch of it sawn in one cut (the sawyers move along it). */
 export const LOG = { z0: -0.32, z1: 1.08, cut0: -0.18, cut1: 0.5 } as const;
-/** The plank rack under the shed: x, and z from–to. */
-export const RACK = { x: 0.25, z0: 0.72, z1: 1.36 } as const;
 /** The stone stack on the rail's square: its middle (x, z). */
 export const STACK = { x: -0.3, z: 0.02 } as const;
-/** Where the logs carried in wait under the shed, opposite the plank rack: x, and z from–to. */
-export const LOGS = { x: -0.27, z0: 0.6, z1: 0.98 } as const;
-
 /** A low soft heap (sawdust) of radius r and height h sitting at (x, y, z). */
 function heap(b: MeshBuilder, x: number, y: number, z: number, r: number, h: number): void {
   b.at(translation(x, y, z), () => b.lathe([[r, 0], [r * 0.8, h * 0.6], [r * 0.4, h], [0, h * 1.05]], { segments: 8 }));
@@ -119,41 +114,6 @@ export function drawSawing(b: MeshBuilder, seed: number): void {
   // The kerf down the sawn stretch: a dark line on the log's top where the saw has been.
   b.with({ color: PALETTE.ink, pattern: PATTERN.none, ink: 'kerf' }, () => b.box([-0.004, SAW.logY + SAW.logR - 0.01, LOG.z0 + 0.02], [0.004, SAW.logY + SAW.logR + 0.002, LOG.cut0 + 0.02]));
 
-}
-
-/** The saw shed: pit, trestles, log, the open shed over the far square, the spare saw, sawdust, the axe and stump. */
-export function drawSawShed(b: MeshBuilder, seed: number): void {
-  drawSawing(b, seed);
-  // The open shed over the far square: six posts, plates, tie beams and a shingled roof, gable ends open.
-  const E = SAW.eave, R = SAW.ridge, hw = 0.36, z0 = 0.56, z1 = 1.42;
-  b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'shed-frame' }, () => {
-    for (const x of [-hw, hw]) for (const z of [z0 + 0.03, (z0 + z1) / 2, z1 - 0.03]) b.box([x - 0.026, 0, z - 0.026], [x + 0.026, E, z + 0.026], { skip: ['bottom'] });
-    for (const x of [-hw, hw]) b.box([x - 0.03, E - 0.05, z0 - 0.02], [x + 0.03, E, z1 + 0.02]);
-    for (const z of [z0 + 0.03, z1 - 0.03]) b.box([-hw - 0.03, E - 0.05, z - 0.025], [hw + 0.03, E - 0.005, z + 0.025]);
-    // King posts in the gables and the ridge beam.
-    for (const z of [z0 + 0.03, z1 - 0.03]) b.box([-0.018, E - 0.01, z - 0.018], [0.018, R - 0.02, z + 0.018]);
-    b.box([-0.022, R - 0.05, z0 - 0.02], [0.022, R - 0.01, z1 + 0.02]);
-  });
-  const ox = hw + 0.1, eaveY = E - 0.03, len = Math.hypot(ox, R - eaveY), ang = Math.atan2(R - eaveY, ox);
-  b.with({ color: YARD.shingle, pattern: PATTERN.shingles, ink: 'shed-roof' }, () => {
-    for (const s of [-1, 1]) {
-      b.at(compose(translation((s * ox) / 2, (eaveY + R) / 2, (z0 + z1) / 2), rotationZ(-s * ang)), () =>
-        b.box([-len / 2 - 0.02, -0.02, (z0 - z1) / 2 - 0.06], [len / 2 + 0.01, 0.02, (z1 - z0) / 2 + 0.06]),
-      );
-    }
-  });
-  // The spare saw hung on the middle post, outside, teeth to the post.
-  b.at(translation(hw + 0.035, 0, (z0 + z1) / 2), () => {
-    b.with({ color: YARD.iron, pattern: PATTERN.metal, ink: 'spare-saw' }, () => b.box([0, 0.18, -0.03], [0.008, 0.62, 0.03]));
-    b.with({ color: YARD.timber, pattern: PATTERN.none, ink: 'spare-saw-handle' }, () => b.box([0, 0.6, -0.012], [0.07, 0.625, 0.012]));
-  });
-  // The axe in its stump, by the shed's open side.
-  b.at(translation(-0.27, 0, 1.18), () => {
-    b.with({ color: PALETTE.trunk, pattern: PATTERN.bark, ink: 'stump' }, () => b.lathe([[0.075, 0], [0.068, 0.12]], { segments: 9 }));
-    b.with({ color: YARD.sawn, pattern: PATTERN.none, ink: 'stump-top' }, () => b.lathe([[0.066, 0.12], [0.066, 0.124], [0, 0.124]], { segments: 9 }));
-    b.with({ color: YARD.iron, pattern: PATTERN.metal, ink: 'axe' }, () => b.box([-0.012, 0.1, -0.04], [0.012, 0.15, 0.02]));
-    b.with({ color: PALETTE.trunk, pattern: PATTERN.none, ink: 'axe-haft' }, () => stick(b, [0, 0.14, 0], [0.0, 0.31, 0.11], 0.016));
-  });
 }
 
 /** The rock cut back in squared benches against the face (+Z, at z = 0.5), `rise` levels high, the shear-legs over it. */
@@ -220,37 +180,6 @@ export function drawStoneCart(b: MeshBuilder, seed: number): void {
     });
     b.with({ color: YARD.cut, pattern: PATTERN.stone, ink: 'sledge-block' }, () => b.box([-0.1, 0.06, -0.11], [0.1, 0.19, 0.11], { skip: ['bottom'] }));
     b.with({ color: '#d9c7a0', pattern: PATTERN.none, ink: 'sledge-rope' }, () => b.box([-0.104, 0.06, -0.012], [0.104, 0.194, 0.012]));
-  });
-}
-
-/** The plank rack under the shed: two bearers and `n` layers of two sawn planks (0–6). */
-export function planksMesh(n: number): MeshData {
-  const k = Math.max(0, Math.min(6, Math.round(n)));
-  return cached(`work-yard-planks-${k}`, () => {
-    const b = new MeshBuilder({ ink: 'work-yard-planks' });
-    const { z0, z1 } = RACK;
-    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'bearers' }, () => {
-      for (const z of [z0 + 0.08, z1 - 0.08]) b.box([-0.09, 0, z - 0.025], [0.09, 0.035, z + 0.025], { skip: ['bottom'] });
-    });
-    b.with({ color: YARD.sawn, pattern: PATTERN.planksAcross, ink: 'planks' }, () => {
-      for (let i = 0; i < k; i++) {
-        const y = 0.035 + i * 0.024, shift = (i % 2) * 0.02;
-        for (const x of [-0.042, 0.042]) b.box([x - 0.038, y, z0 + shift], [x + 0.038, y + 0.022, z1 - 0.02 + shift]);
-      }
-    });
-    return b.build();
-  });
-}
-
-/** The logs carried in and waiting for the saw: `n` (0–2) lying along the shed, one on the other. */
-export function logsMesh(n: number): MeshData {
-  const k = Math.max(0, Math.min(2, Math.round(n)));
-  return cached(`work-yard-logs-${k}`, () => {
-    const b = new MeshBuilder({ ink: 'work-yard-logs' });
-    const r = 0.048;
-    if (k >= 1) drawLog(b, 0.0, r, LOGS.z0, LOGS.z1, r);
-    if (k >= 2) drawLog(b, 0.0, r * 2.7, LOGS.z0 + 0.03, LOGS.z1 - 0.02, r * 0.92);
-    return b.build();
   });
 }
 
