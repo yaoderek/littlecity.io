@@ -41,7 +41,10 @@ const put = (at, text) => {
   html = html.replace(at, () => text);
 };
 put('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />\n    <script>\n${js('head.js')}</script>`);
-put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload })};\n${js('start.js')}</script>\n  </body>`);
+// (Who leaves before the game is up is told of by start.js itself: the game's own analytics is not there yet.)
+const env = fs.readFileSync(path.join(root, '.env.production'), 'utf8'), setting = (k) => process.env[k] ?? new RegExp(`^${k}=(.*)$`, 'm').exec(env)?.[1]?.trim() ?? '';
+const tell = { key: setting('VITE_POSTHOG_KEY'), host: setting('VITE_POSTHOG_HOST') || 'https://us.i.posthog.com', build: `empire-${sha}` };
+put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, tell })};\n${js('start.js')}</script>\n  </body>`);
 html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
 // What a link to it shows (Derek, 2026-12-30): the card's ten seconds, silent, and its picture where no film plays; the card's words.
 const line = 'A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands.';
