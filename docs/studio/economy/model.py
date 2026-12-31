@@ -223,3 +223,63 @@ if __name__ == '__main__':
     for sail in (.6, .35):
         for fleet in ((0, 0, 0, 0, 0), (0, 0, 0, 2, 2), (0, 0, 0, 2, 4), (0, 0, 0, 4, 8), (0, 0, 2, 6, 12)):
             with49(f'{fleet[2:]} container ships, sails {sail:.0%}', richer=rest, sail=sail, cargo=fleet)
+
+# (Home 47) Many of every building: a price climbs by its own kind's count in even steps, bought with gold it pays in full,
+# built from Blocks a little less each. The player here also decides what to lay: one works and one other building each five
+# minutes, a works with its houses (2 Blocks a house), eight of a kind at most and ten Factories.
+# kind: gold/s, price (gold, Blocks), step, the stage it opens in, the houses it serves
+SOLD = {'stall': (.30, 0, 1, 10, 0, 4), 'windmill': (.11, 0, 2, 2, 0, 0), 'fish market': (.14, 120, 0, .8, 1, 10), 'counting house': (.16, 200, 0, .6, 1, 16),
+        'glassworks': (.25, 480, 0, .7, 2, 12), 'rocket works': (.16, 200, 0, 1, 2, 8), 'chart house': (.25, 480, 0, .7, 2, 12), 'exchange': (.40, 1000, 0, .8, 3, 24), 'mint': (.80, 2700, 0, .8, 4, 32)}
+LAID = {'shop': (.20, 3, 1, 6), 'inn': (.20, 10, 2, 8), 'bakery': (.21, 2, 0, 6), 'orchard': (.06, 4, 0, 0), 'theatre': (.22, 30, 3, 12)}  # gold/s, Blocks, opens, houses
+MAKES = {'sawpit': (100, 2, (1, 2), 4, 0), 'quarry': (100, 2, (1, 2), 4, 0), 'brickworks': (150, 2.5, (1.5, 3), 6, 0), 'factory': (2500, 12, (8,), 12, 1)}  # gold, Blocks/min, levels, houses, opens
+CLIMB = .2
+def share47(n): return max(.05, 1 - .15 * n)
+def ships47(frigate, galleon, ironclad): return (25, frigate + 25, galleon + frigate, ironclad, 2 * ironclad + 100)   # the last voyage: two more ironclads
+def play47(sail, richer, ships=(85, 315, 1200), factories=10, each=8, who='some roads'):
+    g = b = t = 0.; cnt = {k: 1 for k in (*SOLD, *LAID)}; wk = {k: [] for k in MAKES}; wk['sawpit'] = [0]; left = list(AREAS); found = 0; lay = wl = 0.; out = []; share = []
+    for i, ((name, trip, _, _, _, G, _, eg, eb), B) in enumerate(zip(STAGES, ships47(*ships))):
+        pool = ONCE[i] * .7; again = sailed(i, richer)[0]; G += eg + ALSO[i]; B += eb + its_blocks(i, who); clock = 0.; sea = own = 0.; t0 = t; H = TOWNS[who][0][i]
+        boost = lambda most: 1 + .05 * min(H, most)
+        while True:
+            t += 1; R = 1 + HALF * REACH[i] + EACH * found; lay = min(3, lay + .2); wl = min(3, wl + .2)
+            more = sum(r * 60 * (cnt[k] - 1) * boost(m) for k, (r, _, _, _, at, m) in SOLD.items() if at <= i) + sum(r * 60 * sum(share47(j) for j in range(1, cnt[k])) * boost(m) for k, (r, _, at, m) in LAID.items() if at <= i)
+            inc = town49(i, found, who) + more * R; g += inc; own += inc
+            made = lambda: sum((MAKES[k][1] + sum(MAKES[k][2][:l])) * boost(MAKES[k][3]) for k in wk for l in wk[k])
+            b += made(); clock += sail
+            if clock >= trip:
+                clock -= trip; f = min(pool, FIND[i]); pool -= f; got = again + f - RAFT[i] + trip * PIECES * (.6 * FLOATING[i] + .4 * FLOATING[max(0, i - 1)]); todo = A_TRIP
+                for w in range(i, -1, -1): k = min(todo, left[w]); left[w] -= k; todo -= k; found += k; got += k * AREA[w]
+                g += got; sea += got; g -= min(g, .12 * .15 * STAGES[i][5])
+            if out: g -= g * .25 * (.25 / 30) * .6   # raids
+            a_min = inc + (sea / (t - t0) or again / trip * sail)
+            while True:   # works, while Blocks are what she waits for
+                short = max(0, B - b); wait = short / made()
+                if wait <= max(0, G - g) / a_min + 3: break
+                can = []
+                for k, (p, mk, ups, m, at) in MAKES.items():
+                    price = p * (1 + CLIMB * len(wk[k]))
+                    if at <= i and len(wk[k]) < (factories if k == 'factory' else each) and wl >= 1 and b >= 2 * min(H, m): can.append(((price + a_min) / mk, price, mk, k, None))
+                    low = next((j for j, l in enumerate(wk[k]) if l < len(ups)), None)
+                    if low is not None: u = ups[wk[k][low]]; can.append((price / mk, price * u / mk, u, k, low))
+                if not can: break
+                _, price, mk, k, j = min(can, key=lambda c: c[0])
+                if g < price or price / a_min > max(3, 2 * (wait - short / (made() + mk))): break
+                g -= price
+                if j is None: wk[k].append(0); wl -= 1; b -= 2 * min(H, MAKES[k][3])
+                else: wk[k][j] += 1
+            if lay >= 1:   # one more earner, if it is back in a quarter of an hour
+                can = [(r * 60 * boost(m) * R, p * (1 + s * cnt[k]), q * (1 + s * cnt[k]), k) for k, (r, p, q, s, at, m) in SOLD.items() if at <= i] + [(r * 60 * share47(cnt[k]) * boost(m) * R, 0, q, k) for k, (r, q, at, m) in LAID.items() if at <= i]
+                can = [c for c in can if (c[1] + 20 * c[2]) / c[0] <= 15 and g >= c[1] and b >= c[2] and not (c[2] and max(0, B - b) / made() > max(0, G - g) / a_min)]
+                if can: _, p, q, k = max(can, key=lambda c: c[0] * 30 - c[1] - 20 * c[2]); lay -= 1; g -= p; b -= q; cnt[k] += 1
+            if g >= G and b >= B: g -= G; b -= B; break
+            if t > 60 * 60: return out + [None] * (5 - len(out)), share, made(), wk
+        out.append(t); share.append(own / (sea + own))
+    return out, share, made(), wk
+if __name__ == '__main__':
+    print('\nHome 47. Many of every building: Cog, frigate, galleon, ironclad, the last voyage')
+    rich47 = [a + b + HUNTS[i] * WORTH * STAGES[i][1] / 7 for i, (a, b) in enumerate(zip(want, cargo))]
+    def with47(name, sail, **k): o = play47(sail, rich47, **k); print(f'{name:52}', ' '.join(f'{h(x):>8}' for x in o[0]), '| home', ' '.join(f'{100 * x:.0f}%' for x in o[1]), f'| {o[2]:.0f} Blocks a minute')
+    for sail in (.6, .35): with47(f'ships as they are, sails {sail:.0%}', sail)
+    print('On paper only: ships dearer in Blocks')
+    for sail in (.6, .35):
+        for f in (10, 5, 3, 0): with47(f'600, 8,000, 55,000, {f} Factories, sails {sail:.0%}', sail, ships=(600, 8000, 55000), factories=f)

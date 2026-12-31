@@ -41,7 +41,6 @@ import { EMPIRE_SIZE, generateEmpireWorld, LANDING, type EmpireWorld } from '@/w
 import { layRuins } from '@/world/big/ruins';
 import { setBuildGate } from '@/world/world';
 import { FIRST_EVENING, FIRST_YEAR, relitIn, type LightsBoot } from './lights';
-import { worksScene, WORKS_SCENE } from './ready/pieces';
 import { chainsScene, CHAINS_SCENE } from './ready/work';
 import { SHIP_SCENES, shipScene, type ShipSceneId } from './ready/ships'; // Ships (Stage 4): the shipyard, the launch, a route
 import { NATION_SCENES, nationScene, type After, type NationSceneId } from './ready/nations'; // Nations (Stage 5a): their coast, noticed, an assault
@@ -55,7 +54,7 @@ import { bakesAt } from '@/rules/life/L23.jobs.rule'; // (Platform 15b) the shop
 
 // ── the list ─────────────────────────────────────────────────────────────────────────────────────────
 
-export type SceneId = 'fresh' | 'night' | 'town' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'works' | 'bridge' | ShipSceneId | NationSceneId | BattleSceneId;
+export type SceneId = 'fresh' | 'night' | 'town' | 'voyage' | 'beacon' | 'away' | 'raid-cannon' | 'trader' | 'chains' | 'bridge' | ShipSceneId | NationSceneId | BattleSceneId;
 
 export interface Scene {
   id: SceneId;
@@ -77,7 +76,6 @@ export const SCENES: readonly Scene[] = [
   { id: 'voyage', name: 'Into the mist', sees: 'Chapter 3: the boat mended at her berth with the wheel bubble, 1,200 gold, a wreck found on the map to salvage.' },
   { id: 'beacon', name: 'The dead beacon', sees: 'The boat lying off the dead beacon with Relight offered, and the gold to pay for it.' },
   CHAINS_SCENE,
-  WORKS_SCENE,
   { id: 'away', name: 'Back after two hours', sees: 'The town as you left it two hours ago: the return plays, the roofs give up their coins.' },
   { id: 'trader', name: 'A trader at the shore', sees: 'Chapter 4: the survivor town met, her trader’s cog coming in to your pier within ten seconds; 600 gold for what is on her stall: a click on “Trader” over her opens it.' },
   { id: 'raid-cannon', name: 'A raid, the Cannon by the shore', sees: 'Chapter 4, the town friendly: its warning and sails out of the mist within ten seconds; a Cannon by the shore, 300 gold.' },
@@ -849,10 +847,6 @@ export function readyScene(id: SceneId, seed: number, now: number, say: string[]
         const berth = berthOf(st.g.plan, solid, layBeach(st.g.terrain, st.g.plan.landing, seed).wreck);
         look = { x: berth.x, z: berth.z, zoom: 2.4, on: 'boat' };
       }
-      break;
-    }
-    case 'works': {
-      look = worksScene(st, town).look;
       break;
     }
     case 'bridge':

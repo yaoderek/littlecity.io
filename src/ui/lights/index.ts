@@ -825,7 +825,7 @@ export function createLightsUi(o: {
         shortGold: () => count.bump(false),
         shortBlocks: () => lightsTray.shake(),
         track,
-        customers: (item, cells) => roads?.earns(item, cells) ?? 0,
+        customers: (item, cells) => roads?.earns(item, cells) ?? { gold: 0, blocks: 0 },
         laid: () => roads?.laid(),
       })
     : null;

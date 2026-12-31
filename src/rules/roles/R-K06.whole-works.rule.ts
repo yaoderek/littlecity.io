@@ -2,8 +2,7 @@
 // several squares (src/core/whole.ts), so there is nothing to recognise: a whole one takes the role of its name. One that
 // has lost a square (an old save mended by hand, a town cut at its edge) takes none and makes nothing.
 //
-// The brickworks of Home 18, a small house with a yard and a kiln, is still R-K05's; Stage 4's quarry
-// and sawpit, a cottage with a yard, R-K01's and R-K02's. (A Sawpit is laid by trees and a Quarry at a rock face,
+// (Home 47: a house with a yard of path was once a sawpit, a quarry or a brickworks too; it is a house. A Sawpit is laid by trees and a Quarry at a rock face,
 // src/ui/lights/works/stamp.ts; once it stands it works on.)
 
 import { isBlockWorks, isEarner, wholeSize, type BlockWorks, type EarnerKind } from '@/core/whole';

@@ -6,7 +6,7 @@ import { overTown, stallTown } from '@/life/lights/home/scenes/first-sale.scene'
 import { defineScene } from '../scene';
 
 /** The start's steps a town whose orchard sells is past (the guide's own memory, as the save keeps it). */
-export const PAST_ORCHARD: readonly string[] = ['roof', 'house-2', 'fell', 'claim', 'stall', 'stall-empty'];
+export const PAST_ORCHARD: readonly string[] = ['roof', 'house-2', 'fell', 'claim', 'stall', 'stall-empty', 'house-near'];
 
 export default defineScene({
   id: 'quiet-start',

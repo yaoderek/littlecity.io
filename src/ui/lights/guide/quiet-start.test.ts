@@ -17,7 +17,9 @@ const START: [string | null, Partial<Facts>][] = [
   ['claim', { seen: new Set(['felled']) }],
   ['stall', { claimed: true }],
   ['stall-empty', { stall: { ...stall, built: 1 } }],
-  [null, { orchards: 1, stall: { ...stall, built: 1, earning: 1 } }],
+  ['house-near', { orchards: 1, blocks: 1, stall: { ...stall, built: 1, earning: 1 }, helps: { sells: false, gain: 0.02, works: null } }],
+  // (Home 47: her first block works alone asks nothing by itself.)
+  [null, { helps: { sells: true, gain: 0, works: { name: 'Sawpit', gain: 0.1 } } }],
   [null, { chapter: 3, gold: 500 }],
   ['set-sail', { boat: { repaired: true, cost: 20 } }],
   [null, { seen: new Set(['felled', 'sailed', 'brought', 'helm']), sailTo: 'wreck' }],
@@ -27,7 +29,7 @@ const START: [string | null, Partial<Facts>][] = [
 ];
 
 describe('the guide', () => {
-  test('two houses, a tree, new ground, a stall, an orchard; then not a word by itself, only the hand on her mended boat', () => {
+  test('two houses, a tree, new ground, a stall, an orchard, a house near it; then not a word by itself, only the hand on her mended boat', () => {
     const p: Progress = { taught: new Set(), showing: null, shownFor: 0 };
     let f = factsAt();
     const lines = new Set<string>();
@@ -40,7 +42,7 @@ describe('the guide', () => {
       }
       expect(said?.id ?? null).toBe(id);
     }
-    expect(lines.size).toBeLessThanOrEqual(8);
+    expect(lines.size).toBeLessThanOrEqual(9);
     for (const l of lines) expect(l.split(/\s+/).length, l).toBeLessThan(12);
   });
 

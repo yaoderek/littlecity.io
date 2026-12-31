@@ -32,10 +32,10 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   cannon: { price: 250, growth: 1.25, chapter: 4 },
   // Platform 05, at chapter 5's start (1.26 g/s): a Monument 12 minutes (2,500 was 33). (The Flag is cut, Slice 03b.)
   monument: { price: 2000, growth: 1.4, chapter: 5 },
-  // (Home 19) The works, brought by no chapter (0): home/offer.ts says when each is on the bar. (Home 33) Their prices are
-  // not these: one law prices every Block a minute she adds (home/works.ts `makingPrice`; ctx.specialPrice). These are the first's.
-  brickworks: { price: 100, growth: 1, chapter: 0 },
-  factory: { price: 2240, growth: 1, chapter: 0 },
+  // (Home 19) The works, brought by no chapter (0): home/offer.ts says when each is on the bar. (Home 47) These are
+  // the first's; each more of its own kind costs a step more (home/tuning.ts CLIMB; ctx.specialPrice), as do the ones below that earn.
+  brickworks: { price: 150, growth: 1, chapter: 0 },
+  factory: { price: 2500, growth: 1, chapter: 0 },
   sawpit: { price: 100, growth: 1, chapter: 0 },
   quarry: { price: 100, growth: 1, chapter: 0 },
   // (Home 30) Her harbour's, one price paid once: the post was 150 and 4 Blocks, the three on the water four stages each

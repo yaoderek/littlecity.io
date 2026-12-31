@@ -12,7 +12,8 @@
 //   fell         Click a tree: Blocks
 //   claim        You can only build on lit land; a house by the edge claims more (./claim-spot.ts)
 //   stall        A market stall earns gold: anywhere (the Stall ringed)
-//   stall-empty  It needs something to sell: four trees on the pale squares, an orchard. Then silence
+//   stall-empty  It needs something to sell: four trees on the pale squares, an orchard
+//   house-near   (Home 47) A house near the stall: it earns more. Then silence
 //   ── on a click ──
 //   boat-mend's line first; the rest below it as they come
 //   bread-field  (Slice 04e; Home 36: "just windmill and wheat field is enough, make that mission later too") Home from her
@@ -25,6 +26,7 @@
 //   yard-part    (Sea 24) Build a shipyard: four Docks, two by two, out from the shore, their squares pale on the water
 //   yard-ship    Click the shipyard and build a ship
 //   fleet-helm   Her first ship launched: click her and take the helm (Home 30: hers, whoever has steered the first boat)
+//   house-works  (Home 47) Her first block works stands alone: a house near it, it makes more. On a click, like the rest
 //   sail-out     Sail to the nearest thing in the mist worth it (a wreck, a dead lighthouse)
 //
 // Read from the facts alone (./steps.ts `Facts`), like every step; no clock. Owner: Slice.
@@ -226,6 +228,20 @@ export const HALF_HOUR: readonly Step[] = [
     point: () => [{ world: 'plot' }],
     look: (f) => (f.inHand === 'tree' ? null : item('tree')),
   },
+  {
+    // (Home 47) Derek, 2026-12-30: "include in the tutorial that placing more houses around your gold-generating or block generating
+    // buildings boosts their productivity". One good square pale near what sells, the figure at the House in her hand.
+    id: 'house-near',
+    chapter: 2,
+    kind: 'do',
+    goal: true,
+    says: 'start',
+    when: (f) => f.chapter <= 3 && f.orchards > 0 && selling(f) && !f.boat.repaired && !f.atHelm && f.helps?.sells === false,
+    done: (f) => f.helps?.sells === true,
+    text: (f) => start.line(f.blocks < 1 ? 'start.chop' : 'start.near'),
+    point: (f) => [{ world: f.blocks < 1 ? 'tree' : 'near' }],
+    look: (f) => (f.inHand === 'house' || f.blocks < 1 ? null : item('house')),
+  },
   // (Slice 04e) Derek, 2026-12-16: "Add the windmill and farm mechanics … the same progression mechanics as the early game
   // everywhere", one plain step at a time: the field, the Windmill (Home 36: no bakery, and only on a click).
   breadStep('bread-field', 'field', 'garden', 'bread.field', 'bread.field-put'),
@@ -338,6 +354,17 @@ export const HALF_HOUR: readonly Step[] = [
     done: (f) => shipHelmed(f) || f.ships > 1,
     text: () => halfLines.line('half.helm'),
     point: () => [{ world: 'ship' }],
+  },
+  {
+    // (Home 47) The same of her first block works: asked once, and only on a click.
+    id: 'house-works',
+    chapter: 3,
+    kind: 'do',
+    when: (f) => !!f.helps?.works && !f.atHelm,
+    done: (f) => !!f.helps && !f.helps.works,
+    text: (f) => (f.blocks < 1 ? halfLines.line('half.blocks', { n: 1 }) : start.line('start.near-works', { name: f.helps?.works?.name ?? '' })),
+    point: (f) => (f.blocks < 1 ? BLOCKS : [{ world: 'near-works' }]),
+    look: (f) => (f.inHand === 'house' || f.blocks < 1 ? null : item('house')),
   },
   {
     // Out at sea: the nearest thing worth sailing to. Said ashore; the logbook keeps it.
