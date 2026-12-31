@@ -879,7 +879,9 @@ export function createGuide(o: {
     const e = empire(), view = inView();
     let best: Helps | null = null, score = -Infinity;
     for (const s of (e.served?.() ?? []).filter((s) => isWork(s.kind) === (what === 'near-works')).slice(0, 4)) {
-      const c = s.cells[0]!;
+      const c = s.cells[0]!, across = (x: number, z: number): number => o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5])[0];
+      // (To one side of it as she looks: right behind, the square lay on the stall's roof; right before, the house would hide it.)
+      const mid = across(keyX(c), keyZ(c)), wide = Math.max(Math.abs(across(keyX(c) + 1, keyZ(c)) - mid), Math.abs(across(keyX(c), keyZ(c) + 1) - mid));
       for (let dz = -4; dz <= 4; dz++)
         for (let dx = -4; dx <= 4; dx++) {
           const x = keyX(c) + dx, z = keyZ(c) + dz;
@@ -887,7 +889,7 @@ export function createGuide(o: {
           if (!canBlock(x, z, 'house') || hidesFire(x, z)) continue;
           const g = e.wouldEarn?.([key(x, level(x, z), z)], 'house'), gain = (what === 'near' ? g?.gold : g?.blocks) ?? 0;
           if (gain <= 0) continue;
-          const v = gain * 1000 - (view.seen(x, z) ? 0 : 50) - Math.max(0, view.aside(x, z) - 0.5) * 40 - Math.hypot(dx, dz);
+          const v = gain * 1000 - (view.seen(x, z) ? 0 : 50) - (Math.abs(across(x, z) - mid) < 1.9 * wide ? 30 : 0) - Math.max(0, view.aside(x, z) - 0.5) * 40 - Math.hypot(dx, dz);
           if (v > score) [best, score] = [{ x, z, y: level(x, z) * CELL_H, gain }, v];
         }
     }
