@@ -16,7 +16,7 @@ import { Crane } from '@/life/port/crane';
 import { craneCap } from '@/life/port/port.system';
 import { nextJob, type Visit } from '@/life/port/work';
 import { APRON, Yard } from '@/life/port/yard';
-import { lifeFocus } from '@/life/quality';
+import { lifeFocus } from '@/life/focus';
 import type { Ship } from '@/life/ships/visit';
 import type { ShapePlan } from '@/resolve/plan';
 import { portPoint, yardOf, type Port, type PortPlan } from '@/rules/roles/port-shape';
