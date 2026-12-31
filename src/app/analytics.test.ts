@@ -1,6 +1,6 @@
 import type { CaptureResult } from 'posthog-js';
 import { describe, expect, it } from 'vitest';
-import { chip, scrub, tally, track } from './analytics';
+import { chip, diedPlaying, scrub, tally, track } from './analytics';
 
 describe('analytics', () => {
   it('cuts a share link town out of every URL it sends', () => {
@@ -14,6 +14,13 @@ describe('analytics', () => {
     expect(out.properties.$current_url).toBe('https://littlecity.io/');
     expect(out.properties.seconds).toBe(30);
     expect(out.$set_once!.$initial_current_url).toBe('https://littlecity.io/?a=1');
+  });
+
+  it('tells of a page that died while an empire was played, once', () => {
+    const kept = new Map([['lc-empire-alive', '{"seconds":600,"ships":3}']]);
+    const store = { getItem: (k: string) => kept.get(k) ?? null, removeItem: (k: string) => void kept.delete(k) };
+    expect(diedPlaying(store)).toEqual({ seconds: 600, ships: 3 });
+    expect(diedPlaying(store)).toBeNull();
   });
 
   it('does nothing until it is started', () => {

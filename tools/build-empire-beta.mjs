@@ -43,5 +43,15 @@ const put = (at, text) => {
 put('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="robots" content="noindex, nofollow" />\n    <script>\n${js('head.js')}</script>`);
 put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload })};\n${js('start.js')}</script>\n  </body>`);
 html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
+// What a link to it shows (Derek, 2026-12-30): the card's ten seconds, silent, and its picture where no film plays; the card's words.
+const line = 'A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands.';
+const at = 'https://littlecity.io/empire/preview';
+html = html
+  .replaceAll('https://littlecity.io/og.jpg', `${at}.jpg`)
+  .replace(/(<meta (?:property="og|name="twitter):description" content=")[^"]*/g, (_, tag) => tag + line)
+  .replace(/(<meta property="og:image:alt" content=")[^"]*/, (_, tag) => `${tag}A little ship in a storm before the eye of a giant kraken.`);
+put('<meta name="twitter:card"', ['', ':secure_url'].map((k) => `<meta property="og:video${k}" content="${at}.mp4" />\n    `).join('') +
+  '<meta property="og:video:type" content="video/mp4" />\n    <meta property="og:video:width" content="1280" />\n    <meta property="og:video:height" content="800" />\n    <meta name="twitter:card"');
+for (const f of ['preview.jpg', 'preview.mp4']) fs.copyFileSync(path.join(root, 'tools/empire-beta', f), path.join(out, f));
 fs.writeFileSync(page, html);
 console.log(`built the Empire beta from ${sha} into ${out}`);

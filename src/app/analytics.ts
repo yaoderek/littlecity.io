@@ -48,6 +48,9 @@
 //   empire_feedback     {fun, confusing, from: menu | asked, and how far she has come}: the beta's form (src/ui/beta/form.ts)
 //   empire_worker_given_up {why: shape | answer | failed}: the town worker was given up and the page works the towns out
 //                       itself from then on, slower and with far more memory (src/app/town-worker.ts). Once a session (a tab, reloads and all) at most.
+//   empire_error        {message, at}: something in the page threw, or the graphics were lost; each once, three a page at most
+//   empire_crashed      {seconds, and how far she had come}: the page died while an empire was played (out of memory, mostly) and was
+//                       opened again in the same tab. Who shuts the tab instead is not counted: there are more than these.
 //   playtime            every 5 minutes there, with how far she has come (minutes, gold, blocks, lights, won, ships, best,
 //                       sunk), and what is frequent counted into it: n_<event> for every other empire_* event the code tells
 //                       (n_bought, n_refused, n_gear_fitted, n_dock_card …). No $autocapture clicks.
@@ -74,7 +77,7 @@ const PING = 30;
 /** (2026-12-29) The same in an empire, which is played for hours: five minutes. */
 const EMPIRE_PING = 300;
 /** Of an empire's own events, those worth one each; every other is counted into the next playtime event (`n_<event>`). */
-const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up']);
+const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up', 'empire_error', 'empire_crashed']);
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
 const IDLE = 180;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000];
@@ -209,6 +212,7 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
   if (asked !== 'on' && (automated || !import.meta.env.PROD)) return;
   on = true;
   opened = performance.now();
+  if (mode === 'empire') watchEmpire();
   startClock();
   const load = (): void => {
     import('posthog-js')
@@ -273,6 +277,64 @@ export function scrub(r: CaptureResult | null): CaptureResult | null {
     for (const k of Object.keys(bag)) bag[k] = cut(bag[k]);
   }
   return r;
+}
+
+// ── when an empire breaks ────────────────────────────────────────────────
+const ALIVE_KEY = 'lc-empire-alive';
+/** What went wrong last time in this tab, if the page never got to say goodbye (exported for the test). */
+export function diedPlaying(store: Pick<Storage, 'getItem' | 'removeItem'>): Props | null {
+  try {
+    const left = store.getItem(ALIVE_KEY);
+    if (!left) return null;
+    store.removeItem(ALIVE_KEY);
+    return JSON.parse(left) as Props;
+  } catch {
+    return null;
+  }
+}
+
+/** Tells of a crash the last time, and of what throws from now on. */
+function watchEmpire(): void {
+  let store: Storage;
+  try {
+    store = window.sessionStorage;
+  } catch {
+    return;
+  }
+  const died = diedPlaying(store);
+  if (died) track('empire_crashed', died);
+  const since = performance.now();
+  setInterval(() => {
+    try {
+      if (document.visibilityState === 'visible') store.setItem(ALIVE_KEY, JSON.stringify({ seconds: Math.round((performance.now() - since) / 1000), ...standsNow() }));
+    } catch {
+      // Storage refused, or the empire is not up yet: a crash now goes untold.
+    }
+  }, 5000);
+  window.addEventListener('pagehide', () => {
+    try {
+      store.removeItem(ALIVE_KEY);
+    } catch {
+      // As above.
+    }
+  });
+  const told = new Set<string>();
+  const tell = (message: string, at: string): void => {
+    if (told.size >= 3 || told.has(message) || /ResizeObserver|^Script error/.test(message)) return;
+    told.add(message);
+    track('empire_error', { message: message.slice(0, 200), at: at.slice(0, 300) });
+  };
+  // (Only the game's own files: a browser's extensions throw too.)
+  const ours = (at: string): boolean => at.includes(location.origin);
+  window.addEventListener('error', (e) => {
+    const at = (e.error as Error | null)?.stack ?? e.filename ?? '';
+    if (ours(at)) tell(e.message, at);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const why = e.reason as Error | null, at = why?.stack ?? '';
+    if (ours(at)) tell(String(why?.message), at);
+  });
+  window.addEventListener('webglcontextlost', () => tell('graphics lost', ''), true);
 }
 
 // ── playtime ─────────────────────────────────────────────────────────────
