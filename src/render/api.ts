@@ -282,6 +282,8 @@ export interface TownView {
    * has one level.
    */
   quality?(): { level: number; levels: { pixelRatio: number; superSample: number; halfInk: boolean; rough?: true }[] };
+  /** Dev (F8, src/app/caught.ts): every drawn face standing over a point of the sea, read back from the card. Slow. */
+  covers?(x: number, z: number): { pool: string; key: string; y: number; slot: number; pattern: number; colour: number[]; vertices: number; face: number[]; matrix: number[] }[];
   /** The graphics driver's name, as the browser tells it ('' where it does not). */
   gpu?(): string;
   /** (Platform 14.) The column the world streams in round (a little ahead of an eye, or the middle of the view). */

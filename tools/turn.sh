@@ -2,8 +2,8 @@
 # Takes a turn before running something heavy on Derek's Mac, which many agents share.
 #
 #   tools/turn.sh gpu   <command…>   a headless browser (shots, e2e, a dev-server check): 2 at a time
-#   tools/turn.sh heavy <command…>   typecheck, lint, digest, vitest: 2 at a time, vitest with 3 workers (2026-12-22: at 3
-#                                and with typechecks outside the queue, 16 GB swapped and every job ran twenty times slower)
+#   tools/turn.sh heavy <command…>   one small test file: 1 at a time, 2 workers. A typecheck or a whole lint is refused here: GitHub runs them
+#                                (tools/check.sh). 2026-12-30: five typechecks at once took ten minutes each and froze Derek's Mac.
 #   tools/turn.sh alone <command…>   (Platform 38) a timing: both gpu slots, so no other browser runs. It draws for the first as all
 #                                do, then takes the second the moment it is free, not to hold the first idle. Keep it to a few minutes.
 #   tools/turn.sh playing            (Platform 39) says whether someone plays in a browser of their own on this Mac now (exit 0: yes)
@@ -35,7 +35,8 @@ if [ "$pool" = alone ]; then exec "$0" line "$0" gpu env LC_TURN_POLL=0.2 "$0" g
 # (`second`: the other half of an `alone`, which has waited for the player already.)
 second="${LC_TURN_POLL:+1}"; poll="${LC_TURN_POLL:-3}"; unset LC_TURN_POLL
 most=1800
-case "$pool" in gpu) slots=2; most=3600 ;; line) slots=1; most=7200 ;; heavy) slots=2; export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-3}" ;; *) echo "turn.sh: unknown pool '$pool'" >&2; exit 2 ;; esac
+case "$pool" in gpu) slots=2; most=3600 ;; line) slots=1; most=7200 ;; heavy) slots=1; export VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-2}" ;; *) echo "turn.sh: unknown pool '$pool'" >&2; exit 2 ;; esac
+case " $* " in *" tsc "*|*"tsc --noEmit"*) echo "turn.sh: no typecheck on this Mac: tools/check.sh runs it on GitHub" >&2; exit 2 ;; esac
 dir="/tmp/lc-turn/$pool"; mkdir -p "$dir"
 mine=""
 release() { [ -n "$mine" ] && rm -rf "$mine"; }
