@@ -36,7 +36,7 @@ import type { CraftKind } from './lights/sea/tuning';
 import type { Foe } from './lights/fighting/foes';
 import type { RaidOutcome, RaidSaid } from './lights/fighting/raid-plan';
 
-export type { RoughPatch, SeaFelt, SeaLight } from './lights/sea/water';
+export type { SeaLight } from './lights/sea/water';
 export type { Sunk } from './lights/sea/state';
 export type { BoatStep, BoatStepName, BoatStepStop } from './lights/sea/steps';
 export type { CraftKind } from './lights/sea/tuning';
@@ -129,7 +129,7 @@ export interface MarketState {
 }
 
 /** Stage 4: a ship of the player's (design 12). `route`: the friendly town she trades with. */
-/** (Sea 22) The pathfinder (an explorer, the widest lamp) and the frigate (a fighting ship) build in a yard too. */
+/** (Sea 22) The pathfinder (an explorer) and the frigate (a fighting ship) build in a yard too. */
 /** (Sea 43) `BoatKind`: the Boatyard's boats (./lights/sea/boats). */
 export type ShipKind = 'skiff' | 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatKind;
 export interface Ship {

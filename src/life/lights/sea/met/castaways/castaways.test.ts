@@ -15,7 +15,7 @@ import type { Find } from '@/world/big/finds';
 import act from '../../acts/castaways.act';
 import type { ActWorld } from '../../acts';
 import deck, { type Her } from '../deck/deck.rules';
-import squall from '../squall/squall.rules';
+import dolphins from '../dolphins/dolphins.rules';
 import lines from './castaways.lines';
 import scene from './castaways.scene';
 import castaways, { CAST } from './castaways.rules';
@@ -141,7 +141,7 @@ describe('castaways', () => {
   });
 
   test('sailed past, the raft is gone, and castaways are dealt again later', () => {
-    const s = sea(5, {}, [deck, squall, castaways]);
+    const s = sea(5, {}, [deck, dolphins, castaways]);
     const r = raftAt(s, { x: 580.5, z: 500.5 });
     expect(r).toBeTruthy();
     // She sails on east past it.
@@ -189,14 +189,14 @@ describe('castaways', () => {
     const dir = new URL('../../../../../empire/lights/', import.meta.url);
     for (const f of ['sea/fixtures/save-2026-12-13.json', 'sea/fixtures/save-route-2026-12-13.json', 'lighthouses/fixtures/save-neither.json', 'lighthouses/fixtures/save-beacon-lit.json', 'lighthouses/fixtures/save-chain-broken.json', 'lighthouses/fixtures/save-red-sails-beaten.json']) {
       const old = JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as Record<string, unknown>;
-      const e = createEmpire(1, old, 0, [deck, squall, castaways]);
+      const e = createEmpire(1, old, 0, [deck, castaways]);
       e.setWater(() => true);
-      const d = contentOf(e, deck)!, c = contentOf(e, castaways)!, q = contentOf(e, squall)!;
+      const d = contentOf(e, deck)!, c = contentOf(e, castaways)!;
       const was = people(e);
       // Lying at home, the helm left: an hour of frames.
       const her: Her = { x: HOME.x, z: HOME.z, heading: 0, kind: 'first', helm: false, home: HOME, docked: true, wind: { x: 1, z: 0 }, dark: () => 40 };
       for (let i = 0; i < 3600; i++) d.step(1, her);
-      expect([d.now, d.voyages, c.raft, c.aboard, q.now, q.spar, people(e)]).toEqual([null, 0, null, 0, null, null, was]);
+      expect([d.now, d.voyages, c.raft, c.aboard, people(e)]).toEqual([null, 0, null, 0, was]);
     }
   });
 

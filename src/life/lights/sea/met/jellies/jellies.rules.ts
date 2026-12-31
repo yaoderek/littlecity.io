@@ -1,18 +1,16 @@
 // A field of great jellyfish (Sea 36): the sea's lanterns, drifting and glowing, up at dusk and by night. Pure.
 //
-// They do nothing: they drift. Sailed into, each one touched slows her and stings (a third of a hit), so the answer is to go
-// round, or to shoot a way through: one ball each, and a popped one pops the ones close by, one after another. A little gold
-// each. Left astern, they are let be: the field sinks away.
+// They do nothing to her (Home 45: they no longer sting or slow her): a sight to sail through. One ball each pops one, and a
+// popped one pops the ones close by, one after another. A little gold each. Left astern, they are let be: the field sinks away.
 
 import { at, PAY, stageOf } from '@/empire/lights/sea/pay';
 import { rand } from '@/core/rand';
-import { goneOf, type FoeClaim } from '@/empire/lights/fighting/foes';
+import type { FoeClaim } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
-import { hullFrom } from '../../../fighting/serpent/dodge';
 import { joinDeck } from '../deck/deck.rules';
 import { Teller, type Told } from '../kit/acts';
-import { bagOf, BEAST, clamp01, coin, fightNear, grow, gunsAboard, Hail, harbour, helmCraft, nibble, TAU, toward, wet, whole, wildWater } from '../kit/beast';
+import { bagOf, BEAST, clamp01, coin, fightNear, grow, Hail, harbour, TAU, wet, whole, wildWater } from '../kit/beast';
 
 export const JELLY = {
   /** In a field (by `grow`); across its half width, columns; no two nearer than this. */
@@ -27,11 +25,6 @@ export const JELLY = {
   up: 2.6,
   pops: 1.1,
   sinks: 2.8,
-  /** Her side this near one is touched: her pace this share of itself, a sting this part of a hit, and this long before the same one stings again. */
-  near: 0.85,
-  slow: 0.45,
-  sting: 0.34,
-  again: 3,
   /** One popped pops those within this, so many seconds after. */
   chain: 2.8,
   after: 0.28,
@@ -52,7 +45,6 @@ export interface Jelly {
   /** Seconds till it pops (a chain), or null; since it popped, or null. */
   soon: number | null;
   dead: number | null;
-  rest: number;
 }
 export interface Field {
   n: number;
@@ -62,12 +54,10 @@ export interface Field {
   /** Seconds sinking away, or null. */
   going: number | null;
 }
-export type JellyTold = Told<'up' | 'pop' | 'sting' | 'hurt'>;
+export type JellyTold = Told<'up' | 'pop'>;
 export interface Jellies {
   readonly now: Readonly<Field> | null;
   readonly told: readonly JellyTold[];
-  /** Her pace times this. */
-  readonly pace: number;
   readonly popped: number;
   /** The drawing says whether it is evening or night (unsaid: it is). */
   evening(on: boolean): void;
@@ -80,7 +70,7 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
     const teller = new Teller<JellyTold['what']>(ctx);
     const hail = new Hail();
     let lost: number = JELLY.lost, mid = { x: 0, z: 0 };
-    let now: Field | null = null, claims: FoeClaim[] = [], drag = 0, dark = true;
+    let now: Field | null = null, claims: FoeClaim[] = [], dark = true;
     const reclaim = (): void => {
       claims = now && now.going === null ? now.all.filter((j) => j.dead === null).map((j) => ({ id: `jellies-${now!.n}-${j.i}`, x: j.x, z: j.z, r: JELLY.r, hits: 1, taken: 0, afloat: true, passes: true })) : [];
     };
@@ -101,12 +91,11 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
     });
     joinDeck(ctx, {
       name: 'jellies',
-      fight: true,
       still: true,
       tall: 1,
       wide: JELLY.wide,
       may(at, her, prepared) {
-        if (her.kind === 'dinghy' || gunsAboard(ctx, helmCraft(ctx, her)) < 1 || !wildWater(ctx, at.x, at.z, her, BEAST.near) || !wet(ctx, at.x, at.z, 5)) return false;
+        if (her.kind === 'dinghy' || !wildWater(ctx, at.x, at.z, her, BEAST.near) || !wet(ctx, at.x, at.z, 5)) return false;
         return prepared === true || (dark && !fightNear(ctx, her));
       },
       begin(at, her) {
@@ -118,7 +107,7 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
           const d = by ? JELLY.beside[0] + r(q, 'd') * (JELLY.beside[1] - JELLY.beside[0]) : Math.sqrt(r(q, 'd')) * JELLY.wide;
           const x = by ? by.x + Math.sin(a) * d : at.x + Math.sin(a) * d * 1.25, z = (by ?? at).z + Math.cos(a) * d;
           if (!wet(ctx, x, z, 1) || all.some((o) => Math.hypot(o.x - x, o.z - z) < JELLY.apart)) continue;
-          all.push({ i: all.length, x, z, size: 0.8 + r(q, 's') * 0.5, beat: r(q, 'b') * TAU, soon: null, dead: null, rest: 0 });
+          all.push({ i: all.length, x, z, size: 0.8 + r(q, 's') * 0.5, beat: r(q, 'b') * TAU, soon: null, dead: null });
         }
         now = { n: bag.met, t: 0, all, strong, going: null };
         lost = Math.max(JELLY.lost, Math.hypot(at.x - her.x, at.z - her.z) + 15);
@@ -130,9 +119,9 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
         const k = now;
         if (!k) return false;
         k.t += dt;
-        const craft = helmCraft(ctx, her), [fx, fz] = directionOf(her.heading), w = Math.hypot(her.wind.x, her.wind.z) || 1;
+        const [fx, fz] = directionOf(her.heading), w = Math.hypot(her.wind.x, her.wind.z) || 1;
         if (hail.now(ctx, dt, her, mid.x, mid.z, 1)) teller.tell('up', mid.x, mid.z, { first: bag.met === 1 });
-        let near = Infinity, touched = false, ahead = false;
+        let near = Infinity, ahead = false;
         for (const j of k.all) {
           if (j.dead !== null) {
             j.dead += dt;
@@ -140,7 +129,6 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
           }
           const nx = j.x + (her.wind.x / w) * JELLY.drift * dt, nz = j.z + (her.wind.z / w) * JELLY.drift * dt;
           if (wet(ctx, nx, nz, 1)) [j.x, j.z] = [nx, nz];
-          j.rest -= dt;
           if (j.soon !== null && (j.soon -= dt) <= 0) {
             pop(k, j);
             continue;
@@ -148,13 +136,7 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
           const d = Math.hypot(j.x - her.x, j.z - her.z);
           near = Math.min(near, d);
           ahead ||= (j.x - her.x) * fx + (j.z - her.z) * fz > -JELLY.astern;
-          if (k.going !== null || k.t < JELLY.up || d > 8 || hullFrom(her.kind, her.x, her.z, her.heading, j.x, j.z) > JELLY.near) continue;
-          touched = true;
-          if (j.rest > 0 || goneOf(ctx, craft)) continue;
-          j.rest = JELLY.again;
-          teller.tell(nibble(ctx, craft, JELLY.sting) ? 'hurt' : 'sting', j.x, j.z, { i: j.i });
         }
-        drag = toward(drag, touched ? 1 : 0, touched ? 6 : 1.6, dt);
         const left = k.all.some((j) => j.dead === null);
         if (k.going === null && (!left || !ahead || near > lost || k.t > JELLY.most || harbour(ctx, her.x, her.z, her))) k.going = left ? 0 : JELLY.sinks - JELLY.pops;
         if (k.going !== null) k.going += dt;
@@ -172,8 +154,7 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
       off() {
         if (now) now.going ??= 0;
       },
-      always(dt) {
-        if (!now) drag = toward(drag, 0, 1.6, dt);
+      always() {
         teller.trim();
       },
     });
@@ -184,9 +165,6 @@ export default defineRules<{ met: number; popped: number }, Jellies>({
         },
         get told() {
           return teller.list;
-        },
-        get pace() {
-          return 1 - (1 - JELLY.slow) * drag;
         },
         get popped() {
           return bag.popped;

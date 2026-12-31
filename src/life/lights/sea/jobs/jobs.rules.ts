@@ -107,7 +107,7 @@ export function loadPay(d: number, danger: boolean): number {
   return Math.round((at(minute, w) * (d / (at(speed, w) * 60) + ashore) * (danger ? more : 1)) / 10) * 10;
 }
 /** (Home 42) Every `each`-th load pays one of these too, the first she has not got; with none left, gold alone. */
-const ITEMS = { each: 3, of: ['copper', 'rudder', 'lamp', 'pumps', 'spyglass', 'topsails', 'hold'] as readonly GearId[] } as const;
+const ITEMS = { each: 3, of: ['copper', 'rudder', 'pumps', 'spyglass', 'topsails', 'hold'] as readonly GearId[] } as const;
 
 const portOf = (v: unknown): Port | null => {
   const o = bagOf(v);

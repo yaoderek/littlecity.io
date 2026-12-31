@@ -10,9 +10,8 @@
 //   fit       a piece is fitted to one ship (one of each item a ship), taking one of her slots (SLOTS by kind); taken
 //             off, it goes back to the store. A ship that sinks takes what is fitted to her down with her (`dropGear`)
 //
-// What each does (read where the fight, the lamp and the fishing read it):
+// What each does (read where the fight and the fishing read it):
 //   net     she may fish at a fishing spot (`hasNet`: Life 01's fishing)
-//   lamp    her lamp carries GEAR_FX.lamp × as far past lit water, and she sees as much further through the mist
 //   long    her guns reach GEAR_FX.long columns further (her hand's, and her fleet's guns)
 //   heavy   each hit of her guns counts GEAR_FX.heavy hits
 //   chain   a hit tears the struck ship's sails: she sails at GEAR_FX.chain.pace of her pace for GEAR_FX.chain.seconds
@@ -27,7 +26,8 @@
 //   pumps     she mends a hit every GEAR_FX.pumps seconds besides what every ship mends by herself, in a fight too
 //             (src/life/lights/fighting/mends/mends.rules.ts)
 //   swivel    swivel guns: her guns' reload × GEAR_FX.swivel (her hand's gun and her fleet's)
-//   spyglass  the helm's chart reaches GEAR_FX.spyglass × as far: foes, towns and lights from twice as far
+//   spyglass  she sees GEAR_FX.spyglass × as far: the lane she explores, and the helm's chart (foes, towns, lights)
+//             (Home 45: the bright lamp, which did half of that, is gone, its gold given back: `GearBag.owed`)
 //   hold      a big hold: the fish she nets and her trade route's gold × GEAR_FX.hold
 //   (Sea 43) things that change how she sails or fights. Fitted, and there: oars (she turns where she lies and backs as
 //   fast as she sails), keel (rough water and whirlpools hardly move her), ram (run bow on into an enemy), maiden (a
@@ -50,13 +50,13 @@
 
 import { hasTubes, ofBoats, type BoatKind } from './boats';
 
-export type GearId = NewGear | 'net' | 'copper' | 'rudder' | 'pumps' | 'lamp' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar' | 'firework';
+export type GearId = NewGear | 'net' | 'copper' | 'rudder' | 'pumps' | 'spyglass' | 'plating' | 'hold' | 'topsails' | 'long' | 'heavy' | 'chain' | 'swivel' | 'fire' | 'spear' | 'mortar' | 'firework';
 /** (Sea 43) What came with the Boatyard. */
 export type NewGear = 'oars' | 'kitesail' | 'anchor' | 'keel' | 'bell' | 'ram' | 'mines' | 'grapnel' | 'smoke' | 'decoy' | 'maiden' | 'rocket' | 'dye' | 'lanterns';
 /** (Sea 43) The Shop's shelves, by what a thing is for; on each the cheap and early first. */
 export const GEAR_GROUPS = [
   { id: 'sail', items: ['copper', 'oars', 'rudder', 'anchor', 'topsails', 'keel', 'kitesail'] },
-  { id: 'earn', items: ['net', 'lamp', 'spyglass', 'bell', 'hold'] },
+  { id: 'earn', items: ['net', 'spyglass', 'bell', 'hold'] },
   { id: 'fight', items: ['firework', 'ram', 'long', 'mines', 'grapnel', 'heavy', 'chain', 'swivel', 'fire', 'spear', 'mortar'] },
   { id: 'safe', items: ['pumps', 'smoke', 'plating', 'rocket', 'decoy', 'maiden'] },
   { id: 'hers', items: ['dye', 'lanterns'] },
@@ -112,7 +112,7 @@ export interface GearDef {
 }
 
 /**
- * Prices in gold, by the stage a thing helps in (Home 33): the net to the lamp in her first boat's water, for a trip or
+ * Prices in gold, by the stage a thing helps in (Home 33): the net to the pumps in her first boat's water, for a trip or
  * less; the spyglass to the long guns with a cog; what a fleet fights with (heavy shot to fire) with a frigate; the
  * figurehead and the mortar with a galleon.
  */
@@ -122,7 +122,6 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
   copper: { unlock: 60, price: 35 },
   rudder: { unlock: 90, price: 50 },
   pumps: { unlock: 120, price: 60 },
-  lamp: { unlock: 150, price: 80 },
   spyglass: { unlock: 250, price: 120 },
   plating: { unlock: 450, price: 200 },
   hold: { unlock: 450, price: 200 },
@@ -155,7 +154,6 @@ export const GEAR: Readonly<Record<GearId, GearDef>> = {
 
 /** What each does, in numbers (see the header). */
 export const GEAR_FX = {
-  lamp: 1.5,
   long: 5,
   heavy: 1.5,
   chain: { pace: 0.5, seconds: 8 },
@@ -210,6 +208,8 @@ export interface GearBag {
   rare: RareId[];
   /** (Sea 54) What she has of the traders' own. */
   own: OwnId[];
+  /** (Home 45) Gold owed for bright lamps an older save held; paid and dropped as the game opens (the shop's install). */
+  owed?: number;
 }
 export interface Look {
   dye?: number;
@@ -242,7 +242,16 @@ export function readGear(saved: unknown): GearBag {
   }
   const rare = RARES.filter((id) => Array.isArray(o.rare) && o.rare.includes(id));
   const own = TRADERS.filter((id) => Array.isArray(o.own) && o.own.includes(id));
-  return { open, store, on, spears, looks, rare, own };
+  const owed = oldLamps(o);
+  return { open, store, on, spears, looks, rare, own, ...(owed ? { owed } : {}) };
+}
+
+/** (Home 45) The gold a saved bag's bright lamps cost: unlocking it, and each one kept or fitted. `readGear` drops them. */
+function oldLamps(saved: unknown): number {
+  const o = rec(saved), n = rec(o.store).lamp;
+  const kept = typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.min(99, Math.floor(n)) : 0;
+  const on = Object.values(rec(o.on)).filter((v) => Array.isArray(v) && v.includes('lamp')).length;
+  return (Array.isArray(o.open) && o.open.includes('lamp') ? 150 : 0) + 80 * (kept + on);
 }
 
 /** (Fighting 23) Kraken spears aboard her (0 for a bag that is not one, or none). */
@@ -307,8 +316,6 @@ export function giveGear(bag: GearBag, id: GearId, n = 1): void {
 /** (Life 01) She may fish: a net is fitted, or she has the golden one. `bag`: `state.content.shop`. */
 export const hasNet = (bag: unknown, key: string | null): boolean => fitted(bag, key, 'net') || hasRare(bag, 'goldnet');
 
-/** Her lamp's reach (and her sight through the mist) as a share of her kind's: GEAR_FX.lamp with the bright lamp. */
-export const lampShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'lamp') ? GEAR_FX.lamp : 1) * ownShare(bag, 'stormglass');
 
 /** Columns her guns reach further: GEAR_FX.long with long guns. */
 export const reachMore = (bag: unknown, key: string | null): number => (fitted(bag, key, 'long') ? GEAR_FX.long : 0);
@@ -344,6 +351,9 @@ export const reloadShare = (bag: unknown, key: string | null): number => (fitted
 
 /** How far the helm's chart reaches as a share: GEAR_FX.spyglass with a spyglass. */
 export const chartShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'spyglass') ? GEAR_FX.spyglass : 1);
+
+/** How far she sees as she sails, as a share: the spyglass, and the traders' storm glass. */
+export const seeShare = (bag: unknown, key: string | null): number => chartShare(bag, key) * ownShare(bag, 'stormglass');
 
 /** Gold she brings in (her nets' fish, her trade route) as a share: GEAR_FX.hold with a big hold. */
 export const holdShare = (bag: unknown, key: string | null): number => (fitted(bag, key, 'hold') ? GEAR_FX.hold : 1);

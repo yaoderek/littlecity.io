@@ -796,9 +796,9 @@ describe('the kraken spear in the Shop (Fighting 23)', () => {
     expect(s.stock('spear')).toBe(0);
     // Slots untouched: a cog's two still take two pieces.
     s.unlock('net');
-    s.unlock('lamp');
+    s.unlock('pumps');
     expect(s.buy('net', 1).fitted).toBe(true);
-    expect(s.buy('lamp', 1).fitted).toBe(true);
+    expect(s.buy('pumps', 1).fitted).toBe(true);
     // Saved and loaded.
     const again = createEmpire(1, e.snapshot() as Record<string, unknown>, 0, [shopRules]);
     expect(contentOf(again, shopRules)!.spears(1)).toBe(SPEAR.most);

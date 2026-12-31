@@ -55,7 +55,7 @@ export const shipOf = (id: string): WreckShip => SHIP_OF[id] ?? ANY[(hash(0x3eec
 /** What each may give, the early things first; and which of the rare finds she had most likely. */
 const GIVES: Readonly<Record<WreckShip, readonly GearId[]>> = {
   fisher: ['net', 'bell', 'hold'],
-  trader: ['copper', 'rudder', 'lamp', 'spyglass', 'topsails'],
+  trader: ['copper', 'rudder', 'spyglass', 'topsails'],
   warship: ['ram', 'long', 'mines', 'heavy', 'chain', 'fire'],
   whaler: [],
   explorer: [],

@@ -85,7 +85,7 @@ export const KINDS = {
   chest: { group: 'sea', worth: 0.7, of: one, from: 1 },
   float: { group: 'sea', worth: 0.7, of: [4, 5, 6, 6, 6], from: 1 },
   castaways: { group: 'sea', worth: 0.8, of: one, from: 1, deck: 'castaways' },
-  storm: { group: 'sea', worth: 1.2, of: one, from: 2, deck: 'squall' },
+  storm: { group: 'sea', worth: 1.2, of: one, from: 3 },
   whirlpool: { group: 'sea', worth: 1.5, of: one, from: 3 },
   race: { group: 'sea', worth: 1.3, of: one, from: 1 },
 } as const satisfies Record<string, Kind>;
@@ -94,7 +94,7 @@ export const HUNT_KINDS = Object.keys(KINDS) as HuntKind[];
 const kindOf = (k: HuntKind): Kind => KINDS[k];
 
 /** Whose foes are ships to sink. (A town's own at peace are not; nor what swims.) */
-const SHIPS: ReadonlySet<string> = new Set(['longship', 'sloop', 'warship', 'warships', 'red-pair', 'iron-fleet', 'grey-navy', 'harpooners', 'town-attack', 'town-guards', 'route-raid', 'raider', 'jobs']);
+const SHIPS: ReadonlySet<string> = new Set(['longship', 'sloop', 'warship', 'warships', 'red-pair', 'iron-fleet', 'grey-navy', 'harpooners', 'town-attack', 'town-guards', 'raider', 'jobs']);
 const isShip = (f: Foe): boolean => f.afloat && !f.passes && SHIPS.has(f.owner);
 const ARMS: Readonly<Record<Arm, HuntKind>> = { mortar: 'mortar', missile: 'missile', plane: 'plane' };
 

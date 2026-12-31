@@ -41,9 +41,6 @@ export default defineSystem<State>({
         else if (q.what === 'pop') {
           splash(st.fx, st.stage, q.x, q.z, 0.7);
           soundAt(st.stage, 'spout', q, { gain: 0.7, rate: 1.5 + 0.06 * ((q.i ?? 0) % 5) });
-        } else {
-          splash(st.fx, st.stage, q.x, q.z, 0.35);
-          soundAt(st.stage, q.what === 'hurt' ? 'hit-wood' : 'splash', q, { gain: 0.5, rate: 1.6 });
         }
       }
       const k = api.now, t = signals.time.seconds, night = 1 - signals.time.light;

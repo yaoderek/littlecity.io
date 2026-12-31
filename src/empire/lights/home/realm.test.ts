@@ -1,4 +1,4 @@
-// Settlements, charters, routes and great works (Home 18, part 2; ./realm.ts), on a small sea with two islands.
+// Settlements, routes and great works (Home 18, part 2; ./realm.ts), on a small sea with two islands.
 import { describe, expect, test } from 'vitest';
 import { key } from '@/core/grid';
 import { wholeCells, type HarbourKind } from '@/core/whole';
@@ -6,7 +6,7 @@ import type { World } from '@/core/world';
 import { emptyWorld } from '@/world/world';
 import type { Ctx } from '../shared/context';
 import { HOME, installRealm, readRealm, REALM_BAG, routePay, sameIsland } from './realm';
-import { CHARTER, GREAT, ROUTE, ROUTE_RAID } from './tuning';
+import { ROUTE } from './tuning';
 
 /** Her landing's island round (20, 20), another round (120, 20), sea between; `ally` a friendly town at (20, 220). */
 function make(content: Record<string, unknown> = {}) {
@@ -68,20 +68,6 @@ describe('settlements', () => {
     expect(sameIsland(strip, { x: 0, z: 0 }, { x: 90, z: 0 })).toBe(true);
     expect(sameIsland((x, z) => strip(x, z) && x !== 50, { x: 0, z: 0 }, { x: 90, z: 0 })).toBe(false);
   });
-  test('a charter: free the first time, gold to change, and only what it says', () => {
-    const t = make();
-    t.add('shop', 121, 20);
-    const id = t.realm.settlements()[0]!.id;
-    expect(t.realm.share('sawpit', id)).toBe(1);
-    expect(t.realm.setCharter(id, 'timber')).toBeNull();
-    expect(t.s.gold).toBe(10_000);
-    expect([t.realm.share('sawpit', id), t.realm.share('shop', id), t.realm.share('sawpit', 'landing')]).toEqual([CHARTER.timber, 1, 1]);
-    expect(t.realm.setCharter(id, 'timber')).toBe('same');
-    expect(t.realm.setCharter(id, 'harbour')).toBeNull();
-    expect(t.s.gold).toBe(10_000 - CHARTER.change);
-    expect(t.realm.shipPrice('cog', key(120, 0, 20))).toBeLessThan(t.realm.shipPrice('cog', key(20, 0, 20)));
-    expect(t.realm.setCharter('landing', 'trade')).toBe('none');
-  });
 });
 
 describe('routes', () => {
@@ -101,7 +87,7 @@ describe('routes', () => {
     expect(t.realm.whyNot(1, HOME, 'cold')).toBe('harbour');
     expect(t.realm.whyNot(1, isle, isle)).toBe('same');
     expect(t.realm.send(1, isle, 'ally')).toBe(true);
-    expect(t.realm.routes()).toMatchObject([{ ship: 1, from: isle, to: 'ally', escort: null, robbed: 0 }]);
+    expect(t.realm.routes()).toMatchObject([{ ship: 1, from: isle, to: 'ally' }]);
     expect(t.realm.routes()[0]!.pays).toBe(t.realm.pays(isle, 'ally', 1));
   });
   test('a harbour takes two, three with the great market; a save’s older routes sail on', () => {
@@ -124,38 +110,16 @@ describe('routes', () => {
     expect(t.realm.routes()).toHaveLength(3);
     expect(t.realm.routes()[2]!.pays).toBe(ROUTE.least);
   });
-  test('an escort needs guns, and is idle again when her ship comes off the route; a robbed ship mends and sails again', () => {
-    const t = make();
-    t.ship(1);
-    t.ship(2, 'frigate');
-    t.ship(3, 'skiff');
-    t.realm.send(1, HOME, 'ally');
-    expect(t.realm.escort(1, 2)).toBe(true);
-    expect(t.realm.routes()).toHaveLength(1);
-    expect(t.realm.routes()[0]!.escort).toBe(2);
-    t.realm.rob(1);
-    expect(t.realm.routes()[0]!.robbed).toBe(ROUTE_RAID.robbed);
-    t.s.played += ROUTE_RAID.robbed;
-    expect(t.realm.tick()).toBe(true);
-    expect(t.realm.routes()[0]!.robbed).toBe(0);
-    [t.s.ships[0]!.state, t.s.ships[0]!.route] = ['idle', null];
-    expect(t.realm.tick()).toBe(true);
-    expect(t.s.ships[1]).toMatchObject({ state: 'idle', route: null });
-  });
 });
 
 describe('her harbour', () => {
   test('each does its work the moment it stands, and one more does as much again', () => {
     const t = make();
-    const slow = t.realm.shipMinutes('galleon', null);
+    const slow = t.realm.shipMinutes('galleon');
     t.set('drydock', 40, 22);
-    expect(t.realm.shipMinutes('galleon', null)).toBeCloseTo(slow / 2);
+    expect(t.realm.shipMinutes('galleon')).toBeCloseTo(slow / 2);
     t.set('drydock', 40, 36);
-    expect(t.realm.shipMinutes('galleon', null)).toBeCloseTo(slow / 3);
-    expect(t.realm.open(43, 40)).toBe(true);
-    t.set('seafort', 40, 40);
-    const [f] = t.realm.standing('seafort');
-    expect([t.realm.open(f!.x, f!.z), t.realm.open(f!.x + GREAT.seafort.guards + 1, f!.z)]).toEqual([false, true]);
+    expect(t.realm.shipMinutes('galleon')).toBeCloseTo(slow / 3);
   });
   test('taken up or in ruins it does nothing', () => {
     const t = make();
@@ -174,6 +138,6 @@ describe('her harbour', () => {
     expect(t.realm.due('seafort')).toBe(true);
   });
   test('a broken bag reads as nothing', () => {
-    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, robbed: {} });
+    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, traded: false });
   });
 });

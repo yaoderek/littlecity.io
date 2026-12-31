@@ -4,8 +4,7 @@
 // (src/empire/lights/fighting/foes.ts) how big its ring is now and whether it may be fired at. The ring is
 // GUN.wide (radius) when a gun first bears on the foe and draws tight to GUN.tight over that gun's `lay` seconds
 // of holding it there; every second of a hard turn (hers or the foe's: more than GUN.hard degrees in a second)
-// takes a second of that back; losing the bearing or the reach opens it wide again, and a foe inside a veil (the
-// fog power: `veiledAt`) keeps it wide. Fired, each ball is GUN.flight seconds in the air and lands anywhere inside
+// takes a second of that back; losing the bearing or the reach opens it wide again. Fired, each ball is GUN.flight seconds in the air and lands anywhere inside
 // the ring, every point as likely (`rand(seed, 'gun', …)`), round where the foe will be when it lands; it hits if
 // it lands within the foe's hull radius of where the foe then is (the foe's owner is told: `strikeFoe`). A miss is
 // a splash.
@@ -44,7 +43,7 @@
 
 import { hyp } from '@/core/hyp';
 import { rand } from '@/core/rand';
-import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, veiledAt, type Foe } from '@/empire/lights/fighting/foes';
+import { craftKey, foeById, goneOf, FOE_HULL, burnFoe, burnFoes, burningOf, tornOf, foesOf, shipsSeen, slowFoe, strikeFoe, tellHer, type Foe } from '@/empire/lights/fighting/foes';
 import { powerOf } from '@/empire/lights/lighthouses/powers';
 import { hasTubes, type BoatKind } from '@/empire/lights/sea/boats';
 import { itemOf } from '@/empire/lights/sea/items';
@@ -547,8 +546,8 @@ export default defineRules<GunBag, Gun>({
           const herHard = hard(herTrail);
           for (const f of foes) {
             const g = aimOf(her!, f);
-            // (No weapon bears in reach, or the foe lies in a veil: the ring stays wide.)
-            if (!g || veiledAt(ctx, f.x, f.z)) {
+            // (No weapon bears in reach: the ring stays wide.)
+            if (!g) {
               held.delete(f.id);
               continue;
             }

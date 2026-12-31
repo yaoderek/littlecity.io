@@ -155,8 +155,7 @@ export const PAY = {
   harpooner: 9,
   /** A merchant saved from them, by its water. */
   saved: [70, 150, 400, 1000, 2200] as ByStage,
-  /** A raider on a trade route; ships that came for her town. */
-  routeRaider: { gold: 250, blocks: 10 },
+  /** Ships that came for her town. */
   attackers: { sloop: { gold: 120, blocks: 8 }, brig: { gold: 300, blocks: 10 }, great: { gold: 2000, blocks: 60 }, longship: { gold: 60, blocks: 5 } },
   /** A lookout tower's stores: one gun near home, two guns further out, the Grey Court's. */
   towers: { near: { gold: 200, blocks: 10 }, far: { gold: 900, blocks: 16 }, court: { gold: 1900, blocks: 24 } },

@@ -16,14 +16,6 @@ const ART: Record<GearId, string> = {
     `<path d="M5 6.5c.4 5 1.6 9.5 4 12.5h6c2.4-3 3.6-7.5 4-12.5z" fill="#efe7d6" ${INK}/>` +
     `<path d="M8.5 6.8l2 12M12 6.8v12.2M15.5 6.8l-2 12M5.8 10.5h12.4M6.8 14.5h10.4" fill="none" stroke="currentColor" stroke-width=".9" opacity=".7"/>` +
     `<circle cx="7" cy="6.5" r="1.6" fill="#e0842f" ${INK}/><circle cx="12" cy="6.5" r="1.6" fill="#e0842f" ${INK}/><circle cx="17" cy="6.5" r="1.6" fill="#e0842f" ${INK}/>`,
-  // A ship's lantern: its ring, its cap, a glass of warm light, its foot.
-  lamp:
-    `<circle cx="12" cy="3.6" r="1.5" fill="none" ${INK}/>` +
-    `<path d="M8.2 7.2l1.3-2h5l1.3 2z" fill="${IRON}" ${INK}/>` +
-    `<rect x="8" y="7.2" width="8" height="9.6" rx="1" fill="#ffd96e" ${INK}/>` +
-    `<path d="M12 7.4v9.2" fill="none" stroke="currentColor" stroke-width="1" opacity=".6"/>` +
-    `<path d="M7.4 16.8h9.2l-.8 2.6H8.2z" fill="${IRON}" ${INK}/>` +
-    `<path d="M4.5 11.5l-1.5-.6M19.5 11.5l1.5-.6M5 8l-1.3-1M19 8l1.3-1" fill="none" stroke="#e0a040" stroke-width="1.3" stroke-linecap="round"/>`,
   // A long gun: a long iron barrel on a low red carriage.
   long:
     `<path d="M2.5 10.8l17.5-1.6c.9-.1 1.5.5 1.5 1.3v.9c0 .8-.6 1.4-1.5 1.3L2.5 13.2z" fill="${IRON}" ${INK}/>` +

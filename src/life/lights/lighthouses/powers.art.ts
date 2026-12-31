@@ -28,7 +28,7 @@ const ART: Readonly<Record<PowerId, string>> = {
   watch: `${ship(33, 44, '#d3523c')}${p('M14 33 a18.5 18.5 0 0 1 9 -15.5')}${p('M50 33 a18.5 18.5 0 0 0 -7 -14.5')}<circle cx="46" cy="19" r="6.4" fill="#d3523c" ${S}/><path d="M46 15.6 V19.4 M46 22.1 V22.3" stroke="#fff6e4" stroke-width="2.4" stroke-linecap="round"/>`,
   mend: `${ship(30, 44)}${waves(49)}${p('M42 16 h5 v5 h5 v5 h-5 v5 h-5 v-5 h-5 v-5 h5 Z', '#7cc46a')}`,
   calm: `${ship(32, 36)}${waves(42)}<path d="M14 21 q4.5 -7 9 0 M41 21 q4.5 -7 9 0" fill="none" stroke="#4d8fb3" stroke-width="2.4" stroke-linecap="round" opacity="0"/>`,
-  lamp: `<path d="M32 32 L58 20 V44 Z M32 32 L6 20 V44 Z" fill="#fff3c4" opacity="0.95"/>${p('M24 25 H40 V43 H24 Z', '#ffd45e')}${p('M22 25 H42 L37 18 H27 Z', '#5d6270')}${p('M22 43 H42 V47 H22 Z', '#5d6270')}${p('M28 18 a4 4.6 0 0 1 8 0')}${p('M32 39.5 q-5 -3.6 0 -10 q5 6.4 0 10 Z', '#ff9a3c')}`,
+  sight: `${p('M8 32 Q32 8 56 32 Q32 56 8 32 Z', '#fff6e4')}<circle cx="32" cy="32" r="10.5" fill="#4d8fb3" ${S}/><circle cx="32" cy="32" r="4.6" fill="${INK}"/><circle cx="35.6" cy="28.2" r="2.2" fill="#fff6e4"/>`,
   wind: `${ship(39, 45)}${p('M10 24 H25 a4.2 4.2 0 1 0 -4.2 -4.2')}${p('M8 31.5 H28')}${p('M12 39 H22 a3.6 3.6 0 1 1 -3.6 3.6')}`,
   range: `${cannon(23, 38, -28)}${p('M36 25 Q45 17 51 29', 'none', 'stroke-dasharray="0.1 5"')}<circle cx="51" cy="35" r="3.6" fill="${INK}"/><path d="M44 47 h14" stroke="#4d8fb3" stroke-width="2.4" stroke-linecap="round"/>`,
   walls: `${p('M13 49 V31 H18 V35 H23 V31 H28 V35 H33 V31 H38 V49 Z', '#d9cdb8')}${cannon(32, 25, -8)}${spark(53, 22, 6)}`,

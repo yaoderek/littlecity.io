@@ -1,53 +1,24 @@
 // A power (Fighting, order 08a): one folder `powers/<name>/` whose `<name>.rules.ts` default-exports
 // `definePower({...})`, found by its file name (nobody edits a list). Fighting's rules (src/empire/lights/fighting/
-// rules.ts) price, sell and spend them all by name: each one bought makes the next of it 15% dearer. Pure: numbers
-// and a name (a *.rules.ts that is not a content's: `collectRules` skips it).
+// rules.ts) price, sell and spend them all by name: each one bought makes the next of it 15% dearer. Its blast and fire are
+// the raid's (src/life/lights/raid/). Pure: a name and a price (a *.rules.ts that is not a content's: `collectRules`
+// skips it).
 
-/** Where it may be put down: a circle of `r` columns, or a line of at most `most` columns `width` either side. */
-export type PowerMark = { kind: 'circle'; r: number; on: 'water' | 'any' } | { kind: 'line'; most: number; width: number; on: 'water' };
-
-/** What it does to a vessel inside its mark. */
-export interface PowerEffect {
-  /** Hits a vessel takes (0: none). */
-  hits: number;
-  /** Columns a vessel is carried along its line (never onto land). */
-  carry: number;
-  /** No gun laid at a vessel inside draws tighter than wide. */
-  wide: boolean;
-  /** Seconds later a longship inside beaches (0: on time). */
-  late: number;
-}
+import type { Power } from '@/empire/lights-api';
 
 export interface PowerDef {
-  /** The folder's name: a-z, 0-9, -. Its lines are `<name>.<what>`. */
-  name: string;
+  /** The folder's name. */
+  name: Power;
   /** Gold for the first; each one bought makes the next 15% dearer. */
   price: number;
-  mark: PowerMark;
-  /** Seconds its mark lasts on the water (0: at once and gone). */
-  lasts: number;
-  /** On a foe's vessel (raiders' longships, sloops, hulks). */
-  foe: PowerEffect;
-  /** On her own (her boat, her ships); `ruins`: where its line ends on her shore, her Docks and Stalls within so many columns are ruins (0: none). */
-  own: PowerEffect & { ruins: number };
-  /** Its blast and fire are the raid's as before (src/life/lights/raid/): today's three. */
-  raid?: boolean;
 }
 
 export interface PowerKind extends PowerDef {
   readonly $type: 'power';
 }
 
-/** Nothing done to a vessel. */
-export const UNTOUCHED: PowerEffect = Object.freeze({ hits: 0, carry: 0, wide: false, late: 0 });
-
 export function definePower(d: PowerDef): PowerKind {
-  if (!/^[a-z][a-z0-9-]*$/.test(d.name)) throw new Error(`definePower: '${d.name}' is not a power's name (a-z, 0-9, -)`);
-  const size = d.mark.kind === 'circle' ? d.mark.r : d.mark.most;
-  if (![d.price, size].every((v) => Number.isFinite(v) && v > 0)) throw new Error(`definePower('${d.name}'): its price and mark must be above 0`);
-  if (![d.lasts, d.foe.hits, d.foe.carry, d.foe.late, d.own.hits, d.own.carry, d.own.late, d.own.ruins].every((v) => Number.isFinite(v) && v >= 0)) {
-    throw new Error(`definePower('${d.name}'): its numbers must be 0 or more`);
-  }
+  if (!(Number.isFinite(d.price) && d.price > 0)) throw new Error(`definePower('${d.name}'): its price must be above 0`);
   return Object.freeze({ ...d, $type: 'power' as const });
 }
 

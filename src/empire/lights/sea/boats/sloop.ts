@@ -8,8 +8,6 @@ export const sloop: BoatDef = {
   minutes: 0.4,
   top: 3.9,
   turn: 48,
-  lamp: 50,
-  rides: false,
   hits: 2,
   guns: 0,
   slots: 1,

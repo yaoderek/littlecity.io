@@ -18,7 +18,6 @@ import longship from '@/life/lights/fighting/foes/longship/longship.rules';
 import pairs from '@/life/lights/fighting/foes/red-pair/red-pair.rules';
 import sloop from '@/life/lights/fighting/foes/sloop/sloop.rules';
 import warship from '@/life/lights/fighting/foes/warship/warship.rules';
-import routeRaid, { type Trader } from '@/life/lights/home/routes/route-raid.rules';
 import gun from './acts/gun.rules';
 
 const SEA = 200, DT = 0.1;
@@ -198,40 +197,5 @@ describe('Sea 37: raiders through a crowd', () => {
         expect(start - at().z).toBeGreaterThan(0.2);
       } else expect(bumpsOf(ctx)).toHaveLength(0);
     }
-  });
-
-  test('sloop on her trade routes: at a ship on a route through a crowd; alongside it touches, never overlaps', { timeout: 120_000 }, () => {
-    let kept: Ctx | null = null;
-    const probe = defineRules<Record<string, never>, null>({ name: 'probe', read: () => ({}), install: ({ ctx }) => ((kept = ctx), { api: null }) });
-    const e = createEmpire(1, null, 0, [routeRaid, probe]);
-    e.setFire(4, 4);
-    e.setWater((x, z) => x >= 0 && z >= 0 && x < SEA && z < SEA);
-    e.tick(0, 0);
-    const ctx = kept!, c = crowd(), r = contentOf(e, routeRaid)!;
-    Object.assign(ctx.realm, { open: () => true, routes: () => [{ ship: 1, robbed: 0 }], harbours: () => [], rob: () => undefined });
-    const t: Trader = { ship: 1, x: 112, z: 92, yaw: Math.PI / 2, sailing: true, guard: null };
-    const prey = (): Afloat => ({ what: 'ship:1', x: t.x, z: t.z, heading: ((t.yaw * 180) / Math.PI + 180) % 360, long: COG[0], beam: COG[1] });
-    tellHulls(ctx, () => [...c.hulls, prey()]);
-    foesNow = () => foesOf(ctx).map((f) => boxOfFoe(f));
-    expect(r.come(t, 40, -Math.PI / 2)).toBe(true);
-    let play = 0, deepest = 0, where = '', beside = Infinity, robbed = false;
-    for (let i = 0; i < 1500 && r.raider; i++) {
-      play = Math.round((play + 0.05) * 1000) / 1000;
-      c.step(0.05);
-      if (r.raider.phase === 'hunts') t.x += 0.35 * 0.05;
-      e.tick(play * 1000, play);
-      const did = r.step(0.05, [t]);
-      robbed ||= did.end === 'robbed';
-      for (const f of foesOf(ctx))
-        for (const h of [...c.hulls, prey()]) {
-          const g = hullGap(boxOfFoe(f), h);
-          if (h.what === 'ship:1' && r.raider?.phase === 'alongside') beside = Math.min(beside, g);
-          if (g < -TOUCH && -g > deepest) [deepest, where] = [-g, `${h.what} at ${play} s, ${r.raider?.phase}`];
-        }
-    }
-    expect(deepest, where).toBe(0);
-    expect(robbed).toBe(true);
-    // (Hulls touching, as a boarding looks: no gap of water between them.)
-    expect(beside).toBeLessThan(0.12);
   });
 });

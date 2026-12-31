@@ -181,7 +181,7 @@ describe('the deck', () => {
   test('a broken or missing bag never throws', () => {
     expect(deck.read(undefined)).toEqual({ voyages: 0, dealt: 0, last: null });
     expect(deck.read({ voyages: 'x', dealt: -3, last: 4, prepared: 5 })).toEqual({ voyages: 0, dealt: 0, last: null });
-    expect(deck.read({ prepared: { name: 'squall', at: { x: 'a' } } })).toMatchObject({ prepared: { name: 'squall', at: null } });
+    expect(deck.read({ prepared: { name: 'gone', at: { x: 'a' } } })).toMatchObject({ prepared: { name: 'gone', at: null } });
     for (const bag of [null, 'deck', 7, [], { voyages: Infinity, prepared: { name: 3 } }]) {
       const base = createEmpire(1, null, 0, [deck]).snapshot() as Record<string, unknown>;
       expect(() => createEmpire(1, { ...base, content: { deck: bag } }, 0, [deck])).not.toThrow();

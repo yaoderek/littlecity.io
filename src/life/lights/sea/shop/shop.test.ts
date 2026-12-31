@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { contentOf } from '@/empire/lights/shared/content';
 import { createEmpire } from '@/empire/lights/empire';
-import { COUNTED, GEAR, GEAR_FX, GEAR_IDS, hasNet, hitShare, lampShare, readGear, reachMore, shotFxOf, SLOTS, STOCKED } from '@/empire/lights/sea/gear';
+import { COUNTED, GEAR, GEAR_FX, GEAR_IDS, hasNet, hitShare, readGear, reachMore, shotFxOf, SLOTS, STOCKED } from '@/empire/lights/sea/gear';
 import { isSold } from '@/empire/lights/sea/items';
 import { askFor, backFor, FINDS, ITEMS_PAY, OWN, OWN_IDS, ownPay, payFor, STALL } from '../../towns/stall/goods';
 import stall, { HOME } from '../../towns/stall/stall.rules';
@@ -33,28 +33,28 @@ describe('the shop', () => {
 
   test('short of gold: nothing taken', () => {
     const { e, s } = game({ gold: 10 });
-    expect(s.unlock('lamp')).toBe('gold');
+    expect(s.unlock('pumps')).toBe('gold');
     expect(e.gold).toBe(10);
   });
 
   test('bought from her card it goes straight on her; one of each; her slots by kind', () => {
     const { s } = game();
-    for (const id of ['net', 'lamp', 'long', 'heavy'] as const) s.unlock(id);
+    for (const id of ['net', 'pumps', 'long', 'heavy'] as const) s.unlock(id);
     expect(SLOTS.cog).toBe(2);
     expect(s.buy('net', 1).fitted).toBe(true);
     expect(s.buy('net', 1)).toEqual({ why: null, fitted: false }); // one of each: kept in the store
     expect(s.stock('net')).toBe(1);
-    expect(s.buy('lamp', 1).fitted).toBe(true);
+    expect(s.buy('pumps', 1).fitted).toBe(true);
     expect(s.fit('long', 1)).toBe('none');
     s.buy('long');
     expect(s.fit('long', 1)).toBe('full');
-    expect(s.on(1)).toEqual(['net', 'lamp']);
-    expect(s.unfit('lamp', 1)).toBe(true);
-    expect(s.stock('lamp')).toBe(1);
+    expect(s.on(1)).toEqual(['net', 'pumps']);
+    expect(s.unfit('pumps', 1)).toBe(true);
+    expect(s.stock('pumps')).toBe(1);
     expect(s.fit('long', 1)).toBeNull();
     expect(s.on(1)).toEqual(['net', 'long']);
     expect(s.fit('net', 'first')).toBeNull();
-    expect(s.fit('lamp', 'first')).toBe('full'); // the first boat: one slot
+    expect(s.fit('pumps', 'first')).toBe('full'); // the first boat: one slot
   });
 
   test('the mortar fits a frigate or a galleon only', () => {
@@ -78,18 +78,16 @@ describe('the shop', () => {
   });
 
   test('a broken bag reads as nothing; the effects read the bag', () => {
-    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, lamp: -1 }, on: { first: ['lamp', 'lamp', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['lamp'] }, spears: {}, looks: {}, rare: [], own: [] });
+    expect(readGear({ open: ['net', 'nope', 3], store: { net: 2.7, x: 1, copper: -1 }, on: { first: ['pumps', 'pumps', 'zz'], bad: ['net'] } })).toEqual({ open: ['net'], store: { net: 2 }, on: { first: ['pumps'] }, spears: {}, looks: {}, rare: [], own: [] });
     expect(readGear('junk')).toEqual({ open: [], store: {}, on: {}, spears: {}, looks: {}, rare: [], own: [] });
     // (Sea 43) How she looks: a colour there is, her lanterns; anything else her own canvas.
     expect(readGear({ looks: { first: { dye: 2, lanterns: true }, 3: { dye: 99 }, 4: { dye: 1.5, lanterns: 1 }, bad: { dye: 1 } } }).looks).toEqual({ first: { dye: 2, lanterns: true } });
-    const bag = { on: { '3': ['net', 'lamp', 'long', 'heavy', 'chain'] } };
+    const bag = { on: { '3': ['net', 'pumps', 'long', 'heavy', 'chain'] } };
     expect(hasNet(bag, '3')).toBe(true);
-    expect(lampShare(bag, '3')).toBe(GEAR_FX.lamp);
     expect(reachMore(bag, '3')).toBe(GEAR_FX.long);
     expect(hitShare(bag, '3')).toBe(GEAR_FX.heavy);
     expect(shotFxOf(bag, '3')).toEqual({ chain: true, fire: false });
     expect(hasNet(undefined, '3')).toBe(false);
-    expect(lampShare(bag, 'first')).toBe(1);
   });
 });
 

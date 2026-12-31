@@ -38,7 +38,7 @@ export const ownWhat = (id: OwnId): string => lines.line(`stall.${id}-what`);
 const nameOf = (id: string): string => (isOwn(id) ? ownName(id) : isRare(id) ? wreckLines.line(`wrecks.${id}`) : isItem(id) ? itemName(id) : gearName(id as GearId));
 const pictureOf = (id: string, cls: string): string => (isOwn(id) ? ownPicture(id, cls) : isRare(id) ? rareIcon(id, cls) : isItem(id) ? itemPicture(id, cls) : gearIcon(id as GearId, cls));
 
-const SHORT = ['lamp', 'firework', 'spear', 'oars', 'maiden', 'mortar', 'pumps', 'smoke'] as const;
+const SHORT = ['firework', 'spear', 'oars', 'maiden', 'mortar', 'pumps', 'smoke'] as const;
 const whatOf = (id: GearId): string => {
   const s = SHORT.find((k) => k === id);
   return s ? lines.line(`stall.short-${s}`) : gearWhat(id);

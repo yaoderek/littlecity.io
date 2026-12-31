@@ -8,7 +8,7 @@
 
 export type PowerId =
   | 'chart' | 'travel' | 'watch'
-  | 'mend' | 'calm' | 'lamp' | 'wind' | 'range' | 'walls' | 'shot' | 'guard' | 'scout' | 'iron'
+  | 'mend' | 'calm' | 'sight' | 'wind' | 'range' | 'walls' | 'shot' | 'guard' | 'scout' | 'iron'
   | 'dawn';
 
 export interface LightPower {
@@ -30,8 +30,8 @@ export const POWERS: Readonly<Record<string, LightPower>> = {
   'wonder-world-tree': { power: 'mend', n: 12 },
   /** The Upside-Down City: rough water, storms' swell and whirlpools bite with so much of their strength. */
   'wonder-upside-down': { power: 'calm', n: 0.35 },
-  /** The Drowned Cathedral: she sees so many times as far in fog and dark. */
-  'wonder-cathedral': { power: 'lamp', n: 1.7 },
+  /** The Drowned Cathedral: she sees so many times as far: the lane she explores, her helm's chart, the far shapes. */
+  'wonder-cathedral': { power: 'sight', n: 1.7 },
   /** The Sky Village: a following wind; her ships' pace. */
   'wonder-sky-village': { power: 'wind', n: 1.2 },
   /** The Babel Spire: her guns reach so many columns further. */

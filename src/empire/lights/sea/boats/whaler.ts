@@ -9,8 +9,6 @@ export const whaler: BoatDef = {
   minutes: 0.5,
   top: 2.9,
   turn: 70,
-  lamp: 50,
-  rides: false,
   hits: 3,
   guns: 0,
   slots: 1,

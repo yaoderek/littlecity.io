@@ -58,8 +58,8 @@ export function chartSource(h: ChartHost): ChartSource {
     view,
     her: () => ({ x: voyage.boat.x, z: voyage.boat.z, heading: voyage.boat.heading }),
     yaw: () => view.getEyeCamera()?.yaw ?? voyage.boat.heading,
-    // (Fighting 23 §5) A spyglass: the chart reaches twice as far.
-    reach: () => CHART.reach * chartShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * (boatOf(voyage.craft.kind)?.sees ? 1.5 : 1),
+    // (Fighting 23 §5) A spyglass: the chart reaches twice as far. (Home 45) So much farther with the Drowned Cathedral's light.
+    reach: () => CHART.reach * chartShare(contentOf(empire, shopRules)?.bag, craftUpKey(voyage.craft)) * (empire.lightPower('sight') ?? 1) * (boatOf(voyage.craft.kind)?.sees ? 1.5 : 1),
     dots() {
       const out: ChartDot[] = [];
       const target = contentOf(empire, fleetRules)?.focused ?? null;

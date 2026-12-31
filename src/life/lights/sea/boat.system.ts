@@ -143,11 +143,8 @@ interface State {
   swing: number | null;
   dressing: DressingPlan | null;
   paths: Paths;
-  /** (Sea, order 03) Two of the crew bailing as she takes water. */
-  bailers: Walker[];
   /** The heavy sea and the water she has taken, as drawn (eased), and the marks' counters. */
   heavy: number;
-  low: number;
   glintSeq: number;
   capSeq: number;
   /** (Sea 36) Since the last spray of the dolphins' rush. */
@@ -227,11 +224,11 @@ export function drawnBoat(stage: LifeStage): { x: number; y: number; z: number }
   return states.get(stage)?.drawn ?? null;
 }
 /** (For tests and pictures) The sea's marks alive now, and how she rides: the heavy sea and her taken water as drawn. */
-export function seaMarks(stage: LifeStage): { glints: number; caps: number; spray: number; heavy: number; low: number; bailers: number; free: number } | null {
+export function seaMarks(stage: LifeStage): { glints: number; caps: number; spray: number; heavy: number; free: number } | null {
   const st = states.get(stage);
   if (!st) return null;
   const n = (m: Stroke['mark']): number => st.strokes.filter((k) => k.mark === m && k.t < k.life).length;
-  return { glints: n('glint'), caps: n('cap'), spray: n('spray'), heavy: st.heavy, low: st.low, bailers: st.low > 0.12 ? st.bailers.length : 0, free: RIG.free };
+  return { glints: n('glint'), caps: n('cap'), spray: n('spray'), heavy: st.heavy, free: RIG.free };
 }
 /** Her hull as drawn this frame: its matrix and where she is (world units, her yaw), or null while she is not drawn afloat. */
 export function hullOf(stage: LifeStage): { m: readonly number[]; x: number; y: number; z: number; yaw: number } | null {
@@ -272,8 +269,6 @@ function release(st: State): void {
   st.helmsman?.release();
   st.rower?.release();
   for (const w of st.hands) w.release();
-  for (const w of st.bailers) w.release();
-  st.bailers = [];
   st.sails = [];
   st.canvasNow = 0;
   st.dress?.release();
@@ -687,14 +682,13 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (Sea, order 03) A heavy sea: long swells lift and drop her, she pitches and rolls (6 degrees at most, two
   // uneven beats each, so no two are alike); as she takes water she rides lower, to a quarter of her freeboard.
   // (Sea 30) Rough water is a heavy sea to her (./hostile/rough-sea): she pitches and rolls, spray over her bow.
-  st.heavy += ((v.helm ? Math.max(v.heavy, roughHere(st.stage, b.x, b.z)) : 0) - st.heavy) * Math.min(1, dt * 0.7);
-  st.low += ((v.helm ? v.taking : 0) - st.low) * Math.min(1, dt * 0.8);
+  st.heavy += ((v.helm ? roughHere(st.stage, b.x, b.z) : 0) - st.heavy) * Math.min(1, dt * 0.7);
   const hv = st.heavy;
   // (Sea 51) In rough water and storms half as much again.
   const wild = 1 + 0.5 * (v.helm ? roughHere(st.stage, b.x, b.z) : 0), most = TOSS * wild;
   const toss = (k: number): number => Math.max(-most, Math.min(most, k));
   // (Heavy with water she pitches less.)
-  const hPitch = wild * hv * (1 - 0.65 * st.low) * (Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03);
+  const hPitch = wild * hv * (Math.sin(seconds * 1.13) * 0.078 + Math.sin(seconds * 0.61 + 1.1) * 0.03);
   const hRoll = wild * hv * (Math.sin(seconds * 0.83 + 0.7) * 0.07 + Math.sin(seconds * 1.71 + 2) * 0.026);
   const hHeave = wild * hv * (Math.sin(seconds * 1.13 - 1.3) * 0.1 + Math.sin(seconds * 0.61) * 0.05);
   // (Fighting 12) Going down: she heels hard over, settles by the stern, and is under in the duel's three seconds.
@@ -703,7 +697,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   const dressed = dressFirst(st, dt), kick = dressed.dress.kick();
   // (Fighting 25) A wonder's great wave: she climbs it end on, or it rolls her.
   const crest = waveSwellOf(st.stage, b.x, b.z, yaw);
-  const x = b.x, y = SEA_Y - 0.03 + settle + swell.heave * (1 - way * 0.4) + hHeave + crest.heave - st.low * RIG.free * 0.75 - under * (RIG.headY + 1) + kick.heave, z = b.z;
+  const x = b.x, y = SEA_Y - 0.03 + settle + swell.heave * (1 - way * 0.4) + hHeave + crest.heave - under * (RIG.headY + 1) + kick.heave, z = b.z;
   st.hull!.setMatrix(fly(x, y, z, yaw, toss(swell.pitch + lift + hPitch) + crest.pitch - 0.3 * Math.min(1, sink * 1.6) + kick.pitch, toss(swell.roll + heel + hRoll) + crest.roll + 0.55 * Math.min(1, sink * 2) + kick.roll, 1, st.m));
   st.pose = { x, y, z, yaw };
   // Spray breaks at her bow as it comes down into a swell.
@@ -768,18 +762,6 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
     st.helmsman.sitAboard(st.m, b0.x, b0.y, b0.z);
     st.helmsman.update(dt);
   } else if (st.helmsman) st.helmsman.hide();
-  // Two of the crew bail as she takes water: bent over the bilge either side of the mast, turn about.
-  if (st.low > 0.12 && aboard && !crewActs()) {
-    const c = Math.cos(yaw), s = Math.sin(yaw);
-    for (let i = 0; i < 2; i++) {
-      const h = (st.bailers[i] ??= new Walker(st.stage, 0xba11 + i * 97, i + 21));
-      const side = i ? 1 : -1, along = RIG.mastZ + (i ? 0.55 : -0.5);
-      const stoop = Math.sin(seconds * 2.1 + i * Math.PI) > 0;
-      h.still = stoop ? 'tend' : 'stand';
-      h.at({ x: x + s * along + c * side * 0.16, y: y + RIG.seat.y - 0.04, z: z + c * along - s * side * 0.16 }, yaw + side * (Math.PI / 2));
-      h.update(dt);
-    }
-  } else for (const h of st.bailers) h.hide();
   glitter(st, v, x, z, dt);
   whitecaps(st, x, z, hv, dt);
   // Wake: a V of short strokes off her bow, a trail astern; only under way.
@@ -812,7 +794,7 @@ function draw(st: State, dt: number, seconds: number, w: { dirX: number; dirZ: n
   // (the fleet's drawing gives her pose); the first boat is not drawn over her. Her pose stays (tags, the gun, wake).
   if (v.craft.ship !== null) {
     for (const h of [st.hull, st.sail, ...st.sails, st.furl, st.yard, st.pennant, st.lantern, st.lanternDark, st.dinghy]) h?.setMatrix(HIDDEN);
-    for (const w of [st.helmsman, ...st.hands, ...st.bailers]) w?.hide();
+    for (const w of [st.helmsman, ...st.hands]) w?.hide();
     // (Slice 05) Her first boat sails in her fleet like any ship of hers: drawn where the fleet has her.
     if (!drawFollowing(st, dt, seconds, w)) st.dress?.hide();
   } else st.follow = null;
@@ -905,7 +887,7 @@ export default defineSystem<State>({
   order: 41,
   create(ctx) {
     const st: State = {
-      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], canvasNow: 0, furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, swing: null, sliding: false, dressing: null, paths: new Paths(), bailers: [], heavy: 0, low: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
+      stage: ctx.stage, shape: null, show: null, hull: null, sail: null, sails: [], canvasNow: 0, furl: null, yard: null, canvas: newCanvas(1), follows: newCanvas(2), cloth: { belly: 1, swing: 0 }, pennant: null, lantern: null, lanternDark: null, pose: null, wreck: null, dinghy: null, helmsman: null, rower: null, hands: [], doors: [], waited: 0, swing: null, sliding: false, dressing: null, paths: new Paths(), heavy: 0, glintSeq: 1, capSeq: 1, rush: 0, foam: null, plunged: false,
       set: 0, brace: 0, was: null, repair: null, wake: 0, trail: 0, strokes: [], lastX: 0, lastZ: 0, lastHeading: 0, turnRate: 0, speedWas: 0, drawn: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };

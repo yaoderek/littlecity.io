@@ -8,9 +8,8 @@ import { powersTown } from './town';
 
 describe('the powers', () => {
   it('are every power in the folder, the cheapest first', () => {
-    expect(POWERS.map((p) => p.name)).toEqual(['lightning', 'fog', 'bomb', 'wave', 'big-one']);
+    expect(POWERS.map((p) => p.name)).toEqual(['lightning', 'bomb', 'big-one']);
     expect(POWERS.map((p) => p.price)).toEqual(POWERS.map((p) => p.price).sort((a, b) => a - b));
-    expect(POWERS.filter((p) => p.raid).map((p) => p.name)).toEqual(['lightning', 'bomb', 'big-one']);
   });
 
   it('each one bought makes the next of it 15% dearer, every power alike', () => {
@@ -26,9 +25,9 @@ describe('the powers', () => {
     }
     expect(e.gold).toBe(100000 - POWERS.reduce((sum, d) => sum + [0, 1, 2].reduce((a, n) => a + Math.round(d.price * 1.15 ** n), 0), 0));
     expect(p.buyPower('nothing')).toBe(false);
-    const poor = powersTown({ gold: 149 });
-    expect(poor.p.buyPower('fog')).toBe(false);
-    expect(poor.e.gold).toBe(149);
+    const poor = powersTown({ gold: POWER.lightning - 1 });
+    expect(poor.p.buyPower('lightning')).toBe(false);
+    expect(poor.e.gold).toBe(POWER.lightning - 1);
   });
 
   it('an old save with powers held and bought loads and means the same', () => {
@@ -38,15 +37,14 @@ describe('the powers', () => {
       { power: 'bomb', price: Math.round(POWER.bomb * 1.15), held: 0 },
       { power: 'big-one', price: Math.round(POWER['big-one'] * 1.15), held: 1 },
     ]);
-    expect(p.list().map((x) => [x.power, x.held])).toEqual([['lightning', 2], ['fog', 0], ['bomb', 0], ['wave', 0], ['big-one', 1]]);
+    expect(p.list().map((x) => [x.power, x.held])).toEqual([['lightning', 2], ['bomb', 0], ['big-one', 1]]);
     expect(e.usePower('big-one')).toBe(true);
     expect(e.usePower('big-one')).toBe(false);
   });
 
-  it('a power not held, unknown, or put nowhere it may be is refused and nothing is spent', () => {
-    const { p } = powersTown({ gold: 5000, shore: 50 });
+});
     expect(p.usePower('fog', { x: 10, z: 10 })).toBe(null);
-    p.buyPower('fog');
+    p.buyPower('lightning');
     p.buyPower('wave');
     expect(p.usePower('fog')).toBe(null);
     expect(p.usePower('fog', { x: 60, z: 10 })).toBe(null);

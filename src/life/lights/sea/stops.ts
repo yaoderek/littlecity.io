@@ -35,7 +35,7 @@ export interface Place {
 }
 
 /** (Sea 33) `chart`: the chart's soft line (the voyage's `edge`), where she is held and told; `edge`: the world's unseen last columns (never). */
-export type Held = 'land' | 'built' | 'wreck' | 'edge' | 'chart' | 'lamp' | 'hull' | 'none';
+export type Held = 'land' | 'built' | 'wreck' | 'edge' | 'chart' | 'hull' | 'none';
 
 export interface Stop {
   run: string;
@@ -156,13 +156,13 @@ export function sailStops(place: Place, opts: { kinds?: readonly CraftKind[]; re
               if (still < 0.5) continue;
               const her: HullBox = { x: boat.x, z: boat.z, heading: boat.heading, long, beam };
               const drawn: HullBox = { ...her, long: dl, beam: db };
-              // (Sea 33: the chart's edge holds her at its soft line, `edge`; a rough patch's taking, with wrecks off.)
-              const lamp = v.taking >= 0.99 || v.edge >= 0.99;
-              const by = lamp ? { held: v.edge >= 0.99 ? ('chart' as const) : ('lamp' as const), at: '' } : heldBy(her);
+              // (Sea 33: the chart's edge holds her at its soft line, `edge`.)
+              const chart = v.edge >= 0.99;
+              const by = chart ? { held: 'chart' as const, at: '' } : heldBy(her);
               const gap = drawnGap(drawn);
-              const nothing = !lamp && gap > NOTHING;
+              const nothing = !chart && gap > NOTHING;
               out.stops.push({ run, kind, x: boat.x, z: boat.z, heading: boat.heading, held: by.held, at: by.at, gap, nothing });
-              if (opts.free && !lamp) {
+              if (opts.free && !chart) {
                 const held = { x: boat.x, z: boat.z, heading: boat.heading }, off = (): number => Math.hypot(boat.x - held.x, boat.z - held.z);
                 const tries = [[1, 1], [1, -1], [-1, 0], [-1, 1], [-1, -1], [1, 1, 3], [1, -1, 3], [1, 1, 5], [1, -1, 5]].some(([throttle, helm, astern = 0]) => {
                   Object.assign(boat, { ...held, speed: 0, throttle: 0, run: 0 });

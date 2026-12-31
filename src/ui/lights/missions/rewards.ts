@@ -107,11 +107,10 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
   }
   if (id.startsWith('deed-')) return [{ gold: contentOf(e, deeds)?.pays(id.slice('deed-'.length)) ?? 0 }];
   switch (id) {
-    case 'realm-charter':
     case 'realm-great':
       return [{ surprise: true }];
     case 'realm-route': {
-      const ship = traderFor(e, null), best = ship && pairsFor(e, ship.id)[0];
+      const ship = traderFor(e), best = ship && pairsFor(e, ship.id)[0];
       return best ? [{ rate: best.pays }] : [];
     }
     case 'guard-harbour':

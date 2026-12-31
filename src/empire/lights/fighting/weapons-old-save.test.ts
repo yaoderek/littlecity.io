@@ -23,8 +23,6 @@ describe('an old save with powers and a fitted gun', () => {
     expect(g.fittedOn()).toEqual(['long-gun']);
     expect(g.fittedOn({ kind: 'cog', ship: 2 })).toEqual(['long-gun']);
     expect(g.guns()).toBe(1);
-    const p = contentOf(e, powers)!;
-    expect(p.held('fog')).toBe(0);
     const snap = e.snapshot() as typeof OLD & { gold: number };
     expect(snap.powers).toEqual(OLD.powers);
     expect(snap.powersBought).toEqual(OLD.powersBought);

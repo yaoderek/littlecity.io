@@ -1,14 +1,14 @@
 // Sea order 02 at the helm, on the real world of seed 7: casting off once mended, any ship taken at the helm at her
-// own speed, and (Sea 33) no foundering in the dark: only a rough patch past her lamp founders her, the dinghy home.
+// own speed, and nothing founders her however far out (Sea 33); a save with every boat sunk opens in the dinghy.
 import '@/life/lights/towns/grow';
 import { afterAll, describe, expect, test } from 'vitest';
 import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { createEmpire, type Empire } from '@/empire/lights-api';
-import { BOAT_REPAIR, CRAFT, DINGHY, LAMP, TAKING } from '@/empire/lights/tuning';
+import { BOAT_REPAIR, CRAFT, DINGHY } from '@/empire/lights/tuning';
 import { MOMENTUM, steerToward } from './sailing';
-import { createVoyage, type Voyage, type VoyageEvents, type VoyageRules } from './voyage';
+import { createVoyage, type Voyage, type VoyageRules } from './voyage';
 
 afterAll(() => setMapSize(48));
 
@@ -50,12 +50,12 @@ function rulesOf(e: Empire, ships: { id: number; kind: 'cog' | 'galleon' | 'skif
   };
 }
 
-function voyageOf(rules: VoyageRules, wrecks: boolean, saved?: unknown): { v: Voyage; w: EmpireWorld } {
+function voyageOf(rules: VoyageRules): { v: Voyage; w: EmpireWorld } {
   const w = worldOf();
   const fire = w.plan.landing.fire;
   const field = maskOf(w.plan.size, [{ id: 'fire', x: fire.x, z: fire.z, great: true, reach: FIRE_REACH }], new Uint8Array(w.plan.size ** 2));
   void BEACON_REACH;
-  return { v: createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules, saved, wrecks }), w };
+  return { v: createVoyage({ plan: w.plan, height: w.terrain.height, material: w.terrain.material, atSea: [], field, rules }), w };
 }
 
 /** Steers toward a point for up to `upTo` seconds, until `done`. Seconds taken (Infinity if never). */
@@ -80,7 +80,7 @@ function outToSea(v: Voyage, w: EmpireWorld, done: () => boolean): number {
 describe('casting off', () => {
   test('a mended boat casts off at once', () => {
     const e = empireWith(100);
-    const { v } = voyageOf(rulesOf(e), false);
+    const { v } = voyageOf(rulesOf(e));
     expect(v.castOff()).toBeNull();
     expect(v.takeHelm(true)).toBe(true);
     expect(v.craft.kind).toBe('first');
@@ -94,7 +94,7 @@ describe('any ship at the helm', () => {
     ['skiff', CRAFT.skiff.top],
   ] as const)('a %s is taken by her id and sails at her own top speed', (kind, top) => {
     const e = empireWith(100);
-    const { v, w } = voyageOf(rulesOf(e, [{ id: 4, kind, state: 'idle' }, { id: 5, kind: 'cog', state: 'building' }]), false);
+    const { v, w } = voyageOf(rulesOf(e, [{ id: 4, kind, state: 'idle' }, { id: 5, kind: 'cog', state: 'building' }]));
     expect(v.takeHelm(5)).toBe(false); // still on the slip
     expect(v.takeHelm(9)).toBe(false); // no such ship
     expect(v.takeHelm(4)).toBe(true);
@@ -120,56 +120,27 @@ describe('any ship at the helm', () => {
   });
 });
 
-describe('foundering (wrecks on)', () => {
-  test('(Sea 33) far past her old lamp end she sails on: nothing taken, nothing sunk, nobody turns her', () => {
+describe('far out', () => {
+  test('(Sea 33) far from any light she sails on: nothing sunk, nobody turns her', () => {
     const e = empireWith(100);
-    const { v, w } = voyageOf(rulesOf(e), true);
+    const { v, w } = voyageOf(rulesOf(e));
     expect(v.takeHelm(true)).toBe(true);
     let most = 0;
-    let taken = 0;
     outToSea(v, w, () => {
       most = Math.max(most, v.darkAt(v.boat.x, v.boat.z));
-      taken = Math.max(taken, v.taking, v.heavy);
       return false;
     });
     // (Before Sea 33 she foundered at 45 + 8 columns from lit water.)
-    expect(most).toBeGreaterThan(LAMP.first + TAKING + 20);
-    expect(taken).toBe(0);
-    expect(v.lamp).toBe(1);
+    expect(most).toBeGreaterThan(73);
     expect(e.sunk()).toEqual([]);
     expect(v.craft.kind).toBe('first');
-  });
-
-  test('a rough patch deep enough still founders her into a saved hull; the dinghy rows home and the helm is let go', () => {
-    const e = empireWith(100);
-    const { v, w } = voyageOf(rulesOf(e), true);
-    const got: { foundered: VoyageEvents['foundered'][]; home: number } = { foundered: [], home: 0 };
-    v.on('foundered', (p) => got.foundered.push(p));
-    v.on('home', () => got.home++);
-    expect(v.takeHelm(true)).toBe(true);
-    outToSea(v, w, () => v.darkAt(v.boat.x, v.boat.z) > 20);
-    // (A patch past anything a squall lays: its dark is more than her lamp and its taking together.)
-    v.roughPatches.push({ x: v.boat.x, z: v.boat.z, radius: 6, adds: LAMP.first + TAKING + 1 });
-    v.throttle = 0;
-    v.step(0.1, WIND);
-    expect(got.foundered).toHaveLength(1);
-    v.roughPatches.length = 0;
-    const [hull] = e.sunk();
-    expect(hull).toMatchObject({ id: got.foundered[0]!.sunk, kind: 'first' });
-    expect(v.craft.kind).toBe('dinghy');
-    expect(v.helm).toBe(true);
-    expect(v.taking).toBe(0);
-    // Home at the pier: the helm is let go. (Slice 03: nobody raises or tows her; her hull stays where she sank.)
-    expect(sailTo(v, v.berth.x, v.berth.z, 900, () => !v.helm)).toBeLessThan(Infinity);
-    expect(got.home).toBe(1);
-    expect(e.sunk()).toHaveLength(1);
   });
 
   test('with every boat sunk, the dinghy lies at the home pier on a reopened game; the hull never goes away', () => {
     const e = empireWith(100);
     e.sink({ kind: 'first', ship: null, x: 10, z: 10 });
     const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 10 ** 9);
-    const { v } = voyageOf(rulesOf(back), true);
+    const { v } = voyageOf(rulesOf(back));
     expect(v.takeHelm(true)).toBe(true);
     expect(v.craft.kind).toBe('dinghy');
     expect(Math.hypot(v.boat.x - v.berth.x, v.boat.z - v.berth.z)).toBeLessThan(0.01);
@@ -179,16 +150,8 @@ describe('foundering (wrecks on)', () => {
     expect(DINGHY).toMatchObject({ sight: 10, run: 2.0, home: 4 });
   });
 
-  test('(Sea 33) with wrecks off she sails as far, and nothing sinks', () => {
-    const e = empireWith(100);
-    const { v, w } = voyageOf(rulesOf(e), false);
-    v.takeHelm(true);
-    let most = 0;
-    outToSea(v, w, () => {
-      most = Math.max(most, v.darkAt(v.boat.x, v.boat.z));
-      return false;
-    });
-    expect(most).toBeGreaterThan(LAMP.first + TAKING + 20);
+});
+    expect(most).toBeGreaterThan(73);
     expect(e.sunk()).toEqual([]);
     expect(v.craft.kind).toBe('first');
   });

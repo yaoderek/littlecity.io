@@ -248,8 +248,10 @@ export function readState(was: unknown, seed: number, now: number): LightsState 
   if (Array.isArray(o.ships))
     for (const x of o.ships as Record<string, unknown>[]) {
       if (!x || !SHIP_KINDS.includes(x.kind as ShipKind)) continue;
-      const state = x.state === 'building' || x.state === 'route' ? x.state : 'idle';
-      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' ? x.route : null, ...(x.inFleet === true ? { inFleet: true } : {}) });
+      // (Home 45) An escort's route (`guard@` and the trader she sailed beside): those are cut, she is free again.
+      const freed = typeof x.route === 'string' && x.route.startsWith('guard@');
+      const state = x.state === 'building' || (x.state === 'route' && !freed) ? x.state : 'idle';
+      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' && !freed ? x.route : null, ...(x.inFleet === true ? { inFleet: true } : {}) });
     }
   s.nextShip = Math.max(1, num(o.nextShip, 1), ...s.ships.map((x) => x.id + 1));
   s.launchedEver = o.launchedEver === true;

@@ -26,7 +26,7 @@ test('what stood stands, whole, on its own water; half paid for is finished; bot
   expect(e.owned).toEqual({ stall: 2, marketpost: 1, greatmarket: 1, drydock: 1 });
   expect(e.bought.specials).toEqual(e.owned);
   expect(e.gold).toBe(5);
-  expect(e.content).toEqual({ '@realm': { settled: [], from: {}, robbed: {} }, '@works': { levels: {} }, other: 1 });
+  expect(e.content).toEqual({ '@realm': { settled: [], from: {}, traded: false }, '@works': { levels: {} }, other: 1 });
   // Read again, nothing more is given.
   expect(setDownOldWorks(r.world, r.empire, ground, post)).toEqual({ world: r.world, empire: r.empire });
 });

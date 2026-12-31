@@ -22,10 +22,6 @@
 // tells the owner it was taken. Whether her craft is going down or gone (Fighting 12: no gun, no way, seen by no foe)
 // is answered here for the gun and the fleet (`goneOf`), by whoever keeps her hull (`keepHull`: the duel).
 //
-// Veils (order 08a): a rules (the fog power) claims circles of water with `claimVeils`; no gun laid at a ship inside
-// one draws tighter than wide (`veiledAt`), hers (the gun's rules ask) or an armed foe's (its `lay` is listed as
-// endless while the nearest of her ships it sees lies veiled, so the duel's ring round her stays wide).
-//
 // Who a foe sees (order 06a): `shipsSeen(ctx)`, the one list the duel and the fleet both ask. Her ship at the helm
 // (told within HER_STALE seconds), and every ship of hers another rules claim afloat out of harbour with
 // `claimShips` (the fleet: a ship once given an order, or lying where a foe's home holds it). A ship in harbour
@@ -236,7 +232,6 @@ interface Registry {
   carry?: Map<string, { x: number; z: number; turn: number; at: number }>;
   gone: ((craft: FoeCraft) => boolean) | null;
   ships: Map<string, () => readonly ShipClaim[]>;
-  veils: Map<string, () => readonly Veil[]>;
   /** (Fighting 46) Who says which foes hold their fire now (`holdFoes`). */
   holds?: (owner: string, f: FoeClaim) => boolean;
   /** (Sea 43) Who says which ships of hers no foe sees (`hideShips`). */
@@ -258,17 +253,10 @@ interface Registry {
 /** (Home 44) What a last hit came from, when from no gun of hers. */
 export type Arm = 'mortar' | 'missile' | 'plane';
 
-/** A circle of water no gun laid at a ship inside draws tighter than wide (columns). */
-export interface Veil {
-  x: number;
-  z: number;
-  r: number;
-}
-
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), owners: null, her: null, gone: null, ships: new Map(), veils: new Map(), lists: new Map() }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), owners: null, her: null, gone: null, ships: new Map(), lists: new Map() }));
   return r;
 };
 
@@ -314,10 +302,8 @@ const soundClaim = (f: FoeClaim): boolean => !!f && typeof f.id === 'string' && 
 const told = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /**
- * One foe as its claim says (the fields in the order they always came). `veiled`, the veils now, and `seen`, her
- * ships a foe sees (asked once a listing, and only when a foe is armed and there are veils).
- */
-function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => readonly SeenShip[]): Foe {
+ * One foe as its claim says (the fields in the order they always came). */
+function foeOf(owner: string, f: FoeClaim): Foe {
   const foe: Foe = {
     id: f.id,
     owner,
@@ -347,15 +333,6 @@ function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => 
     foe.home = arms.home;
     foe.speed = arms.speed;
   }
-  // An armed foe's gun laid at a ship in a veil never draws tight: its lay is endless while the nearest it sees is veiled.
-  if (veiled.length > 0 && foe.armed) {
-    let near: SeenShip | null = null, d = Infinity;
-    for (const o of seen()) {
-      const dd = Math.hypot(o.x - foe.x, o.z - foe.z);
-      if (dd < d) [near, d] = [o, dd];
-    }
-    if (near && inVeils(veiled, near.x, near.z)) foe.armed = { ...foe.armed, lay: Infinity };
-  }
   return foe;
 }
 
@@ -363,7 +340,7 @@ function foeOf(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => 
  * (Platform 25) The foe last made from a claim object, with every field of the claim it was made from. Owners that keep
  * their claims between listings (the wonder guns, a fleet's list) are listed many times a frame: their foes are made
  * once and given again while the claim says the same (a foe is read, never changed, by whoever lists it). A claim that
- * changed, or a foe whose lay a veil changes, is made again as before.
+ * changed is made again as before.
  */
 interface Made {
   foe: Foe;
@@ -412,21 +389,14 @@ function sameList(reg: Registry, owner: string, list: readonly FoeClaim[]): (Mad
  * foeOf, given again while its claim is the same (see `Made`); `made` null: made as before, nothing kept. `i`: the
  * claim's place in its list, where what was made of it is kept (a claim that moved up the list is made again there).
  */
-function foeKept(owner: string, f: FoeClaim, veiled: readonly Veil[], seen: () => readonly SeenShip[], made: (Made | undefined)[] | null, i: number): Foe {
-  if (!made) return foeOf(owner, f, veiled, seen);
+function foeKept(owner: string, f: FoeClaim, made: (Made | undefined)[] | null, i: number): Foe {
+  if (!made) return foeOf(owner, f);
   const m = made[i];
-  // A veil may change an armed foe's lay from one listing to the next whatever its claim says: made each time.
-  if (m && (veiled.length === 0 || !m.foe.armed) && same(m, f, owner)) return m.foe;
-  const foe = foeOf(owner, f, veiled, seen);
-  if (veiled.length === 0 || !foe.armed) made[i] = said(f, foe, owner);
+  if (m && same(m, f, owner)) return m.foe;
+  const foe = foeOf(owner, f);
+  made[i] = said(f, foe, owner);
   return foe;
 }
-
-/** Her ships a foe sees, worked out once a listing when first asked. */
-const seenOnce = (ctx: Ctx): (() => readonly SeenShip[]) => {
-  let seen: readonly SeenShip[] | null = null;
-  return () => (seen ??= shipsSeen(ctx));
-};
 
 /**
  * Every foe claimed, in the owners' order (by name); a claim whose list throws or lies has none. (Platform 14d:
@@ -435,12 +405,10 @@ const seenOnce = (ctx: Ctx): (() => readonly SeenShip[]) => {
 export function foesOf(ctx: Ctx): Foe[] {
   const out: Foe[] = [];
   const reg = registryOf(ctx);
-  const veiled = reg.veils.size > 0 ? veilsOf(ctx) : [];
-  const seen = seenOnce(ctx);
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
     const made = sameList(reg, owner, list);
-    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, heldOr(reg, owner, list[i]!), veiled, seen, made, i));
+    for (let i = 0; i < list.length; i++) if (soundClaim(list[i]!)) out.push(foeKept(owner, heldOr(reg, owner, list[i]!), made, i));
   }
   return out;
 }
@@ -457,7 +425,7 @@ export function foeBy(ctx: Ctx, owner: string, id: string | null): Foe | undefin
   if (!claim) return undefined;
   const list = listOf(claim), made = sameList(reg, owner, list);
   const i = list.findIndex((f) => soundClaim(f) && (id === null || f.id === id));
-  return i < 0 ? undefined : foeKept(owner, heldOr(reg, owner, list[i]!), reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, i);
+  return i < 0 ? undefined : foeKept(owner, heldOr(reg, owner, list[i]!), made, i);
 }
 
 /**
@@ -481,7 +449,7 @@ export function foeById(ctx: Ctx, id: string, afloat = false): Foe | undefined {
     }
   }
   if (!ff || fo === null) return undefined;
-  return foeKept(fo, heldOr(reg, fo, ff), reg.veils.size > 0 ? veilsOf(ctx) : [], seenOnce(ctx), made, at);
+  return foeKept(fo, heldOr(reg, fo, ff), made, at);
 }
 
 /** (Platform 14d) The claims as their owners list them now, by owner in order: the tests' old foesOf reads them. */
@@ -787,34 +755,6 @@ export function holdFoes(ctx: Ctx, held: (owner: string, f: FoeClaim) => boolean
   registryOf(ctx).holds = held;
 }
 const heldOr = (reg: Registry, owner: string, f: FoeClaim): FoeClaim => (reg.holds && f.armed && reg.holds(owner, f) ? { ...f, armed: undefined, moves: undefined, boards: undefined } : f);
-
-/** A rules (the fog power) claims its veils, asked whenever wanted; a second claim of one name replaces the first. */
-export function claimVeils(ctx: Ctx, name: string, list: () => readonly Veil[]): void {
-  registryOf(ctx).veils.set(name, list);
-}
-
-/** Every veil now (a list that throws or lies gives none). */
-export function veilsOf(ctx: Ctx): Veil[] {
-  const reg = registryOf(ctx);
-  const out: Veil[] = [];
-  for (const name of [...reg.veils.keys()].sort()) {
-    let list: readonly Veil[];
-    try {
-      list = reg.veils.get(name)!();
-    } catch {
-      list = [];
-    }
-    for (const v of Array.isArray(list) ? list : []) if (v && [v.x, v.z, v.r].every(Number.isFinite) && v.r > 0) out.push({ x: v.x, z: v.z, r: v.r });
-  }
-  return out;
-}
-
-const inVeils = (vs: readonly Veil[], x: number, z: number): boolean => vs.some((v) => Math.hypot(x - v.x, z - v.z) <= v.r);
-
-/** A ship at (x, z) lies in a veil: no gun laid at it draws tighter than wide. */
-export function veiledAt(ctx: Ctx, x: number, z: number): boolean {
-  return registryOf(ctx).veils.size > 0 && inVeils(veilsOf(ctx), x, z);
-}
 
 /** Puts `claimFoes` on the context (installFighting). A second claim of one name replaces the first. */
 export function installFoes(ctx: Ctx): void {

@@ -9,8 +9,6 @@ export const smack: BoatDef = {
   minutes: 0.4,
   top: 2.4,
   turn: 45,
-  lamp: 60,
-  rides: false,
   hits: 4,
   guns: 0,
   slots: 1,

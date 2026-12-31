@@ -18,7 +18,7 @@ import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
 import { powerOf } from '../lighthouses/powers';
 import { dropGear } from '../sea/gear';
-import { buyPowerOf, givePowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
+import { buyPowerOf, givePowerOf, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
 export { FIGHTING_BAG };
@@ -50,7 +50,6 @@ const holds = (ctx: Ctx): RaidHolds => {
 
 export function installFighting(ctx: Ctx): void {
   installFoes(ctx);
-  installPowers(ctx);
   const s = ctx.s;
   const emit = ctx.emit;
   const held = holds(ctx);
@@ -499,7 +498,7 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       return buyPowerOf(ctx, p);
     },
     usePower(p) {
-      return usePowerOf(ctx, p) !== null;
+      return usePowerOf(ctx, p);
     },
     setRaided() {
       if (s.raided) return;

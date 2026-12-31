@@ -1,6 +1,6 @@
 // `?empire=new&ready=ship-card` (Sea 29): a ship's own card. Chapter 6, her first boat and three cogs at the yard's
 // quay (the listed `fleet` scene); the first cog, the Gull, has her hull and guns upgraded once, a fishing net and a
-// bright lamp fitted (her two slots full: the net over her rail, the lantern at her stern) and long guns waiting in
+// spyglass fitted (her two slots full: the net over her rail, the spyglass on her deck) and long guns waiting in
 // the store; 2,000 gold and 120 Blocks. Her card opens on her Ship tab, as a right click on her opens it.
 
 import { defineScene, type SceneHandle } from '@/app/ready/scene';
@@ -21,7 +21,7 @@ let gull: number | null = null;
 export default defineScene({
   id: 'ship-card',
   name: 'A ship’s own card',
-  sees: 'Chapter 6, her first boat and three cogs at the quay. The Gull’s card is open on Ship: Hull and Guns at level 1 with her numbers as bars, her Lamp, her two slots full (a fishing net over her rail and a bright lamp at her stern, both seen on her) and long guns in the store with Fit.',
+  sees: 'Chapter 6, her first boat and three cogs at the quay. The Gull’s card is open on Ship: Hull and Guns at level 1 with her numbers as bars, her two slots full (a fishing net over her rail and a spyglass on her deck, both seen on her) and long guns in the store with Fit.',
   from: 'fleet',
   make({ st, look, state }) {
     inTheDay(state);
@@ -31,7 +31,7 @@ export default defineScene({
         st.grant({ gold: UPGRADE_PRICE[0]!.gold, blocks: UPGRADE_PRICE[0]!.blocks });
         st.e.upgrade?.(cog, w);
       }
-      for (const id of ['net', 'lamp', 'long'] as const) {
+      for (const id of ['net', 'spyglass', 'long'] as const) {
         // (A grant makes the stage's empire again: the Shop is asked of the new one.)
         st.grant({ gold: GEAR[id].unlock + GEAR[id].price });
         const sh = contentOf(st.e, shop);

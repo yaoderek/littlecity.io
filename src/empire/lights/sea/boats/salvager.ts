@@ -8,8 +8,6 @@ export const salvager: BoatDef = {
   minutes: 0.8,
   top: 1.9,
   turn: 34,
-  lamp: 70,
-  rides: false,
   hits: 6,
   guns: 0,
   slots: 2,

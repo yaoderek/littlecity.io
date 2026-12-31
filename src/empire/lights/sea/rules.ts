@@ -95,7 +95,7 @@ export function installSea(ctx: Ctx): void {
   const yardAt = (k: string): CellKey | null => (ctx.yardList.find((y) => y.key === k) ?? ctx.boatyards.find((y) => y.key === k))?.at ?? null;
   function shipProgress(sh: LightsState['ships'][number]): number {
     if (sh.state !== 'building') return 1;
-    return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (ctx.realm.shipMinutes(sh.kind, yardAt(sh.yard)) * 60_000)));
+    return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (ctx.realm.shipMinutes(sh.kind) * 60_000)));
   }
   /** (Fighting 30) The clock at the last look at the slips. */
   let slipsAt = s.now;
@@ -130,14 +130,14 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
   /** Her yards of both shapes: the slip of Docks, and (Sea 43) the boathouse older towns have. `slip` 0: a Dock of it is gone. */
   const yardsAll = (): { key: string; at: CellKey; slip: number }[] => [...ctx.yardList, ...ctx.boatyards.map((y) => ({ key: y.key, at: y.at, slip: y.level }))];
   /** (Home 37) What any yard's card shows: the ship on its slip, and the one list of ships. */
-  const slipAt = (yard: string, at: CellKey, slip: number): Pick<Yard, 'building' | 'offers'> => {
+  const slipAt = (yard: string, slip: number): Pick<Yard, 'building' | 'offers'> => {
     const on = s.ships.find((sh) => sh.yard === yard && sh.state === 'building'), blocks = ctx.blocksLeft();
     return {
       building: on ? on.id : null,
       // (Fighting 31) A wonder's ship: one of each, once her wonder gave her.
       offers: SHIP_LIST.map((kind) => {
-        const price = ctx.realm.shipPrice(kind, at), unlock = isUnlocked(s, kind) ? 0 : SHIPS[kind].unlock;
-        return { kind, unlock, price, blocks: shipBlocks(kind), minutes: ctx.realm.shipMinutes(kind, at), can: !on && slip > 0 && unlock === 0 && s.gold >= price && blocks >= shipBlocks(kind) };
+        const price = ctx.realm.shipPrice(kind), unlock = isUnlocked(s, kind) ? 0 : SHIPS[kind].unlock;
+        return { kind, unlock, price, blocks: shipBlocks(kind), minutes: ctx.realm.shipMinutes(kind), can: !on && slip > 0 && unlock === 0 && s.gold >= price && blocks >= shipBlocks(kind) };
       }),
     };
   };
@@ -200,7 +200,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
       return null;
     },
     farSight() {
-      return FAR_SIGHT * (powerOf(s, 'scout') ?? 1);
+      return FAR_SIGHT * (powerOf(s, 'scout') ?? 1) * (powerOf(s, 'sight') ?? 1);
     },
     salvageWhy(id) {
       const f = ctx.findsById.get(id);
@@ -308,9 +308,9 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     yards() {
       return [
-        ...ctx.yardList.map((y) => ({ key: y.key, at: y.at, slip: y.slip, tier: y.slip, grow: y.grow ?? null, ...(y.pieces ? { pieces: y.pieces } : {}), ...slipAt(y.key, y.at, y.slip) })),
+        ...ctx.yardList.map((y) => ({ key: y.key, at: y.at, slip: y.slip, tier: y.slip, grow: y.grow ?? null, ...(y.pieces ? { pieces: y.pieces } : {}), ...slipAt(y.key, y.slip) })),
         // (Sea 43; Home 37) An older town's boathouse: a small shipyard where it stands.
-        ...ctx.boatyards.map((y) => ({ key: y.key, at: y.at, slip: y.level, tier: y.level, grow: y.level === 0 ? { part: 'slip' as const, cols: slipOfHouse(y.house, y.rot).filter((c) => !y.docks.includes(key(c.x, 0, c.z))), y: 0 } : null, pieces: y.pieces, house: y.house, rot: y.rot, more: y.more, onto: y.onto, ...slipAt(y.key, y.at, y.level) })),
+        ...ctx.boatyards.map((y) => ({ key: y.key, at: y.at, slip: y.level, tier: y.level, grow: y.level === 0 ? { part: 'slip' as const, cols: slipOfHouse(y.house, y.rot).filter((c) => !y.docks.includes(key(c.x, 0, c.z))), y: 0 } : null, pieces: y.pieces, house: y.house, rot: y.rot, more: y.more, onto: y.onto, ...slipAt(y.key, y.level) })),
       ];
     },
     unlockShip(kind) {
@@ -324,8 +324,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     buildShip(yard, kind) {
       // (Home 37) Every yard whose slip is whole builds every kind she has unlocked, whatever its size.
       const y = yardsAll().find((x) => x.key === yard);
-      if (!y || !slipAt(y.key, y.at, y.slip).offers.find((x) => x.kind === kind)?.can) return false;
-      s.gold -= ctx.realm.shipPrice(kind, y.at);
+      if (!y || !slipAt(y.key, y.slip).offers.find((x) => x.kind === kind)?.can) return false;
+      s.gold -= ctx.realm.shipPrice(kind);
       s.lost.blocks += shipBlocks(kind); // spent outside the world, as her upgrades' are
       s.ships.push({ id: s.nextShip++, kind, state: 'building', startedAt: s.now, yard, route: null });
       emit('changed', null);
@@ -359,13 +359,13 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
   };
 }
 
-/** Ends a ship's trade route: she is idle, and her escort with her. False: she is on none. */
+/** Ends a ship's trade route: she is idle. False: she is on none. */
 export function recallShip(ctx: Ctx, ship: number): boolean {
   const sh = ctx.s.ships.find((x) => x.id === ship);
   if (!sh || sh.state !== 'route') return false;
   sh.state = 'idle';
   sh.route = null;
-  ctx.realm.tick(); // (her escort is idle too)
+  ctx.realm.tick();
   ctx.restaff();
   ctx.emit('changed', null);
   return true;
