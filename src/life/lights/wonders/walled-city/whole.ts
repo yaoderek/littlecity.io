@@ -232,8 +232,12 @@ export function stretchOf(x: number, z: number): number {
   }
   return stretches[col(x, z)]!;
 }
+/** (Platform 44) The walls' and the rows' columns as the page's build worked them out: with them nobody measures the walls till she comes near. */
+let given: { walls: (P & { ring: RingId })[]; rows: { at: P; on: readonly P[] }[] } | null = null;
+export const giveColumns = (made: NonNullable<typeof given>): void => void (given = made);
 /** The walls' columns between their towers. */
 export function wallColumns(): (P & { ring: RingId })[] {
+  if (given) return given.walls;
   const out: (P & { ring: RingId })[] = [];
   for (let z = 0; z < ACROSS; z++) for (let x = 0; x < ACROSS; x++) {
     const ring = wallAt(x, z);
@@ -243,6 +247,7 @@ export function wallColumns(): (P & { ring: RingId })[] {
 }
 /** The rows' columns, each with the two of the wall it leans on, the nearest: both down, it goes with them, house and all. */
 export function rowColumns(): { at: P; on: readonly P[] }[] {
+  if (given) return given.rows;
   const out: { at: P; on: readonly P[] }[] = [];
   for (let z = 0; z < ACROSS; z++) for (let x = 0; x < ACROSS; x++) {
     if (!rowAt(x, z)) continue;

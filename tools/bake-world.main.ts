@@ -3,11 +3,13 @@ import '@/life/lights/towns/grow';
 import { allPorts } from '@/world/big/ports';
 import { loadContentRules } from '@/empire/lights/shared/content';
 import { loadContentShows } from '@/life/discover';
+import type { BakedPlans } from '@/app/baked-world';
 import { cutCity, FIRST_SHAPES, readied, THE_WORLD } from '@/app/lights';
 import { columnIndex, keyX, keyZ } from '@/core/grid';
 import { fromPlain, toPlain } from '@/core/plain';
 import type { Block, World } from '@/core/world';
-import { allStretches } from '@/life/lights/wonders/walled-city/whole';
+import { BUILDINGS, levelsOf } from '@/life/lights/fighting/last-battle/city';
+import { allStretches, rowColumns, wallColumns } from '@/life/lights/wonders/walled-city/whole';
 import { cutResult } from '@/resolve/district-pieces';
 import { districtJob, planOf, runDistrict } from '@/resolve/district-work';
 import { districtsOf, keyOf } from '@/resolve/districts';
@@ -30,10 +32,10 @@ export async function bake(): Promise<Uint8Array> {
   // (Never shipped unread: the page opens what is read here.)
   const read = unpackWorld(world.slice().buffer, THE_WORLD, LANDING);
   for (const k of ['world', 'terrain', 'plan', 'ports'] as const) if (JSON.stringify(read?.[k], plain) !== JSON.stringify(g[k], plain)) throw new Error(`the world read back is not the world made: its ${k}`);
-  const plans = districts(g);
+  const plans: BakedPlans = { districts: districts(g), walls: wallColumns(), rows: rowColumns(), levels: BUILDINGS.map((b) => [b.id, levelsOf(b).map((l) => [...l])]) };
   const file = packRuns([world, allStretches(), new TextEncoder().encode(toPlain(plans))]);
   const said = unpackRuns(file.buffer)![2];
-  if (toPlain(fromPlain(new TextDecoder().decode(said))) !== toPlain(plans)) throw new Error('the districts read back are not those worked out');
+  if (toPlain(fromPlain(new TextDecoder().decode(said))) !== toPlain(plans)) throw new Error('the plans read back are not those worked out');
   return file;
 }
 

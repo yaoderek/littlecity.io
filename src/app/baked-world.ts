@@ -4,11 +4,19 @@
 // dev site, a dev server), or it did not come: null, and all of it is made as before.
 
 import { fromPlain } from '@/core/plain';
-import { giveStretches } from '@/life/lights/wonders/walled-city/whole';
+import { giveLevels } from '@/life/lights/fighting/last-battle/city';
+import { giveColumns, giveStretches, type rowColumns, type wallColumns } from '@/life/lights/wonders/walled-city/whole';
 import { setReadyMade, type ReadyDistrict } from '@/resolve/ready-made';
 import { unpackRuns, unpackWorld } from '@/world/big/baked';
 import type { EmpireWorld } from '@/world/big/empire-world';
 
+export interface BakedPlans {
+  districts: ReadyDistrict[];
+  walls: ReturnType<typeof wallColumns>;
+  rows: ReturnType<typeof rowColumns>;
+  /** The great buildings' blocks by their levels, by name. */
+  levels: [string, number[][]][];
+}
 interface Parts {
   worldSoon?: Promise<ArrayBuffer | null> | null;
 }
@@ -27,7 +35,10 @@ export async function bakedWorld(seed: number, landing: number): Promise<EmpireW
     const g = world && stretches && plans ? unpackWorld(world, seed, landing) : null;
     if (!g) return null;
     giveStretches(new Uint8Array(stretches!));
-    setReadyMade(fromPlain(new TextDecoder().decode(plans)) as ReadyDistrict[]);
+    const { districts, walls, rows, levels } = fromPlain(new TextDecoder().decode(plans)) as BakedPlans;
+    giveColumns({ walls, rows });
+    giveLevels(levels);
+    setReadyMade(districts);
     return g;
   } catch (error) {
     console.warn('the world is made here', error);
