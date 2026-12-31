@@ -16,9 +16,9 @@ export const TOWN_PASSES = {
 /** Drawn over the page, with the surface's shader and never the page's ground. */
 export const OVER_PASSES = { overlay: { OVERLAY: 1 }, ghost: { GHOST: 1 } } as const satisfies Record<string, Defines>;
 
-/** The page (the composite): its ink from the half-size mask or its own finer depth, and what lies over it (`blocks`: the mist read off its blocks where it may be). */
-export const pageDefines = (o: { halfInk: boolean; fine: boolean; mist: boolean; big: boolean; blocks?: boolean }): Defines => ({
-  ...(o.halfInk ? { INK_TEX: 1 } : o.fine ? { FINE_DEPTH: 1 } : {}),
+/** The page (the composite): its ink from the half-size mask or its own finer depth (`asked`: a uniform says which), and what lies over it (`blocks`: the mist read off its blocks where it may be). */
+export const pageDefines = (o: { halfInk: boolean; fine: boolean | 'asked'; mist: boolean; big: boolean; blocks?: boolean }): Defines => ({
+  ...(o.halfInk ? { INK_TEX: 1 } : o.fine === 'asked' ? { FINE_ASK: 1 } : o.fine ? { FINE_DEPTH: 1 } : {}),
   ...(o.mist ? { LIGHT_MIST: 1, ...(o.blocks ? { MIST_LOW: 1 } : {}) } : o.big ? { INK_AWAY: 1 } : {}),
 });
 /** The page's shader as the pass that works the mist out once a block (./mist-page.ts). */

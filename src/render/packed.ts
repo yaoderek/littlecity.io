@@ -37,6 +37,13 @@ export function packOutputs(fragment: string): string {
   return fragment.replace(TWO, 'vec4 oColor;\nvec4 oId;\nlayout(location = 0) out highp uvec4 oPacked;').replace(MAIN, 'void lcMain(){') + PACK;
 }
 
+/**
+ * (Platform 44) The same shader, its pictures read without asking how far apart its neighbours read (textureLod). Every branch and
+ * loop with a plain `texture()` in it Direct3D's compiler works out in full, for that; none of the pictures read has smaller copies of
+ * itself, and each is read alike near and far, so what is read is the same. Not for one that has (./sheet-rain.ts, the map's marks).
+ */
+export const plainReads = (fragment: string): string => `#define texture(s, uv) textureLod(s, uv, 0.0)\n${fragment}`;
+
 /** Splits the packed target into the colour and the ink ids. */
 export const unpackFragment = /* glsl */ `
 precision highp float;

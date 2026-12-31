@@ -374,11 +374,20 @@ float depthEdgeAt(vec2 uv, vec2 px){
 // crease a pixel or less wide popped on and off as it crossed pixel centres while the camera moved.
 // Where the picture is not super-sampled, silhouettes (the wider outline) keep two: the other two
 // would read the same depth texels. Where it is (FINE_DEPTH), each tap has depth texels of its own.
+#ifdef FINE_ASK
+uniform float uFineInk;   // 1: the town is drawn finer than the page
+#endif
 float edge(vec2 uv, float thick){
   vec2 px = thick * uPR * 0.5 / uOut;
   vec2 q = 0.5 / uOut;
   vec2 t1 = vec2(q.x, 0.5 * q.y), t2 = vec2(-0.5 * q.x, q.y), t3 = vec2(-q.x, -0.5 * q.y), t4 = vec2(0.5 * q.x, -q.y);
-#ifdef FINE_DEPTH
+#ifdef FINE_ASK
+  // (Platform 44) Either, as the page is told: the one program for both, where another takes seconds to build (../packed.ts).
+  vec4 surf = vec4(surfaceEdgeAt(uv + t1, px), surfaceEdgeAt(uv + t2, px), surfaceEdgeAt(uv + t3, px), surfaceEdgeAt(uv + t4, px));
+  float d1 = depthEdgeAt(uv + t1, px), d3 = depthEdgeAt(uv + t3, px);
+  if (uFineInk < 0.5) return max(dot(surf, vec4(0.25)), 0.5 * (d1 + d3));
+  return 0.25 * (max(surf.x, d1) + max(surf.y, depthEdgeAt(uv + t2, px)) + max(surf.z, d3) + max(surf.w, depthEdgeAt(uv + t4, px)));
+#elif defined(FINE_DEPTH)
   return 0.25 * (max(surfaceEdgeAt(uv + t1, px), depthEdgeAt(uv + t1, px)) + max(surfaceEdgeAt(uv + t2, px), depthEdgeAt(uv + t2, px))
                + max(surfaceEdgeAt(uv + t3, px), depthEdgeAt(uv + t3, px)) + max(surfaceEdgeAt(uv + t4, px), depthEdgeAt(uv + t4, px)));
 #else
