@@ -3,10 +3,14 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+container-port | NEW: the container port | Two container ships come and go, and 1,000 gold a minute lands on the quay.
+dry-dock | NEW: the dry dock builds container ships | Click the dry dock, press Build, and watch it float out.
+sea-fort | NEW: the sea fort shoots | Raiders sail in and it fires by itself.
+colossus-cove | NEW: hide from the Colossus in its cove | You can't: its hand comes in after you.
 many-factories | NEW: build as many Factories as you like | Five stand, each with its own houses. One kind of building no longer raises the price of another.
 house-by-works | NEW: houses make block buildings faster | Put a house beside the Sawpit: +5% for each one.
 house-near | NEW: the start teaches it | A house near your stall: it earns more.
-colossus-fight | NEW: the Colossus fights back | Faster, harder, more health. It can crouch and pick your ship up: fire at its face.
+colossus-fight | NEW: the Colossus, chains in front | You fight it face to face now. It slams, sweeps, stamps, throws stones and can pick your ship up.
 colossus-grab | NEW: in its hand | The grab right away.
 colossus-last | NEW: its last chain | The end of the fight, at its angriest.
 sore-town | NEW: a town you shot at charges double | Say sorry for 200 gold and the old prices come back.
