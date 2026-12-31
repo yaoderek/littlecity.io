@@ -3,6 +3,9 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+missions-hunts | NEW: missions worth picking | Sink ships, meet a whale, ride out a storm. No pins, paid on the spot. Pick with 1 to 4, Tab for all.
+hunt-whale | NEW: find a whale | The whale mission, from the clue to the pay.
+old-turtle&at=dusk | FIXED: clear water round your ship, calmer reflections | If the sea ever turns yellow again, press F8 and send me the file.
 haverstock | FIXED: Moor shows only at a real port | Sail through the strait: bridges and little jetties no longer offer it. Your own docks and piers you won do.
 rescue-talk | CHANGED: the sailors always come aboard, and you always get their cannon | Press E to go on. There is no way out of the talk any more.
 opening-film | NEW: the intro, with new music and a faster cut | 28 seconds. For sound, click while it is still loading (a click later skips it).

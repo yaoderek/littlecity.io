@@ -39,7 +39,7 @@ export const VEIL_NIGHT = 0.4;
  * third state between the mist and lit water. A thin bright haze in the cloud's own sunlit tone lies over it (this
  * much of it by the lit edge, `far` out where the sea is darkest), so her voyages leave a lighter lane through the
  * bank. (Before, it was the dark water's umber and plum laid deep: her track read as a dark stain.) At a helm the
- * dark water is still laid round her, `round` columns (full within the first, gone by the second): her lamp's warning.
+ * water is clear round her, `round` columns (whole within the first, gone by the second), explored or not.
  * On the map (./worldmap-pass.ts) the haze over it is `map`: the map draws the sea in its own colours.
  *
  * (Sea 33, Derek 2026-12-18: "you should continuously clear ways of light as you explore.") Made stronger: the haze is

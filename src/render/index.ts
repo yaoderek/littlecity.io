@@ -4050,6 +4050,11 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       // of its reach and dressed the chart's middle, and the way down dressed them all again.
       return streamCentre();
     },
+    covers(x, z) {
+      const named: [string, PoolMesh | null][] = [...[...chunkPools].map(([k, p]): [string, PoolMesh] => [`chunk ${k}`, p]), ['still', dynamic], ['movers', movers], ['haze', haze]];
+      for (const [name, list] of [['fine', finePools], ['page', coarsePools], ['vec', vecPools], ['block', blockPools]] as const) list.forEach((p, i) => named.push([`${name} ${i}`, p]));
+      return named.flatMap(([pool, p]) => (p?.mesh.visible ? p.covers(x, z, SEA_Y + 0.3, SEA_Y + 9, slots.data).map((c) => ({ pool, ...c })) : []));
+    },
     quality() {
       return { level, levels: levels.map((q) => ({ ...q })) };
     },
