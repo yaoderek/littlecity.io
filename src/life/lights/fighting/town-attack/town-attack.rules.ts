@@ -359,8 +359,6 @@ export default defineRules<TownAttackBag, TownAttack>({
     let tried = new Set<string>(), goal: { x: number; z: number } | null = null, stuck = 0, waited = 0, resumeIn = 0;
     let hulls: LandingHull[] = [], hitOf: (id: string) => void = () => {}, ashore: TownSeen | null = null;
     const told = new Map<string, number>();
-    // (Fighting 37) Her own bolt or bomb is what strikes now; until when they come on slowly (seconds of play).
-    const paceNow = (s: Attacker): number => 1;
     const helm = helmsman<AttackerKind>(ctx, DIMS, 0.8);
 
     /** (Fighting 48) Those of an attack that is over still sailing off in her sight: hers to hit till they are out of it. */
@@ -886,7 +884,7 @@ export default defineRules<TownAttackBag, TownAttack>({
           a.lead = Math.min(a.lead, a.t);
           [s.mode, s.t] = ['comes', 0];
         } else if (s.mode === 'comes') {
-          const d = helm.sailTo(s.id, s, s.at, spec.pace * paceNow(s), spec.turn, dt);
+          const d = helm.sailTo(s.id, s, s.at, spec.pace, spec.turn, dt);
           // (It fires as it comes, once a building is in its reach.)
           s.load = Math.max(0, s.load - dt);
           if (s.load <= 0 && s.turned <= 0) {

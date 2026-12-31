@@ -11,7 +11,6 @@
 // for the lift under way (`paid`).
 // Drawn by ./raise.show.ts; F is ../special.ts.
 
-import { key } from '@/core/grid';
 import { atHelmOf, goneOf } from '@/empire/lights/fighting/foes';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { ShipKind } from '@/empire/lights-api';

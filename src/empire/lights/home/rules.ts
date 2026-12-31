@@ -551,12 +551,6 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       });
     return ctx.found.filter((p) => p.kind === kind && (ctx.producerTown.get(p.key) ?? 0) === town).length;
   };
-  /** The town nearest a place (her landing's when none is given). */
-  const townAt = (at: { x: number; z: number } | null): string => {
-    let best = ctx.homeTownsAt[0]?.id ?? '', bd = Infinity;
-    if (at) for (const t of ctx.homeTownsAt) if ((t.x - at.x) ** 2 + (t.z - at.z) ** 2 < bd) [bd, best] = [(t.x - at.x) ** 2 + (t.z - at.z) ** 2, t.id];
-    return best;
-  };
   const s = ctx.s;
   const emit = ctx.emit;
   const home = homeOf.get(ctx)!;

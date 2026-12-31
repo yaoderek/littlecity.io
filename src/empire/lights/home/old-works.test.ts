@@ -10,7 +10,7 @@ import { setDownOldWorks } from './old-works';
 /** Land where z >= 30. */
 const ground = (_x: number, z: number): number => (z >= 30 ? 1 : 0);
 const site = (x: number, dz = -1) => ({ x: x + 0.5, z: 30, dx: 0, dz });
-const saved = (great: object, sites: object, post?: boolean) => ({ v: 1, gold: 5, owned: { stall: 2 }, bought: { x: 1, specials: { stall: 2 } }, content: { '@realm': { settled: [], from: {}, robbed: {}, great, sites }, '@works': { levels: {}, ...(post ? { post } : {}) }, other: 1 } });
+const saved = (great: object, sites: object, post?: boolean) => ({ v: 1, gold: 5, owned: { stall: 2 }, bought: { x: 1, specials: { stall: 2 } }, content: { '@realm': { settled: [], from: {}, great, sites }, '@works': { levels: {}, ...(post ? { post } : {}) }, other: 1 } });
 type Rec = ReturnType<typeof saved> & { owned: Record<string, number>; bought: { specials: Record<string, number> } };
 const post = (): number => key(20, 1, 32);
 
@@ -26,7 +26,7 @@ test('what stood stands, whole, on its own water; half paid for is finished; bot
   expect(e.owned).toEqual({ stall: 2, marketpost: 1, greatmarket: 1, drydock: 1 });
   expect(e.bought.specials).toEqual(e.owned);
   expect(e.gold).toBe(5);
-  expect(e.content).toEqual({ '@realm': { settled: [], from: {}, traded: false }, '@works': { levels: {} }, other: 1 });
+  expect(e.content).toEqual({ '@realm': { settled: [], from: {} }, '@works': { levels: {} }, other: 1 });
   // Read again, nothing more is given.
   expect(setDownOldWorks(r.world, r.empire, ground, post)).toEqual({ world: r.world, empire: r.empire });
 });
