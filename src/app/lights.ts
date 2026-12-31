@@ -45,6 +45,7 @@ import { nearKeep } from './near-keep';
 import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, landOf, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { nearSoon } from './near-soon';
 import { bakedComes, bakedWorld } from './baked-world';
+export { bakedTaken } from './baked-world';
 import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
 import { packSteps, readRecord, toRecord, versionOf, worldsSeq, type PackedLists } from '@/world/big/save';
@@ -185,14 +186,24 @@ async function nearUnlessKept(keep: NearKeep | null, seed: number, landing: Shap
   return keep && keptNear(await keep.get(nearKeyOf(seed, { landing })).catch(() => null)) ? null : nearSoon(seed, { landing });
 }
 
-export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
-  // (World 27) The walled city is worked out stretch by stretch, quarter by quarter.
+/** (World 27) The walled city is worked out stretch by stretch, quarter by quarter. */
+export const cutCity = (): void =>
   setDistrictCuts({ size: CHART_SIZE, box: [ORIGIN.x, ORIGIN.z, ORIGIN.x + CITY_ACROSS, ORIGIN.z + CITY_ACROSS], at: (x, z) => stretchOf(x - ORIGIN.x, z - ORIGIN.z) });
+
+export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
+  cutCity();
   const boot = await bootOf(params, now, open, save);
+  return boot && readied(boot);
+}
+
+/** (Platform 44) How near the fire (columns, to its box) a district is worked out for a new Empire's first picture; the worker does the others. */
+export const FIRST_SHAPES = 64;
+/** What is done to a world just made or read, before it is played. */
+export function readied(boot: LightsBoot): LightsBoot {
   // (Lighthouses 10) The old chain's lights that are no goal and that she never lit do not stand.
-  if (boot) boot.plan = standingLights(boot.plan, relitIn(boot.state.empire));
+  boot.plan = standingLights(boot.plan, relitIn(boot.state.empire));
   // (Home 35) The ruins worth mending, where the old ones stood.
-  if (boot) Object.assign(boot, layRuins(boot));
+  Object.assign(boot, layRuins(boot));
   return boot;
 }
 

@@ -209,6 +209,12 @@ const underTower = (x: number, z: number): boolean => ALL_TOWERS.some((t) => Mat
  * works the city out stretch by stretch (@/resolve/districts `setDistrictCuts`); they part where the stone changes its shade. */
 const STRETCH = 3;
 let stretches: Uint8Array | null = null;
+/** (Platform 44) The stretches as the page's build worked them out (tools/bake-world.main.ts): a fifth of a second of a slow laptop's start. */
+export function giveStretches(made: Uint8Array): void {
+  if (made.length === ACROSS * ACROSS) stretches = made;
+}
+/** All of them, a number a column of the slot. */
+export const allStretches = (): Uint8Array => (stretchOf(0, 0), stretches!);
 export function stretchOf(x: number, z: number): number {
   if (!inSlot(x, z)) return 0;
   if (!stretches) {

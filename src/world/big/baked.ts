@@ -11,7 +11,7 @@ import type { Block, EdgeKind, FloorKind } from '@/core/world';
 import type { EmpireWorld, WorldPlan } from './empire-world';
 import type { PortLaid } from './ports';
 
-const MARK = 0x3157434c;
+const MARK = 0x3157434c, RUNS = 0x3152434c;
 
 type Cells = readonly (readonly [CellKey, Block])[];
 type Row = [kind: Block['kind'], color: number, rot: Block['rot'], more: Omit<Block, 'kind' | 'color' | 'rot' | 'seq'>];
@@ -165,4 +165,30 @@ export function unpackWorld(file: ArrayBuffer, seed: number, landing: number): E
     terrain: { seed: w.terrainSeed, height, material, ...(shelf.length ? { shelf } : {}) },
     plan: w.plan,
   };
+}
+
+/** Several runs of bytes as one file, and back (null: not such a file, or not whole). */
+export function packRuns(runs: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const pad = (k: number): number => (k + 3) & ~3, head = 4 * (runs.length + 2);
+  const out = new Uint8Array(head + runs.reduce((s, r) => s + pad(r.length), 0));
+  new Uint32Array(out.buffer, 0, runs.length + 2).set([RUNS, runs.length, ...runs.map((r) => r.length)]);
+  let at = head;
+  for (const r of runs) {
+    out.set(r, at);
+    at += pad(r.length);
+  }
+  return out;
+}
+export function unpackRuns(file: ArrayBuffer): ArrayBuffer[] | null {
+  if (file.byteLength < 8) return null;
+  const [mark, n] = new Uint32Array(file, 0, 2), pad = (k: number): number => (k + 3) & ~3;
+  if (mark !== RUNS || n! > 64 || file.byteLength < 4 * (n! + 2)) return null;
+  const long = new Uint32Array(file, 8, n);
+  let at = 4 * (n! + 2);
+  if (file.byteLength !== at + long.reduce((s, k) => s + pad(k), 0)) return null;
+  return Array.from(long, (k) => {
+    const run = file.slice(at, at + k);
+    at += pad(k);
+    return run;
+  });
 }

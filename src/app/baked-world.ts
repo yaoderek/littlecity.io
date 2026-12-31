@@ -1,9 +1,13 @@
-// (Platform 44) The world every new Empire opens in, as the beta's build wrote it down (src/world/big/baked.ts): the page sends
-// for it before the game's own code (tools/empire-beta/start.js) and hands it over here. No such file (the dev site, a dev
-// server), or it did not come: null, and the world is made as before.
+// (Platform 44) The start every new Empire has, as the beta's build wrote it down (tools/bake-world.main.ts): the world it opens in
+// (src/world/big/baked.ts), the walled city's stretches, and its own island worked out and dressed (src/resolve/ready-made.ts).
+// The page sends for the file before the game's own code (tools/empire-beta/start.js) and hands it over here. No such file (the
+// dev site, a dev server), or it did not come: null, and all of it is made as before.
 
+import { fromPlain } from '@/core/plain';
+import { giveStretches } from '@/life/lights/wonders/walled-city/whole';
+import { setReadyMade, type ReadyDistrict } from '@/resolve/ready-made';
+import { unpackRuns, unpackWorld } from '@/world/big/baked';
 import type { EmpireWorld } from '@/world/big/empire-world';
-import { unpackWorld } from '@/world/big/baked';
 
 interface Parts {
   worldSoon?: Promise<ArrayBuffer | null> | null;
@@ -19,9 +23,16 @@ export async function bakedWorld(seed: number, landing: number): Promise<EmpireW
   if (!p || !soon) return null;
   p.worldSoon = null;
   try {
-    const file = await soon;
-    return file && unpackWorld(file, seed, landing);
-  } catch {
+    const file = await soon, [world, stretches, plans] = (file && unpackRuns(file)) ?? [];
+    const g = world && stretches && plans ? unpackWorld(world, seed, landing) : null;
+    if (!g) return null;
+    giveStretches(new Uint8Array(stretches!));
+    setReadyMade(fromPlain(new TextDecoder().decode(plans)) as ReadyDistrict[]);
+    return g;
+  } catch (error) {
+    console.warn('the world is made here', error);
     return null;
   }
 }
+/** The game has its first shape: what of the plans was not taken is let go. */
+export const bakedTaken = (): void => setReadyMade(null);

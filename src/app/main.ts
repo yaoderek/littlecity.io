@@ -483,7 +483,8 @@ if (lightsBoot && mineNow) {
   const lies = boat && typeof boat.x === 'number' && typeof boat.z === 'number' ? { x: boat.x, z: boat.z } : null;
   const mine = mineNow;
   // (Platform 35) A phone works out less in one go: the rest come from the worker, one after another.
-  const reach = phoneEmpire ? PHONE_FIRST_NEAR : SHAPE_NEAR;
+  // (Platform 44) Nor is more wanted of a new Empire: all past her own shore lies under the mist, and under the film.
+  const reach = phoneEmpire ? PHONE_FIRST_NEAR : lightsBoot.fresh ? L!.FIRST_SHAPES : SHAPE_NEAR;
   const nearBoat = ([x0, z0, x1, z1]: readonly [number, number, number, number]): boolean =>
     lies !== null && Math.hypot(Math.max(x0 - lies.x, 0, lies.x - x1), Math.max(z0 - lies.z, 0, lies.z - z1)) <= reach;
   // (Platform 14e) Dressed round her boat when the page opens at the helm (the camera is there), else round the fire.
@@ -581,6 +582,8 @@ const game = createGame(tiered(start), {
     autosave.schedule();
   },
 }, { lasting: lightsBoot !== null });
+// (Platform 44) What was worked out beforehand of a new Empire's island has been taken by now.
+if (lightsBoot) L!.bakedTaken();
 
 gameNow = game;
 
@@ -1237,7 +1240,9 @@ if (lightsBoot && mineNow) {
       warm: () => !view.getEyeCamera(),
       turn: (large: boolean, far: number) => !!view.tiled?.() || !!view.expecting?.() || (far <= HOME_SEES && far > 0 && !!view.getEyeCamera()) || (loaderGoneAt > 0 && turns.take(performance.now(), large)),
     } : {}),
-    ...(phoneEmpire ? { shapeNear: PHONE_NEAR } : {}),
+    get shapeNear() {
+      return phoneEmpire ? PHONE_NEAR : lightsBoot.fresh && !loaderGoneAt ? L!.FIRST_SHAPES : undefined;
+    },
     get dressDrop() {
       return phoneEmpire ? 2 * PHONE_NEAR : atCity() ? CITY_DRESS_DROP : undefined;
     },

@@ -49,6 +49,7 @@ import { joinOf, type AsOne } from './joined';
 import { dressedPart, setDressingParts, setPartValues, setShapeParts } from './parts';
 import { giveFacts, joinedValue, letFactsGo, nextDistrict, shapeFrom, type DistrictWorker } from './district-work';
 import { ownLand, type OwnLand } from './own-land';
+import { readyMade } from './ready-made';
 import { CellLayers, NameLayers, OwnedLayers, placesOf, type Found } from './layers';
 import { shiftDistricts } from './districts-shift';
 import { deltaBetween, type WorldDelta } from '@/world/delta';
@@ -420,7 +421,7 @@ function samePieces(a: World, b: World): boolean {
 
 /** (Platform 33) What tells a district from the others: its box and how many columns it owns. */
 const keys = new WeakMap<DistrictSpec, string>();
-function keyOf(spec: DistrictSpec): string {
+export function keyOf(spec: DistrictSpec): string {
   let k = keys.get(spec);
   if (k === undefined) keys.set(spec, (k = `${spec.box.join(',')}:${spec.own.length}`));
   return k;
@@ -786,6 +787,9 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
       while (!stepOn(half));
       return Object.assign(half, { rank, from });
     }
+    // (Platform 44) A new Empire's own island, worked out as the page was built (./ready-made.ts).
+    const made = readyMade(key, world, terrain, opts);
+    if (made?.shape) return { no: nextDistrict(), key, spec, world, terrain, from, shape: shapeFrom(made.shape, world, terrain, made.facts), dressing: null, ...(made.dressing ? { came: made.dressing } : {}), rank, edited: true };
     const [x0, z0, x1, z1] = spec.box;
     const s = withScanBox(x0, z0, x1, z1, () => resolveShape(world, terrain, opts));
     shapeCalls++;
