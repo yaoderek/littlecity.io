@@ -92,7 +92,9 @@ export const IRONCLAD_SCALE = 1.42;
 export const CARRIER_SCALE = 0.8;
 
 /** The drawing a ship of this kind is built and sails in, and its scale (src/life/lights/ships draws her by it). */
-export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | BoatHull; scale: number } {
+export function drawingOf(kind: ShipKind): { hull: 'cog' | 'galleon' | 'pathfinder' | 'frigate' | 'ironclad' | 'freighter' | BoatHull; scale: number } {
+  // (Home 46) The container ship is the Free game's freighter, as large as it is there: longer than her ironclad.
+  if (kind === 'freighter') return { hull: 'freighter', scale: 1 };
   if (isBoat(kind)) return { hull: kind, scale: kind === 'carrier' ? CARRIER_SCALE : 1 };
   if (kind === 'pathfinder' || kind === 'frigate') return { hull: kind, scale: 1 };
   if (kind === 'ironclad') return { hull: kind, scale: IRONCLAD_SCALE };
@@ -112,6 +114,7 @@ const PAST_RIG = {
   frigate: { stern: 0.17, bow: 0.1, beam: 0.06 },
   // (Sea 40) Her ironclad's rudder; her ram is in her rig's bow already.
   ironclad: { stern: 0.17, bow: 0.03, beam: 0.06 },
+  freighter: { stern: 0, bow: 0, beam: 0.02 },
   ...(Object.fromEntries(BOAT_HULLS.map((k) => [k, BOATS_DRAWN[k].past])) as Record<BoatHull, { stern: number; bow: number; beam: number }>),
 } as const;
 

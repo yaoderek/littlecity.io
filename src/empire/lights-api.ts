@@ -87,6 +87,8 @@ export interface Producer {
   rate: number;
   /** (Home 12) Always true for the rules' producers: every place works from the moment it stands. */
   staffed: boolean;
+  /** (Home 46) Paid this much at a time, poured in where it is made (a container ship's load), not coin by coin. */
+  load?: number;
   /** (Home 18) What share of its kind's full pay it earns here: 1, less for each further one of a kind in a town. */
   share?: number;
   /** (Home 30) `of`: it stands side by side with others of its kind and is one with them, the one of this key, which makes for them all. */

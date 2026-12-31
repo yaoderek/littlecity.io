@@ -84,6 +84,21 @@ things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag:
 - Orders 02 to 08 are in `home/orders/`. Sea prices the boat (150 gold); the second settlement's boat act is an Ask to Sea.
 - 2026-12-30, building again (Home 43): what changed, the numbers and what is left are in `home/building.md`.
 
+## Home 46: container ships, 2026-12-30
+
+Derek: "great works are a little cooked… maybe dry dock lets you build container ships? also we have the port, maybe if you build
+port + container ship it generates hella gold income?"
+
+- **Dry dock** builds container ships (`src/empire/lights/sea/boats/freighter.ts`, `docked`): its card is the shipyard's tile. Yards still build faster for each.
+- **Container port** is what the great market was: the same kind `greatmarket` in every save, a new name and look. It gives no trade
+  route; the routes the old ones gave are counted once from the save and kept (`extra` in the bag `@realm`).
+- **A trip** (`realm.trip`): two minutes, paid whole, 1,000 gold as coins on the quay as the last box is ashore. How far she is, is the
+  gold made of the trip (`made['ship@<id>']`), so drawing and pay cannot part. Two ships to a port; the second starts so that they never meet at the quay.
+  She goes to work by herself when built and a port has room, unless called home. Port broken: she lies idle and goes back when it is mended.
+- **Sea fort**: three heavy balls, reach 48, twice a Great gun (`town-attack.rules.ts` GUNS.seafort). It fires in an attack on the town, as towers do.
+- **Missions**: the dry dock when it can be bought, then the container port; reward first.
+- Scenes: `container-port`, `dry-dock`. Numbers: `../economy/README.md`, Home 46.
+
 ## Home 45: what was cut, and plain prices, 2026-12-30
 Gone from Empire: settlement charters, robbers on trade routes and escorts, squalls and the spar, the lamp (its stat, its item, its
 reach), every power (lightning, bomb, Big One, fog, wave), the Tools tab, the jellies' sting. Nothing makes her founder. A save that holds

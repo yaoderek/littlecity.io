@@ -2,7 +2,7 @@
 // rules that pay it (src/empire/lights/sea/pay.ts, the buildings' own rates), never written here. A row that has none is no
 // mission and is not listed. Owner: Home.
 
-import { REACH_PAYS } from '@/empire/lights/home/tuning';
+import { GREAT as GREAT_WORKS, REACH_PAYS } from '@/empire/lights/home/tuning';
 import { AREA, at as ofStage, PAY, stageWith, towerPay, waterAt, type Stage } from '@/empire/lights/sea/pay';
 import { contentOf } from '@/empire/lights/shared/content';
 import greyNavy from '@/life/lights/fighting/foes/grey-navy/grey-navy.rules';
@@ -107,6 +107,10 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
   }
   if (id.startsWith('deed-')) return [{ gold: contentOf(e, deeds)?.pays(id.slice('deed-'.length)) ?? 0 }];
   switch (id) {
+    // (Home 46) A ship, and what she earns.
+    case 'realm-drydock':
+    case 'realm-greatmarket':
+      return [{ item: shipPicture('freighter'), name: shipName('freighter') }, { rate: GREAT_WORKS.greatmarket.pays / GREAT_WORKS.greatmarket.trip }];
     case 'realm-great':
       return [{ surprise: true }];
     case 'realm-route': {

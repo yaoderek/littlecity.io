@@ -221,7 +221,7 @@ export function readState(was: unknown, seed: number, now: number): LightsState 
   s.lastBoat = o.lastBoat === null || o.lastBoat === undefined ? null : num(o.lastBoat, 0);
   s.emptySince = o.emptySince === null || o.emptySince === undefined ? null : num(o.emptySince, 0);
   s.made = {};
-  if (o.made && typeof o.made === 'object') for (const [k, v] of Object.entries(o.made)) if (num(v, -1) >= 0) s.made[k] = v as number;
+  if (o.made && typeof o.made === 'object') for (const [k, v] of Object.entries(o.made)) if (num(v, -1) >= 0 || (k.startsWith('ship@') && num(v, -1e9) > -1e4)) s.made[k] = v as number; // (Home 46: below 0, a container ship waits her turn at the port)
   s.discovered = Array.isArray(o.discovered) ? o.discovered.filter((e): e is string => typeof e === 'string') : [];
   s.raided = o.raided === true;
   if (o.grow && typeof o.grow === 'object') for (const [k, v] of Object.entries(o.grow)) if (num(v, -1) >= 0) s.grow[k] = v as number;

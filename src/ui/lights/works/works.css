@@ -58,6 +58,16 @@
 .lc-great-card { width: 288px; }
 .lc-great-what { font-size: 14px; line-height: 1.35; }
 .lc-great-card .lc-works-price { margin-top: 1px; }
+/* (Home 46) The dry dock's card: the shipyard's tile, one ship wide; the port's line of what its ships bring. */
+.lc-great-card .lc-yard-tile { margin: 0 0 8px; padding: 8px 10px 10px; gap: 2px; }
+.lc-great-card .lc-yard-tile-pic { width: 176px; height: 122px; }
+.lc-great-card .lc-yard-tile-name { font-size: 15px; }
+.lc-great-card .lc-yard-tile-role { font-size: 12.5px; }
+.lc-great-facts { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 5px; }
+.lc-great-time { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lc-great-time svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; opacity: 0.75; }
+.lc-great-needs { margin: 0 0 4px; font-weight: 700; color: var(--lc-refuse); }
+.lc-great-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
 
 /* Trade routes: on a ship's card and in the fleet (./routes-tab.ts), and the word of an attack at the top (./attack-alert.ts, ./mending-ui.ts). */
 .lc-route-pair { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; font-weight: 600; }

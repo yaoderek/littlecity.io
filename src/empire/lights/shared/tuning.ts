@@ -12,7 +12,7 @@ export const WRECK_BLOCKS = 6;
 export const FENCE_SQUARES_PER_BLOCK = 3;
 
 /** Special pieces: the gold price of the first one, and how much dearer each next one is (design 7.1, 6). */
-export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number }> = {
+export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chapter: number; step?: number }> = {
   // A stall is the first thing gold buys, and the best earner of chapter 2. Round A made gold come sooner (spars,
   // a first fish of 10, no taper): at 50 the flag rose at 5 minutes; at 170 the stall is bought at about 7, the
   // flag at 7.1 to 7.7 (sim), with the fire built up first and something to do in every minute.
@@ -42,9 +42,10 @@ export const SPECIAL: Record<SpecialPiece, { price: number; growth: number; chap
   // (5,200, 3,600 and 7,200 in all, and Blocks). A second does as much again (home/realm.ts), so it is dearer.
   // (The post 100, not 200: played from a new game it was two minutes of waiting, and it adds no income of its own.)
   marketpost: { price: 100, growth: 2, chapter: 0 },
-  greatmarket: { price: 2500, growth: 1.5, chapter: 0 },
-  drydock: { price: 6000, growth: 1.5, chapter: 0 },
-  seafort: { price: 12000, growth: 1.5, chapter: 0 },
+  // (Home 46) `step`: for each of its kind she has, this share of the first's price more. Even steps, never multiplied.
+  greatmarket: { price: 2500, growth: 1, step: 0.2, chapter: 0 },
+  drydock: { price: 6000, growth: 1, step: 0.2, chapter: 0 },
+  seafort: { price: 12000, growth: 1, step: 0.2, chapter: 0 },
   // (Home 38) The five that earn: 12 to 15 minutes of what each brings, with the towns and lights she has by then.
   fishmarket: { price: 120, growth: 1, chapter: 0 },
   countinghouse: { price: 200, growth: 1, chapter: 0 },

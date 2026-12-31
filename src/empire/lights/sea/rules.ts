@@ -5,7 +5,7 @@
 // saved of them is Sea's part of the save (./state.ts); the voyage (src/empire/voyage/) sails by them.
 
 import { ruinUninhabitable } from '@/world/damage';
-import { HOME } from '../home/realm';
+import { dockOf, HOME } from '../home/realm';
 import { type CellKey, key, keyX, keyY, keyZ } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import type { Empire, Yard } from '../../lights-api';
@@ -14,6 +14,7 @@ import type { LightsState } from '../shared/state';
 import { slotOfLight } from '../lighthouses/around';
 import { powerOf } from '../lighthouses/powers';
 import { slipOfHouse } from './boatyard';
+import { inDryDock } from './boats';
 import { SHIP_LIST, shipBlocks } from './tuning';
 import { isUnlocked, keepUnlocked } from './unlocks';
 import { BOAT_REPAIR, BRIDGE, docksGold, FAR_SIGHT, LIT_WATER, SALVAGE, SHIP_WAR, SHIPS } from '../tuning';
@@ -92,7 +93,7 @@ export function installSea(ctx: Ctx): void {
     }
   }
   /** Where a ship was built: a shipyard's cell, or a Boatyard's (Sea 43). */
-  const yardAt = (k: string): CellKey | null => (ctx.yardList.find((y) => y.key === k) ?? ctx.boatyards.find((y) => y.key === k))?.at ?? null;
+  const yardAt = (k: string): CellKey | null => (ctx.yardList.find((y) => y.key === k) ?? ctx.boatyards.find((y) => y.key === k))?.at ?? dockOf(k);
   function shipProgress(sh: LightsState['ships'][number]): number {
     if (sh.state !== 'building') return 1;
     return Math.max(0, Math.min(1, (s.now - sh.startedAt) / (ctx.realm.shipMinutes(sh.kind) * 60_000)));
@@ -101,6 +102,8 @@ export function installSea(ctx: Ctx): void {
   let slipsAt = s.now;
   /** (Fighting 30) Its yard lies broken: nothing is built there till it is mended. */
   const yardBroken = (key: string): boolean => {
+    const dock = dockOf(key);
+    if (dock !== null) return !!ctx.world?.blocks.get(dock)?.ruin;
     const y = ctx.yardList.find((q) => q.key === key);
     return !!y && y.slip === 0 && ruinUninhabitable(ctx.world?.blocks.get(y.at)?.ruin);
   };
@@ -340,6 +343,8 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
     },
     upgrade(ship, what) {
       if (!UPGRADES.includes(what)) return 'top';
+      // (Home 46) Nothing to fit on a container ship.
+      if (s.ships.some((x) => x.id === ship && inDryDock(x.kind))) return 'ship';
       const afloat = ship === 'first' ? s.boatRepaired : s.ships.some((x) => x.id === ship && x.state !== 'building');
       if (!afloat) return 'ship';
       const key = shipKey(ship);
@@ -363,6 +368,7 @@ export function seaApi(ctx: Ctx): Partial<Empire> {
 export function recallShip(ctx: Ctx, ship: number): boolean {
   const sh = ctx.s.ships.find((x) => x.id === ship);
   if (!sh || sh.state !== 'route') return false;
+  ctx.realm.calledHome(ship);
   sh.state = 'idle';
   sh.route = null;
   ctx.realm.tick();

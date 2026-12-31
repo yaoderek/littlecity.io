@@ -130,7 +130,7 @@ const workInfo = (): Record<WorkItemId, { label: string; hint: string }> => ({
   brickworks: { label: t('Brickworks'), hint: t('Brickworks') },
   factory: { label: t('Factory'), hint: t('Factory') },
   marketpost: { label: t('Market post'), hint: t('Market post') },
-  greatmarket: { label: t('Great market'), hint: t('Great market') },
+  greatmarket: { label: t('Container port'), hint: t('Container port') },
   drydock: { label: t('Dry dock'), hint: t('Dry dock') },
   seafort: { label: t('Sea fort'), hint: t('Sea fort') },
   boatyard: { label: t('Shipyard'), hint: t('Shipyard') },

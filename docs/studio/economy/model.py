@@ -81,18 +81,24 @@ def town49(i, found, who='some roads', rate=(1, 1, 1)):
     '''the town's gold a minute with so many areas found; `rate`: glassworks, exchange, mint against what they pay today'''
     first = WAS_TOWN[i] / 60 + EARNERS[i] + together(i, who) - sum((1 - k) * r * (1 + STEP * min(TOWNS[who][0][i], most)) for k, (n, r, most, at) in zip(rate, SELLS[-3:]) if at <= i)
     return first * 60 * (1 + HALF * REACH[i] + EACH * found) + SHIPS_EARN[i] * 60
-def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5, blocks=(0,) * 5, areas=None, dash=0, floats=False, rate=(1, 1, 1), who='some roads'):
+# (Home 46) Container ships: what one costs in gold and Blocks and brings a minute; a port serves two. The dry dock and the port climb a
+# fifth of their first price for each she has. (`src/empire/lights/home/tuning.ts` GREAT; sea/boats/freighter.ts)
+SHIP46, PORT46, DOCK46, CLIMB = (7500, 300, 500), 2500, 6000, .2
+def next46(c):
+    '''gold and Blocks for her (c+1)-th container ship: the dock before the first, a port before every second'''
+    return SHIP46[0] + (DOCK46 if c == 0 else 0) + (PORT46 * (1 + CLIMB * (c // 2)) if c % 2 == 0 else 0), SHIP46[1]
+def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=None, today=False, cap=60*60, town_of=None, richer=None, real=False, also=(0,) * 5, blocks=(0,) * 5, areas=None, dash=0, floats=False, rate=(1, 1, 1), who='some roads', cargo=(0,) * 5):
     """sail: share of her time at sea. raids: minutes between raids; gets: share that get through; take: of the gold she holds;
     back: share chased down. lose: chance a trip costs her a ship (15% of the stage's price). Returns minutes at each step."""
     left = list(areas or ()); found = 0; dashed = False
-    g = b = t = 0.; n = 0; out = []; sea = own = lost = 0.; shares = []
+    g = b = t = 0.; n = 0; out = []; sea = own = lost = 0.; shares = []; boxes = 0   # boxes: her container ships
     for i, ((name, trip, haul, town, _, G, B, eg, eb), more) in enumerate(zip(STAGES, plan)):
         if town_of: town = town_of(i)
         if real: haul, find = sailed(i, richer); pool = ONCE[i] * .7
         want = n + more; s0, o0 = sea, own; clock = 0.; eg += also[i]; eb += blocks[i]
         while True:
             if areas: town = town49(i, found, who, rate)
-            t += 1; g += town; own += town; b += BASE + n
+            t += 1; g += town + boxes * SHIP46[2]; own += town + boxes * SHIP46[2]; b += BASE + n
             if dash and not dashed and t >= 3:
                 # (All she does for so long: straight round, paid as she comes to each; the town goes on by itself.)
                 dashed = True; got = DASH[dash]; h = sum(k * a for k, a in zip(got, AREA)) + dash * PIECES * FLOATING[2]
@@ -115,7 +121,8 @@ def play(plan, sail=.6, raids=30., gets=.25, take=.25, back=.4, lose=.12, rng=No
                 r = gets / raids if rng is None else (1. if rng.random() < gets / raids else 0.)
                 x = g * take * r * (1 - (back if rng is None else (1 if rng.random() < back else 0))); g -= x; lost += x
             while n < want and g >= work_cost(n): g -= work_cost(n); n += 1
-            if n >= want and g >= G + eg and b >= B + eb: g -= G + eg; b -= B + eb; break
+            while boxes < cargo[i] and g >= next46(boxes)[0] and b >= next46(boxes)[1]: g -= next46(boxes)[0]; b -= next46(boxes)[1]; boxes += 1
+            if n >= want and boxes >= cargo[i] and g >= G + eg and b >= B + eb: g -= G + eg; b -= B + eb; break
             if t > cap: return out + [None] * (len(STAGES) - len(out)), n, shares, lost
         out.append(t); shares.append((sea - s0) / max(1, sea - s0 + own - o0))
     return out, n, shares, lost
@@ -209,3 +216,10 @@ if __name__ == '__main__':
         for every in (7, 5):
             more = [HUNTS[i] * WORTH * s[1] / every for i, s in enumerate(STAGES)]
             with49(f'one in {every} min at sea, sails {sail:.0%}', richer=[a + b + c for a, b, c in zip(want, cargo, more)], sail=sail)
+    # (Home 46) Container ships beside all of it: how many she has by each stage; her plan of works chosen afresh.
+    print('\nHome 46. Container ships: gold', SHIP46[0], 'Blocks', SHIP46[1], 'a minute', SHIP46[2])
+    for c in (0, 2, 4, 8): g = next46(c)[0] - (DOCK46 if c == 0 else 0) + SHIP46[0]; print(f'  ships {c + 1} and {c + 2} with their port: {g:.0f} gold, back in {g / 2 / SHIP46[2]:.1f} min; the dry dock too: {(g + DOCK46) / 2 / SHIP46[2]:.1f}')
+    rest = [a + b + HUNTS[i] * WORTH * STAGES[i][1] / 7 for i, (a, b) in enumerate(zip(want, cargo))]
+    for sail in (.6, .35):
+        for fleet in ((0, 0, 0, 0, 0), (0, 0, 0, 2, 2), (0, 0, 0, 2, 4), (0, 0, 0, 4, 8), (0, 0, 2, 6, 12)):
+            with49(f'{fleet[2:]} container ships, sails {sail:.0%}', richer=rest, sail=sail, cargo=fleet)

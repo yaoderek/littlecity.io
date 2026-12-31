@@ -40,12 +40,13 @@ import { depthIn, nearestClear, SOLID_TOL } from '@/empire/voyage/solid';
 import { crateMesh, plankMesh } from '@/parts/lights/towns';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { SHIPS } from '@/style/ships';
+import { ledOf, setDrawn } from '../home/port/led';
 import { groundY, isLand, Paths } from '../paths';
 import type { Landing } from '../towns/landing';
 import { seaOf } from '../sea/show';
 import { SeaRoute } from '../towns/trader';
 import { capFor, rough } from '../view';
-import { BOAT_KINDS, hasDeck, hasTubes, isBoat } from '@/empire/lights/sea/boats';
+import { BOAT_KINDS, hasDeck, hasTubes, inDryDock, isBoat } from '@/empire/lights/sea/boats';
 import { BoatMotion, DIVE_DEPTH, diveOf, MOVES } from './boats/motion';
 import { Walker, type Pt } from '../walker';
 import { drawingOf, lookOf } from './director';
@@ -108,6 +109,8 @@ interface Drawn {
   scale: number;
   /** Battle (Stage 5a, marked): at sea with the fleet (the battle says where she is), and how far she has settled. */
   battled?: boolean;
+  /** (Home 46) At work from a container port: drawn where ../home/port/port.show.ts has her. */
+  led?: boolean;
   sink?: number;
   body: ShipBody;
   /** (Slice 05) Her upgrades as she shows them (./dress.ts): made the first time she is posed. */
@@ -235,7 +238,7 @@ export function fleetOf(stage: LifeStage): FleetShip[] {
       top: d.top,
       moor: d.moor,
       // (Battle, Stage 5a, marked: at sea with the fleet she is under way: she parts the cloud as a plying ship does.)
-      doing: d.battled ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
+      doing: d.battled || (d.led && d.speed > 0.05) ? 'plying' : d.glide ? 'mooring' : d.ply && !d.ply.lying ? 'plying' : 'lying',
       town: d.town,
       line: d.route?.points ?? null,
       walled: !!d.route?.walled,
@@ -306,7 +309,7 @@ export function yardMooring(shape: ShapePlan, g: YardGeo, kind: ShipKind, taken:
 }
 
 /** (Sea 43) Half the launching lane off a Boatyard's slip, and a place's width beside it: her widest boat, and water round her. */
-const BOAT_LANE = Math.max(...BOAT_KINDS.filter((k) => !hasDeck(k)).map((k) => hullOf(k)[1])) / 2 + 0.6;
+const BOAT_LANE = Math.max(...BOAT_KINDS.filter((k) => !hasDeck(k) && !inDryDock(k)).map((k) => hullOf(k)[1])) / 2 + 0.6;
 const BOAT_PLACE = 2 * BOAT_LANE;
 
 /**
@@ -524,7 +527,7 @@ function settle(st: State, d: Drawn, yardKey: string, prefer: 'yard' | 'quay', s
   if (prefer === 'yard') {
     const g = yardGeo(st, yardKey);
     // (Fighting 48: the carrier lies as the big ships do.)
-    if (g && isBoat(d.kind) && !hasDeck(d.kind)) {
+    if (g && isBoat(d.kind) && !hasDeck(d.kind) && !inDryDock(d.kind)) {
       const others = othersOf(st, d, sea, null);
       const [long, beam] = hullOf(d.kind);
       const m = boatMooring(shape, g, d.kind, (p) => {
@@ -690,9 +693,9 @@ interface Sea {
   resting: HullBox[];
 }
 
-function stepShip(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, from: string, dt: number, signals: Signals, sea: Sea): void {
+/** The model: her route, or where she lies. */
+function stepModel(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, from: string, dt: number, sea: Sea): void {
   const show = st.show!;
-  // ── the model: her route, or where she lies ──
   if (rules.state === 'route' && rules.route && (!d.ply || d.town !== rules.route || d.from !== from)) {
     // Opened already on her route (never drawn yet): she starts from the quay.
     // (Sea 06b) Lying at her berth, drawn there: she casts off by her side's lane, once nobody is under way in it,
@@ -797,6 +800,22 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       d.moor = m;
     }
   }
+}
+
+function stepShip(st: State, d: Drawn, rules: { state: string; route: string | null; yard: string }, from: string, dt: number, signals: Signals, sea: Sea): void {
+  // (Home 46) A container ship at work is where her port's show has her on her trip; let go, she makes her way to a berth.
+  const led = battlePose(st.stage, d.id) ? null : ledOf(st.stage, d.id);
+  if (led) {
+    d.led = true;
+    d.ply = d.route = d.join = d.town = d.moor = d.out = d.glide = d.berth = d.way = null;
+  } else {
+    if (d.led) {
+      d.led = false;
+      settle(st, d, rules.yard, 'quay', sea);
+      if (d.moor) d.glide = { from: { x: d.x, z: d.z, yaw: d.yaw }, t: 0 };
+    }
+    stepModel(st, d, rules, from, dt, sea);
+  }
 
   // ── where she is drawn ──
   // Battle (Stage 5a, marked): at sea with the fleet she is where the battle has her; let go, she glides to her mooring.
@@ -832,6 +851,11 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     want = { x: helm.x, z: helm.z, yaw: (helm.heading * Math.PI) / 180 + Math.PI };
     sailing = !helm.furl && (Math.abs(helm.speed) > 0.15 || helm.throttle !== 0);
     d.speed = helm.speed;
+  } else if (led) {
+    want = led;
+    sailing = led.speed > 0.05;
+    d.speed = led.speed;
+    kept = true;
   } else if (d.ply && !d.out) {
     want = plyPose(d);
     sailing = !d.ply.lying;
@@ -931,7 +955,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       kept = true;
       // (Sea 40) The ironclad, too long to swing past a ship lying off the yard: held, she finds a way clear of it, or lies here.
       d.glide.held = kk.held ? (d.glide.held ?? 0) + dt : 0;
-      if (d.glide.held > (d.kind === 'ironclad' || d.kind === 'carrier' ? OFF_AFTER : SHUT_AFTER)) {
+      if (d.glide.held > (d.kind === 'ironclad' || d.kind === 'carrier' || d.kind === 'freighter' ? OFF_AFTER : SHUT_AFTER)) {
         const from = { x: want.x, z: want.z, yaw: want.yaw };
         const way = wayOff(from, m, hullOf(d.kind), sea.hulls.filter((h) => h.what !== `ship:${d.id}`), sea.solid);
         if (way) d.glide = { from, t: 0, by: way };
@@ -1222,6 +1246,7 @@ export default defineSystem<State>({
   create(ctx) {
     const st: State = { stage: ctx.stage, shape: null, paths: new Paths(), dressing: null, pathsFor: null, show: null, ships: new Map(), stack: null, m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0), still: new Map(), age: 0 };
     states.set(ctx.stage, st);
+    setDrawn(ctx.stage, (id) => st.ships.get(id) ?? null);
     return st;
   },
   sync(st, next: { shape: ShapePlan; dressing: DressingPlan | null }) {
@@ -1280,6 +1305,7 @@ export default defineSystem<State>({
   },
   dispose(st) {
     release(st);
+    setDrawn(st.stage, null);
     states.delete(st.stage);
   },
 });

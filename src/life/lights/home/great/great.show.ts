@@ -4,7 +4,7 @@
 // fort its lookout, and the dry dock holds the frames of the hull her yard is building (then the slip has her). While one is
 // in her hand, two good places near her landing are roped off with stakes. Owner: Home.
 
-import { CELL_H, columnIndex, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
+import { CELL_H, columnIndex, SEA_Y, keyX, keyZ, type CellKey, type Dir4 } from '@/core/grid';
 import { compose, rotationY, scaling, translation, type Mat4 } from '@/core/mat4';
 import { rand } from '@/core/rand';
 import { GREAT_KINDS, onWater, WATER_SIZE, wholeCells, type GreatKind, type WaterKind } from '@/core/whole';
@@ -13,17 +13,20 @@ import { goodSites, siteOf, siteYaw, type Site } from '@/empire/lights/home/grea
 import { hullOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import { fxOf } from '@/life/fx/fx';
-import { easeIn, easeOut } from '@/life/motion/ease';
+import { easeIn, easeInOut, easeOut } from '@/life/motion/ease';
 import { place } from '@/life/motion/pose';
 import { cradleFoot, stageMesh, type YardKind } from '@/parts/actors/ships/build-stages';
-import { DOCK_FLOOR, DOCK_WALL, greatMesh, stakesMesh } from '@/parts/lights/great-works';
+import { DOCK_FLOOR, DOCK_GATES, DOCK_MOUTH, DOCK_WALL, dockWaterMesh, gateMesh, greatMesh, stakesMesh } from '@/parts/lights/great-works';
 import { poseOf, type PoseName } from '@/parts/people/pose';
 import { shutWater } from '@/rules/life/waterway';
 import type { ShapePlan } from '@/resolve/plan';
 import { cellsOfKind } from '@/world/standing';
 import { empireOf, landingOf } from '../../empire';
 import { Figure } from '../../pieces/figure';
-import { drawingOf } from '../../ships/director';
+import { ShipBody } from '@/life/ships/body';
+import { DOCK_KEY } from '@/empire/lights/home/realm';
+import { EMPIRE_STYLE } from '@/parts/actors/ships/empire/style';
+import { drawingOf, lookOf } from '../../ships/director';
 import { shipsOf } from '../../ships/show';
 import { stageOf } from '../../ships/yard.system';
 import { MeshPool } from '../../view';
@@ -64,7 +67,7 @@ const Q = CELL_H, W = DOCK_WALL;
 const BUILDERS: Readonly<Record<GreatKind, readonly (readonly Stander[])[]>> = {
   greatmarket: [
     [{ x: -1.6, y: Q, z: 1.35, pose: 'hammer', face: Math.PI }, { x: 1.9, y: Q, z: 3.6, pose: 'hammer', face: 0.4 }],
-    [{ x: -0.1, y: Q + 0.09, z: 2.6, pose: 'hammer', face: 1.2 }, { x: 2.1, y: Q, z: 4.72, pose: 'look', face: Math.PI }],
+    [{ x: -0.1, y: Q, z: 2.6, pose: 'hammer', face: 1.2 }, { x: 2.1, y: Q, z: 4.72, pose: 'look', face: Math.PI }],
     [{ x: -1.4, y: Q, z: 4.85, pose: 'hammer', face: Math.PI }, { x: 0.8, y: Q, z: 4.75, pose: 'look', face: Math.PI }],
   ],
   drydock: [
@@ -80,11 +83,11 @@ const BUILDERS: Readonly<Record<GreatKind, readonly (readonly Stander[])[]>> = {
 };
 const FOLK: Readonly<Record<GreatKind, readonly Stander[]>> = {
   greatmarket: [
-    { x: -2, y: Q, z: 4.72, pose: 'chat', face: 1.4 },
-    { x: -1.62, y: Q, z: 4.74, pose: 'chat', face: -1.5 },
-    { x: 0.72, y: Q, z: 4.62, pose: 'look', face: Math.PI },
-    { x: 1.6, y: Q, z: 4.7, pose: 'carry', face: 2.8 },
-    { x: 0, y: Q + 0.09, z: 2.5, pose: 'stand', face: 0.6 },
+    // (Home 46) The port's: two by the unpacked goods in the aisle, one carrying, the harbour master at the office's door.
+    { x: 0.05, y: Q, z: 1.35, pose: 'chat', face: 0.2 },
+    { x: 0.12, y: Q, z: 1.78, pose: 'chat', face: 3.3 },
+    { x: 0, y: Q, z: 3, pose: 'carry', face: 2.8 },
+    { x: -2.9, y: Q, z: 2.35, pose: 'look', face: 0.2 },
   ],
   drydock: [{ x: 1.75, y: W, z: 3.4, pose: 'hammer', face: -1.5 }, { x: -1.75, y: W, z: 6.4, pose: 'look', face: 0.2 }],
   seafort: [{ x: 1.1, y: 2.55, z: 5.1, pose: 'look', face: 0.6 }, { x: 0.3, y: Q, z: 0.72, pose: 'stand', face: Math.PI }],
@@ -115,6 +118,10 @@ interface Work extends GreatWork {
   dusted: number;
   folk: Figure[];
   lift: InstanceHandle | null;
+  /** (Home 46) The container ship built in this dock: on its blocks (`out` null), or floating out of it. */
+  /** Seconds till its gates are shut again behind her. */
+  shut?: number;
+  hull: { ship: number; out: { t: number; body: ShipBody } | null } | null;
 }
 
 interface State {
@@ -145,6 +152,7 @@ function stand(st: State, w: Work, folk: readonly Stander[]): void {
   for (let i = folk.length; i < w.folk.length; i++) w.folk[i]!.hide();
 }
 const gone = (w: Work): void => {
+  w.hull?.out?.body.release();
   w.lift?.release();
   for (const f of w.folk) f.release();
 };
@@ -162,7 +170,7 @@ function look(st: State): void {
       // (Home 40) Turned: the very same blocks. It stands, and does not go up again.
       const stood = was === null || [...was.values()].some((x) => x.seq === b.seq);
       const same = old?.kind === kind && old.site.dx === site.dx && old.site.dz === site.dz;
-      now.set(c, same ? old : { kind, first: c, seq: b.seq, site, done: stood, at: stood ? -99 : st.clock, dusted: stood ? 4 : 0, folk: [], lift: null });
+      now.set(c, same ? old : { kind, first: c, seq: b.seq, site, done: stood, at: stood ? -99 : st.clock, dusted: stood ? 4 : 0, folk: [], lift: null, hull: null });
       // The town's small boats go round it.
       shutWater(shape.facts, cells.map((q) => columnIndex(keyX(q), keyZ(q))));
     }
@@ -183,6 +191,53 @@ function hullIn(st: State, s: Site, nth: number): void {
   const { step } = stageOf(hull, on.progress);
   const y = DOCK_FLOOR + 0.2 - cradleFoot(hull) * k;
   st.pool.draw(`hull-${hull}-${step}`, () => stageMesh(hull, 0, step), compose(translation(s.x + s.dx * 4.2, y, s.z + s.dz * 4.2), rotationY(siteYaw(s)), scaling(k)));
+}
+
+/** (Home 46) A ship built in the dock: how much smaller she is in it than afloat, where her middle is, and how long she takes to go out. */
+const HERS = { scale: 0.64, at: 4.25, rest: 15.5, gates: 1.6, out: 7.5, shut: 2.2 } as const;
+/**
+ * (Home 46) The dry dock's own ship: she grows on the blocks (the shipyard's own stages), then the water is let in, the gates swing,
+ * and she floats out to the open water, where the fleet has her. The gates are drawn here always, for they move.
+ */
+function ownHull(st: State, w: Work, dt: number): boolean {
+  const s = w.site, director = shipsOf(st.stage)?.director, yard = DOCK_KEY + w.first;
+  let open = 0;
+  const on = director?.ships.find((x) => x.yard === yard && x.state === 'building');
+  if (director) {
+    director.docks.add(yard);
+    if (on) w.hull = { ship: on.id, out: null };
+    else if (w.hull && !w.hull.out) {
+      if (director.sliding.has(w.hull.ship)) w.hull.out = { t: 0, body: new ShipBody(st.stage, 'freighter', lookOf(w.hull.ship), frameOf(s), 0, { style: EMPIRE_STYLE.hers }) };
+      else w.hull = null;
+    }
+  }
+  const h = w.hull, yaw = siteYaw(s);
+  if (on) {
+    const { step } = stageOf('freighter', on.progress), k = HERS.scale;
+    st.pool.draw(`own-${on.id}-${step}`, () => stageMesh('freighter', lookOf(on.id), step), compose(translation(s.x + s.dx * HERS.at, DOCK_FLOOR + 0.2 - cradleFoot('freighter') * k, s.z + s.dz * HERS.at), rotationY(yaw), scaling(k)));
+  } else if (h?.out) {
+    const o = h.out;
+    o.t += dt;
+    const g = Math.min(1, o.t / HERS.gates), u = Math.max(0, Math.min(1, (o.t - HERS.gates) / HERS.out)), go = u * u * (3 - 2 * u);
+    open = easeInOut(g);
+    // (She is her full size by the time her stern is past the gates.)
+    const d = HERS.at + (HERS.rest - HERS.at) * go, k = HERS.scale + (1 - HERS.scale) * easeInOut(Math.min(1, go * 1.15));
+    const inside = DOCK_FLOOR + 0.08 + 0.12 * open, y = inside + (SEA_Y - inside) * Math.min(1, go * 2.2);
+    const m = compose(translation(s.x + s.dx * d, y, s.z + s.dz * d), rotationY(yaw), scaling(k));
+    o.body.pose(m, yaw, k);
+    if (u < 0.75) st.pool.draw('dock-water', dockWaterMesh, frameOf(s, DOCK_FLOOR + 0.03 + 0.12 * open));
+    if (u >= 1) {
+      const x = s.x + s.dx * d, z = s.z + s.dz * d;
+      director!.hooks.afloat({ ship: h.ship, yard: w.first, x, z, yaw, body: o.body, m });
+      w.hull = null;
+      w.shut = HERS.shut;
+    }
+  } else if (w.shut) {
+    w.shut = Math.max(0, w.shut - dt);
+    open = easeInOut(w.shut / HERS.shut);
+  }
+  for (const side of [1, -1] as const) st.pool.draw(`dock-gate${side}`, () => gateMesh(side), compose(frameOf(s), translation(side * DOCK_MOUTH, 0, DOCK_GATES), rotationY(side * (-0.2 + 1.7 * open))));
+  return !!on || !!w.hull;
 }
 
 /** The best places for the piece in hand: by her market post, her yard, off her pier; else her landing. */
@@ -222,6 +277,7 @@ export default defineSystem<State>({
     if (hand) for (const s of goodPlaces(st, hand)) st.pool.draw(`stakes-${hand}`, () => stakesMesh(WATER_SIZE[hand].w, WATER_SIZE[hand].l), frameOf(s));
     const director = shipsOf(st.stage)?.director;
     if (director && st.list.length) director.inDock = null;
+    director?.docks.clear();
     let docks = 0;
     for (const w of st.list) {
       const s = w.site, age = st.clock - w.at;
@@ -251,7 +307,8 @@ export default defineSystem<State>({
         continue;
       }
       stand(st, w, FOLK[w.kind]);
-      if (w.kind === 'drydock') hullIn(st, s, docks++);
+      // (Its own ship first; else the frames of one a yard is building.)
+      if (w.kind === 'drydock' && !ownHull(st, w, dt)) hullIn(st, s, docks++);
     }
     st.pool.end();
   },

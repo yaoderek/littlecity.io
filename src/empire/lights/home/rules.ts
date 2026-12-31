@@ -24,7 +24,8 @@ import { ideasOf, type Ideas } from './ideas';
 import { type Reach, reachOf } from './reach';
 import { FLOOR } from '@/style/ground';
 import { fieldShare } from '../sea/gear';
-import { FIRST_DUSK, IN_BLOCKS, PIER_MORE, SERVES, SIZE } from './tuning';
+import { portOf } from './realm';
+import { FIRST_DUSK, GREAT, IN_BLOCKS, PIER_MORE, SERVES, SIZE } from './tuning';
 import { IDLE } from '../shared/tuning';
 import { customersAt, joinedOf, paidTo, roadTimes, sells, wouldJoin } from './roads';
 import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, sizeAt, makingPrice, newMakes, paidAt, readWorks, reachTimes, sellPrice, shareOf, sizeTimes, topLevel, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
@@ -216,7 +217,9 @@ export function installHome(ctx: Ctx): void {
       // (Fighting 23 §5) A big hold: her route's gold × GEAR_FX.hold.
       const rate = pays * holdShare(s.content.shop, String(ship));
       ctx.rate += rate;
-      ctx.list.push({ key: `ship@${ship}`, kind: 'route', at: shore!, rate, staffed: true });
+      // (Home 46) A container ship's comes a whole load at a time, at her port's quay.
+      const port = portOf(ctx.s.ships.find((x) => x.id === ship)?.route ?? null);
+      ctx.list.push({ key: `ship@${ship}`, kind: 'route', at: port !== null ? ctx.realm.quayOf(port) : shore!, rate, staffed: true, ...(port !== null ? { load: GREAT.greatmarket.pays } : {}) });
     }
     // (World 08) A guarded place she has taken pays a steady rate, shown in her gold a second (no coin: ../places).
     for (const p of shore === null ? [] : takenOf(ctx)) {

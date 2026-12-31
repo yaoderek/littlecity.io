@@ -7,10 +7,12 @@
 //
 // Every number and every rule is the realm's (src/empire/lights/home/realm.ts).
 
-import { HOME, settlementName } from '@/empire/lights/home/realm';
+import { inDryDock } from '@/empire/lights/sea/boats';
+import { FAR, HOME, portOf, settlementName } from '@/empire/lights/home/realm';
 import { SHIPS } from '@/empire/lights/sea/tuning';
 import { t } from '@/i18n';
 import { el } from '../../dom';
+import type { ShipKind } from '@/empire/lights-api';
 import type { Empire } from '../api';
 import { COIN } from '../count';
 import { rateText } from '../words';
@@ -21,6 +23,9 @@ const BOTH_WAYS = '<svg viewBox="0 0 16 12" aria-hidden="true"><path d="M4 1 1 4
 /** A harbour's name: her own landing, a settlement of hers, a town. */
 function harbourName(e: Pick<Empire, 'realm'>, towns: readonly { id: string; name: string }[], id: string): string {
   if (id === HOME) return lines.line('route.home');
+  // (Home 46) A container ship's two ends.
+  if (portOf(id) !== null) return t('Container port');
+  if (id === FAR) return lines.line('route.far');
   return towns.find((x) => x.id === id)?.name ?? settlementName(e.realm.settlements(), id);
 }
 /** Whether this ship may be put on a route from her card at all. */
@@ -38,8 +43,8 @@ const pairOf = (o: RoutesFrom, a: string, b: string): HTMLElement =>
   el('span', { class: 'lc-route-pair' }, [el('span', { text: harbourName(o.empire, o.towns, a) }), el('span', { html: BOTH_WAYS, attrs: { style: 'display:inline-flex' } }), el('span', { text: harbourName(o.empire, o.towns, b) })]);
 const paysEl = (n: number): HTMLElement => el('span', { class: 'lc-route-pays', html: `${COIN}<span>${rateText(n)}</span>` });
 
-/** The first free ship of hers that trades. */
-export const traderFor = (e: Pick<Empire, 'ships'>): { id: number; kind: string } | null => e.ships().find((s) => s.state === 'idle' && trades(s.kind)) ?? null;
+/** The first free ship of hers that trades between harbours (a container ship goes to her port by herself). */
+export const traderFor = (e: Pick<Empire, 'ships'>): { id: number; kind: string } | null => e.ships().find((s) => s.state === 'idle' && trades(s.kind) && !inDryDock(s.kind as ShipKind)) ?? null;
 
 /** Pairs of harbours a ship may be sent between now, the best paid first. */
 export const pairsFor = (e: Pick<Empire, 'realm'>, ship: number): { from: string; to: string; pays: number }[] => e.realm.ways(ship);
@@ -74,6 +79,6 @@ export function recallButton(o: RoutesFrom, ship: number): HTMLElement {
 export function routeRow(o: RoutesFrom, ship: number): HTMLElement {
   const r = o.empire.realm.routes().find((x) => x.ship === ship);
   if (r) return el('div', { class: 'lc-route-list' }, [el('p', { class: 'lc-route-now' }, [pairOf(o, r.from, r.to), paysEl(r.pays)]), el('div', { class: 'lc-find-acts' }, [recallButton(o, ship)])]);
-  const send = sendButton(o, ship);
-  return el('div', { class: 'lc-route-list' }, [send ?? el('p', { class: 'lc-deal-line', attrs: { 'data-ui': 'no-route' }, text: lines.line(o.empire.realm.harbours().length < 2 ? 'route.no-harbour' : 'route.full') })]);
+  const send = sendButton(o, ship), kind = o.empire.ships().find((x) => x.id === ship)?.kind;
+  return el('div', { class: 'lc-route-list' }, [send ?? el('p', { class: 'lc-deal-line', attrs: { 'data-ui': 'no-route' }, text: lines.line(kind && inDryDock(kind) ? 'route.needs-port' : o.empire.realm.harbours().length < 2 ? 'route.no-harbour' : 'route.full') })]);
 }

@@ -44,6 +44,7 @@ export class Director {
     this.off = empire.on('launched', (p) => {
       this.refresh();
       if (this.yards.some((y) => y.key === p.yard)) this.pending.set(p.yard, { ship: p.ship, kind: p.kind });
+      else if (this.docks.has(p.yard)) this.sliding.add(p.ship);
     });
     this.hooks = {
       order: (anchor) => this.order(anchor),
@@ -60,6 +61,9 @@ export class Director {
     };
     this.refresh();
   }
+
+  /** (Home 46) The dry docks drawn now, by the rules' yard key: each floats its own ship out (../home/great/great.show.ts). */
+  readonly docks = new Set<string>();
 
   /** (Home 18) The ship whose frames stand in the great dry dock now, not on the slip (../home/great/great.show.ts). */
   inDock: number | null = null;
