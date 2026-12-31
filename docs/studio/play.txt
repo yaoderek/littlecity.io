@@ -3,6 +3,8 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+town | NEW: digging no longer lags | Dig a trench: the ground keeps up. Chop a tree, then build on its spot. Stalls cost 1, 2, 3 Blocks.
+missions-hunts | NEW: the mission pointer stays on the water | Press 1 to pick a mission and sail: the pin never climbs into the sky.
 container-port | NEW: the container port | Two container ships come and go, and 1,000 gold a minute lands on the quay.
 dry-dock | NEW: the dry dock builds container ships | Click the dry dock, press Build, and watch it float out.
 sea-fort | NEW: the sea fort shoots | Raiders sail in and it fires by itself.
@@ -14,7 +16,6 @@ colossus-fight | NEW: the Colossus, chains in front | You fight it face to face 
 colossus-grab | NEW: in its hand | The grab right away.
 colossus-last | NEW: its last chain | The end of the fight, at its angriest.
 sore-town | NEW: a town you shot at charges double | Say sorry for 200 gold and the old prices come back.
-missions-hunts | NEW: missions worth picking | Sink ships, meet a whale, ride out a storm. No pins, paid on the spot. Pick with 1 to 4, Tab for all.
 hunt-whale | NEW: find a whale | The whale mission, from the clue to the pay.
 old-turtle&at=dusk | FIXED: clear water round your ship, calmer reflections | If the sea ever turns yellow again, press F8 and send me the file.
 haverstock | FIXED: Moor shows only at a real port | Sail through the strait: bridges and little jetties no longer offer it. Your own docks and piers you won do.
