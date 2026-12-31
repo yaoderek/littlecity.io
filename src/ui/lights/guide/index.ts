@@ -624,7 +624,7 @@ export function createGuide(o: {
     // (Platform 33: kept along the edits, @/world/standing.)
     if (homeHouses?.x !== fire.x || homeHouses.z !== fire.z) {
       const { x, z } = fire;
-      homeHouses = { x, z, cells: keptCells((b, k) => b.kind === 'house' && Math.hypot(keyX(k) - x, keyZ(k) - z) < 30) };
+      homeHouses = { x, z, cells: keptCells((b, k) => b.kind === 'house' && (keyX(k) - x) ** 2 + (keyZ(k) - z) ** 2 < 900) };
     }
     housesN = homeHouses.cells(o.game.world).length;
     cannonsN = GUN_KINDS.reduce((n, k) => n + cellsOfKind(o.game.world, k).length, 0);

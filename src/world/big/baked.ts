@@ -7,7 +7,8 @@
 // The file: a mark, the length of its words (JSON: the plan, and what the numbers after it are), the words, the numbers.
 
 import { setMapSize, type CellKey } from '@/core/grid';
-import type { Block, EdgeKind, FloorKind } from '@/core/world';
+import type { EdgeKind, FloorKind } from '@/core/kinds';
+import type { Block } from '@/core/world';
 import type { EmpireWorld, WorldPlan } from './empire-world';
 import type { PortLaid } from './ports';
 
