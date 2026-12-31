@@ -2030,7 +2030,7 @@ export function createInterface(host: InterfaceHost): Interface {
   let empireDueNow = empire === 'card' && !(scenarioPage || page.has('post') || page.has('flypost') || page.has('mischief') || location.hash.startsWith('#t='));
   const showEmpire = (): void => {
     closeWhatsNew();
-    empireDueNow = false;
+    empireDueNow = whatsNewDueNow = false;
     empire = 'row';
     try {
       store?.setItem(INVITED_KEY, '1');
@@ -2046,8 +2046,7 @@ export function createInterface(host: InterfaceHost): Interface {
     if (!whatsNewDueNow && !empireDueNow) return;
     if (document.querySelector('.lc-loading:not([data-state="done"])')) return;
     if (welcome.waiting || growth.active || fly.active || (flyForum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
-    // One card a visit: what is new first, the invitation the next time.
-    if (whatsNewDueNow) empireDueNow = false;
+    // One card a visit: the invitation first, what is new the next time.
     if (empireDueNow) showEmpire();
     else showWhatsNew('start');
   };
