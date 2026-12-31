@@ -200,3 +200,12 @@ if __name__ == '__main__':
     print('one to the middle of each water:', cargo, 'was at most', WAS)
     for name, more in (('one each way, as it was', [2 * c * .8 for c in WAS]), ('one each way, now', [2 * c for c in cargo]), ('on half her trips, now', cargo)):
         with49(name, richer=[a + b for a, b in zip(want, more)])
+    # (Home 44) Hunts: one done in every so many minutes at sea, whether she picked it or not, paid by her stage (pay.ts `hunts`),
+    # beside what the thing itself pays, which the table has already. On top of a cargo on half her trips (Home 42).
+    print('\nHome 44. Hunts')
+    HUNTS, WORTH = (70, 180, 450, 1000, 2000), 1.03   # WORTH: the kinds' mean (hunts.rules.ts `worth`)
+    for sail in (.6, .35):
+        with49(f'no hunts, sails {sail:.0%}', richer=[a + b for a, b in zip(want, cargo)], sail=sail)
+        for every in (7, 5):
+            more = [HUNTS[i] * WORTH * s[1] / every for i, s in enumerate(STAGES)]
+            with49(f'one in {every} min at sea, sails {sail:.0%}', richer=[a + b + c for a, b, c in zip(want, cargo, more)], sail=sail)

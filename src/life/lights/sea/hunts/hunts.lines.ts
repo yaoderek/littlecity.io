@@ -3,7 +3,7 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('hunts', {
   en: {
-    'hunts.count': '{what}: {have} of {of}',
+    'hunts.count': '{what}: {have}\u00a0of\u00a0{of}',
     'hunts.ships': 'Sink {n} ships', 'hunts.ships-how': 'Any enemy ship will do',
     'hunts.unhurt': 'Sink a ship without being hit', 'hunts.unhurt-how': 'Keep moving, and stay off its side',
     'hunts.mortar': 'Sink a ship with the mortar', 'hunts.mortar-how': 'Its last hit must be a shell',
@@ -53,7 +53,7 @@ export default defineLines('hunts', {
     'hunts.race': '赢一场比赛', 'hunts.race-how': '比赛从赛船码头出发',
   },
   es: {
-    'hunts.count': '{what}: {have} de {of}',
+    'hunts.count': '{what}: {have}\u00a0de\u00a0{of}',
     'hunts.ships': 'Hunde {n} barcos', 'hunts.ships-how': 'Vale cualquier barco enemigo',
     'hunts.unhurt': 'Hunde un barco sin que te den', 'hunts.unhurt-how': 'No pares y evita su costado',
     'hunts.mortar': 'Hunde un barco con el mortero', 'hunts.mortar-how': 'El último golpe debe ser suyo',
@@ -78,7 +78,7 @@ export default defineLines('hunts', {
     'hunts.race': 'Gana una carrera', 'hunts.race-how': 'Salen del muelle de carreras',
   },
   fr: {
-    'hunts.count': '{what} : {have} sur {of}',
+    'hunts.count': '{what} : {have}\u00a0sur\u00a0{of}',
     'hunts.ships': 'Coule {n} navires', 'hunts.ships-how': 'N’importe quel ennemi',
     'hunts.unhurt': 'Coule un navire sans être touché', 'hunts.unhurt-how': 'Bouge sans cesse, évite son flanc',
     'hunts.mortar': 'Coule un navire au mortier', 'hunts.mortar-how': 'Le dernier coup doit être un obus',
@@ -103,7 +103,7 @@ export default defineLines('hunts', {
     'hunts.race': 'Gagne une course', 'hunts.race-how': 'Départ au quai des coureurs',
   },
   pt: {
-    'hunts.count': '{what}: {have} de {of}',
+    'hunts.count': '{what}: {have}\u00a0de\u00a0{of}',
     'hunts.ships': 'Afunde {n} navios', 'hunts.ships-how': 'Vale qualquer inimigo',
     'hunts.unhurt': 'Afunde um navio sem ser atingido', 'hunts.unhurt-how': 'Não pare e fuja do lado dele',
     'hunts.mortar': 'Afunde um navio com o morteiro', 'hunts.mortar-how': 'O último golpe deve ser dele',
@@ -178,7 +178,7 @@ export default defineLines('hunts', {
     'hunts.race': '경주에서 이기기', 'hunts.race-how': '경주 부두에서 시작해요',
   },
   de: {
-    'hunts.count': '{what}: {have} von {of}',
+    'hunts.count': '{what}: {have}\u00a0von\u00a0{of}',
     'hunts.ships': 'Versenke {n} Schiffe', 'hunts.ships-how': 'Jeder Feind zählt',
     'hunts.unhurt': 'Versenke ein Schiff ohne Treffer', 'hunts.unhurt-how': 'Bleib in Fahrt, weg von seiner Seite',
     'hunts.mortar': 'Versenke ein Schiff mit dem Mörser', 'hunts.mortar-how': 'Der letzte Treffer muss seiner sein',

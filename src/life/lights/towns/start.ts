@@ -423,7 +423,7 @@ export function startTowns(host: TownsHost): Towns {
         for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '', (id) => says.some((d) => d.town === id))) host.tell(line);
         // The towns in sight, not joined, near her boat (Home 44), the nearest first (the Missions' is the first with a choice to
         // make: ./town-step.ts; Neighbours 09: a town with nothing to do no longer hides the next one's).
-        const her = seaOf(stage)?.voyage?.boat ?? plan.landing.fire;
+        const her = seaOf(view.stage)?.voyage?.boat ?? plan.landing.fire;
         const near: { id: string; d: number }[] = [];
         for (const tw of towns) {
           if (stateOf(tw.id)?.joined) continue;

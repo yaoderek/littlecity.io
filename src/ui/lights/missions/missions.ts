@@ -81,7 +81,7 @@ const RUNS: readonly string[] = ['show-warships', 'show-kraken', 'show-serpent',
 /** (Sea 55) How it went with the Sirens. */
 const sirensEnd = (q: Sirens | null | undefined): { ending: string } | null => (q?.now?.phase === 'won' ? { ending: 'won' } : null);
 /** The order they are listed in: what is urgent, what the story asks, then the sea's steady work. */
-const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'show-mending', 'story', 'show-angler-bait', LIGHT_ID, HUNT, 'trader:', 'town-', 'show-deed-', 'realm-', 'show-jobs-cargo', EXPLORE, 'show-jobs-bounty', 'next-ship-', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
+const ORDER = ['show-harpooners', 'show-wonder-gold', 'show-guard-harbour', 'show-fleet-lesson', 'story', 'show-angler-bait', LIGHT_ID, HUNT, 'show-mending', 'trader:', 'town-', 'show-deed-', 'realm-', 'show-jobs-cargo', EXPLORE, 'show-jobs-bounty', 'next-ship-', 'show-towers', 'show-red-pair', 'show-grey-navy', 'show-'];
 const rankOf = (s: OpenStop): number => {
   if (s.line?.lead) return -1;
   const i = ORDER.findIndex((k) => s.id.startsWith(k));
@@ -91,6 +91,8 @@ const rankOf = (s: OpenStop): number => {
 /** (Home 44) What a row is like: no two alike stand before "2 more". */
 const likeOf = (id: string): string =>
   id.startsWith('show-towers') || id.startsWith(`${HUNT}towers`) ? 'tower' : /^show-(jobs-bounty|red-pair|grey-navy|warships|hunt-(ships|unhurt|mortar|missile|plane))/.test(id) ? 'sink' : id.startsWith(EXPLORE) || id.startsWith('show-wreck-chart-') ? 'explore' : id.startsWith('show-race-dock') || id.startsWith(`${HUNT}race`) ? 'race' : id;
+/** Done in town: at the helm it is under "more". */
+const ASHORE = /^(realm-|show-(mending|guard-harbour))/;
 /** Work that is always there: a different one of it stands before "2 more" as she does them. */
 const TURNS = /^(explore:|show-(jobs-|treasure|race-dock|red-pair|grey-navy|wreck-chart-))/;
 
@@ -324,7 +326,7 @@ export function createMissions(o: MissionsOptions): Missions {
       const h = hunting.find((q) => r.s.id === `${HUNT}${q.k}-${q.n}`);
       return h ? h.have / h.of : 0;
     };
-    const jobs = rest.filter((r) => !isHunt(r) && !story(r)), turns = jobs.filter((r) => TURNS.test(r.s.id)), now = jobs.filter((r) => !turns.includes(r) && !r.s.id.startsWith(NEXT_ID));
+    const jobs = rest.filter((r) => !isHunt(r) && !story(r)), turns = jobs.filter((r) => TURNS.test(r.s.id)), now = jobs.filter((r) => !turns.includes(r) && !r.s.id.startsWith(NEXT_ID) && !(helm() && ASHORE.test(r.s.id)));
     const turn = turns.length ? ((contentOf(o.empire(), areaRules)?.found ?? 0) + (hunting.length ? Math.max(...hunting.map((h) => h.n)) : 0)) % turns.length : 0;
     take(rest.filter(story), 1);
     take(rest.filter(isHunt).sort((p, q) => far(q) - far(p)), HUNTS);
