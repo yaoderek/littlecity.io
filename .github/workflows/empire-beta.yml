@@ -21,6 +21,9 @@ jobs:
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npx playwright install chromium
       - run: node tools/build-empire-beta.mjs beta-dist
+      # Every shader program of a first visit, how long Direct3D's compiler took over it, and what held the page up.
+      - run: node tools/empire-beta/shaders.mjs beta-dist --use-angle=d3d11-warp --ignore-gpu-blocklist
+        continue-on-error: true
       - run: node tools/empire-beta/smoke.mjs beta-dist beta-shots --use-angle=d3d11-warp --ignore-gpu-blocklist
       - if: always()
         uses: actions/upload-artifact@v5

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-// node tools/empire-beta/shaders.mjs <built folder> [chromium flags]: a first visit to the built beta, and every shader program it builds:
+// node tools/empire-beta/shaders.mjs <built folder> [--as-direct3d] [chromium flags]: a first visit to the built beta, and every shader program it builds:
 // when it was asked for, how long until the driver had it, whether that was before the first picture, and every call to the card
 // that held the page up. For Direct3D, which takes seconds over what a Mac does in a blink (.github/workflows/empire-beta.yml): compare
-// a run only with another of the same machine. Owner: Platform.
+// a run only with another of the same machine. `--as-direct3d`: the page is told it draws through Direct3D (src/render/packed.ts), so the
+// same programs are asked for on any machine, though not at that speed. Owner: Platform.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const [dir, ...flags] = process.argv.slice(2), SLOW = 300_000;
+const [dir, ...asked] = process.argv.slice(2), like = asked.includes('--as-direct3d'), flags = asked.filter((f) => f !== '--as-direct3d'), SLOW = 300_000;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const server = http.createServer((q, r) => {
   const f = path.join(dir, new URL(q.url, 'http://x').pathname.replace(/^\/empire\//, '') || 'index.html');
@@ -20,6 +21,10 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const b = await chromium.launch({ headless: true, args: flags }), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await p.route(/posthog/, (r) => r.abort());
 p.on('pageerror', (e) => console.log('ERROR', e.message));
+if (like) await p.addInitScript(() => {
+  const G = window.WebGL2RenderingContext.prototype, was = G.getParameter;
+  G.getParameter = function (k) { return k === 0x9246 ? 'ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)' : was.call(this, k); };
+});
 await p.addInitScript(() => {
   const G = window.WebGL2RenderingContext.prototype, now = () => Math.round(performance.now()), DONE = 0x91b1;
   const all = (window.lcPrograms = []), held = (window.lcHeld = []), of = new WeakMap(), sources = new WeakMap(), parts = new WeakMap(), pages = [];
