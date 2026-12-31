@@ -4,7 +4,7 @@ import { GUARDS, SHORE, SIZES, townBySea, type TownRig } from '@/life/lights/fig
 import { createEmpire } from '../../lights-api';
 import { PAY } from '../sea/pay';
 import { TOWNS } from '../testing';
-import { gamesOff, memoryOf, revengeOver } from './memory';
+import { gamesOff, memoryOf, revengeOver, shelfSays } from './memory';
 import { neighboursOf } from './rules';
 import { MEMORY, STANDING } from './tuning';
 
@@ -70,6 +70,16 @@ test('sorry takes its price once, only with the gold in hand, and calls its ship
   expect(t.ctx.s.gold).toBe(5);
   expect(memoryOf(t.ctx, 'hale')!.due).toBeNull();
   expect(t.e.towns()[0]!.standing).toBeGreaterThanOrEqual(STANDING.neutral);
+});
+
+test('sorry always costs less than the dearest thing on its shelf costs her more', () => {
+  const t = rig(), n = neighboursOf(t.e);
+  t.shot();
+  for (const more of [2, 9, 40, 333, 1200, 50_000]) {
+    shelfSays(t.ctx, () => more);
+    expect(n.sorryPrice('hale')!).toBeGreaterThan(0);
+    expect(n.sorryPrice('hale')!).toBeLessThan(more);
+  }
 });
 
 describe('revenge', () => {
