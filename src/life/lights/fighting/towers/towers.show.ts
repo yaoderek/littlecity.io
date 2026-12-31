@@ -370,6 +370,8 @@ export default defineSystem<State>({
       // (Fighting 16) A standing tower that has seen her, with her ship in its sight: the Missions' first line ashore too.
       const b = lookingFrom(st.stage);
       const lead = !!b && !api.taken(p.id) && Math.hypot(p.x - b.x, p.z - b.z) <= TOWER_WATCH.sight + 6;
+      // (Home 44) Only in its sight: to knock out some, any of them, is a hunt (../../sea/hunts).
+      if (!lead) return [];
       return [{ id: 'towers', text, picture: 'tower', at: { x: p.x, z: p.z }, hint: lines.line('towers.hint'), lead }];
     });
     return st;

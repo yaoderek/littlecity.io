@@ -55,6 +55,8 @@ import { forgetJoins, joined, tickJoin } from './join';
 import '../sea/sea.css';
 import { cellsOfKind, groundCells } from '@/world/standing';
 
+/** (Home 44) Columns from her boat to a town's berth within which its choice is among the Missions. */
+const CHOICE = 70;
 /** (Platform 31) Shows or hides an element, writing the DOM only when that changes (most frames it does not). */
 function setHidden(el: HTMLElement, hidden: boolean): void {
   if (el.hidden !== hidden) el.hidden = hidden;
@@ -419,14 +421,15 @@ export function startTowns(host: TownsHost): Towns {
         // (Neighbours 10) Not one it is saying itself just now, in its own words (./mood).
         const says = neighboursOf(empire).deeds();
         for (const line of watch.step(states, (id) => towns.find((tw) => tw.id === id)?.name ?? '', (id) => says.some((d) => d.town === id))) host.tell(line);
-        // The towns in sight, not joined, nearest to Home first (the logbook's stop is the first with something to
-        // do: ./town-step.ts; Neighbours 09: a town with nothing to do no longer hides the next one's).
-        const home = plan.landing.fire;
+        // The towns in sight, not joined, near her boat (Home 44), the nearest first (the Missions' is the first with a choice to
+        // make: ./town-step.ts; Neighbours 09: a town with nothing to do no longer hides the next one's).
+        const her = seaOf(stage)?.voyage?.boat ?? plan.landing.fire;
         const near: { id: string; d: number }[] = [];
         for (const tw of towns) {
           if (stateOf(tw.id)?.joined) continue;
           if (!host.seen(Math.round(tw.x), Math.round(tw.z)) && !host.seen(tw.berth.x, tw.berth.z)) continue;
-          near.push({ id: tw.id, d: Math.hypot(tw.x - home.x, tw.z - home.z) });
+          const d = Math.hypot(tw.berth.x - her.x, tw.berth.z - her.z);
+          if (d <= CHOICE) near.push({ id: tw.id, d });
         }
         noteSighted(near.sort((a, b) => a.d - b.d).map((q) => q.id));
       }

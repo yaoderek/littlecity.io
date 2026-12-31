@@ -8,7 +8,7 @@
 // A take-off marks the longest wait, so a page closed in the air brings her back as well. Nothing here is ever lost.
 // Its bag: `state.content.planes`.
 
-import { foeById, foesOf, strikeFoe } from '@/empire/lights/fighting/foes';
+import { foeById, foesOf, strikeFoe, struckWith } from '@/empire/lights/fighting/foes';
 import { boughtGlider } from '@/empire/lights/sea/gear';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { PlaneKind } from '@/parts/lights/planes/planes';
@@ -182,7 +182,7 @@ export default defineRules<PlanesBag, Planes>({
           const had = (holed.get(f.id) ?? 0) + 1;
           holed.set(f.id, had % BULLETS);
           if (had >= BULLETS && foeById(ctx, f.id)) {
-            strikeFoe(ctx, f.id);
+            struckWith(ctx, 'plane', () => strikeFoe(ctx, f.id));
             changed();
           }
           return f.id;

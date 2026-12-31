@@ -1,6 +1,6 @@
 // The sea's life (Life 01): what she has met. The life itself is drawn by the town (./sealife.show.ts) from the chart's
 // waters and the seed: nothing of it is saved. What is kept is only her firsts, so the first pod of dolphins is
-// greeted (a line and a Missions row, a delight with no task) and the first whale is named, once each, ever.
+// greeted (a line, a delight with no task) and the first whale is named, once each, ever.
 //
 // Its bag (`state.content.sealife`): the firsts she has had, by name ('dolphins', 'whale').
 

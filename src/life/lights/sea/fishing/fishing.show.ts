@@ -27,7 +27,6 @@ import { HIDDEN } from '@/life/lights/sea/life/settled';
 import { watersOf, type Waters } from '@/life/lights/sea/life/waters';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
 import { soundAt } from '@/life/lights/sound/hooks';
-import { addTodos, type TodoLine } from '@/life/lights/todo';
 import { appView, capFor, rough } from '@/life/lights/view';
 import { clamp01, easeInOut, easeOut } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
@@ -45,17 +44,9 @@ import { hasNet } from './net';
 import { catchOf, SPOTS, spotsOf } from './spots';
 import { seaLayer } from '@/life/page';
 
-/**
- * The first shoal's Missions row ("Fish here: sail slowly through the shoal") till the first catch. (Neighbours 09) Only
- * with a net aboard: without one the Missions say "Buy a fishing net" (../shop), never a step she cannot do yet.
- */
-export function fishingTodos(first: { x: number; z: number } | null, caught: number, net: boolean, smack = false): TodoLine[] {
-  return first && caught === 0 && net ? [{ id: 'fishing-first', text: lines.line(smack ? 'fishing.row-nets' : 'fishing.row'), picture: 'town-harbour', at: { x: Math.floor(first.x), z: Math.floor(first.z) }, hint: lines.line(smack ? 'fishing.hint-nets' : 'fishing.hint') }] : [];
-}
-
 /** Seconds in a shoal, slow, for the net to fill; her speed (columns a second) at most for it to fill. */
 export const HAUL = { fill: 2.6, /** (Sea 43) A smack's, crossing at full speed; and how much wider her nets reach. */ smack: 0.7, wide: 1.2, slow: 1.45, up: 1.6, pill: 2.8 } as const;
-/** Columns from her within which the first shoal she sees gives its Missions row. */
+/** Columns from her within which a shoal is seen. */
 const FIRST_SEEN = 32;
 /** (Home 41) Columns from a dark lighthouse within which the net she lacks is not spoken of. */
 const LIGHT_FIRST = 20;
@@ -98,9 +89,6 @@ interface State {
   haul: { h: InstanceHandle; fish: Catch; t: number; x: number; z: number } | null;
   hauls: Partial<Record<Catch, InstanceHandle>>;
   pill: { el: HTMLElement; x: number; z: number; t: number } | null;
-  /** The shoal that gives the Missions row (the first she saw, until her first catch). */
-  first: Resident | null;
-  untodo: (() => void) | null;
   unsay: (() => void) | null;
 }
 
@@ -261,8 +249,6 @@ export default defineSystem<State>({
       haul: null,
       hauls: {},
       pill: null,
-      first: null,
-      untodo: null,
       unsay: null,
     };
     states.set(ctx.stage, st);
@@ -299,19 +285,9 @@ export default defineSystem<State>({
         st.drawn.delete(id);
       }
       for (const r of st.near) if (!st.drawn.has(r.id)) st.drawn.set(r.id, make(st, r, catchOf(w, r)));
-      // The first shoal she sees gives its Missions row.
       const nearest = st.near[0];
-      if (!st.first && rules.caught === 0 && nearest && Math.hypot(nearest.x - boat.x, nearest.z - boat.z) <= FIRST_SEEN) {
-        rules.see();
-        st.first = nearest;
-      }
-      if (st.first && !st.drawn.has(st.first.id)) st.first = st.near.find((r) => !rules.thin(r.id)) ?? null;
+      if (nearest && Math.hypot(nearest.x - boat.x, nearest.z - boat.z) <= FIRST_SEEN) rules.see();
     }
-    st.untodo ??= addTodos(st.stage, () => {
-      const craft = seaOf(st.stage)?.voyage?.craft, smack = !!boatOf(craft?.kind ?? '')?.nets;
-      if (inFight(st.stage)) return [];
-      return fishingTodos(st.first, rules.caught, smack || hasNet(craft?.ship ?? null), smack);
-    });
     for (const d of st.drawn.values()) drawSpot(st, d, t, dt, rules.thin(d.r.id), v.boat);
     // (Sea 43) A fishing smack has great nets of her own, one either side, and never lets go of them, whatever her pace.
     const nets = boatOf(v.craft.kind)?.nets ?? null;
@@ -362,7 +338,6 @@ export default defineSystem<State>({
             soundAt(st.stage, 'splash-big', { x: sx, z: sz }, { gain: 0.6, rate: 1.2 });
             soundAt(st.stage, 'rope', { x: sx, z: sz }, { gain: 1.4 });
             showPill(st, lines.line(`fishing.${inside.fish}`), boat.x, boat.z);
-            if (st.first?.id === inside.r.id) st.first = null;
           }
         }
       }
@@ -410,7 +385,6 @@ export default defineSystem<State>({
     for (const h of Object.values(st.haul2)) h?.release();
     for (const h of Object.values(st.hauls)) h?.release();
     st.pill?.el.remove();
-    st.untodo?.();
     st.unsay?.();
     states.delete(st.stage);
   },

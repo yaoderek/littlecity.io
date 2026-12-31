@@ -4,10 +4,6 @@ import { defineLines } from '@/i18n/content';
 
 export default defineLines('fishing', {
   en: {
-    'fishing.row': 'Fish here: sail slowly through the shoal',
-    'fishing.hint': 'Let go of W as you cross it: the net comes up full, and pays gold',
-    'fishing.row-nets': 'Fish here: sail through the shoal',
-    'fishing.hint-nets': 'Both nets come up full as you cross it, and pay gold',
     'fishing.no-net': 'You need a fishing net: B, then Shop',
     'fishing.slower': 'Too fast for the net: ease off and sail slowly through',
     'fishing.cod': 'Cod',
@@ -16,10 +12,6 @@ export default defineLines('fishing', {
     'fishing.tuna': 'Tuna',
   },
   zh: {
-    'fishing.row': '在这里捕鱼：慢慢驶过鱼群',
-    'fishing.hint': '驶过时松开 W：渔网满载而归，换来金币',
-    'fishing.row-nets': '在这里捕鱼：驶过鱼群',
-    'fishing.hint-nets': '驶过时两张网都满载而归，换来金币',
     'fishing.no-net': '你需要一张渔网：按 B，再点商店',
     'fishing.slower': '太快了，网撒不下：放慢速度，慢慢驶过',
     'fishing.cod': '鳕鱼',
@@ -28,10 +20,6 @@ export default defineLines('fishing', {
     'fishing.tuna': '金枪鱼',
   },
   es: {
-    'fishing.row': 'Pesca aquí: cruza el banco de peces despacio',
-    'fishing.hint': 'Suelta W al cruzarlo: la red sube llena y da oro',
-    'fishing.row-nets': 'Pesca aquí: cruza el banco de peces',
-    'fishing.hint-nets': 'Las dos redes suben llenas al cruzarlo y dan oro',
     'fishing.no-net': 'Necesitas una red de pesca: B y luego Tienda',
     'fishing.slower': 'Demasiado rápido para la red: afloja y cruza despacio',
     'fishing.cod': 'Bacalao',
@@ -40,10 +28,6 @@ export default defineLines('fishing', {
     'fishing.tuna': 'Atún',
   },
   fr: {
-    'fishing.row': 'Pêche ici : traverse le banc lentement',
-    'fishing.hint': 'Lâche W en le traversant : le filet remonte plein et rapporte de l’or',
-    'fishing.row-nets': 'Pêche ici : traverse le banc',
-    'fishing.hint-nets': 'Les deux filets remontent pleins au passage et rapportent de l’or',
     'fishing.no-net': 'Il te faut un filet de pêche : B, puis Boutique',
     'fishing.slower': 'Trop vite pour le filet : ralentis et traverse lentement',
     'fishing.cod': 'Morue',
@@ -52,10 +36,6 @@ export default defineLines('fishing', {
     'fishing.tuna': 'Thon',
   },
   pt: {
-    'fishing.row': 'Pesca aqui: atravessa o cardume devagar',
-    'fishing.hint': 'Larga o W ao atravessá-lo: a rede sobe cheia e dá ouro',
-    'fishing.row-nets': 'Pesca aqui: atravessa o cardume',
-    'fishing.hint-nets': 'As duas redes sobem cheias ao atravessá-lo e dão ouro',
     'fishing.no-net': 'Precisas de uma rede de pesca: B e depois Loja',
     'fishing.slower': 'Rápido demais para a rede: abranda e atravessa devagar',
     'fishing.cod': 'Bacalhau',
@@ -64,10 +44,6 @@ export default defineLines('fishing', {
     'fishing.tuna': 'Atum',
   },
   ja: {
-    'fishing.row': 'ここで漁をしよう：魚群の中をゆっくり進む',
-    'fishing.hint': '通るときは W を離そう：網がいっぱいで上がり、ゴールドになる',
-    'fishing.row-nets': 'ここで漁をしよう：魚群の中を進む',
-    'fishing.hint-nets': '通り抜けると両側の網がいっぱいで上がり、ゴールドになる',
     'fishing.no-net': '漁網が必要です：Bキー、次にショップ',
     'fishing.slower': '速すぎて網が入らない：速度を落としてゆっくり進もう',
     'fishing.cod': 'タラ',
@@ -76,10 +52,6 @@ export default defineLines('fishing', {
     'fishing.tuna': 'マグロ',
   },
   ko: {
-    'fishing.row': '여기서 고기잡이: 물고기 떼 사이로 천천히 지나가세요',
-    'fishing.hint': '지나갈 때 W에서 손을 떼세요: 그물이 가득 차서 올라오고 골드가 됩니다',
-    'fishing.row-nets': '여기서 고기를 잡으세요: 물고기 떼를 지나가세요',
-    'fishing.hint-nets': '지나가면 양쪽 그물이 가득 차 올라와 골드가 됩니다',
     'fishing.no-net': '어망이 필요해요: B 키, 그다음 상점',
     'fishing.slower': '그물을 내리기엔 너무 빨라요: 속도를 줄이고 천천히 지나가세요',
     'fishing.cod': '대구',
@@ -88,10 +60,6 @@ export default defineLines('fishing', {
     'fishing.tuna': '참치',
   },
   de: {
-    'fishing.row': 'Hier fischen: langsam durch den Schwarm segeln',
-    'fishing.hint': 'Lass W los, wenn du ihn kreuzt: Das Netz kommt voll herauf und bringt Gold',
-    'fishing.row-nets': 'Hier fischen: Fahr durch den Schwarm',
-    'fishing.hint-nets': 'Beide Netze kommen beim Durchfahren voll hoch und bringen Gold',
     'fishing.no-net': 'Du brauchst ein Fischernetz: B, dann Laden',
     'fishing.slower': 'Zu schnell für das Netz: langsamer werden und langsam hindurchsegeln',
     'fishing.cod': 'Kabeljau',
@@ -100,10 +68,6 @@ export default defineLines('fishing', {
     'fishing.tuna': 'Thunfisch',
   },
   tr: {
-    'fishing.row': 'Burada balık tut: sürünün içinden yavaşça geç',
-    'fishing.hint': 'Geçerken W’yi bırak: ağ dolu çıkar ve altın getirir',
-    'fishing.row-nets': 'Burada balık tut: sürünün içinden geç',
-    'fishing.hint-nets': 'Geçerken iki ağ da dolu çıkar ve altın kazandırır',
     'fishing.no-net': 'Bir balık ağına ihtiyacın var: B, sonra Dükkân',
     'fishing.slower': 'Ağ için fazla hızlı: yavaşla ve içinden yavaşça geç',
     'fishing.cod': 'Morina',

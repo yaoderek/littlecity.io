@@ -16,6 +16,8 @@ import { rewardOf } from '@/life/lights/fighting/wonder-task/wonder-task.show';
 import wreckage from '@/life/lights/fighting/wreckage/wreckage.rules';
 import type { Reward } from '@/life/lights/frame/mission-card';
 import { paint } from '@/life/lights/frame/places';
+import areas from '@/life/lights/sea/areas/areas.rules';
+import hunts from '@/life/lights/sea/hunts/hunts.rules';
 import jobs from '@/life/lights/sea/jobs/jobs.rules';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
 import treasure from '@/life/lights/sea/treasure/treasure.rules';
@@ -74,6 +76,14 @@ function traderHas(e: Empire, id: string): Reward[] {
   return g?.kind === 'plan' ? [{ item: planPicture(g.id), name: stallLines.line('stall.plan', { name: kindName(g.id) }) }] : [];
 }
 
+/** (Home 44) Areas she has not found, in water her ships are made for: the least any of them pays. None: nowhere new to go. */
+function exploring(e: Empire, far: (at: { x: number; z: number }) => number): Reward[] {
+  const a = contentOf(e, areas), most = reachOf(e);
+  const pays = !a?.map || !a.homeOpen ? [] : a.map.list.flatMap((q, i) => (a.has(i) || waterAt(far(q)) > most ? [] : [ofStage(AREA, waterAt(far(q)))]));
+  return pays.length ? [{ gold: Math.min(...pays) }] : [];
+}
+const huntPays = (e: Empire, id: string): Reward[] => contentOf(e, hunts)?.on.filter((h) => id === `hunt-${h.k}-${h.n}`).map((h) => ({ gold: h.gold })) ?? [];
+
 /** `far`: columns from her landing's fire, for what pays by its water. */
 export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: number }) => number): readonly Reward[] {
   const id = s.id.replace(/^show-/, '').replace(/^(jobs-cargo|towers):.*/, '$1'), line = s.line, water = (): Stage => (s.at ? waterAt(far(s.at)) : 1);
@@ -85,10 +95,11 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
     return gives ? [{ item: gives.svg, name: gives.text }] : [{ rate: reachGain(e) }];
   }
   if (id.startsWith(NEXT_ID)) return [{ item: shipPicture(id.slice(NEXT_ID.length)), name: shipName(id.slice(NEXT_ID.length) as ShipKind) }];
-  if (/^town-.*:hail$/.test(id)) return item(icon('heart'), 'missions.get-friend');
   if (/^town-.*:sorry$/.test(id)) return item(icon('heart'), 'missions.get-peace');
   if (/^town-.*:join$/.test(id)) return [{ rate: reachGain(e) }];
-  if (id.startsWith('wreck-chart-') || id.startsWith('waters:')) return [{ gold: ofStage(AREA, water()) }];
+  if (id.startsWith('hunt-')) return huntPays(e, id);
+  if (id.startsWith('explore:')) return exploring(e, far);
+  if (id.startsWith('wreck-chart-')) return [{ gold: ofStage(AREA, water()) }];
   if (id.startsWith('trader:')) return traderHas(e, id);
   if (id.startsWith('take-')) {
     const gold = contentOf(e, mood)?.pays(id.slice('take-'.length)) ?? 0;
@@ -109,14 +120,6 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
       return item(paint('ship'), 'missions.get-fleet');
     case 'mending':
       return item(icon('mend'), 'missions.get-open');
-    case 'fishing-first':
-      return [{ gold: ofStage(PAY.fish.cod, water()) }];
-    case 'shop-net':
-      return item(gearIcon('net'), 'missions.get-fish');
-    case 'shop-mortar':
-      return [{ item: gearIcon('mortar'), name: shopLines.line('shop.mortar') }];
-    case 'sealife-dolphins':
-      return item(icon('heart'), 'missions.get-speed');
     case 'race-dock':
       return [{ gold: PAY.races.stacks.prize }];
     case 'jobs-cargo': {
