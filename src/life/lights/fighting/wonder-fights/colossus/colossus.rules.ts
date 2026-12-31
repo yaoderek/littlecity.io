@@ -8,11 +8,17 @@
 //                drops (sail on). Either way the ball then lies in the sea a while: shoot it, and its chain gives.
 //   the stamp    it lifts a foot and stamps: a tall wave runs out from between its feet, to sea and into the harbour. Met
 //                bow on (or stern on) she rides over it; broadside it strikes her and carries her off.
+//   the tread    under it, or in its harbour: a foot comes off its stone and down where she lies, its shadow first.
+//   the grab     (Fighting 60: from the first broken chain) it bends down out of the sky, its shadow and its open hand coming
+//                over the water at her: sail out from under it. Caught, she is lifted to its face, looked at, and thrown far
+//                out: badly hurt, never sunk. Her guns bear on its hand while she is held, and enough hits make it let go.
+//   its rage     each chain broken it is worse: its slams come in threes along her way, its stamp twice, its sweep straight
+//                back; with one chain left it roars, and whirls the ball round over its head in a widening circle and lets go.
 //   the ankles   their posts stand in the harbour behind the feet: she must sail in under it. The ball cannot reach her there;
-//                the stamps do.
+//                its feet do.
 //
 // An attack she could not sail out of is never made (../../serpent/dodge.ts, asked before each). One at a time, each drawn on the water
-// and heard first. A blow is never over a quarter of a sound hull. Sailing off ends the fight: it sleeps again, and what
+// and heard first. Two or three blows in a row sink her, one never does (`takes`; the other wonders' never take over a quarter). Sailing off ends the fight: it sleeps again, and what
 // she broke stays broken (the bag). A chain half through is whole again once she has been gone a minute (../fights.ts `Rest`).
 //
 // It wakes for a ship at the helm that carries a gun, within WAKE of its middle. Won: the chains fall, a hoard floats by her,
@@ -30,7 +36,8 @@ import { hullFrom, sailOn, waysOut, type Sailing } from '../../serpent/dodge';
 import { leaveWreck } from '../../wreckage/wreckage.rules';
 import { shieldWith } from '../../wonder-guns/wonder-guns.rules';
 import lines from './colossus.lines';
-import { claimFight, clamp01, ease, healthFor, matches, Rest, shipsNow, slowness, strike, Told, toward, Way, wrap, type Ship } from '../fights';
+import { claimFight, clamp01, ease, healthFor, gunsOn, matches, Rest, shipsNow, slowness, strike, Told, toward, Way, wrap, type Ship } from '../fights';
+import { hullLeft, hurtShip } from '../../duel/duel.rules';
 import { claimDangers, type Danger } from '../../mate/danger';
 import { CHAINS, onBody, PLACE, type ChainId } from './place';
 
@@ -40,45 +47,72 @@ export const COLOSSUS = {
   far: 46,
   lost: 2.5,
   /** Hits all three chains take together: against one gun, each further gun, at most. A third each. */
-  health: { one: 24, more: 13, most: 270 },
+  health: { one: 32, more: 17, most: 350 },
   wakes: 3.4,
-  /** Between attacks (seconds): with all three chains, and with one left. */
-  watch: [2.6, 1.7] as readonly [number, number],
+  /** Between attacks (seconds): with three chains, with two, with one left: then it is a storm. */
+  watch: [1.3, 0.9, 0.5] as readonly [number, number, number],
+  /** Under it, it must look for her first: this much longer. */
+  seeks: 4,
+  /** What a blow takes of a sound hull: the ball (whole rounds of her hull, never all of it), a wave broadside. */
+  takes: { ball: 0.4, wave: 0.25 },
   // ── the ball ──
   /** How far from its shoulder's foot on the water the ball reaches (columns). */
   reach: [8, 33] as readonly [number, number],
-  sweepSign: 2.1,
+  sweepSign: 1.4,
   /** Half the arc it is dragged along (radians), the least it is worth, its pace (columns a second), half the lane's width. */
   arc: 0.95,
   least: 0.5,
-  pace: 12.5,
+  pace: 17,
   wide: 1.75,
-  slamSign: 1.9,
+  slamSign: 1.25,
   /** Seconds the ball takes to come down, the round it strikes. */
-  drops: 0.3,
+  drops: 0.22,
   round: 2.5,
   /** The ball lies this long: after a miss, after a hit. */
-  lies: [6, 4.4] as readonly [number, number],
+  lies: [4.6, 3.4] as readonly [number, number],
   /** Hauled up again. */
-  hauls: 1.1,
+  hauls: 0.7,
   // ── the wave ──
-  stampSign: 2.0,
+  stampSign: 1.4,
   /** The wave's pace (columns a second), where it begins and is spent (columns from the middle), half its thickness. */
-  wave: { pace: 6.2, from: 3.5, to: 34, thick: 0.75, high: 2.1 },
+  wave: { pace: 8.4, from: 3.5, to: 34, thick: 0.75, high: 2.1 },
   /** She rides it within this many degrees of end on. */
   endOn: 42,
   /** Broadside: she is carried this fast for so long; end on, a little. */
   carries: { broad: 3.4, ride: 0.7, seconds: 0.9 },
-  /** From the second broken chain it may stamp twice, this long apart. */
-  again: 3.1,
+  // ── (Fighting 60) its other moves ──
+  /** The share of sweeps that come straight back, by the chains broken; the seconds the ball hangs before it does. */
+  backs: [0.35, 0.6, 0.75] as readonly [number, number, number],
+  turns: 0.55,
+  /** Slams one after another once a chain is broken, and the sign of each after the first. */
+  slams: 3,
+  slamAgain: 1.0,
+  /** Its hand: how near its middle it reaches (columns out to sea, to a side), its round, the seconds it closes in, she is lifted, looked at, and flies. */
+  grab: { sign: 1.8, near: 8, out: 21.5, side: 13, round: 2.9, closes: 0.28, lifts: 1.7, looks: 2.3, winds: 0.55, flies: 1.5, high: 35, far: [38, 33, 28, 23], takes: 0.5, drops: 0.8, dropTakes: 0.2, rests: 1.2 },
+  /** A foot come down on her: how far from its hip it goes (columns), its round, how long it stands there and is drawn back. */
+  tread: { sign: 1.55, reach: 10.2, round: 2.9, falls: 0.2, stands: 0.55, back: 0.7 },
+  roars: 2.4,
+  /** The ball whirled overhead: its round is a wide one. */
+  whirl: { sign: 2.3, round: 4.3, drops: 0.34 },
+  /** The share of stamps that come twice, with one chain left and with two: before it, and under it, where she has less room. */
+  twice: { out: [1, 0.65], under: [0.4, 0] },
+  /** They come this long apart. */
+  again: 2.3,
   /** A chain broken: it reels. */
-  reels: 2.8,
+  reels: 2.1,
   frees: 6.5,
   hoard: PAY.wonders.colossus,
 } as const;
 
-export type ColossusPhase = 'asleep' | 'wake' | 'watch' | 'sweep-sign' | 'sweep' | 'slam-sign' | 'slam' | 'lies' | 'haul' | 'stamp-sign' | 'stamp' | 'reel' | 'free' | 'won';
-export type ColossusAttack = 'sweep' | 'slam' | 'stamp';
+export type ColossusPhase = 'asleep' | 'wake' | 'watch' | 'sweep-sign' | 'sweep' | 'slam-sign' | 'slam' | 'lies' | 'haul' | 'stamp-sign' | 'stamp' | 'grab-sign' | 'grab' | 'held' | 'thrown' | 'dropped' | 'tread-sign' | 'tread' | 'roar' | 'whirl' | 'reel' | 'free' | 'won';
+export type ColossusAttack = 'sweep' | 'slam' | 'stamp' | 'grab' | 'tread' | 'whirl';
+
+/** Her ship in its hand, or flung out of it: where she is, `y` over the water (world units). */
+export interface Held {
+  x: number;
+  y: number;
+  z: number;
+}
 
 export interface Wave {
   /** Columns from the middle its crest stands. */
@@ -98,7 +132,17 @@ export interface ColossusNow {
   ball: { x: number; y: number; z: number };
   /** The sweep's lane: an arc about its shoulder's foot, from and to (radians, ../../serpent's way: sin x, cos z). */
   lane: { r: number; from: number; to: number; hit: string[] } | null;
-  slam: { x: number; z: number } | null;
+  slam: { x: number; z: number; r: number } | null;
+  /** The sweep comes straight back after this pass. */
+  back: boolean;
+  /** Slams still to come after this one. */
+  more: number;
+  /** Where its hand comes down, and where its foot does. */
+  grab: { x: number; z: number } | null;
+  tread: { x: number; z: number } | null;
+  held: Held | null;
+  /** Hits its hand has taken of those that open it. */
+  hand: { taken: number; of: number };
   foot: 'west' | 'east';
   waves: Wave[];
   /** A second stamp follows. */
@@ -114,7 +158,7 @@ export interface ColossusNow {
 }
 
 export interface ColossusTold {
-  what: 'wake' | 'sign' | 'swept' | 'slammed' | 'stamped' | 'bite' | 'rode' | 'hit' | 'broke' | 'free' | 'sleeps';
+  what: 'wake' | 'sign' | 'swept' | 'slammed' | 'stamped' | 'bite' | 'rode' | 'hit' | 'broke' | 'free' | 'sleeps' | 'caught' | 'thrown' | 'landed' | 'loosed' | 'trod' | 'roar';
   at: number;
   x: number;
   z: number;
@@ -151,7 +195,8 @@ export interface Colossus {
 }
 
 export const OWNER = 'fight-colossus';
-const ATTACKS: readonly ColossusAttack[] = ['sweep', 'slam', 'stamp'];
+const ATTACKS: readonly ColossusAttack[] = ['sweep', 'slam', 'stamp', 'grab', 'tread', 'whirl'];
+const within = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
 const share = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? clamp01(v) : 0);
 
 /** How high the wave stands `r` columns out: up fast, then sinking as it spreads. */
@@ -184,13 +229,20 @@ export default defineRules<ColossusBag, Colossus>({
     const now: ColossusNow = {
       phase: bag.won ? 'won' : 'asleep', pt: 0, t: 0, signs: 0,
       ball: { x: PLACE.rest.x, y: PLACE.rest.y, z: PLACE.rest.z },
-      lane: null, slam: null, foot: 'west', waves: [], twice: false, attacks: 0, last: null, struck: false,
+      lane: null, slam: null, back: false, more: 0, grab: null, tread: null, held: null, hand: { taken: 0, of: 2 }, foot: 'west', waves: [], twice: false, attacks: 0, last: null, struck: false,
       chains: bag.chains, hitAt: { west: -99, east: -99, wrist: -99 }, broke: null,
     };
     const told = new Told<ColossusTold>();
     const way = new Way(), rest = new Rest();
     const push = { x: 0, z: 0 }, carry = { x: 0, z: 0, left: 0 };
     let asked: ColossusAttack | null = null;
+    /** What it means to do next, when it can be done fairly: a new move is shown as soon as it may be. */
+    let soon: ColossusAttack | null = null;
+    /** How her ship goes through the air now: from, to. */
+    const air = { x0: 0, y0: 0, z0: 0, x1: 0, z1: 0 };
+    let rests = 0;
+    /** Her ship lies out before it, not under it or in its harbour. */
+    let before = false;
     let lost = 0, of = 8;
     /** A foot's wave reaches a point: open water all the way to it from the middle (kept by column). */
     const open = new Map<number, boolean>();
@@ -233,7 +285,7 @@ export default defineRules<ColossusBag, Colossus>({
 
     // ── its attacks ──
     /** The sweep's lane through where she is going, trimmed to open water, or null: none fair. */
-    const layLane = (her: Ship, signs: number): ColossusNow['lane'] => {
+    const layLane = (her: Ship, signs: number, back: boolean): ColossusNow['lane'] => {
       const kind = her.craft.kind as CraftKind, from = way.sailing(her);
       const side = rand(seed, 'colossus', now.attacks, 'side') < 0.5 ? 1 : -1;
       for (const lead of [1, 0.6, 0.25]) {
@@ -252,25 +304,49 @@ export default defineRules<ColossusBag, Colossus>({
         const [a, b] = side > 0 ? [lo, hi] : [hi, lo];
         const runs = ((hi - lo) * r) / COLOSSUS.pace;
         const hits = (t: number, q: Readonly<Sailing>): boolean => {
-          const u = (t - signs) / runs;
+          // (Its way back too, if it comes back.)
+          const again = signs + runs + COLOSSUS.turns, home = back && t > again, u = (t - (home ? again : signs)) / runs;
           if (u < 0 || u > 1) return false;
-          const g = a + (b - a) * u;
+          const g = home ? b + (a - b) * u : a + (b - a) * u;
           return hullFrom(kind, q.x, q.z, q.heading, S.x + Math.sin(g) * r, S.z + Math.cos(g) * r) < COLOSSUS.wide + 0.6;
         };
         // (Two of her plain orders must do, so it is no puzzle.)
-        if (waysOut(from, kind, signs + runs + 0.1, hits) >= 2) return { r, from: a, to: b, hit: [] };
+        if (waysOut(from, kind, signs + (back ? 2 * runs + COLOSSUS.turns : runs) + 0.1, hits) >= (back ? 1 : 2)) return { r, from: a, to: b, hit: [] };
       }
       return null;
     };
-    const laySlam = (her: Ship, signs: number): ColossusNow['slam'] => {
+    const laySlam = (her: Ship, signs: number, round: number = COLOSSUS.round, drops: number = COLOSSUS.drops): ColossusNow['slam'] => {
       const kind = her.craft.kind as CraftKind, from = way.sailing(her);
       for (const lead of [0.8, 0.4, 0]) {
         const h = way.ahead(her, signs * lead);
         const d = Math.hypot(h.x - S.x, h.z - S.z);
         if (d < COLOSSUS.reach[0] - 1 || d > COLOSSUS.reach[1] || h.z > M.z - 6.5 || !wet(h.x, h.z, 1.6)) continue;
-        const at = signs + COLOSSUS.drops;
-        const hits = (t: number, q: Readonly<Sailing>): boolean => t >= at - 0.1 && hullFrom(kind, q.x, q.z, q.heading, h.x, h.z) < COLOSSUS.round + 0.4;
-        if (waysOut(from, kind, at + 0.1, hits) >= 1) return { x: h.x, z: h.z };
+        const at = signs + drops;
+        const hits = (t: number, q: Readonly<Sailing>): boolean => t >= at - 0.1 && hullFrom(kind, q.x, q.z, q.heading, h.x, h.z) < round + 0.4;
+        if (waysOut(from, kind, at + 0.1, hits) >= 1) return { x: h.x, z: h.z, r: round };
+      }
+      return null;
+    };
+    /** Where its hand comes down on her: before its feet, no farther than it can bend and reach. */
+    const layGrab = (her: Ship, signs: number): ColossusNow['grab'] => {
+      const kind = her.craft.kind as CraftKind, from = way.sailing(her), G = COLOSSUS.grab;
+      for (const lead of [0.8, 0.45, 0]) {
+        const h = way.ahead(her, signs * lead), out = M.z - h.z, side = h.x - (M.x - 3);
+        if (out < G.near || out > G.out || Math.abs(side) > G.side || Math.hypot(side, out) > G.out + 1.5 || !wet(h.x, h.z, 2)) continue;
+        const at = signs + G.closes;
+        if (waysOut(from, kind, at + 0.1, (t, q) => t >= at - 0.1 && hullFrom(kind, q.x, q.z, q.heading, h.x, h.z) < G.round + 0.4) >= 1) return { x: h.x, z: h.z };
+      }
+      return null;
+    };
+    const footFor = (x: number): 'west' | 'east' => (x < M.x ? 'west' : 'east');
+    /** Where a foot comes down on her, in the channel or its harbour: as far as that leg goes. */
+    const layTread = (her: Ship, signs: number): ColossusNow['tread'] => {
+      const kind = her.craft.kind as CraftKind, from = way.sailing(her), T = COLOSSUS.tread;
+      for (const lead of [0.8, 0.45, 0]) {
+        const h = way.ahead(her, signs * lead), hip = M.x + (footFor(h.x) === 'west' ? -2.9 : 2.9);
+        if (Math.hypot(h.x - hip, h.z - M.z) > T.reach || !wet(h.x, h.z, 1.8)) continue;
+        const at = signs + T.falls;
+        if (waysOut(from, kind, at + 0.1, (t, q) => t >= at - 0.1 && hullFrom(kind, q.x, q.z, q.heading, h.x, h.z) < T.round + 0.4) >= 1) return { x: h.x, z: h.z };
       }
       return null;
     };
@@ -294,7 +370,7 @@ export default defineRules<ColossusBag, Colossus>({
     };
     /** What `lay` gives with a sign this long, or a longer one (a ship lying still is slow to gather way); null: none is fair. */
     const given = <T>(signs: number, lay: (signs: number) => T | null): [T, number] | null => {
-      for (const more of [0, 0.5, 1, 1.5]) {
+      for (const more of [0, 0.25, 0.5, 0.8, 1.2, 1.7]) {
         const got = lay(signs + more);
         if (got !== null) return [got, signs + more];
       }
@@ -303,21 +379,44 @@ export default defineRules<ColossusBag, Colossus>({
     const begin = (a: ColossusAttack, her: Ship): boolean => {
       const slow = slowness(her.craft.kind);
       if (a === 'sweep') {
-        const got = given(COLOSSUS.sweepSign * slow, (signs) => layLane(her, signs));
+        const lays = (back: boolean) => given(COLOSSUS.sweepSign * slow, (signs) => layLane(her, signs, back));
+        const back = rand(seed, 'colossus', now.attacks, 'back') < (COLOSSUS.backs[3 - left()] ?? 0) ? lays(true) : null, got = back ?? lays(false);
         if (!got) return false;
         [now.lane, now.signs] = got;
+        now.back = back !== null;
         go('sweep-sign');
       } else if (a === 'slam') {
         const got = given(COLOSSUS.slamSign * slow, (signs) => laySlam(her, signs));
         if (!got) return false;
         [now.slam, now.signs] = got;
+        now.more = left() < 3 ? COLOSSUS.slams - 1 : 0;
         go('slam-sign');
+      } else if (a === 'whirl') {
+        const got = given(COLOSSUS.whirl.sign * slow, (signs) => laySlam(her, signs, COLOSSUS.whirl.round, COLOSSUS.whirl.drops));
+        if (!got) return false;
+        [now.slam, now.signs] = got;
+        now.more = 0;
+        go('whirl');
+      } else if (a === 'grab') {
+        const got = her.helm ? given(COLOSSUS.grab.sign * slow, (signs) => layGrab(her, signs)) : null;
+        if (!got) return false;
+        [now.grab, now.signs] = got;
+        now.hand.taken = 0;
+        now.hand.of = Math.max(2, 2 * gunsOn(ctx, her.craft));
+        go('grab-sign');
+      } else if (a === 'tread') {
+        const got = given(COLOSSUS.tread.sign * slow, (signs) => layTread(her, signs));
+        if (!got) return false;
+        [now.tread, now.signs] = got;
+        now.foot = footFor(now.tread!.x);
+        now.twice = left() === 1;
+        go('tread-sign');
       } else {
         const got = given(COLOSSUS.stampSign * slow, (signs) => rideable(her, signs) || null);
         if (!got) return false;
         now.signs = got[1];
         now.foot = now.foot === 'west' ? 'east' : 'west';
-        now.twice = left() === 1 && rand(seed, 'colossus', now.attacks, 'twice') < 0.6;
+        now.twice = left() < 3 && rand(seed, 'colossus', now.attacks, 'twice') < (inHarbour(her) ? COLOSSUS.twice.under : COLOSSUS.twice.out)[left() - 1]!;
         go('stamp-sign');
       }
       now.attacks++;
@@ -325,6 +424,7 @@ export default defineRules<ColossusBag, Colossus>({
       now.struck = false;
       const first = !bag.known.includes(a);
       if (first) bag.known.push(a);
+      if (soon === a) soon = null;
       tell('sign', now.slam?.x ?? her.x, now.slam?.z ?? her.z, { attack: a, first });
       return true;
     };
@@ -334,19 +434,18 @@ export default defineRules<ColossusBag, Colossus>({
         asked = null;
         return true;
       }
-      const ball = !broken('wrist') && !inHarbour(her);
-      if (!ball) return begin('stamp', her);
-      // (Its first three each once, the plainest first; then the ball twice for a stamp once, never the same twice running.)
-      const order: ColossusAttack[] = now.attacks < 3
-        ? [(['slam', 'sweep', 'stamp'] as const)[now.attacks]!, 'slam', 'sweep', 'stamp']
-        : now.last === 'stamp' ? (rand(seed, 'colossus', now.attacks, 'which') < 0.5 ? ['slam', 'sweep', 'stamp'] : ['sweep', 'slam', 'stamp'])
-          : now.last === 'slam' ? (rand(seed, 'colossus', now.attacks, 'which') < 0.55 ? ['sweep', 'stamp', 'slam'] : ['stamp', 'sweep', 'slam'])
-            : (rand(seed, 'colossus', now.attacks, 'which') < 0.55 ? ['stamp', 'slam', 'sweep'] : ['slam', 'stamp', 'sweep']);
+      if (soon && soon !== now.last && begin(soon, her)) return true;
+      const under = inHarbour(her), ball = !broken('wrist') && !under;
+      // (Its first three each once, the plainest first; then any of what it can do there, never the same twice running if another will do.)
+      const all: ColossusAttack[] = under ? ['tread', 'stamp'] : [...(ball ? (['slam', 'sweep'] as const) : []), 'stamp', ...(left() < 3 ? (['grab'] as const) : []), ...(ball && left() === 1 ? (['whirl'] as const) : [])];
+      const order = ball && now.attacks < 3 && left() === 3
+        ? [(['slam', 'sweep', 'stamp'] as const)[now.attacks]!, 'slam' as const, 'sweep' as const, 'stamp' as const]
+        : all.map((a, i) => [a, (a === now.last ? 2 : 0) + (a === 'stamp' ? 0.25 : 0) + rand(seed, 'colossus', now.attacks, 'which', i)] as const).sort((p, q) => p[1] - q[1]).map((p) => p[0]);
       return order.some((a) => begin(a, her));
     };
 
     const bite = (o: Ship, a: ColossusAttack): void => {
-      if (!strike(ctx, o)) return;
+      if (!strike(ctx, o, o.helm ? COLOSSUS.takes[a === 'stamp' ? 'wave' : 'ball'] : undefined)) return;
       if (o.helm) now.struck = true;
       tell('bite', o.x, o.z, { attack: a, helm: o.helm });
     };
@@ -355,6 +454,43 @@ export default defineRules<ColossusBag, Colossus>({
       carry.x = ux * v;
       carry.z = uz * v;
       carry.left = COLOSSUS.carries.seconds;
+    };
+
+    /** What it was about is over: its blow, its hand, its foot. A ship it held is let go where she is over the water. */
+    const still = (): void => {
+      now.lane = now.slam = now.grab = now.tread = null;
+      now.back = now.twice = false;
+      now.more = 0;
+      now.held = null;
+    };
+    /** Its hand is hit while it holds her: enough, and it lets her fall. */
+    const sting = (): void => {
+      const h = now.held;
+      if (now.phase !== 'held' || !h) return;
+      now.hand.taken++;
+      tell('hit', h.x, h.z + 2.2);
+      if (now.hand.taken < now.hand.of) return;
+      Object.assign(air, { x0: h.x, y0: h.y, z0: h.z, x1: h.x, z1: h.z });
+      tell('loosed', h.x, h.z);
+      now.grab = null;
+      go('dropped');
+    };
+    /** Open water far out for a ship flung there, clear of her own fleet. */
+    const farOut = (her: Readonly<Ship>, ships: readonly Ship[]): { x: number; z: number } => {
+      const a0 = within(Math.atan2(her.x - M.x, M.z - her.z), 0.5);
+      for (const d of COLOSSUS.grab.far) for (const off of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8]) {
+        const x = M.x + Math.sin(a0 + off) * d, z = M.z - Math.cos(a0 + off) * d;
+        if (wet(x, z, 3) && wet(x, z, 1.5) && !ships.some((o) => !o.helm && Math.hypot(o.x - x, o.z - z) < 6)) return { x, z };
+      }
+      return { x: her.x, z: her.z };
+    };
+    /** She comes down out of the air: hurt, never sunk by it. */
+    const land = (her: Ship, share: number): void => {
+      const h = hullLeft(ctx, her.craft), n = h ? Math.min(h.of - h.hits - 1, Math.max(1, Math.round(h.of * share))) : 0;
+      if (n > 0) hurtShip(ctx, her.craft, n);
+      tell('landed', her.x, her.z, { attack: 'grab', helm: true });
+      now.held = null;
+      rests = COLOSSUS.grab.rests;
     };
 
     // ── its chains ──
@@ -369,8 +505,7 @@ export default defineRules<ColossusBag, Colossus>({
       if (!broken(c)) return;
       tell('broke', at.x, at.z, { chain: c });
       now.broke = c;
-      now.lane = now.slam = null;
-      now.twice = false;
+      still();
       if (left() === 0) {
         bag.won = true;
         now.waves = [];
@@ -388,7 +523,10 @@ export default defineRules<ColossusBag, Colossus>({
             break;
           }
         }
-      } else go('reel');
+      } else {
+        soon = left() === 2 ? 'grab' : 'whirl';
+        go('reel');
+      }
     };
 
     let list: FoeClaim[] = [];
@@ -400,9 +538,12 @@ export default defineRules<ColossusBag, Colossus>({
       };
       add('west', PLACE.posts.west.x, PLACE.posts.west.z, 0.95);
       add('east', PLACE.posts.east.x, PLACE.posts.east.z, 0.95);
+      const h = now.held;
+      // (Her aim anywhere on the hand round her, or on the face over her.)
+      if (now.phase === 'held' && h) for (const [id, x, y, z, bulk] of [['hand', h.x, h.y, h.z + 2.4, 2.6], ['face', M.x, 42, M.z - 3, 4]] as const) list.push({ id: `${OWNER}-${id}`, x, z, r: 2, hits: now.hand.of, taken: now.hand.taken, afloat: true, heading: null, muzzle: y, bulk, passes: true });
       if (now.phase === 'lies') add('wrist', now.ball.x, now.ball.z, PLACE.ball.r);
     };
-    ctx.claimFoes(OWNER, () => list, (id) => hurt(id.slice(OWNER.length + 1) as ChainId));
+    ctx.claimFoes(OWNER, () => list, (id) => (/-(hand|face)$/.test(id) ? sting() : hurt(id.slice(OWNER.length + 1) as ChainId)));
     // Her balls chip its stone, never break it: it is the prize.
     shieldWith(ctx, (x, z) => (onBody(x, z) ? { x, y: 3, z, power: 0.05 } : null));
 
@@ -413,21 +554,26 @@ export default defineRules<ColossusBag, Colossus>({
       if ((now.phase === 'sweep-sign' || now.phase === 'sweep') && now.lane) {
         const l = now.lane, runs = (Math.abs(l.to - l.from) * l.r) / COLOSSUS.pace, at = now.phase === 'sweep-sign' ? now.signs - p : -p;
         out.push({
-          id: `${id}sweep`, ends: at + runs,
+          id: `${id}sweep`, ends: at + runs + (now.back ? runs + COLOSSUS.turns : 0),
           hits: (t, h, kind) => {
-            const u = (t - at) / runs;
+            const back = now.back && t > at + runs + COLOSSUS.turns, u = (t - at - (back ? runs + COLOSSUS.turns : 0)) / runs;
             if (u < 0) return false;
             // (All it is dragged over in the last step.)
             for (let q = Math.max(0, u - 0.2 / runs); q <= Math.min(1, u); q += 0.08 / runs) {
-              const g = l.from + (l.to - l.from) * q;
+              const g = back ? l.to + (l.from - l.to) * q : l.from + (l.to - l.from) * q;
               if (hullFrom(kind, h.x, h.z, h.heading, S.x + Math.sin(g) * l.r, S.z + Math.cos(g) * l.r) < COLOSSUS.wide + 0.5) return true;
             }
             return false;
           },
         });
-      } else if ((now.phase === 'slam-sign' || now.phase === 'slam') && now.slam) {
-        const q = now.slam, at = (now.phase === 'slam-sign' ? now.signs : 0) + COLOSSUS.drops - p;
-        out.push({ id: `${id}slam`, ends: at + 0.2, hits: (t, h, kind) => t >= at - 0.1 && hullFrom(kind, h.x, h.z, h.heading, q.x, q.z) < COLOSSUS.round + 0.4 });
+      } else {
+        const falls = (name: string, q: { x: number; z: number }, round: number, signing: boolean, last: number): void => {
+          const at = (signing ? now.signs : 0) + last - p;
+          out.push({ id: `${id}${name}`, ends: at + 0.2, hits: (t, h, kind) => t >= at - 0.1 && hullFrom(kind, h.x, h.z, h.heading, q.x, q.z) < round + 0.4 });
+        };
+        if ((now.phase === 'slam-sign' || now.phase === 'whirl' || now.phase === 'slam') && now.slam) falls('slam', now.slam, now.slam.r, now.phase !== 'slam', now.slam.r > COLOSSUS.round ? COLOSSUS.whirl.drops : COLOSSUS.drops);
+        else if ((now.phase === 'grab-sign' || now.phase === 'grab') && now.grab) falls('grab', now.grab, COLOSSUS.grab.round, now.phase === 'grab-sign', COLOSSUS.grab.closes);
+        else if ((now.phase === 'tread-sign' || (now.phase === 'tread' && p < COLOSSUS.tread.falls)) && now.tread) falls('tread', now.tread, COLOSSUS.tread.round, now.phase === 'tread-sign', COLOSSUS.tread.falls);
       }
       const w = COLOSSUS.wave;
       const wave = (name: string, r: (t: number) => number): void => {
@@ -446,18 +592,22 @@ export default defineRules<ColossusBag, Colossus>({
     });
 
     // (A chain's pin over its post, the ball's over the ball while it lies.)
-    const targets = () => list.map((f) => ({ id: f.id, x: f.x, y: f.id.endsWith('wrist') ? 4.4 : 3.6, z: f.z }));
+    const targets = () => list.filter((f) => !f.id.endsWith('-hand')).map((f) => ({ id: f.id, x: f.x, y: f.id.endsWith('-face') ? 49 : f.id.endsWith('wrist') ? 4.4 : 3.6, z: f.z }));
     // (Off its mouth till the ball's chain is gone: between its feet no ball falls, and none lies to be shot at.)
     const stay = () => (broken('wrist') ? { x: PLACE.basin.x, z: PLACE.basin.z, r: 5 } : { x: M.x - 5, z: M.z - 17, r: 6 });
     // (Wonders 02) Marked asleep too: its two posts, and the ball where it is.
     const marks = () => CHAINS.filter((c) => !broken(c)).map((c) => (c === 'wrist' ? { id: `${OWNER}-wrist`, x: now.ball.x, y: now.ball.y + 3.2, z: now.ball.z } : { id: `${OWNER}-${c}`, x: PLACE.posts[c].x, y: 3.6, z: PLACE.posts[c].z }));
-    claimFight(ctx, { slot: 'colossus', won: () => bag.won, marks, says: () => lines.line('colossus.mission'), hint: () => lines.line(broken('wrist') ? 'colossus.hint-under' : 'colossus.hint-ball'), count: () => ({ n: CHAINS.filter(broken).length, of: CHAINS.length }), lightsAfter: COLOSSUS.frees, awake, stay, push: () => push, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
+    // The helm's eye lower while it fights her out before it, so that it stands in the picture; lower still as it bends to her, and level with its face.
+    const tall = (): number => (!awake() || !before ? 0 : now.phase === 'held' || now.phase === 'thrown' ? 42 : now.phase === 'grab-sign' || now.phase === 'grab' ? 20 : now.phase === 'whirl' ? 26 : now.phase === 'reel' || now.phase === 'roar' ? 34 : 16);
+    const room = (ex: number, ez: number, x: number, z: number): number => (ez > M.z - 7 && ez > z && Math.abs(ex - M.x) < 15 ? Math.max(0.4, Math.min(1, (M.z - 7 - z) / (ez - z))) : 1);
+    // (Its kilt and its cloak hang to about ten over the water when it comes down on a foot.)
+    const under = (ex: number, ez: number, x: number, z: number): number | null => (awake() && Math.abs(x - M.x) < 16 && z > M.z - 9 && z < M.z + 26 && Math.abs(ex - M.x) < 17 && ez > M.z - 13 && ez < M.z + 21 ? 9 : null);
+    claimFight(ctx, { slot: 'colossus', won: () => bag.won, marks, says: () => lines.line('colossus.mission'), hint: () => lines.line(broken('wrist') ? 'colossus.hint-under' : 'colossus.hint-ball'), count: () => ({ n: CHAINS.filter(broken).length, of: CHAINS.length }), lightsAfter: COLOSSUS.frees, awake, stay, push: () => push, holds: () => now.held, tall, room, under, targets, crests: () => now.waves.map((v) => ({ x: M.x, z: M.z, r: v.r, high: crestHigh(v.r) })) });
 
     const sleep = (): void => {
       if (now.phase !== 'asleep') tell('sleeps', M.x, M.z);
-      now.lane = now.slam = null;
+      still();
       now.waves = [];
-      now.twice = false;
       go('asleep');
     };
 
@@ -483,7 +633,7 @@ export default defineRules<ColossusBag, Colossus>({
           if (v.met.includes(o.key) || v.r + w.thick < d || was - w.thick > d || !reaches(o.x, o.z)) continue;
           v.met.push(o.key);
           // (Her fleet's crews turn into it themselves: her hand does not steer them.)
-          if (!o.helm) continue;
+          if (!o.helm || now.held) continue;
           const ux = dx / (d || 1), uz = dz / (d || 1);
           if (offEndOn(o.x, o.z, o.heading) <= COLOSSUS.endOn) {
             shove(ux, uz, COLOSSUS.carries.ride);
@@ -516,6 +666,7 @@ export default defineRules<ColossusBag, Colossus>({
         return false;
       }
       const d = her ? Math.hypot(her.x - M.x, her.z - M.z) : Infinity;
+      before = her !== undefined && her.z < M.z - 5;
       const mends = rest.step(now.phase === 'asleep', dt) && CHAINS.some((c) => !broken(c) && bag.chains[c] > 0);
       if (mends) for (const c of CHAINS) if (!broken(c)) bag.chains[c] = 0;
       if (now.phase === 'asleep') {
@@ -533,6 +684,8 @@ export default defineRules<ColossusBag, Colossus>({
         now.t = 0;
         now.attacks = 0;
         now.last = null;
+        // (A move she has not met yet comes first.)
+        soon = left() === 1 && !broken('wrist') && !bag.known.includes('whirl') ? 'whirl' : left() < 3 && !bag.known.includes('grab') ? 'grab' : null;
         now.hitAt.west = now.hitAt.east = now.hitAt.wrist = -99;
         lost = 0;
         of = Math.max(3, Math.ceil(healthFor(ctx, ships, COLOSSUS.health) / 3));
@@ -548,6 +701,12 @@ export default defineRules<ColossusBag, Colossus>({
         return false;
       }
       waves(ships, dt);
+      if (now.held) carry.left = 0;
+      // (Nobody at her helm any more: it has only the sea in its hand.)
+      if (now.held && !her?.helm) {
+        still();
+        go('watch');
+      }
       if (carry.left > 0) {
         carry.left = Math.max(0, carry.left - dt);
         const k = ease(carry.left / COLOSSUS.carries.seconds);
@@ -561,15 +720,16 @@ export default defineRules<ColossusBag, Colossus>({
           break;
         case 'watch': {
           hold(her, dt);
-          const gap = COLOSSUS.watch[left() === 1 ? 1 : 0];
-          if (her && p >= gap && now.waves.length === 0) attack(her);
+          const gap = (COLOSSUS.watch[3 - left()] ?? COLOSSUS.watch[0]) + (her && inHarbour(her) ? COLOSSUS.seeks : 0);
+          if (rests > 0) rests -= dt;
+          else if (her && p >= gap && now.waves.length === 0) attack(her);
           break;
         }
         case 'sweep-sign': {
           // The ball is swung back behind the lane's start, and hangs there.
           const l = now.lane!, back = l.from - Math.sign(l.to - l.from) * 0.22 * ease(p / now.signs);
-          now.ball.x = toward(now.ball.x, S.x + Math.sin(back) * l.r, 3.4, dt);
-          now.ball.z = toward(now.ball.z, S.z + Math.cos(back) * l.r, 3.4, dt);
+          now.ball.x = toward(now.ball.x, S.x + Math.sin(back) * l.r, 5, dt);
+          now.ball.z = toward(now.ball.z, S.z + Math.cos(back) * l.r, 5, dt);
           now.ball.y = toward(now.ball.y, p > now.signs * 0.8 ? 2 : 4.6, 4, dt);
           if (p >= now.signs) go('sweep');
           break;
@@ -592,35 +752,62 @@ export default defineRules<ColossusBag, Colossus>({
           }
           if (u >= 1) {
             tell('swept', now.ball.x, now.ball.z);
-            go('lies');
+            if (now.back) {
+              // Straight back the way it came.
+              now.back = false;
+              now.lane = { r: l.r, from: l.to, to: l.from, hit: [] };
+              now.signs = COLOSSUS.turns;
+              go('sweep-sign');
+            } else go('lies');
           }
           break;
         }
         case 'slam-sign': {
           const q = now.slam!;
-          now.ball.x = toward(now.ball.x, q.x, 5, dt);
-          now.ball.z = toward(now.ball.z, q.z, 5, dt);
-          now.ball.y = toward(now.ball.y, 11.5, 3, dt);
+          now.ball.x = toward(now.ball.x, q.x, 6.5, dt);
+          now.ball.z = toward(now.ball.z, q.z, 6.5, dt);
+          now.ball.y = toward(now.ball.y, 11.5, 5, dt);
           if (p >= now.signs) go('slam');
           break;
         }
+        case 'whirl': {
+          // Round and round over its head, wider and faster, tipped toward the sea: each turn it goes by low before her. At the last it lets it go.
+          const q = now.slam!, u = clamp01(p / now.signs), turn = Math.PI * 2 * (0.6 * u + 2.6 * u * u), r = 9 + 10 * u, a0 = Math.atan2(q.x - M.x, q.z - M.z) - Math.PI * 2 * 3.2;
+          now.ball.x = toward(now.ball.x, M.x - 4 + Math.sin(a0 + turn) * r, 9, dt);
+          now.ball.z = toward(now.ball.z, M.z - 3 + Math.cos(a0 + turn) * r, 9, dt);
+          now.ball.y = toward(now.ball.y, 25 + 14 * Math.cos(a0 + turn), 6, dt);
+          if (p >= now.signs) {
+            Object.assign(air, { x0: now.ball.x, y0: now.ball.y, z0: now.ball.z });
+            go('slam');
+          }
+          break;
+        }
         case 'slam': {
-          const q = now.slam!, u = clamp01(p / COLOSSUS.drops);
+          const q = now.slam!, wide = q.r > COLOSSUS.round, u = clamp01(p / (wide ? COLOSSUS.whirl.drops : COLOSSUS.drops));
           now.ball.x = q.x;
           now.ball.z = q.z;
           now.ball.y = 11.5 + (0.3 - 11.5) * u * u;
+          if (wide) [now.ball.x, now.ball.y, now.ball.z] = [air.x0 + (q.x - air.x0) * u, air.y0 + (0.3 - air.y0) * u * u, air.z0 + (q.z - air.z0) * u];
           if (u >= 1) {
             for (const o of ships) {
-              if (hullFrom(o.craft.kind, o.x, o.z, o.heading, q.x, q.z) >= COLOSSUS.round) continue;
-              bite(o, 'slam');
+              if (hullFrom(o.craft.kind, o.x, o.z, o.heading, q.x, q.z) >= q.r) continue;
+              bite(o, wide ? 'whirl' : 'slam');
               if (o.helm) {
                 const dx = o.x - q.x, dz = o.z - q.z, dd = Math.hypot(dx, dz);
                 const [fx, fz] = directionOf(o.heading);
                 shove(dd > 0.3 ? dx / dd : fz, dd > 0.3 ? dz / dd : -fx, COLOSSUS.carries.broad);
               }
             }
-            tell('slammed', q.x, q.z);
-            go('lies');
+            tell('slammed', q.x, q.z, { attack: wide ? 'whirl' : 'slam' });
+            // (One after another along her way, while there is a fair one to make.)
+            const next = now.more > 0 && her ? given(COLOSSUS.slamAgain * slowness(her.craft.kind), (signs) => laySlam(her, signs)) : null;
+            if (next) {
+              now.more--;
+              now.attacks++;
+              [now.slam, now.signs] = next;
+              tell('sign', next[0].x, next[0].z, { attack: 'slam' });
+              go('slam-sign');
+            } else go('lies');
           }
           break;
         }
@@ -647,14 +834,99 @@ export default defineRules<ColossusBag, Colossus>({
           if (now.twice && p >= COLOSSUS.again - now.signs * 0.6) {
             now.twice = false;
             now.foot = now.foot === 'west' ? 'east' : 'west';
-            now.signs = Math.max(1.6, now.signs * 0.8);
+            now.signs = Math.max(1.2, now.signs * 0.85);
             if (her && rideable(her, now.signs)) go('stamp-sign');
-          } else if (!now.twice && p >= 1.1) go('watch');
+          } else if (!now.twice && p >= 0.8) go('watch');
           break;
         case 'reel':
           hold(her, dt);
-          if (p >= COLOSSUS.reels) go('watch');
+          if (p < COLOSSUS.reels) break;
+          if (left() === 1) {
+            tell('roar', M.x, M.z);
+            go('roar');
+          } else go('watch');
           break;
+        case 'roar':
+          hold(her, dt);
+          if (p >= COLOSSUS.roars) go('watch');
+          break;
+        case 'grab-sign':
+          hold(her, dt, 3);
+          if (p >= now.signs) go('grab');
+          break;
+        case 'grab': {
+          hold(her, dt, 3);
+          if (p < COLOSSUS.grab.closes) break;
+          const q = now.grab!;
+          if (her?.helm && hullFrom(her.craft.kind, her.x, her.z, her.heading, q.x, q.z) < COLOSSUS.grab.round) {
+            now.struck = true;
+            now.held = { x: her.x, y: 0, z: her.z };
+            Object.assign(air, { x0: her.x, y0: 0, z0: her.z, x1: M.x - 2.5, z1: M.z - 13 });
+            now.waves = [];
+            tell('caught', her.x, her.z, { attack: 'grab', helm: true });
+            go('held');
+          } else {
+            tell('trod', q.x, q.z, { attack: 'grab' });
+            now.grab = null;
+            rests = 0.5;
+            go('watch');
+          }
+          break;
+        }
+        case 'held': {
+          // Up out of the sea to its face; there it looks at her.
+          const G = COLOSSUS.grab, u = ease(p / G.lifts);
+          hold(undefined, dt, 3);
+          // (Then its arm goes back, to throw.)
+          const back = ease((p - G.lifts - G.looks + G.winds) / G.winds);
+          now.held = { x: air.x0 + (air.x1 - air.x0) * u - 8 * back, y: G.high * u + 4 * back, z: air.z0 + (air.z1 - air.z0) * u + 6 * back };
+          if (p < G.lifts + G.looks) break;
+          const to = farOut(her!, ships);
+          Object.assign(air, { x0: now.held.x, y0: now.held.y, z0: now.held.z, x1: to.x, z1: to.z });
+          tell('thrown', now.held.x, now.held.z, { attack: 'grab', helm: true });
+          now.grab = null;
+          go('thrown');
+          break;
+        }
+        case 'thrown':
+        case 'dropped': {
+          const thrown = now.phase === 'thrown', u = clamp01(p / (thrown ? COLOSSUS.grab.flies : COLOSSUS.grab.drops));
+          hold(undefined, dt, 3);
+          now.held = { x: air.x0 + (air.x1 - air.x0) * u, y: air.y0 * (1 - u * u) + (thrown ? 5 * Math.sin(u * Math.PI) : 0), z: air.z0 + (air.z1 - air.z0) * u };
+          if (u < 1) break;
+          land({ ...her!, x: air.x1, z: air.z1 }, thrown ? COLOSSUS.grab.takes : COLOSSUS.grab.dropTakes);
+          go(thrown ? 'watch' : 'reel');
+          break;
+        }
+        case 'tread-sign':
+          hold(her, dt);
+          if (p >= now.signs) go('tread');
+          break;
+        case 'tread': {
+          hold(her, dt);
+          const q = now.tread!, T = COLOSSUS.tread;
+          if (p >= T.falls && p - dt < T.falls) {
+            for (const o of ships) {
+              if (hullFrom(o.craft.kind, o.x, o.z, o.heading, q.x, q.z) >= T.round) continue;
+              bite(o, 'tread');
+              const dx = o.x - q.x, dz = o.z - q.z, dd = Math.hypot(dx, dz) || 1;
+              if (o.helm) shove(dx / dd, dz / dd, COLOSSUS.carries.broad);
+            }
+            tell('trod', q.x, q.z, { attack: 'tread' });
+          }
+          if (p < T.falls + T.stands + T.back) break;
+          const next = now.twice && her ? given(COLOSSUS.tread.sign * 0.85 * slowness(her.craft.kind), (signs) => layTread(her, signs)) : null;
+          now.twice = false;
+          now.tread = null;
+          if (next) {
+            now.attacks++;
+            [now.tread, now.signs] = next;
+            now.foot = footFor(now.tread!.x);
+            tell('sign', next[0]!.x, next[0]!.z, { attack: 'tread' });
+            go('tread-sign');
+          } else go('watch');
+          break;
+        }
         default:
           break;
       }

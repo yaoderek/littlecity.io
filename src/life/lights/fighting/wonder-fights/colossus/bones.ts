@@ -6,7 +6,7 @@
 export type V3 = [number, number, number];
 
 export const LEG = { thigh: 10.1, shin: 9.7, ankle: 2.0 } as const;
-export const ARM = { upper: 8.0, fore: 7.4, grip: 1.75, palm: 2.6 } as const;
+export const ARM = { upper: 8.0, fore: 7.4, grip: 1.75, palm: 2.6, /** How far an open hand's wrist is over and behind its palm's middle; a cup's under its palm. */ open: [1.7, 2.6], cup: 2.9 } as const;
 /** Its head as drawn against as it was shaped. */
 export const HEAD = {
   size: 0.92,
@@ -26,16 +26,16 @@ export const BODY = {
   waist: [0, 1.0, 0],
   shoulder: [5.7, 8.7, 0.1],
   neck: [0, 11.7, -0.25],
-  /** The palm that holds its lighthouse up: it never moves, whatever the rest of it does. */
+  /** The palm that holds its lighthouse up: it stays there whatever the rest of it does, till its arm is out (then it is drawn along). */
   palm: [14, 46.1, 0],
 } as const;
 
 export type PartName =
   | 'pelvis' | 'chest' | 'head' | 'eyes' | 'lids' | 'brow-west' | 'brow-east' | 'hand-east'
-  | 'upper-west' | 'fore-west' | 'upper-east' | 'fore-east'
+  | 'upper-west' | 'fore-west' | 'fist-west' | 'open-west' | 'cup-west' | 'upper-east' | 'fore-east'
   | 'thigh-west' | 'shin-west' | 'foot-west' | 'thigh-east' | 'shin-east' | 'foot-east';
 export const PARTS: readonly PartName[] = [
-  'pelvis', 'chest', 'head', 'eyes', 'lids', 'brow-west', 'brow-east', 'hand-east', 'upper-west', 'fore-west', 'upper-east', 'fore-east',
+  'pelvis', 'chest', 'head', 'eyes', 'lids', 'brow-west', 'brow-east', 'hand-east', 'upper-west', 'fore-west', 'fist-west', 'open-west', 'cup-west', 'upper-east', 'fore-east',
   'thigh-west', 'shin-west', 'foot-west', 'thigh-east', 'shin-east', 'foot-east',
 ];
 /** A frame for every part (column by column, as the game's matrices). */
@@ -63,14 +63,20 @@ export interface Pose {
   wrath: number;
   /** Its west fist (where its chain is held), about its middle. */
   fist: V3;
-  /** Its feet off the ground. */
+  /** Its feet off the ground; and set down elsewhere than where they stand (x, z). */
   liftWest: number;
   liftEast: number;
+  stepWest: [number, number];
+  stepEast: [number, number];
+  /** (Fighting 60) Its west hand: shut round its chain; open, palm down, to take; a cup, palm up, with what it took in it. `fist` is where the hand's middle is. */
+  hand: 'fist' | 'open' | 'cup';
+  /** The way an open hand points, or a cup's length lies (radians, to the west). */
+  wrist: number;
 }
 /** At rest: its weight on its east hip, its chest leaning back over it, its head bowed a little to the west. */
 export const REST: Readonly<Pose> = {
   px: 0, py: 0, pz: 0, hipRoll: 0.11, hipYaw: 0.06, pitch: -0.02, roll: -0.19, yaw: -0.1, nod: 0.16, turn: 0.14, tilt: 0.06, lids: 0.45, wrath: -0.4,
-  fist: [-12.6, 22.5, -4.2], liftWest: 0, liftEast: 0,
+  fist: [-12.6, 22.5, -4.2], liftWest: 0, liftEast: 0, stepWest: [0, 0], stepEast: [0, 0], hand: 'fist', wrist: 0,
 };
 
 /** The frame turned by yaw, then pitch, then roll, standing at (x, y, z) of `on` (or of the world). */
@@ -143,14 +149,36 @@ export function stand(p: Readonly<Pose>, out: Frames): Frames {
   // Its legs: the knees forward and out.
   for (const w of [-1, 1] as const) {
     const west = w < 0, a = west ? B.ankles.west : B.ankles.east, lift = west ? p.liftWest : p.liftEast, toe = west ? B.toes.west : B.toes.east;
-    const foot = west ? out['foot-west'] : out['foot-east'];
-    joint(null, a[0], a[1] + lift, a[2] - lift * 0.25, toe, -0.05 * lift, 0, foot);
-    reach(out.pelvis, B.hip[0] * w, B.hip[1], B.hip[2], a[0], a[1] + lift, a[2] - lift * 0.25, LEG.thigh, LEG.shin, w * 0.45, 0.25, -1, 1, west ? out['thigh-west'] : out['thigh-east'], west ? out['shin-west'] : out['shin-east']);
+    const foot = west ? out['foot-west'] : out['foot-east'], step = west ? p.stepWest : p.stepEast, P = out.pelvis;
+    const up = Math.max(0, lift);
+    let ax = a[0] + step[0], ay = a[1] + lift, az = a[2] - up * 0.25 + step[1];
+    // (No farther than its leg goes.)
+    const hx = P[0]! * B.hip[0] * w + P[4]! * B.hip[1] + P[12]!, hy = P[1]! * B.hip[0] * w + P[5]! * B.hip[1] + P[13]!, hz = P[2]! * B.hip[0] * w + P[6]! * B.hip[1] + P[14]!;
+    const d = Math.sqrt((ax - hx) ** 2 + (ay - hy) ** 2 + (az - hz) ** 2), most = (LEG.thigh + LEG.shin) * 0.995;
+    if (d > most) [ax, ay, az] = [hx + ((ax - hx) / d) * most, hy + ((ay - hy) / d) * most, hz + ((az - hz) / d) * most];
+    joint(null, ax, ay, az, toe, -0.05 * up, 0, foot);
+    reach(out.pelvis, B.hip[0] * w, B.hip[1], B.hip[2], ax, ay, az, LEG.thigh, LEG.shin, w * 0.45, 0.25, -1, 1, west ? out['thigh-west'] : out['thigh-east'], west ? out['shin-west'] : out['shin-east']);
   }
   // Its east arm holds the light up, the elbow out and down; its hand level under it.
-  joint(null, B.palm[0], B.palm[1], B.palm[2], 0.25, 0, 0, out['hand-east']);
-  reach(out.chest, B.shoulder[0], B.shoulder[1], B.shoulder[2], B.palm[0], B.palm[1] - ARM.palm, B.palm[2] + 0.1, ARM.upper, ARM.fore, 0.75, -0.75, 0.35, -1, out['upper-east'], out['fore-east']);
+  const C = out.chest, s: V3 = [0, 1, 2].map((i) => C[i]! * B.shoulder[0] + C[4 + i]! * B.shoulder[1] + C[8 + i]! * B.shoulder[2] + C[12 + i]!) as V3;
+  const to: V3 = [B.palm[0], B.palm[1] - ARM.palm, B.palm[2] + 0.1], far = Math.sqrt((to[0] - s[0]) ** 2 + (to[1] - s[1]) ** 2 + (to[2] - s[2]) ** 2), out1 = (ARM.upper + ARM.fore) * 0.985;
+  if (far > out1) for (let i = 0; i < 3; i++) to[i] = s[i]! + ((to[i]! - s[i]!) / far) * out1;
+  joint(null, to[0], to[1] + ARM.palm, to[2] - 0.1, 0.25, 0, 0, out['hand-east']);
+  reach(out.chest, B.shoulder[0], B.shoulder[1], B.shoulder[2], to[0], to[1], to[2], ARM.upper, ARM.fore, 0.75, -0.75, 0.35, -1, out['upper-east'], out['fore-east']);
   // Its west arm swings the ball: the elbow out and back.
-  reach(out.chest, -B.shoulder[0], B.shoulder[1], B.shoulder[2], p.fist[0], p.fist[1], p.fist[2], ARM.upper, ARM.fore + ARM.grip, -0.85, -0.3, 0.6, -1, out['upper-west'], out['fore-west']);
+  const fist = p.hand === 'fist', cup = p.hand === 'cup';
+  // (An open hand's wrist is behind and over its palm; a cup's is under it.)
+  const wx = Math.sin(p.wrist), wz = Math.cos(p.wrist);
+  const tx = p.fist[0] + (p.hand === 'open' ? wx * ARM.open[1] : 0), ty = p.fist[1] + (fist ? 0 : cup ? -ARM.cup : ARM.open[0]), tz = p.fist[2] + (p.hand === 'open' ? wz * ARM.open[1] : 0);
+  reach(out.chest, -B.shoulder[0], B.shoulder[1], B.shoulder[2], tx, ty, tz, ARM.upper, ARM.fore + (fist ? ARM.grip : 0), -0.85, cup ? -0.7 : -0.3, 0.6, -1, out['upper-west'], out['fore-west']);
+  const F = out['fore-west'], O = out['open-west'], U = out['cup-west'], H = out['fist-west'];
+  const ex = F[12]! - F[4]! * ARM.fore, ey = F[13]! - F[5]! * ARM.fore, ez = F[14]! - F[6]! * ARM.fore;
+  if (fist) for (let i = 0; i < 16; i++) H[i] = F[i]!;
+  else H.fill(0);
+  if (p.hand === 'open') joint(null, ex, ey, ez, p.wrist, 0, 0, O);
+  else O.fill(0);
+  if (cup) joint(null, ex, ey + ARM.cup, ez, p.wrist, 0, 0, U);
+  else U.fill(0);
+  H[15] = O[15] = U[15] = 1;
   return out;
 }

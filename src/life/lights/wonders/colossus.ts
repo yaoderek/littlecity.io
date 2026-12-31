@@ -8,9 +8,11 @@
 // (World 18) The giant itself is sculpted, not built: it is drawn by its fight (../fighting/wonder-fights/colossus/giant.ts).
 // What this recipe builds of it is its bones: blocks well inside the sculpture, along the same joints (bones.ts), which are
 // what a shot meets and what stands there if the sculpture never loads. They are lifted out of the world and not drawn
-// while it is (`giantCells`). They are arch pieces, which grow no post down to the sea.
+// while it is (`giantCells`). They are arch pieces, and grow no pier down to the sea (`growNoPiers`).
 
-import { CELL_H } from '@/core/grid';
+import { CELL_H, key } from '@/core/grid';
+import { growNoPiers } from '@/gen/arch/no-piers';
+import { slotBox, slotOf } from '@/world/big/chart';
 import type { Wonder } from '@/world/big/wonders';
 import { ARM, LEG, newFrames, REST, stand, type PartName } from '../fighting/wonder-fights/colossus/bones';
 import { attempt, builder, dice, each, handOver, land, onOwnMap, styledAt } from './kit';
@@ -71,6 +73,12 @@ export function giantCells(): readonly (readonly [number, number, number])[] {
   for (const y of [LIGHT.y0 - 2, LIGHT.y0 - 1]) out.set(`${LIGHT.x},${y},${Z}`, [LIGHT.x, y, Z]);
   return (bones = [...out.values()].sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]));
 }
+
+// (Fighting 60) What it carries stands on it, never on posts.
+growNoPiers(() => {
+  const [x0, z0] = slotBox(slotOf('colossus')!);
+  return giantCells().map(([x, y, z]) => key(x0 + x, y, z0 + z));
+});
 
 export function makeColossus(): Wonder {
   return onOwnMap(ACROSS, build);

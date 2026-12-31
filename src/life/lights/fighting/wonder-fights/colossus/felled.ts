@@ -50,7 +50,7 @@ const FLESH: readonly (readonly [PartName, At, At, number, number, number])[] = 
 ];
 /** A point of the world is in its body as it stands now. */
 export function inGiant(b: GiantBody, x: number, y: number, z: number): boolean {
-  if (b.down === 'gone' || Math.abs(x - PLACE.middle.x) > 24 || Math.abs(z - PLACE.middle.z) > 14 || y > 56 || !nearBody()) return false;
+  if (b.down === 'gone' || Math.abs(x - PLACE.middle.x) > 24 || Math.abs(z - PLACE.middle.z) > 30 || y > 56 || !nearBody()) return false;
   return FLESH.some(([part, p, q, r0, r1, flat]) => {
     const f = b.frames[part], dx = x - PLACE.middle.x - f[12]!, dy = y - f[13]!, dz = z - PLACE.middle.z - f[14]!;
     const l = [0, 4, 8].map((o) => f[o]! * dx + f[o + 1]! * dy + f[o + 2]! * dz), way = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
@@ -65,7 +65,8 @@ export function posedParts(b: GiantBody): (() => MeshData)[] {
   if (!near) return [];
   return PARTS.flatMap((part) => {
     const mesh = near.get(part), f = [...b.frames[part]];
-    return mesh ? [() => placed(mesh, f)] : [];
+    // (A hand it does not use now has no frame.)
+    return mesh && f.some((v, i) => i < 11 && v !== 0) ? [() => placed(mesh, f)] : [];
   });
 }
 function placed(mesh: MeshData, f: readonly number[]): MeshData {

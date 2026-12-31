@@ -59,6 +59,15 @@ export function rubbleMesh(): MeshData {
     return b.build();
   });
 }
+/** (Fighting 60) A drop of the sea run off a hull that is up in the air. */
+export function dripMesh(): MeshData {
+  return cached('colossus-drip', () => {
+    const b = new MeshBuilder({ ink: 'colossus-drip' });
+    b.setPattern(airborne(PATTERN.none)).setInk('drip').setColor('#d9f1f4');
+    ball(b, 0, 0, 0, 1, 1, 5);
+    return b.build();
+  });
+}
 /** (Fighting 38) A bite out of its skin: a ragged black hollow, its broken rim pale and standing proud. Flat on z = 0, out along +Z, about 1 across its half. */
 export function woundMesh(): MeshData {
   return cached('colossus-wound', () => {

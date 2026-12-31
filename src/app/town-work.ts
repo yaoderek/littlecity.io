@@ -3,6 +3,8 @@
 // has. A generator may read only what its structure's hash covers, which lies in the structure's own district, so the
 // district's own plan is all it needs. The last few districts' plans are kept: a district's pieces follow its shape.
 
+import type { CellKey } from '@/core/grid';
+import { growNoPiers } from '@/gen/arch/no-piers';
 import type { StructureId } from '@/resolve/plan';
 import { cutResult, type DistrictHead, type DistrictPiece } from '@/resolve/district-pieces';
 import { planOf, runDistrict, type DistrictJob } from '@/resolve/district-work';
@@ -36,7 +38,7 @@ export class Kept<T> {
 
 export type ToTown =
   /** The style values as they are on the page (sent again when styleVersion() moves). */
-  | { t: 'style'; values: [string, Record<string, StyleValue>][] }
+  | { t: 'style'; values: [string, Record<string, StyleValue>][]; noPiers?: readonly CellKey[] }
   /** A district to work out; `of` null: its plan is kept. */
   | { t: 'district'; id: number; no: number; dress: boolean; of: DistrictJob | null }
   /** Pieces of a district to draw. */
@@ -70,6 +72,8 @@ export function createTownHost(): { handle(msg: ToTown): FromTown[] } {
     handle(msg) {
       if (msg.t === 'style') {
         applyStyles(msg.values);
+        const { noPiers } = msg;
+        if (noPiers) growNoPiers(() => noPiers);
         return [];
       }
       const { job, plan } = kept(msg.no, msg.of);

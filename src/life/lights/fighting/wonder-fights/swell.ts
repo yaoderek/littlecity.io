@@ -29,12 +29,17 @@ export const heavedBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? 
 const rings = new WeakMap<LifeStage, () => readonly Crest[]>();
 export const ringsBy = (stage: LifeStage, list: (() => readonly Crest[]) | null): void => void (list ? rings.set(stage, list) : rings.delete(stage));
 
+/** (Fighting 60) A giant has a ship in its hand, or has flung her: how high she is and how she lies. */
+const hands = new WeakMap<LifeStage, Toss>();
+export const heldBy = (stage: LifeStage, fn: Toss | null): void => void (fn ? hands.set(stage, fn) : hands.delete(stage));
+
 /** The waves' swell at (x, z) for a ship whose bow points along `yaw` (sin x, cos z), in one object reused every call. */
 export function waveSwellOf(stage: LifeStage, x: number, z: number, yaw: number): Readonly<Swell> {
   out.heave = out.roll = out.pitch = 0;
   tosses.get(stage)?.(x, z, yaw, out);
   walls.get(stage)?.(x, z, yaw, out);
   heaves.get(stage)?.(x, z, yaw, out);
+  hands.get(stage)?.(x, z, yaw, out);
   leanInWhirl(x, z, yaw, out);
   const e = empireOf(stage), waves = e ? contentOf(e, wonderFights)?.crests : undefined;
   if (waves?.length) lift(waves, x, z, yaw);

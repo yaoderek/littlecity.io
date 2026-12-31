@@ -38,6 +38,14 @@ export interface WonderFight {
   stay?(): Readonly<{ x: number; z: number; r: number }>;
   /** Columns a second its water carries her ship at the helm now; left out: it never does. */
   push?(): Readonly<{ x: number; z: number }>;
+  /** (Fighting 60) Its hand has her ship at the helm: where she is, `y` over the water; null: she sails. */
+  holds?(): Readonly<{ x: number; y: number; z: number }> | null;
+  /** (Fighting 60) How many degrees lower the helm's eye stands for it now, so that it is in the picture (src/empire/jobs/helm.ts `tall`). */
+  tall?(): number;
+  /** While it holds her: the share of its way from her (x, z) the eye at (ex, ez) may stand, clear of its body. */
+  room?(ex: number, ez: number, x: number, z: number): number;
+  /** She is under it: the height the eye at (ex, ez) keeps below, to see her and not its insides; null: it stands clear. */
+  under?(ex: number, ez: number, x: number, z: number): number | null;
   /** What to shoot now (../under-fire lists them). `y`: over its top. */
   targets?(): readonly Mark[];
   /** (Wonders 02) What still stands to be beaten, marked while she is in its waters, asleep or awake (../wonder-task); left out: `targets`. */
@@ -126,11 +134,11 @@ export function matches(ctx: Ctx, c: FoeCraft): boolean {
   return c.kind !== 'dinghy' && gunsOn(ctx, c) > 0 && (hullLeft(ctx, c)?.of ?? LEAST_HULL) >= LEAST_HULL;
 }
 
-/** A wonder's blow: one hit, two on a hull of eight and more, (Fighting 29) a fifth of a greater one: a strong ship feels it too. A ship of her fleet, which her hand does not steer, is never sunk by one. */
-export function strike(ctx: Ctx, o: Ship): boolean {
+/** A wonder's blow: one hit, two on a hull of eight and more, (Fighting 29) a fifth of a greater one: a strong ship feels it too. (Fighting 60) `share`: that much of a sound hull instead, never all of it. A ship of her fleet, which her hand does not steer, is never sunk by one. */
+export function strike(ctx: Ctx, o: Ship, share?: number): boolean {
   const h = hullLeft(ctx, o.craft), of = h?.of ?? 4;
   if (!o.helm && h && h.of - h.hits <= 1) return false;
-  return hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.floor(of / 5)));
+  return hurtShip(ctx, o.craft, share === undefined ? Math.max(of >= 8 ? 2 : 1, Math.floor(of / 5)) : Math.max(1, Math.min(of - 1, Math.round(of * share))));
 }
 
 /** Her way at the helm, watched from tick to tick. */

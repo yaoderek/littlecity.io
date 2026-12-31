@@ -1,7 +1,7 @@
 // The Colossus, part by part (World 18). Each part is shaped in its own joint's frame, looking toward −Z: the pelvis,
 // the chest and the head stand up from their joints; a length of limb hangs down −Y from its own. World units (a column
 // is one). The lengths between the joints are the skeleton's (src/life/lights/fighting/wonder-fights/colossus/bones.ts).
-import { both, box, cap, clamp, curve, ell, grow, half, join, less, many, mix, put, ring, rope, smin, step, tube, twin } from './sdf.mjs';
+import { both, box, cap, clamp, ell, grow, half, join, less, many, mix, put, ring, rope, smin, step, tube, twin } from './sdf.mjs';
 import { ARM, BODY, HEAD, LEG, newFrames, REST, stand } from '../../src/life/lights/fighting/wonder-fights/colossus/bones.ts';
 
 /** Its colours: warm worn stone, bronze gone green, the gold that is left, cloth of paler stone. */
@@ -187,7 +187,7 @@ const kneeOf = (side) => {
     add(`fore-${side}`, 'bracer', cuff, 'bronze', [-2.6, -F, -2.6], [2.6, -1.4, 2.6], 0.13, 1300);
     add(`fore-${side}`, 'rims', join(0, ring([0, -1.95, 0], [0, 1, 0], 2.0, 0.24), ring([0, -F + 0.65, 0], [0, 1, 0], 1.38, 0.22)), 'gold', [-2.6, -F - 0.2, -2.6], [2.6, -1.4, 2.6], 0.1, 900);
   }
-  // The west hand, a fist round its chain (which runs through it, down −Y).
+  // The west hand, three ways, each a part of its own. A fist round its chain (which runs through it, down −Y), in the forearm's frame.
   const G = -F - 1.75;
   const fist = [join(0.45, cap([0, -F + 0.2, 0], [0, -F - 0.9, 0], 1.0, 1.15), box(0, G + 0.15, 0.55, 1.5, 1.35, 0.95, 0.6))];
   for (let i = 0; i < 4; i++) {
@@ -195,7 +195,26 @@ const kneeOf = (side) => {
     fist.push(rope([[x, G + 1.1, 0.7, 0.44], [x, G + 1.15, -0.75 * l, 0.47], [x, G + 0.2, -1.5 * l, 0.46], [x, G - 0.75, -1.05 * l, 0.44], [x, G - 0.75, -0.1, 0.4]], 3));
   }
   fist.push(rope([[-1.3, G + 1.2, 0.3, 0.5], [-1.85, G + 0.5, -0.8, 0.5], [-1.0, G - 0.15, -1.95, 0.46], [0.1, G - 0.2, -2.05, 0.4]], 4));
-  add('fore-west', 'fist', join(0.16, ...fist), 'skin', [-2.8, G - 2, -3], [2.8, -F + 1.4, 2.4], 0.095, 3200);
+  add('fist-west', 'fist', join(0.16, ...fist), 'skin', [-2.8, G - 2, -3], [2.8, -F + 1.4, 2.4], 0.095, 3200);
+}
+
+// (Fighting 60) Open to take what is under it: palm down, its frame at the wrist, fingers out before it (−Z) and hooked down.
+{
+  const [up, out] = ARM.open, P = [0, -up + 0.55, -out];
+  const claw = [join(0.7, cap([0, 0.5, 0.35], [0, -0.35, -0.9], 1.15, 1.4), put(ell(0, 0, 0, 2.35, 0.95, 2.2), [P[0], P[1] + 0.35, P[2] + 0.35], [0.12, 0, 0]), ell(-1.35, P[1] + 0.05, P[2] + 1.0, 1.05, 0.9, 1.35))];
+  for (const [x, a, l, k] of [[-1.75, 0.3, 0.92, 0.55], [-0.6, 0.1, 1.06, 0.6], [0.6, -0.1, 1.03, 0.58], [1.7, -0.36, 0.84, 0.5]]) {
+    const at = (d, y, r) => [x - Math.sin(a) * d * l, P[1] + y, P[2] - 0.7 - Math.cos(a) * d * l, r];
+    claw.push(rope([at(0, 0.3, k * 1.12), at(1.5, 0.62, k * 1.1), at(3.0, 0.2, k), at(4.0, -0.95, k * 0.9), at(4.25, -2.1, k * 0.68)], 4));
+  }
+  claw.push(rope([[-1.5, P[1] + 0.1, P[2] + 1.5, 0.8], [-3.0, P[1] + 0.25, P[2] + 0.7, 0.72], [-3.9, P[1] - 0.5, P[2] - 0.5, 0.62], [-3.85, P[1] - 1.7, P[2] - 1.35, 0.44]], 4));
+  add('open-west', 'hand', join(0.26, ...claw), 'skin', [-5.2, -4.6, -9], [4.2, 2.2, 2.4], 0.1, 4200);
+}
+// A cup, palm up (its frame: as the east hand's): her hull lies along its Z, fingers up one side of it and the thumb up the other.
+{
+  const cup = [join(0.6, ell(0, -0.45, 0, 2.2, 0.95, 2.3), cap([0, -ARM.cup, 0], [0, -1.0, 0], 1.05, 1.5))];
+  for (const [z, top, k] of [[-1.85, 1.35, 0.5], [-0.62, 1.75, 0.55], [0.62, 1.7, 0.55], [1.8, 1.2, 0.48]]) cup.push(rope([[0.9, -0.6, z * 0.8, k * 1.15], [2.15, -0.35, z, k * 1.08], [2.65, 0.7, z * 1.03, k], [2.3, top, z, k * 0.86], [1.75, top + 0.3, z * 0.97, k * 0.66]], 4));
+  cup.push(rope([[-1.0, -0.6, 0.6, 0.8], [-2.3, -0.25, 0.2, 0.68], [-2.7, 0.75, -0.3, 0.6], [-2.2, 1.5, -0.7, 0.42]], 4));
+  add('cup-west', 'hand', join(0.24, ...cup), 'skin', [-3.8, -4.2, -3.2], [3.8, 3, 3.2], 0.1, 3400);
 }
 
 // ── the east hand: open, palm up (its frame: +Y out of the palm, fingers curling up round what it holds) ──
@@ -253,7 +272,7 @@ const make = (part, name, [ox, oy, oz], yaw, draw, on = 1) => {
   hard.push({ part, name, faces });
 };
 const WALLS = [[246, 215, 124], [245, 176, 166], [176, 220, 198], [250, 243, 230], [243, 197, 154]], ROOFS = [[228, 122, 102], [109, 141, 207], [234, 166, 92]];
-const WOOD = [169, 122, 80], ROPE = [190, 156, 112], PANE = [255, 217, 110];
+const WOOD = [169, 122, 80], PANE = [255, 217, 110];
 /** A cottage about a column wide: its door looks to its own −z. */
 export const cottage = (part, i, at, yaw, on = 1, floors = 1) => {
   const col = WALLS[i % 5], roof = ROOFS[i % 3], h = 0.75 * floors, w = 0.46, d = 0.42;
@@ -272,19 +291,6 @@ export const cottage = (part, i, at, yaw, on = 1, floors = 1) => {
     block(0.12, h + 0.2, 0.05, 0.3, h + 0.75, 0.22, [217, 138, 108]);
   }, on);
 };
-/** A rope ladder down a line of points lying on the part, its rungs along `side`. */
-const ladder = (part, n, pts, side, wide = 0.3) => make(part, `ladder${n}`, [0, 0, 0], 0, ({ quad }) => {
-  const bar = (a, b, r, col) => {
-    const d = a.map((v, i) => b[i] - v), l = Math.hypot(...d), u = d.map((v) => v / l), t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    let p = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]; const pl = Math.hypot(...p); p = p.map((v) => (v / pl) * r);
-    const q = [u[1] * p[2] - u[2] * p[1], u[2] * p[0] - u[0] * p[2], u[0] * p[1] - u[1] * p[0]], o = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => p.map((v, k) => v * i + q[k] * j));
-    for (let i = 0; i < 4; i++) { const m = o[i], k = o[(i + 1) % 4]; quad(a.map((v, z) => v + m[z]), a.map((v, z) => v + k[z]), b.map((v, z) => v + k[z]), b.map((v, z) => v + m[z]), col); }
-  };
-  const c = curve(pts, 4), off = (p, s) => p.map((v, i) => v + side[i] * s * wide);
-  for (let i = 0; i + 1 < c.length; i++) for (const s of [-1, 1]) bar(off(c[i], s), off(c[i + 1], s), 0.05, ROPE);
-  let left = 0;
-  for (let i = 0; i + 1 < c.length; i++) { const l = Math.hypot(...c[i].map((v, d) => c[i + 1][d] - v)); for (; left < l; left += 0.42) { const p = c[i].map((v, d) => mix(v, c[i + 1][d], left / l)); bar(off(p, -1), off(p, 1), 0.06, WOOD); } left -= l; }
-});
 
 // The islet its light stands on, in the hollow of its hand (its top is the lighthouse's foot).
 {
@@ -293,14 +299,11 @@ const ladder = (part, n, pts, side, wide = 0.3) => make(part, `ladder${n}`, [0, 
   add('hand-east', 'green', (x, y, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x); return Math.max((r - 2.16 - 0.16 * Math.cos(a * 5 + 2) - 0.08 * Math.cos(a * 11)) * 0.8, Math.abs(y - T + 0.12) - 0.13); }, 'grass', [-2.7, 1.4, -2.7], [2.7, 2.2, 2.7], 0.1, 700);
   cottage('hand-east', 0, [-1.35, T, 0.35], 0.5, 0.95);
   add('hand-east', 'tree', join(0.1, cap([1.2, T, 0.95], [1.2, T + 0.6, 0.95], 0.1, 0.08), ell(1.2, T + 0.86, 0.95, 0.52, 0.4, 0.52), ell(0.92, T + 1.2, 0.8, 0.36, 0.34, 0.36), ell(1.5, T + 1.22, 1.1, 0.36, 0.33, 0.36), ell(1.2, T + 1.55, 0.95, 0.36, 0.36, 0.36)), 'leaf', [0.4, T - 0.2, 0.2], [2.1, T + 2.1, 1.8], 0.07, 600);
-  ladder('hand-east', 0, [[0.5, T, -2.3], [0.55, T - 0.5, -2.45], [0.6, -1.5, -2.35], [0.6, -5.2, -2.1]], [1, 0, 0]);
 }
-// On its shoulder, on its belt, on its feet; ladders between them.
+// On its shoulder and on its foot. (Fighting 60: no ladders hung from them: from the sea they read as posts under the houses.)
 {
   cottage('chest', 1, [4.0, 11.15, 1.6], 0.35, 1, 1);
   cottage('chest', 2, [2.75, 11.35, 2.3], -0.2, 0.9, 2);
-  ladder('chest', 1, [[3.4, 11.2, 3.0], [3.5, 10.2, 4.05], [3.5, 4, 4.75], [3.0, -4, 6.3], [2.5, -13, 7.1]], [1, 0, 0]);
-  ladder('shin-east', 2, [[0.4, -0.2, 2.35], [0.4, -3, 2.75], [0.4, -6, 2.3], [0.4, -11.2, 1.9]], [1, 0, 0]);
   cottage('foot-west', 3, [0.1, 0.02, -2.35], 0.3, 0.9);
 }
 // Birds have built on it: a nest on its crown's band, one in the crook of its shoulder.

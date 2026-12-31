@@ -9,6 +9,12 @@ import { fightOf, fightsOf, type Crest, type Mark } from './fights';
 export interface WonderFights {
   /** Columns a second a fight's water carries her ship at the helm now. */
   readonly push: Readonly<{ x: number; z: number }>;
+  /** Her ship at the helm is in a wonder's hand, or flung out of it: where, and how high over the water (world units); null: she sails. */
+  readonly held: Readonly<{ x: number; y: number; z: number }> | null;
+  /** Degrees the helm's eye stands lower for the wonder fighting her. */
+  readonly tall: number;
+  /** She is up in the air (how high over the water, and the share of its way from her the eye may stand), or under a giant (`top`: the eye keeps below it); null: neither. */
+  aloft(ex: number, ez: number, x: number, z: number): { y: number; near: number; top?: number } | null;
   /** Great waves running now. */
   readonly crests: readonly Crest[];
   /** What to shoot of the wonder fighting her now. */
@@ -39,6 +45,27 @@ export default defineRules<Record<string, never>, WonderFights>({
             if (p && (p.x !== 0 || p.z !== 0)) return p;
           }
           return STILL;
+        },
+        get held() {
+          for (const f of fightsOf(ctx)) {
+            const h = f.holds?.();
+            if (h) return h;
+          }
+          return null;
+        },
+        get tall() {
+          let most = 0;
+          for (const f of fightsOf(ctx)) most = Math.max(most, f.tall?.() ?? 0);
+          return most;
+        },
+        aloft(ex, ez, x, z) {
+          for (const f of fightsOf(ctx)) {
+            const h = f.holds?.();
+            if (h) return { y: h.y, near: f.room?.(ex, ez, x, z) ?? 1 };
+            const top = f.under?.(ex, ez, x, z) ?? null;
+            if (top !== null) return { y: 0, near: 1, top };
+          }
+          return null;
         },
         get crests() {
           for (const f of fightsOf(ctx)) {

@@ -20,6 +20,7 @@ import { PALETTE, rampColor } from '@/style/palette';
 import { ownSockets } from '@/parts/monuments/kit';
 import { openingHeight, openingRing, profileSlab, type Opening, type SlabSpec } from '@/parts/monuments/slab';
 import { archExtras } from './extras';
+import { noPiers } from './no-piers';
 import { rakeAt, type Rake } from './rake';
 
 type Vec3 = [number, number, number];
@@ -92,6 +93,7 @@ export function archCells(s: Structure, plan: ShapePlan): Map<CellKey, ArchCellS
   }
   const height = (c: CellKey): number => (inColumnBounds(keyX(c), keyZ(c)) ? plan.terrain.height[columnIndex(keyX(c), keyZ(c))]! : 0);
   const crownH = MONUMENTS.archCrown;
+  const bare = noPiers();
   const out = new Map<CellKey, ArchCellShape>();
   for (const cell of s.cells) {
     const f = openingAt.get(cell);
@@ -128,7 +130,7 @@ export function archCells(s: Structure, plan: ShapePlan): Map<CellKey, ArchCellS
       walkable: up === NO_CELL || !plan.kinds.has(up),
       edge,
       sig: openings.map((o) => `${o.lo.toFixed(3)}:${o.hi.toFixed(3)}:${o.spring.toFixed(3)}`).join('|'),
-      piers: piersAt.get(cell) ?? [],
+      piers: bare.has(cell) ? [] : (piersAt.get(cell) ?? []),
       opening: f,
       deck: deckAt.get(cell) ?? 'parapet',
       rake:
