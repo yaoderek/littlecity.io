@@ -20,6 +20,7 @@ import { ISLAND_KIND_NAMES, ISLAND_KINDS, type IslandKind } from '@/terrain/kind
 import { CHARACTER_NAMES, CHARACTERS, type Character } from '@/townmaker/character';
 import { el, iconButton, isPhone, setIcon } from './dom';
 import { setDot } from './dots';
+import { sendForEmpire } from './empire-card';
 import { track } from '@/app/analytics';
 
 /** The tip jar. On a wide screen a small link in the corner (interface.ts); on a phone, the menu's last row. */
@@ -220,9 +221,14 @@ export function createMenu(actions: MenuActions): Menu {
   const section = (text: string): HTMLElement => el('small', { class: 'lc-menu-section', text });
 
   const showItems = (): void => {
+    const empireRow = (go: () => void): HTMLElement => {
+      const row = item('empire', 'lighthouse', t('Empire (beta)'), go);
+      row.addEventListener('pointerenter', sendForEmpire);
+      return row;
+    };
     panel.replaceChildren(
       ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
-      ...(actions.empireBeta ? [item('empire', 'lighthouse', t('Empire (beta)'), actions.empireBeta), el('div', { class: 'lc-menu-rule' })] : []),
+      ...(actions.empireBeta ? [empireRow(actions.empireBeta), el('div', { class: 'lc-menu-rule' })] : []),
       item('grow', 'grow', t('Grow a town'), showGrow, true),
       item('new', 'island', t('New island'), showIslandKinds, true),
       ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),

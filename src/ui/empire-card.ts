@@ -17,6 +17,25 @@ export const empireItem = (): WhatsNewItem => ({
   clip: 'empire',
 });
 
+let sent = false;
+/**
+ * The card is up, or the hand is on the menu's row: the beta's first files (3.7 MB, listed by its own build) come meanwhile, after
+ * everything this page wants for itself, so that Try opens it at once (2026-12-31: on slow lines people left before it had come).
+ * They are kept by the browser, not run. None on a connection that asks to be spared.
+ */
+export function sendForEmpire(): void {
+  if (sent || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  sent = true;
+  fetch(`${EMPIRE_URL}first.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((parts: { files: string[]; langs: Record<string, string[]> } | null) => {
+      const lang = document.documentElement.lang.slice(0, 2);
+      for (const href of new Set([...(parts?.files ?? []), ...(parts?.langs[lang] ?? parts?.langs['en'] ?? [])]))
+        document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', crossOrigin: '', href }));
+    })
+    .catch(() => undefined); // The beta's own page fetches them.
+}
+
 /** Not a phone or a tablet (an iPad says it is a Mac, but no Mac has a touch screen): as the beta's own page asks. */
 export function onComputer(nav: { userAgent: string; maxTouchPoints?: number }): boolean {
   return !/Android|iPhone|iPad|iPod|Mobile/.test(nav.userAgent) && !(/Macintosh/.test(nav.userAgent) && (nav.maxTouchPoints ?? 0) > 1);
