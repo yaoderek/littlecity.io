@@ -110,7 +110,7 @@ import type { EmpireJobs, JobsEmpire } from '@/empire/jobs';
 
 /**
  * (Platform 31, Derek's notes M1) The start's milestones as performance marks (`lc:*`), read by tools/startup.mjs:
- * main (this module running), empire-code, world, view, first-frame, loader. A mark costs nothing to the game.
+ * main (this module running), empire-code, world, view, asked (all of it has run), first-frame, loader. A mark costs nothing to the game.
  */
 const startMark = (name: string): void => void performance.mark(`lc:${name}`);
 startMark('main');
@@ -2173,6 +2173,7 @@ if (lightsBoot) {
 // (Platform 33) Empire: the helm, the piece in hand, the map, the rain are drawn once behind the loader.
 if (lightsBoot) view.drawAhead?.({ hover: matchMedia('(hover: hover)').matches });
 requestAnimationFrame(nextFrame);
+if (L) startMark('asked');
 // The Lights, until the Light owner's mask exists: ?size=256&mist=1 lays the mist over the one world with a
 // stand-in light (clear within 30 columns of the view's first middle), for looking at it.
 if (oneWorldSize && params.has('mist')) {

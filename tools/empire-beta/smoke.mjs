@@ -44,6 +44,7 @@ for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 li
  const t0=Date.now();await p.goto(base+'/empire/?opening=0&free=1&debug=1&ready=colossus#t=abc');
  log('address',p.url());
  await p.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});await p.waitForFunction(()=>{const l=document.querySelector('.lc-loading');return !l||l.dataset.state==='done'},null,{timeout:SLOW});log('up in',Date.now()-t0,'ms');
+ await p.waitForFunction(()=>lcParts.spent().drawn!==null,null,{timeout:SLOW});log('where the time went, s',JSON.stringify(await p.evaluate(()=>lcParts.spent())));
  await p.waitForTimeout(4000);await p.screenshot({path:shots+'/start.png'});
  // out of the opening
  for(let i=0;i<30&&await p.evaluate(()=>!!document.querySelector('.lc-film')||document.documentElement.classList.contains('lc-filming'));i++){const s=p.locator('.lc-film-skip');if(await s.count())await s.first().click({force:true,timeout:1000}).catch(()=>{});await p.waitForTimeout(1000);}
