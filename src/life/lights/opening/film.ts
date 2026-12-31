@@ -248,7 +248,7 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   let from = film ? 0 : FILM.sand;
   const born = t0;
   let begun = false, isHeld = false, rested = false, ashore = false, started = false;
-  let firstAt = 0, lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0;
+  let firstAt = 0, lastAt = t0, inDark = 0, inWait = 0, drawnAt = 0, rehearsed = 0, tried = false;
   /** The film cannot go on (its card, its programs, its lighthouse): the morning comes, from here. */
   const drop = (at: number): void => {
     console.warn('the opening film goes straight to its morning');
@@ -292,6 +292,9 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const step = (tick: number): void => {
     const at = performance.now();
     const beach = landfallFilm(stage), storm = stormFilm(stage), d = at - lastAt;
+    // (Platform 44) A rehearsal the game drew nothing for, its shaders not built yet (Direct3D), was none: it is tried again.
+    if (tried && o.view.drew?.() === false) rehearsed--;
+    tried = false;
     const shoreUp = !!beach?.beach && !!storm && storm.ready !== false, all = calm || held !== null;
     film?.land(storm?.shore ?? null, handle.t);
     if (film && (film.lost() || (!started && !firstAt && at - born > (held !== null ? PATIENCE.held : PATIENCE.begin) * 1000))) drop(at);
@@ -350,7 +353,8 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
     // (Rehearsed under the dark, every other picture with her in it: before the lamp is lit, and what was not up by then once it has gone out.)
     // (And once more under the drawing that is held as the wave has her: the game has not drawn for twenty seconds, and its first picture after that is slow.)
     const may = held === null && !calm && !skip && !!film?.shore && gameUp();
-    const trial = may && unlit(t) && rehearsed < REHEARSED ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
+    tried = may && unlit(t) && rehearsed < REHEARSED;
+    const trial = tried ? FILM.under + ((FILM.sand - 0.1 - FILM.under) * rehearsed++) / (REHEARSED - 1) : may && t >= AT.lands && t < AT.lands + 0.08 ? FILM.under + 0.05 : null;
     if (beach?.beach) {
       storm?.at(shore(trial ?? b), true);
       storm?.tell({ eye: soft || !storm.shore ? null : (film?.view(trial ?? t) ?? ((trial ?? t) >= FILM.sand ? resting(storm.shore, mirrored, trial ?? t) : null)), hers: (trial ?? b) >= FILM.hers, out: [0, 1].map((i) => (white > 0 ? 1 : (b - OUT.from - (1 - i) * OUT.each) / OUT.long)), light: Math.max(0, Math.min(1, (b - FILM.hers) / 0.4)), come: (b - FILM.touch) * 5 });

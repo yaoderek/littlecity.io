@@ -1068,7 +1068,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return persp;
   };
   let eyePose: EyePose | null = null;
-  let eyeReady: Promise<void> | null = null, eyeMet = false;
+  let eyeReady: Promise<void> | null = null, eyeMet = false, drew = false;
   let ghostPrepared = false;
   let lens: EyeFrame | null = null;
   /** Which set of materials the meshes wear now. */
@@ -4306,6 +4306,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     // (A chunk drawn in full has no far tile; a coarser tile only has to be there for the cut to come down through it.)
     expectWhole: () => !expected || expected.keys.every((k) => (tileLevel(k) === 0 ? wholeAt[tileY(k) * CHUNKS_X + tileX(k)] === 1 || (tiles.ready(k) && !tiles.isStale(k)) : tiles.ready(k))),
 
+    drew: () => drew,
     drawRest() {
       if (firstsAsked || !shownYet) return !firstsAsked && !firsts;
       if (!firsts || restDone) return true;
@@ -4343,13 +4344,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         firstsAsked = null;
       }
       // Packed: nothing is drawn, and nothing waited for, until the first frame's shaders are built.
-      metOne = false;
+      metOne = drew = false;
       if (!shadersReady()) return;
       // (Platform 44) Nor later, when it is drawn another way: the picture there was stays till this one's shaders are built, and the page goes on.
       if (packed && bigWorld) {
         if (!inHand(frameNeeds())) return;
         if (sharpNext) applyQuality(sharpNext);
       }
+      drew = true;
       // (Sea 26, Platform 28) The helm chart's picture read back, if the card is done with it: first, before this frame draws.
       chartWin?.begin(renderer);
       // A style value changed (the tuning panel, the gallery's sliders): redraw the town with it,

@@ -253,6 +253,8 @@ export interface TownView {
    * moment when nothing on the page is seen to move. Whether all of it is done.
    */
   drawRest?(): boolean;
+  /** (Platform 44) Whether the last `render` drew: on Direct3D it leaves the picture there was while the shaders it needs are still built. */
+  drew?(): boolean;
   /**
    * Gets the held piece's ghost ready ahead of time (its two shaders compiled), so the first hover
    * does not stall a frame. Call when the page is idle; harmless twice.
