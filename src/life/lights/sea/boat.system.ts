@@ -38,7 +38,6 @@ import { flicker, useWarmLight, warmLights, type WarmLight } from '@/render/warm
 import { LAUNCH_WAIT } from '@/empire/voyage/voyage';
 import { groundY, isLand, Paths } from '../paths';
 import { capFor, rough } from '../view';
-import { crewActs } from '../films/hold';
 import { Walker, type Pt } from '../walker';
 import { gloom, lampsOut } from '@/render/gloom';
 import { boatMesh, capMesh, furlMesh, glintMesh, lanternMesh, pennantMesh, RIG, SAIL_RENTS, sailMesh, sprayMesh, strokeMesh, yardMesh } from './meshes';

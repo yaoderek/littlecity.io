@@ -333,7 +333,6 @@ export type { RaidOutcome, RaidPlan, RaidSaid, RaidWho } from './lights/fighting
 /** The town's own defence against a raid (Fighting 04a): `defend(plan, defences, seed)`; the Cannon's reach for the drawing. */
 export { defend, CANNON_REACH } from './lights/fighting/defence';
 export type { Defence, Defences, DefenceHand, DefenceMarch, DefenceShot } from './lights/fighting/defence';
-export type Power = 'lightning' | 'bomb' | 'big-one';
 
 /**
  * Why gold came in (`earned`): steady income, or a one-time payment of a kind. `'gather'` is a ripe bubble
@@ -589,7 +588,7 @@ export interface Empire {
   worksOffered(): readonly ('sawpit' | 'quarry' | 'brickworks' | 'factory' | 'runway' | HarbourKind | EarnerKind)[];
   /** (Home 18) Buys a block works' next level (its producer's key): false: at the top, no such yard, or not enough. */
   growWork(key: string): boolean;
-  /** (Home 18) Her settlements and their charters, her trade routes, the great works (src/empire/lights/home/realm.ts). */
+  /** (Home 18) Her settlements, her trade routes, the great works (src/empire/lights/home/realm.ts). */
   readonly realm: Realm;
   /** (Home 18) Her market posts. */
   market(): MarketState;
@@ -704,11 +703,6 @@ export interface Empire {
    * does not run; when the last hold lifts, the next is at least 30 s off. Not saved: callers set it again.
    */
   holdRaids(why: string, on: boolean): void;
-  /** The powers drawer: each power's price and how many are held. */
-  powers(): readonly { power: Power; price: number; held: number }[];
-  buyPower(power: Power): boolean;
-  /** Spend one held. False if none. */
-  usePower(power: Power): boolean;
 
   // ── fed by the shell ──
   /** The sky each tick: its part and how far through it (0–1). The rules only read it (the first night, the fire). */

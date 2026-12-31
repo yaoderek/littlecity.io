@@ -218,7 +218,6 @@ krakens-arm-fight | NEW: the Kraken's Arm, in a fight | G sends two great arms t
 serpents-crest-fight | NEW: the Serpent's Crest, in a fight | G makes you dash behind a wave that throws enemies aside.
 gift-fist | NEW: the Bronze Fist | The whole ship cast in bronze. Ram something.
 # Raids on your town
-bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
 raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
 raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
 raid | The first raid | Raiders land for the first time.

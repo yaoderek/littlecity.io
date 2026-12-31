@@ -131,9 +131,6 @@
   "Skip": "Pular",
   "+{n}/min": "+{n}/min",
   "The Red Sails’ fort": "O forte das Velas Vermelhas",
-  "No lightning held: buy a strike first": "Você não tem raios: compre um primeiro",
-  "No bomb held: buy one first": "Você não tem bombas: compre uma primeiro",
-  "No Big One held: buy it first": "Você não tem a nuclear: compre-a primeiro",
   "that is not damaged": "isso não está danificado",
   "Not enough blocks or gold to mend this: {gold} gold": "Blocos e ouro insuficientes para reparar isto: {gold} de ouro",
   "click something that needs mending": "clique em algo que precise de reparo",
@@ -431,13 +428,13 @@
   "Sails in the mist! Raiders are coming.": "Velas na névoa! Invasores estão vindo.",
   "Seen off, but they took {gold} gold.": "Repelidos, mas levaram {gold} de ouro.",
   "Seen off.": "Repelidos.",
-  "They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.": {
-    "one": "Queimaram {n} construção e levaram {gold} de ouro. Repare-a: Ferramentas, Reparar.",
-    "other": "Queimaram {n} construções e levaram {gold} de ouro. Repare-as: Ferramentas, Reparar."
+  "They burnt {n} buildings and took {gold} gold. Click them to mend them.": {
+    "one": "Queimaram {n} construção e levaram {gold} de ouro. Clique nela para repará-la.",
+    "other": "Queimaram {n} construções e levaram {gold} de ouro. Clique nelas para repará-las."
   },
-  "They burnt {n} buildings. Mend them: Tools, Mend.": {
-    "one": "Queimaram {n} construção. Repare-a: Ferramentas, Reparar.",
-    "other": "Queimaram {n} construções. Repare-as: Ferramentas, Reparar."
+  "They burnt {n} buildings. Click them to mend them.": {
+    "one": "Queimaram {n} construção. Clique nela para repará-la.",
+    "other": "Queimaram {n} construções. Clique nelas para repará-las."
   },
   "This island has no coast for a harbour.": "Esta ilha não tem costa para um porto.",
   "This island has no room for a forum.": "Esta ilha não tem espaço para um fórum.",
@@ -581,8 +578,6 @@
   "Ground": "Chão",
   "Nature": "Natureza",
   "Tools": "Ferramentas",
-  "Big One": "Nuclear",
-  "The Big One: a mushroom cloud and a crater": "A grandona: um cogumelo atômico e uma cratera",
   "{label}:": "{label}:",
   "Shorter": "Mais curto",
   "Longer": "Mais comprido",

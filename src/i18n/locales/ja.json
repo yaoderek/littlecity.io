@@ -128,9 +128,6 @@
   "Skip": "スキップ",
   "+{n}/min": "+{n}/分",
   "The Red Sails’ fort": "赤い帆の砦",
-  "No lightning held: buy a strike first": "雷がありません：まず買ってください",
-  "No bomb held: buy one first": "爆弾がありません：まず買ってください",
-  "No Big One held: buy it first": "核爆弾がありません：まず買ってください",
   "that is not damaged": "それはこわれていません",
   "Not enough blocks or gold to mend this: {gold} gold": "修理するにはブロックもゴールドも足りません：{gold} ゴールド",
   "click something that needs mending": "直す必要のあるものをクリックしてください",
@@ -420,11 +417,11 @@
   "Sails in the mist! Raiders are coming.": "霧の中に帆が！海賊が来ます。",
   "Seen off, but they took {gold} gold.": "追い払いましたが、{gold}ゴールド奪われました。",
   "Seen off.": "追い払いました。",
-  "They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.": {
-    "other": "建物が{n}つ焼かれ、{gold}ゴールド奪われました。修理は「道具」の「修理」で。"
+  "They burnt {n} buildings and took {gold} gold. Click them to mend them.": {
+    "other": "建物が{n}つ焼かれ、{gold}ゴールド奪われました。クリックすると直せます。"
   },
-  "They burnt {n} buildings. Mend them: Tools, Mend.": {
-    "other": "建物が{n}つ焼かれました。修理は「道具」の「修理」で。"
+  "They burnt {n} buildings. Click them to mend them.": {
+    "other": "建物が{n}つ焼かれました。クリックすると直せます。"
   },
   "This island has no coast for a harbour.": "この島には港を作れる海岸がありません。",
   "This island has no room for a forum.": "この島には古代の広場を作る場所がありません。",
@@ -568,8 +565,6 @@
   "Ground": "地面",
   "Nature": "自然",
   "Tools": "道具",
-  "Big One": "核爆弾",
-  "The Big One: a mushroom cloud and a crater": "特大の一発：きのこ雲とクレーター",
   "{label}:": "{label}：",
   "Shorter": "短く",
   "Longer": "長く",

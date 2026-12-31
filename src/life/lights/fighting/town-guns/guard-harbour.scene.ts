@@ -1,10 +1,8 @@
-// `?empire=new&ready=guard-harbour` (Fighting 40): the mission from its start. Her first raid is just over and its tools were
-// shown; no gun stands yet, and she has the raid's prize.
+// `?empire=new&ready=guard-harbour` (Fighting 40): the mission from its start. Her first raid is just
+// over; no gun stands yet, and she has the raid's prize.
 import { pierOf } from '@/app/lights-ready';
 import { tellSea, tillDay } from '@/app/ready/harbour-town';
 import { defineScene } from '@/app/ready/scene';
-import { contentOf } from '@/empire/lights/shared/content';
-import tools from '../tools/tools.rules';
 import { noCannon } from '../raiders/scenes';
 import { guarded } from '../town-attack/scenes';
 
@@ -17,10 +15,6 @@ export default defineScene({
     tillDay(st);
     noCannon(st);
     const shore = guarded(st, pierOf(st), { houses: 6 });
-    const api = contentOf(st.e, tools);
-    api?.gift();
-    api?.teach();
-    api?.setGuard('wanted');
     // (WRITTEN: her first raid, over; the next far off till the mission brings it.)
     const snap = st.e.snapshot() as { raid: { count: number; nextAt: number | null } };
     Object.assign(snap.raid, { count: Math.max(1, snap.raid.count), nextAt: st.play + 1200 });

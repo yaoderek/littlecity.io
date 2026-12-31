@@ -5,8 +5,8 @@ import { ENTRIES, EMPIRE_ENTRIES } from '@/guide/entries';
 import { FIRST_SETTLERS } from '@/empire/lights/tuning';
 import { say, t } from '@/i18n';
 import { goldText } from '@/life/lights/frame/numbers';
-import type { ItemId } from '../pieces';
-import type { Empire, Good, Power, Producer, RaidLoss, SpecialPiece, Stance } from './api';
+import { isToolId, type ItemId } from '../pieces';
+import type { Empire, Good, Producer, RaidLoss, SpecialPiece, Stance } from './api';
 import { halfGoal } from './guide/half-hour';
 
 // ── numbers ──────────────────────────────────────────────────────────────
@@ -131,20 +131,19 @@ export const STRUCTURAL: ReadonlySet<string> = new Set(['auto', 'house', 'tower'
 /** The pieces bought with gold one at a time (design 7.1). */
 export const SPECIAL: ReadonlySet<string> = new Set<SpecialPiece>(['runway', 'stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'monument', 'brickworks', 'factory', 'sawpit', 'quarry', 'marketpost', 'greatmarket', 'drydock', 'seafort', 'boatyard', 'fishmarket', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse', 'longgun', 'greatgun', 'mortar', 'greatmortar']);
 
-/** Stage 3: the chapter from which the Tools drawer holds the Hand, the Mallet, Mend and the powers. */
-export const TOOLS_FROM = 4;
-/** Stage 3: the tray's tools that spend a power (the Lightning tool's id is still `torch`). */
-export const POWER_OF_TOOL: Readonly<Partial<Record<ItemId, Power>>> = { torch: 'lightning', bomb: 'bomb', nuke: 'big-one' };
+/** No mouse: nothing here to right-click with. */
+const finger = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 /**
- * Whether a button is on Empire's tray: structural pieces, ground and greenery, the land tools and the
- * tools always; a special piece only once its chapter has put it there; from chapter 4 the Hand, the
- * Mallet, Mend and the powers in Tools; never the Raid or the UFO.
+ * Whether a button is on Empire's tray: structural pieces, ground and greenery and the land tools always; a special piece only
+ * once its chapter has put it there; of the tools, Paint alone.
  */
-export function onTray(id: ItemId, specials: readonly { piece: SpecialPiece }[], chapter = 0): boolean {
+export function onTray(id: ItemId, specials: readonly { piece: SpecialPiece }[]): boolean {
   if (SPECIAL.has(id)) return specials.some((s) => s.piece === id);
-  if (['torch', 'bomb', 'nuke', 'mallet', 'hand', 'mend'].includes(id)) return chapter >= TOOLS_FROM;
-  return !['raid', 'ufo'].includes(id);
+  // (Home 45, Derek: "tools section can go".) A right click takes a building down and the hammer over a broken one mends it; only
+  // painting has no other way, and a finger no right click.
+  if (isToolId(id)) return id === 'paint' || (id === 'erase' && finger());
+  return true;
 }
 
 /**
@@ -209,6 +208,6 @@ export function raidEndLine(loss: RaidLoss): string {
   if (loss.seenOff) return loss.stolen > 0 ? t('Seen off, but they took {gold} gold.', { gold }) : t('Seen off.');
   const n = loss.burnt;
   return loss.stolen > 0
-    ? t({ one: 'They burnt {n} building and took {gold} gold. Mend it: Tools, Mend.', other: 'They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.' }, { n, gold })
-    : t({ one: 'They burnt {n} building. Mend it: Tools, Mend.', other: 'They burnt {n} buildings. Mend them: Tools, Mend.' }, { n });
+    ? t({ one: 'They burnt {n} building and took {gold} gold. Click it to mend it.', other: 'They burnt {n} buildings and took {gold} gold. Click them to mend them.' }, { n, gold })
+    : t({ one: 'They burnt {n} building. Click it to mend it.', other: 'They burnt {n} buildings. Click them to mend them.' }, { n });
 }

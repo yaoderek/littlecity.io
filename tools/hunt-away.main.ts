@@ -29,7 +29,7 @@ export function away(o: { out: number; home: number; hours: number; seed: number
       under = true;
     }
     // (A landing is drawn by the page, not here: over at once.)
-    if (id !== null && !t.api.now) t.ctx.closeRaid({ repelled: true, burnt: 0, stolen: false, prize: null } as never);
+    if (id !== null && !t.api.now) t.ctx.closeRaid({ repelled: true, burnt: 0, stolen: false } as never);
     was = t.e.raiding;
     if (under && t.api.now?.back) [under, w.back] = [false, w.back + 1];
   };

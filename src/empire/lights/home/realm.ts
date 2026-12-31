@@ -13,7 +13,7 @@
 // with settlement charters or an escort in it opens without them: OLD_CHARTER gold for each charter, the escort idle again.
 
 import { key, keyX, keyZ, type CellKey } from '@/core/grid';
-import type { ProducerKind, ShipKind } from '../../lights-api';
+import type { ShipKind } from '../../lights-api';
 import { hasPlans } from '../sea/items';
 import { isEarner, isPlanned, wholeCells, type EarnerKind, type HarbourKind } from '@/core/whole';
 import { cellsOfKind } from '@/world/standing';

@@ -128,9 +128,6 @@
   "Skip": "건너뛰기",
   "+{n}/min": "+{n}/분",
   "The Red Sails’ fort": "붉은 돛의 요새",
-  "No lightning held: buy a strike first": "번개가 없어요: 먼저 사세요",
-  "No bomb held: buy one first": "폭탄이 없어요: 먼저 사세요",
-  "No Big One held: buy it first": "핵폭탄이 없어요: 먼저 사세요",
   "that is not damaged": "그건 망가지지 않았어요",
   "Not enough blocks or gold to mend this: {gold} gold": "수리할 블록도 골드도 부족해요: {gold} 골드",
   "click something that needs mending": "고칠 것을 클릭하세요",
@@ -420,11 +417,11 @@
   "Sails in the mist! Raiders are coming.": "안개 속에 돛이! 약탈자가 오고 있어요.",
   "Seen off, but they took {gold} gold.": "물리쳤지만 {gold} 골드를 빼앗겼어요.",
   "Seen off.": "물리쳤어요.",
-  "They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.": {
-    "other": "건물 {n}채가 불타고 {gold} 골드를 빼앗겼어요. 수리하려면: 도구, 수리."
+  "They burnt {n} buildings and took {gold} gold. Click them to mend them.": {
+    "other": "건물 {n}채가 불타고 {gold} 골드를 빼앗겼어요. 클릭하면 수리해요."
   },
-  "They burnt {n} buildings. Mend them: Tools, Mend.": {
-    "other": "건물 {n}채가 불탔어요. 수리하려면: 도구, 수리."
+  "They burnt {n} buildings. Click them to mend them.": {
+    "other": "건물 {n}채가 불탔어요. 클릭하면 수리해요."
   },
   "This island has no coast for a harbour.": "이 섬에는 항구를 둘 해안이 없어요.",
   "This island has no room for a forum.": "이 섬에는 대리석 광장을 지을 자리가 없어요.",
@@ -568,8 +565,6 @@
   "Ground": "바닥",
   "Nature": "자연",
   "Tools": "도구",
-  "Big One": "핵폭탄",
-  "The Big One: a mushroom cloud and a crater": "제일 큰 거예요: 버섯구름과 구덩이",
   "{label}:": "{label}:",
   "Shorter": "짧게",
   "Longer": "길게",

@@ -19,7 +19,6 @@ import { rayBox, YardHover, type Box3 } from '@/life/lights/ships/yard-hover';
 import { addTapTargets } from '@/life/lights/taps';
 import { el, iconButton } from '../../dom';
 import type { Empire } from '../api';
-import { blockIcon } from '../block-icon';
 import { COIN } from '../count';
 import { goldText } from '../words';
 import { boxOnScreen, shake, standBeside } from './beside';
@@ -28,7 +27,6 @@ import blockLines from './blockworks.lines';
 
 const SCALES_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M7 20h10M5 7h14"/><path d="M5 7l-3 6h6zM19 7l-3 6h6z"/><circle cx="12" cy="4" r="1"/></svg>';
-const BLOCK = blockIcon('lc-works-block');
 export interface MarketUi {
   readonly el: HTMLElement;
   readonly isOpen: boolean;

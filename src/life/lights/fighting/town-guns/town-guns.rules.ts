@@ -43,7 +43,7 @@ export interface TownGuns {
   /** "Guard your harbour": the one thing asked now; null: nothing is (it waits for a raid, or for the Mortar to be offered). */
   readonly asks: 'place' | 'upgrade' | 'mortar' | null;
   readonly step: HarbourStep;
-  /** Her first raid is over and its tools were shown: the mission begins. */
+  /** The mission begins, once her first raid is over. */
   begin(): void;
   /** What stands is looked at, and the step it makes done is done. True: she has just made her first grown gun, and `lone` a small raid is due for it. */
   look(): { lone: boolean } | null;
@@ -112,7 +112,7 @@ export default defineRules<{ step: HarbourStep; since?: number }, TownGuns>({
           return s === 'mortar' && !mortarDue(ctx.s) ? null : s;
         },
         begin() {
-          if (bag.step === 'no') to('place');
+          if (bag.step === 'no' && ctx.s.raid.count > 0 && !ctx.s.raid.under) to('place');
         },
         look() {
           const have = guns(), grown = have.some((g) => isGrownGun(g.kind)), s = bag.step;

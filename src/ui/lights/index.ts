@@ -42,14 +42,11 @@ import { LIGHTHOUSE_REACH, SMALL_REACH, type Light } from '@/empire/light';
 import { setClaimLook } from '@/render/claim';
 import { KINDS, type Kind } from '@/core/kinds';
 import type { FireEmpire } from '@/life/lights/shore/fire';
-import { chapterPlayable, goldText, POWER_OF_TOOL } from './words';
+import { chapterPlayable, goldText } from './words';
 import { aboardOn } from '@/life/lights/settlers.system';
-import { mendQuote } from '@/life/lights/raid/defence.system';
 import { createTownsUi, metTownNear, type TownsSource, type TownsUi } from './towns';
 import { createRaidUi, type RaidUi } from './raid';
-import { createRaidToolsUi, type RaidToolsUi } from './raid-tools';
 import { createFleetLessonUi, type FleetLessonUi } from './fleet-lesson';
-import toolLines from '@/life/lights/fighting/tools/tools.lines';
 import { createRaidMark, type RaidMark } from './raid-mark';
 import { createFightMark, type FightMark } from './fight-mark';
 import { awayOf } from '@/life/lights/fighting/mate/away';
@@ -60,7 +57,6 @@ import { edgeOf } from '@/life/lights/sea/fight-view';
 import { leaveJob } from '@/life/lights/view';
 import { lookAt } from '@/life/lights/sea/chart/goals';
 import { seaOf } from '@/life/lights/sea/show';
-import { createMendCursor } from './mend';
 import { createGivesBack, createShownBlocks, type Cards } from './blocks-shown';
 import { blockCardsNow, goldComing, onBlockCards, onCoinsLanded, onStarsLanded } from '@/life/lights/gold.system';
 import { MAP_MARK_EVENT } from '../nav';
@@ -330,8 +326,6 @@ export function createLightsUi(o: {
   say(line: string, x: number, y: number): void;
   /** The town on screen: where a discovery's name is written (./names.ts). */
   view?: { readonly stage: LifeStage; worldToScreen(p: Vec3): readonly [number, number]; screenToRay?(x: number, y: number): { origin: Vec3; dir: Vec3 }; getCamera?(): CameraPose; setCamera?(pose: Partial<CameraPose>): void; getEyeCamera?(): unknown; readonly canvas?: HTMLCanvasElement };
-  /** Stage 3: the building's cell under canvas pixels (x, y), or null: Mend's price at the cursor. */
-  cellAt?(x: number, y: number): number | null;
 }): LightsUi {
   const empire = (): Empire => o.host.empire;
   let tray: Tray | null = null;
@@ -393,7 +387,7 @@ export function createLightsUi(o: {
   // Home 05: firelight laid on the page (./firelight.ts), made once the canvas is known.
   let firelight: Firelight | null = null;
 
-  // Stage 3: the survivor towns' cards (./towns.ts), the raid's lines (./raid.ts), Mend's price (./mend.ts).
+  // Stage 3: the survivor towns' cards (./towns.ts), the raid's lines (./raid.ts).
   const towns: TownsUi | null =
     view && o.host.towns
       ? createTownsUi({
@@ -492,10 +486,6 @@ export function createLightsUi(o: {
       }),
     );
   }
-  const mend = view && o.cellAt ? createMendCursor((x, y) => {
-    const cell = o.cellAt!(x, y);
-    return cell === null ? null : mendQuote(view.stage, cell);
-  }) : null;
   let framed = 0;
   // (Slice 01b) One thing on screen (ONE_THING): the first group that wants the screen shows, the rest wait.
   const oneThing = (): void => {
@@ -510,9 +500,6 @@ export function createLightsUi(o: {
       if (wants) taken = true;
     }
   };
-  /** Each power's held count last frame: one spent to none puts the tool down (the hand is empty). */
-  const heldWas = new Map<string, number>();
-
   // (Fighting 30: Automend is bought and switched there.)
   const gold = createGoldCard(empire, () => {
     // (Fighting 34) How safe it is, first.
@@ -696,23 +683,6 @@ export function createLightsUi(o: {
     },
   });
   const newBlocks = createNewBlocks({ root: () => root, tray: () => tray?.el ?? null });
-  // (Fighting 37) Her first raid gives her the tools and shows them.
-  const raidTools: RaidToolsUi | null = view
-    ? createRaidToolsUi({
-        empire,
-        stage: view.stage,
-        root: () => root,
-        tray: () => (tray ? { el: tray.el, item: tray.state.idle ? null : tray.state.item } : null),
-        screen: (p) => view.worldToScreen(p),
-        ...(view.screenToRay ? { ray: (x: number, y: number) => view.screenToRay!(x, y) } : {}),
-        show: (kinds, say) => newBlocks.show(kinds, say),
-        telling: () => newBlocks.telling(),
-        look: (x, z) => {
-          const cam = guideCamera?.pose();
-          if (cam) guideCamera!.turn({ yaw: cam.yaw, pitch: cam.pitch, target: [x, 1, z] });
-        },
-      })
-    : null;
   // (Fighting 40) "Guard your harbour", after it: a Cannon, its first step up, the raid it meets, a Mortar.
   const harbour: HarbourMission | null = view
     ? createHarbourMission({
@@ -728,7 +698,6 @@ export function createLightsUi(o: {
           };
           return top(0.5, 0.5) && top(0.2, 0.2) && top(0.8, 0.8);
         },
-        teaching: () => raidTools?.teaching ?? false,
         tray: () => (tray ? { select: (id) => tray!.select(id), inHand: tray.state.idle ? null : tray.state.item } : null),
         screen: (p) => seenOnScreen(view as never, p),
         look: (x, z) => glide(x, z, 2.6),
@@ -994,13 +963,6 @@ export function createLightsUi(o: {
       shownBlocks.catchUp(empire().blocks);
       track('empire_bought', { stock: 'blocks', n, coins: cost });
     },
-    boughtPower: (power, cost) => (heldWas.set(power, empire().powers().find((p) => p.power === power)?.held ?? 1), track('empire_bought', { stock: power, n: 1, coins: cost })),
-    short: (x, y, price) => {
-      count.bump(false);
-      const c = view?.canvas?.getBoundingClientRect();
-      o.say(price !== undefined ? toolLines.line('raid-tools.none', { gold: goldText(price) }) : t('Not enough gold'), x - (c?.left ?? 0), y - (c?.top ?? 0));
-      track('empire_refused', { why: 'power' });
-    },
     shortBlocks: (x, y, price) => {
       count.bump(false);
       const c = view?.canvas?.getBoundingClientRect();
@@ -1117,12 +1079,10 @@ export function createLightsUi(o: {
       return { towns: list, raid: attack?.thief() ?? raid?.from() ?? null };
     },
     hover(x, y, pick) {
-      mend?.at(x, y);
       works?.at(x, y);
       market?.at(x, y);
       great?.at(x, y);
       runway?.at(x, y);
-      raidTools?.hover(x, y);
       tells?.at(x, y);
       // (Fighting 40) A gun in her hand: its reach from the square under the pointer.
       const gun = x !== null && y !== undefined && pieceHeld() && !isMap() && isGun(tray?.state.item) ? tray!.state.item : null;
@@ -1199,13 +1159,11 @@ export function createLightsUi(o: {
       r.append(keysTag.el);
       if (names) r.append(names.el);
       if (finds) r.append(finds.el);
-      if (raidTools) r.append(raidTools.el);
       if (harbour) r.append(harbour.el);
       if (fleetLesson) r.append(fleetLesson.el);
       if (raidMark) r.append(raidMark.el);
       if (fightMark) r.append(fightMark.el);
       if (towns) r.append(towns.el);
-      if (mend) r.append(mend.el);
       if (works) r.append(works.el);
       if (market) r.append(market.el);
       if (tells) r.prepend(tells.el);
@@ -1432,20 +1390,6 @@ export function createLightsUi(o: {
       attack?.frame();
       mending?.frame({ map });
       holdCards();
-      // Stage 3: Mend's price by the pointer while Mend is in hand (not on the map).
-      mend?.frame(!map && !!tray && !tray.state.idle && tray.state.item === 'mend');
-      // Stage 3: the last of a power spent: the tool is put down (its price shows on the tray again).
-      for (const p of empire().powers()) {
-        const was = heldWas.get(p.power);
-        heldWas.set(p.power, p.held);
-        const item = (Object.keys(POWER_OF_TOOL) as ItemId[]).find((k) => POWER_OF_TOOL[k] === p.power);
-        // (Fighting 37) One more, not bought: a raid beaten, a treasure. It flies to the bar.
-        if (was !== undefined && p.held > was && item && !raidTools?.teaching) newBlocks.show([item], (name) => toolLines.line('raid-tools.more', { name }));
-        if (was === undefined || was <= 0 || p.held > 0 || !tray || tray.state.idle) continue;
-        if (tray.state.item !== item) continue;
-        tray.setIdle(true);
-        if (pointer && !raidTools?.teaching) o.say(toolLines.line('raid-tools.none', { gold: goldText(p.price) }), pointer.x, pointer.y);
-      }
       pencil?.frame(map);
       firelight?.frame(map);
       guide?.frame(map);
@@ -1483,7 +1427,6 @@ export function createLightsUi(o: {
       // The goal pill steps aside while a card is open under the count (the card says its line).
       count.el.classList.toggle('lc-lights-carded', gold.isOpen);
       finds?.frame(map);
-      raidTools?.frame(map);
       harbour?.frame(map);
       fleetLesson?.frame(map);
       raidFrame(map);
@@ -1531,10 +1474,8 @@ export function createLightsUi(o: {
       finds?.dispose();
       towns?.dispose();
       raid?.dispose();
-      raidTools?.dispose();
       harbour?.dispose();
       fleetLesson?.dispose();
-      mend?.el.remove();
       works?.dispose();
       market?.dispose();
       great?.dispose();

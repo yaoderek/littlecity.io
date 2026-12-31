@@ -102,14 +102,6 @@ export const DEFENCE = {
 export const MEND = { squaresPerBlock: 3, goldShare: 0.8 } as const;
 
 /**
- * Powers (design 11.5), one use each, all on the tray from chapter 4 (1.30 g/s, Platform 05). Lightning 60 gold:
- * under a minute, buyable in the 25 s before a first raid lands. The bomb 200 (was 400): 2.6 minutes, a real
- * purchase. The Big One 1,000 (was 5,000): 13 minutes, the dearest a first offer may be; chapter 6's town makes it
- * in under four. Each bought makes the next 15% dearer.
- */
-export const POWER = { lightning: 100, bomb: 500, 'big-one': 4000, growth: 1.15 } as const;
-
-/**
  * Stage 5a, chapter 6: warships, bridges, the nations.
  * A cog carries one gun; a galleon six a side. The player at the helm aims the flagship's guns: they count twice.
  */

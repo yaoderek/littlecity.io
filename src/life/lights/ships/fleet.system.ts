@@ -52,7 +52,7 @@ import { drawingOf, lookOf } from './director';
 import { contentOf } from '@/empire/lights/shared/content';
 import { empireOf } from '@/life/lights/empire';
 import fleet from '../fighting/fleet/fleet.rules';
-import { CRUISE, EASE, Ply } from './ply';
+import { CRUISE, Ply } from './ply';
 import { billowSails } from './billow';
 import { ItemChange, type Changing } from './change';
 import { Dress, levelsOn, rigHull } from './dress';
