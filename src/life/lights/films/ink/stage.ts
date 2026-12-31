@@ -232,9 +232,14 @@ interface Asked {
   gl: WebGL2RenderingContext;
   pending: Map<ProgName, { p: WebGLProgram; v: WebGLShader; f: WebGLShader }>;
 }
+/** The card's pixels to a length of the page's: two to a point at most. */
+const pixels = (length: number): number => Math.max(2, Math.round(length * Math.min(2, window.devicePixelRatio || 1)));
 /** A canvas of its own, and all its programs asked for at once, so the browser builds them side by side. */
 function askInk(): Asked {
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement('canvas'), page = document.documentElement;
+  // (Platform 44) As large as it will be over the page (InkStage.size), before it has a card's picture: made larger after its programs were
+  // asked for, the page stood till every one was built.
+  [canvas.width, canvas.height] = [page.clientWidth, page.clientHeight].map(pixels) as [number, number];
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('ink: no webgl2');
   gl.getExtension('KHR_parallel_shader_compile');
@@ -474,7 +479,7 @@ export class InkStage {
   eased = false;
   private size(): void {
     const gl = this.gl, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const cw = Math.max(2, Math.round(this.canvas.clientWidth * dpr)), ch = Math.max(2, Math.round(this.canvas.clientHeight * dpr));
+    const cw = pixels(this.canvas.clientWidth), ch = pixels(this.canvas.clientHeight);
     if (this.canvas.width !== cw || this.canvas.height !== ch) [this.canvas.width, this.canvas.height] = [cw, ch];
     // (A screen of two pixels to a point, or a very large one, is already fine: never drawn larger than itself there.)
     const s = dpr > 1.4 ? Math.min(1, this.scale) * Math.min(1, 1.6 / dpr) : this.scale * (ch > 1200 ? (this.eased ? 0.64 : 0.8) : 1);
