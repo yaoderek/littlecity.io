@@ -99,16 +99,18 @@ export function installHome(ctx: Ctx): void {
    * level of one taken up, to the next of its kind she sets down: she gets back all she built. One lost as a ruin keeps none.
    */
   function carryLevels(): void {
+    // (Before her town is read nothing stands: that is no first look.)
+    if (!ctx.world) return;
     const keys = new Set(ctx.found.map((p) => p.key)), was = stood;
     stood = keys;
-    const lies = (k: string): boolean => ctx.world?.blocks.get(Number(k.slice(k.indexOf('@') + 1)) as CellKey)?.kind === k.slice(0, k.indexOf('@'));
+    const lies = (k: string): boolean => ctx.world!.blocks.get(Number(k.slice(k.indexOf('@') + 1)) as CellKey)?.kind === k.slice(0, k.indexOf('@'));
     for (const kind of WORK_KINDS) {
       const lost = s.lost.specials[kind] ?? 0, more = lost - (gone[kind] ?? lost);
       gone[kind] = lost;
       if (more > 0) for (const k of Object.keys(works.level).filter((k) => k.startsWith(`${kind}@`) && !keys.has(k) && !lies(k)).slice(-more)) delete works.level[k];
     }
     // (Home 47) As a save opens: levels of what neither stands nor is in her hand, a house and yard that once was a works', are gone.
-    if (!was && ctx.world)
+    if (!was)
       for (const kind of WORK_KINDS) {
         const left = Object.keys(works.level).filter((k) => k.startsWith(`${kind}@`) && !keys.has(k) && !lies(k));
         for (const k of left.slice(0, Math.max(0, left.length - Math.max(0, ctx.held(kind))))) delete works.level[k];

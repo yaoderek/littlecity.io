@@ -8,8 +8,8 @@
 import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { Empire, Served } from '@/empire/lights-api';
+import { paint } from '@/life/lights/frame/places';
 import { el } from '../../dom';
-import { blockIcon } from '../block-icon';
 import { COIN } from '../count';
 import { blocksFine, rateText } from '../words';
 import lines from './tells.lines';
@@ -28,7 +28,7 @@ export interface Gain {
   blocks: number;
 }
 const NOTHING: Gain = { gold: 0, blocks: 0 };
-const BLOCK = blockIcon('lc-works-block');
+const BLOCK = paint('blocks', 'lc-works-block');
 /** "+6/min" with a coin, "+0.05/min" with a Block, or both; what is lost, with a minus. */
 export const gainHtml = (g: Gain): string => {
   const one = (pic: string, n: number, text: (n: number) => string): string => (n === 0 ? '' : n > 0 ? `${pic}<span>${text(n)}</span>` : `${pic}<span class="lc-pays-less">−${text(-n).replace(/^\+/, '')}</span>`);

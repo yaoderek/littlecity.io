@@ -1,6 +1,6 @@
 // Houses set round the buildings of a kind in a prepared scene (Home 47), each by itself, where the rules say it helps. Owner: Home.
 import type { Stage } from '@/app/lights-ready';
-import { columnIndex, key, keyX, keyZ, type CellKey } from '@/core/grid';
+import { columnIndex, key, keyX, keyZ } from '@/core/grid';
 import type { ProducerKind } from '@/empire/lights-api';
 
 /** Up to `each` houses near every building of the kind; gives back how many were set down. */

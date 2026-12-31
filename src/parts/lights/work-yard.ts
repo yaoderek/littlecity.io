@@ -22,7 +22,7 @@
 // 0.46 tall. Built once and cached where they do not vary.
 
 import { CELL_H } from '@/core/grid';
-import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
+import { compose, rotationX, rotationY, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { PALETTE, RAMPS } from '@/style/palette';
