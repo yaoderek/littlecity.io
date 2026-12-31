@@ -7,7 +7,7 @@
 
 import { hashCombine, rand } from '@/core/rand';
 import { mergeQuads, solidWall } from '@/gen/damage/masonry';
-import { area, backOf, bounds, centroid, clip, normalOf, polysOf, Soup, vert, type Poly } from '@/gen/damage/poly';
+import { area, backOf, bounds, centroid, clip, normalOf, polysSteps, Soup, vert, type Poly } from '@/gen/damage/poly';
 import { AIRBORNE } from '@/gen/airborne';
 import { PATTERN, type MeshData } from '@/gen/mesh';
 import { DAMAGE_COLORS, rgb } from '@/style/damage';
@@ -42,7 +42,7 @@ const COURSES = 3, TOOTH = 0.13;
 /** Faces smaller than this go whole to one block. */
 const SMALL = 1.1;
 /** Faces cut between two rests (a slice of a frame). */
-const PART = 260;
+const PART = 40;
 const FLOOR = '#b48a5e', FLOOR_EDGE = '#8a6646';
 
 /** How a tower is cut: its stages in its drawing's own units, and world units for each of them. */
@@ -53,7 +53,10 @@ export interface Cut {
 
 /** The tower's stones, in world units; a yield wherever a frame may end. */
 export function* cutTower(mesh: MeshData, { stages, scale }: Cut, seed: number): Generator<void, Stone[]> {
-  const faces = mergeQuads(polysOf(mesh));
+  const drawn = yield* polysSteps(mesh);
+  yield;
+  const faces = mergeQuads(drawn);
+  yield;
   if (scale !== 1) for (const p of faces) for (const v of p.v) for (let i = 0; i < 3; i++) v[i]! /= scale;
   yield;
   const groups = new Map<number, Poly[]>();
@@ -126,9 +129,9 @@ export function* cutTower(mesh: MeshData, { stages, scale }: Cut, seed: number):
   const colors = { broken: rgb(DAMAGE_COLORS.broken), inside: rgb('#b9a68f') }, floor = rgb(FLOOR), edge = rgb(FLOOR_EDGE);
   const out: Stone[] = [];
   const axis = { cx: 0, cz: 0 };
-  let k0 = 0;
+  // (Platform 43: a rest within each stone, not after six of them, 20 ms in one frame on the missile's way in.)
   for (const [id, polys] of groups) {
-    if (++k0 % 6 === 0) yield;
+    yield;
     const si = Math.floor(id / 10000), ring = Math.floor((id % 10000) / 100), k = id % 100, s = stages[si]!;
     const y0 = s.y0 + (ring * (s.y1 - s.y0)) / s.rings, y1 = y0 + (s.y1 - s.y0) / s.rings, mid = (joint(si, ring, 0, k) + joint(si, ring, 0, k + 1) + joint(si, ring, 1, k) + joint(si, ring, 1, k + 1)) / 4;
     const way: [number, number, number] = [Math.cos(mid), 0, Math.sin(mid)];
@@ -141,6 +144,7 @@ export function* cutTower(mesh: MeshData, { stages, scale }: Cut, seed: number):
       return Math.abs(nn[1]) < 0.35 && r > s.r * 0.6 && r < s.r * 1.12 && (nn[0] * c[0] + nn[2] * c[2]) / r > 0.6 && area(p) > 0.12;
     }) : [];
     for (const p of polys) put(p);
+    yield;
     if (wall.length) {
       // (Closed only where it was cut: a window's own edge has its reveal already.)
       const cutHere = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
@@ -150,6 +154,7 @@ export function* cutTower(mesh: MeshData, { stages, scale }: Cut, seed: number):
         return [k, k + 1].some((q) => Math.abs(Math.sin(an - joint(si, ring, c, q))) < 0.01);
       };
       for (const p of solidWall(wall, axis, s.wall, colors, ink, (a, b) => !cutHere(a, b))) put(p);
+      yield;
     }
     for (const p of polys) if ((s.wall === 0 || Math.abs(normalOf(p)[1]) >= 0.35) && area(p) > 0.3) put({ ...backOf(p, 0.16, colors.inside, ink), pattern: PATTERN.none });
     // Its wedge of floor: seen in the stump, and what a falling stage shows from under.
@@ -160,6 +165,7 @@ export function* cutTower(mesh: MeshData, { stages, scale }: Cut, seed: number):
       put({ v: top.map((v) => vert(v, [0, 1, 0], floor)), pattern: PATTERN.planks, ink });
       put({ v: [...top].reverse().map(([x, , z]) => vert([x, y, z], [0, -1, 0], edge)), pattern: PATTERN.none, ink });
     }
+    yield;
     const m = soup.build(), p = m.position;
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.length; i++) {
