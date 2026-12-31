@@ -34,7 +34,7 @@ test('a far-along save opened and kept at once, before the rest is in, and opene
   };
   const once = await open(2), twice = await open(3);
   // (The guns of places already taken go as the world is laid round her again, src/world/big/relay.ts: the scene had left them standing.)
-  const gone = [...far.world.blocks].filter(([c]) => b.kind !== 'cannon' && !once.blocks.has(c)).map(([c, b]) => `${b.kind} ${b.color} ${b.rot} ${b.seq} at ${c}`);
+  const gone = [...far.world.blocks].filter(([c, b]) => b.kind !== 'cannon' && !once.blocks.has(c)).map(([c, b]) => `${b.kind} ${b.color} ${b.rot} ${b.seq} at ${c}`);
   expect(gone).toEqual([]);
   expect([...twice.blocks.keys()]).toEqual([...once.blocks.keys()]);
   const bags = (s: Record<string, unknown>): Record<string, unknown> => s.content as Record<string, unknown>;
