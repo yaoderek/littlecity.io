@@ -10,7 +10,7 @@ import { WATER_SIZE } from '@/core/whole';
 import type { CellKey } from '@/core/grid';
 import { t } from '@/i18n';
 import type { LifeStage } from '@/life/api';
-import { greatWorks, type GreatWork } from '@/life/lights/home/great/great.show';
+import { greatWorks, setGreatCard, type GreatWork } from '@/life/lights/home/great/great.show';
 import { rayBox, YardHover, type Box3 } from '@/life/lights/ships/yard-hover';
 import { herName } from '@/life/lights/ships/names';
 import { addTapTargets } from '@/life/lights/taps';
@@ -36,8 +36,6 @@ export interface GreatUi {
   readonly el: HTMLElement;
   at(x: number | null, y?: number): void;
   over(x: number, y: number): boolean;
-  /** Opens the card of the work with its first square here; false: none stands. */
-  show(first: CellKey): boolean;
   close(): boolean;
   frame(o: { map: boolean; free: boolean }): void;
   dispose(): void;
@@ -188,12 +186,12 @@ export function createGreatUi(o: {
   };
   window.addEventListener('keydown', onKey, true);
 
+  setGreatCard(o.stage, (first) => (openWork(first), open === first));
   const api: GreatUi = {
     el: root,
     at(x, y) {
       pointer = x === null ? null : { x, y: y ?? 0 };
     },
-    show: (first) => (openWork(first), open === first),
     over: (x, y) => under(x, y) !== null,
     close() {
       if (open === null) return false;

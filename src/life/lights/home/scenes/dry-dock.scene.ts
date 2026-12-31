@@ -5,8 +5,10 @@ import { defineScene } from '@/app/ready/scene';
 import { launchAll, tellSea, tillDay } from '@/app/ready/harbour-town';
 import { pierOf } from '@/app/lights-ready';
 import { setDown } from '@/app/ready/works-lots';
+import type { CellKey } from '@/core/grid';
+import { openGreatCard } from '../great/great.show';
 
-let dock: number | null = null;
+let dock: CellKey | null = null;
 
 export default defineScene({
   id: 'dry-dock',
@@ -25,12 +27,8 @@ export default defineScene({
     dock = d?.first ?? null;
     return { ...(d ? { x: d.x, z: d.z } : at), zoom: 2.4 };
   },
-  up(lc) {
-    const go = (n: number): void => {
-      const open = (lc as { ui?: { lights?: { great?: { show(first: number): boolean } | null } | null } | null }).ui?.lights?.great;
-      if ((dock !== null && open?.show(dock)) || n <= 0) return;
-      setTimeout(() => go(n - 1), 500);
-    };
-    go(20);
+  up({ view }) {
+    const go = (): void => void (document.querySelector('.lc-loading') || !view?.stage || dock === null || !openGreatCard(view.stage, dock) ? setTimeout(go, 200) : 0);
+    setTimeout(go, 500);
   },
 });

@@ -33,6 +33,11 @@ import { MeshPool } from '../../view';
 import { harboursideOf, waysOf, yardGeos } from './harbourside';
 
 /** One that stands: its first square, and its place. */
+/** (Home 46) The interface's way to open a work's card, for a prepared scene. */
+const cards = new WeakMap<LifeStage, (first: CellKey) => boolean>();
+export const setGreatCard = (stage: LifeStage, open: (first: CellKey) => boolean): void => void cards.set(stage, open);
+export const openGreatCard = (stage: LifeStage, first: CellKey): boolean => cards.get(stage)?.(first) ?? false;
+
 export interface GreatWork {
   kind: GreatKind;
   first: CellKey;
