@@ -10,6 +10,7 @@ import { depthIn, SOLID_TOL } from '@/empire/voyage/solid';
 import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import castOff from '../acts/cast-off.act';
 import type { ActWorld } from '../acts/act';
+import { PORT } from './port';
 import { berthNow, bringIn, giveShips, haverstock, homePierBuilt, SIX, voyageOf } from './moor-kit';
 
 beforeAll(async () => {
@@ -68,3 +69,27 @@ describe('six ships at one pier (Sea 47)', () => {
       }));
     }, 60_000);
 });
+
+// (Derek, 2026-12-30: "e to moor in the middle of the strait, not even at the port") The strait sailed through on a grid.
+test('round Haverstock she is offered its one port and nothing else', () => {
+  readyScene('fleet', 7, 1_700_000_000_000, [], defineScene({
+    id: 'strait', name: '', sees: '', from: 'fleet',
+    make(kit: SceneKit) {
+      const t = haverstock(kit.st)!, [id] = giveShips(kit.st, ['cog']);
+      let port = 0;
+      const off = new Set<string>();
+      for (let x = t.x - 50; x <= t.x + 50; x += 4) for (let z = t.z - 50; z <= t.z + 50; z += 4) {
+        const v = voyageOf(kit, id!, { x, z, heading: 0 }, () => []);
+        v.takeHelm(id!);
+        if (Math.hypot(v.boat.x - x, v.boat.z - z) > 0.1) continue;
+        const d = v.dock();
+        if (!d) continue;
+        if (Math.hypot(d.x - t.berth.x, d.z - t.berth.z) < PORT + 3) port++;
+        else off.add(`${Math.round(d.x - t.x)},${Math.round(d.z - t.z)}`);
+      }
+      expect([...off]).toEqual([]);
+      expect(port).toBeGreaterThan(3);
+      return kit.look;
+    },
+  }));
+}, 60_000);

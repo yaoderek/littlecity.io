@@ -354,6 +354,8 @@ export interface VoyageHost {
   hulls?(): readonly Afloat[];
   /** (Sea 47) That hull (its `what`: `ship:<id>`, `first`) is a ship of hers lying moored: another may lie alongside her. Left out: none is. */
   moored?(what: string): boolean;
+  /** That column, built on the water, is a dock she may moor at (src/life/lights/sea/moor/port.ts). Left out: every one is. */
+  port?(x: number, z: number): boolean;
   /** (Fighting 27) Something has hold of her at the helm (a harpoon's rope, hooks over her rail): no mooring is offered, and one under way is broken off, the helm the player's again. Left out: never. */
   gripped?(): boolean;
 }
@@ -852,6 +854,8 @@ export function createVoyage(host: VoyageHost): Voyage {
     return best;
   };
 
+  /** The place offered last stays the one offered, though another has come this much nearer (columns): it does not jump about as she passes. */
+  const keeps = (x: number, z: number): number => (dockWas?.at && Math.hypot(dockWas.at.x - x, dockWas.at.z - z) < 0.6 ? 2.5 : 0);
   /**
    * (Sea 37) Every place she may moor at within LAND_REACH, nearest first: along a dock's open side, or (the first boat)
    * her berth at home before any other; her hull clear of land, docks and every other hull there (a ship moored, a
@@ -866,7 +870,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (d >= within) return;
       if (depthIn(solid, { x, z, heading, long, beam }) > SOLID_TOL) return;
       if (others.length && deepestIn({ x, z, heading, long: long + 0.4, beam: beam + 0.3 }, others) > 0) return;
-      found.push({ place: { x, z, heading }, out, how, d: d - bonus });
+      found.push({ place: { x, z, heading }, out, how, d: d - bonus - keeps(x, z) });
     };
     if (craft.kind === 'first') {
       // (The side of her berth away from what she lies by.)
@@ -878,7 +882,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     const R = LAND_REACH + 2, bx = Math.floor(boat.x), bz = Math.floor(boat.z), off = 0.5 + beam / 2 + DOCK_GAP;
     for (let z = Math.max(EDGE, bz - R); z <= Math.min(size - EDGE - 1, bz + R); z++)
       for (let x = Math.max(EDGE, bx - R); x <= Math.min(size - EDGE - 1, bx + R); x++) {
-        if (!built.has(x + z * size)) continue;
+        if (!built.has(x + z * size) || host.port?.(x, z) === false) continue;
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
           if (mask[x + dx + (z + dz) * size] === 1) continue;
           consider(x + 0.5 + dx * off, z + 0.5 + dz * off, headingOf(-dz, dx), [dx, dz], 'dock', LAND_REACH, 0);
@@ -948,13 +952,13 @@ export function createVoyage(host: VoyageHost): Voyage {
     if (!rules.boat.repaired || craft.kind === 'dinghy') return [];
     const [long, beam] = hullOf(craft.kind), R = LAND_REACH + 4, bx = Math.floor(boat.x), bz = Math.floor(boat.z);
     const docks: { x: number; z: number }[] = [];
-    for (let z = Math.max(EDGE, bz - R); z <= Math.min(size - EDGE - 1, bz + R); z++) for (let x = Math.max(EDGE, bx - R); x <= Math.min(size - EDGE - 1, bx + R); x++) if (built.has(x + z * size)) docks.push({ x: x + 0.5, z: z + 0.5 });
+    for (let z = Math.max(EDGE, bz - R); z <= Math.min(size - EDGE - 1, bz + R); z++) for (let x = Math.max(EDGE, bx - R); x <= Math.min(size - EDGE - 1, bx + R); x++) if (built.has(x + z * size) && host.port?.(x, z) !== false) docks.push({ x: x + 0.5, z: z + 0.5 });
     const dockBy = (x: number, z: number): { x: number; z: number; d: number } | null => docks.reduce<{ x: number; z: number; d: number } | null>((m, q) => { const d = Math.hypot(q.x - x, q.z - z); return !m || d < m.d ? { ...q, d } : m; }, null);
     if (!others.some((o) => !o.what.startsWith('foe:') && (dockBy(o.x, o.z)?.d ?? Infinity) < 3 + o.beam)) return [];
     const found: (Lie & { d: number })[] = [];
     const add = (x: number, z: number, heading: number, out: readonly [number, number], more = 0): void => {
       const d = Math.hypot(x - boat.x, z - boat.z);
-      if (d < LAND_REACH + (by === 'anchor' ? 2 : 0)) found.push({ place: { x, z, heading }, out, d: d + more });
+      if (d < LAND_REACH + (by === 'anchor' ? 2 : 0)) found.push({ place: { x, z, heading }, out, d: d + more - keeps(x, z) });
     };
     if (by === 'ship') {
       for (const o of others) {

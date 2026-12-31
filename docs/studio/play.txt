@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+moor-six | FIXED: Moor shows only at a real port | Haverstock's bridges and little jetties no longer offer it. Your own docks and piers you won do.
 rescue-talk | CHANGED: the sailors always come aboard, and you always get their cannon | Press E to go on. There is no way out of the talk any more.
 opening-film | NEW: the intro, with new music and a faster cut | 28 seconds. For sound, click while it is still loading (a click later skips it).
 plane-blimp | CHANGED: the blimp and the planes go down much sooner | The blimp falls to about a third of the hits it stood. Dodge the rings.

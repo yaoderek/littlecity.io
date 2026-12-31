@@ -14,6 +14,7 @@ import fleet from '@/life/lights/fighting/fleet/fleet.rules';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import { layBeach } from '@/life/lights/beach';
 import { herPier } from '../scenes';
+import { portOf } from './port';
 
 export const SIX: readonly ShipKind[] = ['cog', 'galleon', 'skiff', 'frigate', 'cog', 'pathfinder'];
 const WIND = { dirX: 1, dirZ: 0, strength: 0.8 };
@@ -42,7 +43,7 @@ export function voyageOf({ st }: Pick<SceneKit, 'st'>, id: number, at: { x: numb
   // (What is built in the scene too: `st.g.world` is the world it began with.)
   for (const c of st.b.world.blocks.keys()) if (keyY(c) === 0) atSea.push(keyX(c) + keyZ(c) * EMPIRE_SIZE);
   return createVoyage({
-    plan: st.g.plan, height: st.g.terrain.height, material: st.g.terrain.material, atSea, field: st.field, rules: st.e, hulls, moored: () => true,
+    plan: st.g.plan, height: st.g.terrain.height, material: st.g.terrain.material, atSea, field: st.field, rules: st.e, hulls, moored: () => true, port: portOf(st.g.plan.towns ?? [], () => st.b.world, st.e.snapshot(), st.g.world.nextSeq),
     saved: { x: at.x, z: at.z, heading: at.heading, craft: id, ships: { [id]: at } },
   } as unknown as VoyageHost);
 }

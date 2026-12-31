@@ -36,6 +36,7 @@ import { mountRace, racing, type RaceShell } from './race/race';
 import raceRules from './race/race.rules';
 import diveRules from './boatyard/submersible/dive.rules';
 import { setShoals } from '@/life/lights/ships/boats/motion';
+import { portOf } from './moor/port';
 import { bandOf } from './life/waters';
 import { findPieceYards } from '@/empire/lights/sea/yard';
 import { CELL_H, key, keyX, keyZ, SEA_Y } from '@/core/grid';
@@ -422,6 +423,7 @@ export function startSea(host: SeaHost): Sea {
       const at = contentOf(empire, fleetRules)?.ships().find((s) => (s.ship === 'first' ? 'first' : `ship:${s.ship}`) === what);
       return !!at && (at.lies === 'home' || at.lies === 'moored');
     },
+    port: portOf(plan.towns ?? [], () => world, host.state.empire, world.nextSeq, () => contentOf(empire, fleetRules)?.piers ?? []),
     plan,
     height: host.height,
     material: host.material,
