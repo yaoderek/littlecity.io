@@ -10,7 +10,7 @@
 //                   their helmet and spear
 //
 // Claims every floor slot of the yard (it is a drill yard: no sheep, washing or bench in it, though it is bare
-// ground shut in by fences), and the wall slot each thing on the front stands at. Priority 994: just after K10.
+// ground shut in by fences), and the wall slot each thing on the front stands at. Priority 994: first of the decoration.
 
 import { columnIndex, keyX, keyY, keyZ, neighbor, NO_CELL, opposite, type CellKey, type Dir4 } from '@/core/grid';
 import { defineRule, slot, type Candidate } from '@/resolve/engine/api';

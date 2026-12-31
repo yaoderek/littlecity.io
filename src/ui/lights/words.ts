@@ -12,7 +12,7 @@ import { halfGoal } from './guide/half-hour';
 // ── numbers ──────────────────────────────────────────────────────────────
 
 // (Home 42: the helm's column writes them too.)
-export { blocksRateText, goldText, rateFine, rateNumber, rateText } from '@/life/lights/frame/numbers';
+export { blocksFine, blocksRateText, goldText, rateFine, rateNumber, rateText } from '@/life/lights/frame/numbers';
 
 // ── the gold card ────────────────────────────────────────────────────────
 

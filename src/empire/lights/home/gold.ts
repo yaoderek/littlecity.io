@@ -18,7 +18,7 @@
 //   Herb garden    role 'herb-garden'
 //   Hives          a beehive (D18, U18), one producer each
 //   Quay           each berth a big ship calls at (L38, L39, L40's 'ship-call' actors), three at most
-//   Sawpit, quarry, brickworks, factory  the roles of those names (Stage 4, Home 18: recognised in an Empire only)
+//   Sawpit, quarry, brickworks, factory  the roles of those names (pieces laid whole; Home 47: a house with a yard by a wood or a rock face is only a house)
 //   Smithy …       roles 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port'
 //
 // A producer stands on clear land and is sound, or it is not a producer now (a ruin earns nothing; land
@@ -34,7 +34,7 @@ import { landUse } from '@/rules/urban/land-use.fact';
 import { orchards } from '@/rules/urban/orchards.fact';
 import type { LightMask } from '../../light';
 import type { ProducerKind } from '../../lights-api';
-import { groundAt, yardAt } from './ground';
+import { groundAt } from './ground';
 import { isWork } from './works';
 import { RATE } from '../tuning';
 
@@ -66,7 +66,7 @@ const BY_ROLE: Partial<Record<string, ProducerKind>> = {
   port: 'port',
   'wheat-field': 'wheat-field',
   'herb-garden': 'herb-garden',
-  // Stage 4: recognised by the Pieces owner (Empire only): blocks, not gold.
+  // The block works: Blocks, not gold.
   sawpit: 'sawpit',
   quarry: 'quarry',
   brickworks: 'brickworks',
@@ -89,17 +89,15 @@ const QUAY_BERTHS = 3;
 /** (Platform 33) What a district's shape has that may make gold, read once and kept with it (@/resolve/parts). */
 interface Makers {
   /** In the shape's order, with what each is by its shape alone; a shop may prove a bakery by the dressing. */
-  list: readonly { s: Structure; kind: ProducerKind; yard?: CellKey }[];
+  list: readonly { s: Structure; kind: ProducerKind }[];
 }
 const makersOf = keptBy((shape: ShapePlan): Makers => {
   const piers = new Set<StructureId>();
-  const yards = new Map<StructureId, CellKey>();
   for (const s of shape.sockets) {
     if (s.structure === undefined) continue;
     if (s.type === 'fishing-spot') piers.add(s.structure);
-    else if (s.type === 'work-yard' && !yards.has(s.structure)) yards.set(s.structure, s.cell);
   }
-  const list: { s: Structure; kind: ProducerKind; yard?: CellKey }[] = [];
+  const list: { s: Structure; kind: ProducerKind }[] = [];
   shape.structures.forEach((s) => {
     if (s.cells.length === 0) return;
     const role = shape.roles.get(s.id)?.role as string | undefined;
@@ -111,7 +109,7 @@ const makersOf = keptBy((shape: ShapePlan): Makers => {
       : s.kind === 'dock' && piers.has(s.id) ? 'pier'
       : role ? BY_ROLE[role]
       : undefined;
-    if (kind) list.push({ s, kind, ...(isWork(kind) && yards.has(s.id) ? { yard: yards.get(s.id)! } : {}) });
+    if (kind) list.push({ s, kind });
   });
   return { list };
 });
@@ -241,7 +239,7 @@ export function findProducers(
       if (ruined.has(s.id)) continue;
       const kind = baking.has(s.id) ? 'bakery' : m.kind;
       const f = add(kind, s.cells, kind === 'stall' ? () => stallFront(shape, s) : kind === 'pier' ? () => pierHead(s.cells, land) : () => doorAt(dressing, s.id), s.id);
-      if (f && isWork(kind)) f.good = groundAt(kind, shape.facts, yardAt(shape, s, m.yard)).good;
+      if (f && isWork(kind)) f.good = groundAt(kind, shape.facts, s.cells).good;
     }
   for (const o of orchards(shape.facts).list) {
     let hurt = false;

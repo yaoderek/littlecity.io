@@ -27,8 +27,9 @@ import { fieldShare } from '../sea/gear';
 import { FIRST_DUSK, IN_BLOCKS, PIER_MORE, SERVES, SIZE } from './tuning';
 import { IDLE } from '../shared/tuning';
 import { customersAt, joinedOf, paidTo, roadTimes, sells, wouldJoin } from './roads';
-import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, sizeAt, makingPrice, newMakes, paidAt, readWorks, reachTimes, sellPrice, shareOf, sizeTimes, topLevel, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
+import { beside, blocksAt, buyPrice, grows, isWork, joinedWorks, levelOfSize, sizeAt, joinedShare, climbs, levelPrice, priceOf, paidAt, readWorks, reachTimes, sellPrice, shareOf, sizeTimes, topLevel, WORK_KINDS, WORKS_BAG, type WorkKind, type WorksBag } from './works';
 import { ledgerApi } from '../shared/ledger';
+import { isWorlds } from '../shared/own';
 import { FIRST_DAWN, skyAt } from '../sky';
 import { takenOf } from '../places/taken';
 import { givenOf } from './given';
@@ -36,7 +37,17 @@ import { holdShare } from '../sea/gear';
 import { TAKEN } from '../places/tuning';
 
 /** Home's rules the Empire's part reads beside the context's (kept here so the shared context need not grow). */
-const homeOf = new WeakMap<Ctx, { wouldGrow(cells: readonly CellKey[], what: 'garden' | 'tree'): number; ideas: Ideas; offered(thing: string): boolean | undefined; reach: Reach; prizeTown(): PrizeTown; shownRate(): number; reached(): { towns: number; lights: number; areas: number }; works: WorksBag; paid: ReadonlyMap<string, { plain: number; share: number }>; joins(piece: string, cells: readonly CellKey[], n: number): ReturnType<NonNullable<Empire['joins']>> }>();
+/** (Home 47) How many of a kind are hers: laid or in her hand, those lost as ruins and written off not. */
+const has = (s: Ctx['s'], p: SpecialPiece): number => Math.max(0, (s.owned[p] ?? 0) - (s.lost.specials[p] ?? 0));
+/** What her next one costs in Blocks (the Stall and the Windmill; null: it costs gold). */
+const inBlocks = (s: Ctx['s'], p: SpecialPiece): number | null => (p === 'stall' || p === 'windmill' ? priceOf(p, IN_BLOCKS[p], has(s, p)) : null);
+/** Did she build it? (Else it stands in a town that joined her: a field there, whose squares keep no mark, passes for hers.) */
+const isHers = (ctx: Ctx, p: { cells: readonly CellKey[] }): boolean => {
+  const laid = p.cells.flatMap((c) => ctx.world?.blocks.get(c)?.seq ?? []);
+  return !laid.length || laid.some((seq) => !isWorlds(seq, ctx.s));
+};
+
+const homeOf = new WeakMap<Ctx, { wouldGrow(cells: readonly CellKey[], what: 'garden' | 'tree'): number; wouldMake(more: ReadonlyMap<string, number>): number; ideas: Ideas; offered(thing: string): boolean | undefined; reach: Reach; prizeTown(): PrizeTown; shownRate(): number; reached(): { towns: number; lights: number; areas: number }; works: WorksBag; paid: ReadonlyMap<string, { plain: number; share: number }>; joins(piece: string, cells: readonly CellKey[], n: number): ReturnType<NonNullable<Empire['joins']>> }>();
 
 /** The sky of a game that opens at dawn (Home 02): its first dusk comes FIRST_DUSK seconds of play in. */
 export function skyFromDawn(t: number): ReturnType<typeof skyAt> {
@@ -77,12 +88,9 @@ export function installHome(ctx: Ctx): void {
   if (s.played > 0) s.content[WORKS_BAG] = works;
   const plainPrice = ctx.blockPrice;
   ctx.blockPrice = (n) => (ctx.realm.count('marketpost') > 0 ? buyPrice(n) : plainPrice(n));
-  /** (Home 33) Blocks a minute her works make (before the share of anything fitted), as the last count found them. */
-  let made = 0;
-  /** Works of hers that stand nowhere now (held, or in ruins): each as a new one, so nothing is cheaper for being taken up. */
-  const laidUp = (): number => WORK_KINDS.reduce((n, k) => n + Math.max(0, (s.owned[k] ?? 0) - (s.lost.specials[k] ?? 0) - ctx.found.filter((p) => p.kind === k).length) * newMakes(k), 0);
   const plainSpecial = ctx.specialPrice;
-  ctx.specialPrice = (p) => (isWork(p) ? makingPrice(made + laidUp(), newMakes(p)) : plainSpecial(p));
+  // (Home 47) By how many of its own kind she has, those in her hand too, so nothing is cheaper for being taken up.
+  ctx.specialPrice = (p) => (climbs(p) && !(p in IN_BLOCKS) ? priceOf(p, SPECIAL[p].price, has(s, p)) : plainSpecial(p));
   /** The works standing at the last count, and how many of each kind were written off by then. */
   let stood: ReadonlySet<string> | null = null;
   const gone: Partial<Record<string, number>> = {};
@@ -91,14 +99,22 @@ export function installHome(ctx: Ctx): void {
    * level of one taken up, to the next of its kind she sets down: she gets back all she built. One lost as a ruin keeps none.
    */
   function carryLevels(): void {
+    // (Before her town is read nothing stands: that is no first look.)
+    if (!ctx.world) return;
     const keys = new Set(ctx.found.map((p) => p.key)), was = stood;
     stood = keys;
-    const lies = (k: string): boolean => ctx.world?.blocks.get(Number(k.slice(k.indexOf('@') + 1)) as CellKey)?.kind === k.slice(0, k.indexOf('@'));
+    const lies = (k: string): boolean => ctx.world!.blocks.get(Number(k.slice(k.indexOf('@') + 1)) as CellKey)?.kind === k.slice(0, k.indexOf('@'));
     for (const kind of WORK_KINDS) {
       const lost = s.lost.specials[kind] ?? 0, more = lost - (gone[kind] ?? lost);
       gone[kind] = lost;
       if (more > 0) for (const k of Object.keys(works.level).filter((k) => k.startsWith(`${kind}@`) && !keys.has(k) && !lies(k)).slice(-more)) delete works.level[k];
     }
+    // (Home 47) As a save opens: levels of what neither stands nor is in her hand, a house and yard that once was a works', are gone.
+    if (!was)
+      for (const kind of WORK_KINDS) {
+        const left = Object.keys(works.level).filter((k) => k.startsWith(`${kind}@`) && !keys.has(k) && !lies(k));
+        for (const k of left.slice(0, Math.max(0, left.length - Math.max(0, ctx.held(kind))))) delete works.level[k];
+      }
     for (const p of was ? ctx.found : []) {
       if (!isWork(p.kind) || was!.has(p.key) || works.level[p.key]) continue;
       const k = Object.keys(works.level).filter((k) => k.startsWith(`${p.kind}@`) && !keys.has(k) && !lies(k)).at(-1);
@@ -143,6 +159,41 @@ export function installHome(ctx: Ctx): void {
   let joined = new Map<string, number>();
   /** (Home 43) What each building's pay was made of: what one more customer would make it (`wouldEarn`). */
   const paid = new Map<string, { plain: number; share: number }>();
+  type Work = NonNullable<Producer['work']>;
+  /**
+   * What each of her works makes (Home 47: with `more` houses beside those it has), and the size of what those side by side are together.
+   * (Home 30) Works of a kind side by side are one: the oldest makes the level they come to together, and never less than they made each by itself.
+   */
+  function worksNow(by: ReadonlyMap<string, { houses: readonly number[] }>, more: ReadonlyMap<string, number> = new Map()): { made: Map<string, Work>; sizes: Map<string, number> } {
+    const made = new Map<string, Work>(), sizes = new Map<string, number>(), groups = joinedWorks(ctx.found);
+    for (const p of ctx.found) if (isWork(p.kind) && !groups.some((g) => g.includes(p))) groups.push([p]);
+    const cents = (x: number): number => Math.round(x * 100) / 100;
+    for (const group of groups) {
+      const kind = group[0]!.kind as WorkKind, levelOf = (p: { key: string }) => works.level[p.key] ?? 1, fitted = fieldShare(s.content.shop, kind);
+      const housesOf = (ps: typeof group): number => new Set(ps.flatMap((p) => by.get(p.key)?.houses ?? [])).size + Math.max(0, ...ps.map((p) => more.get(p.key) ?? 0));
+      const times = (ps: typeof group): number => fitted * roadTimes(kind, housesOf(ps));
+      const houses = { n: housesOf(group), most: SERVES[kind]!, adds: roadTimes(kind, housesOf(group)) - 1 };
+      const good = group.some((p) => p.good === true), size = group.reduce((n, p) => n + sizeAt(kind, levelOf(p)), 0);
+      const { level } = group.length > 1 ? levelOfSize(kind, size) : { level: levelOf(group[0]!) };
+      const each = (p: (typeof group)[number]): number => blocksAt(kind, levelOf(p), p.good === true);
+      const plain = group.reduce((n, p) => n + each(p), 0), alone = group.reduce((n, p) => n + each(p) * times([p]), 0);
+      const at = (l: 1 | 2 | 3): number => Math.max(plain, blocksAt(kind, l, good)), makes = (l: 1 | 2 | 3): number => cents(Math.max(alone, at(l) * times(group)));
+      const up = level < topLevel(kind) ? ((level + 1) as 2 | 3) : null;
+      // (Home 47) A level costs by what it adds of itself: her houses make nothing dearer.
+      const next = up && at(up) > at(level) ? { gold: levelPrice(kind, ctx.specialPrice(kind), at(up) - at(level)), blocks: 0, makes: makes(up) } : null;
+      const [head, ...rest] = group as [(typeof group)[number], ...typeof group];
+      made.set(head.key, { blocks: makes(level), level, good, next, houses });
+      for (const p of rest) made.set(p.key, { blocks: 0, level, good, next: null, of: head.key, houses });
+      if (group.length > 1) for (const p of group) sizes.set(p.key, size);
+    }
+    return { made, sizes };
+  }
+  /** (Home 47) Blocks a minute more, with so many more houses at each works. */
+  function wouldMake(more: ReadonlyMap<string, number>): number {
+    if (!ctx.found.some((p) => isWork(p.kind) && more.has(p.key))) return 0;
+    const sum = (m?: ReadonlyMap<string, number>): number => [...worksNow(joinedOf(ctx).by, m).made.values()].reduce((n, w) => n + w.blocks, 0);
+    return Math.round((sum(more) - sum()) * 100) / 100;
+  }
   function restaff(): void {
     // Every building of each of her towns pays its plain rate from the moment it stands (Home 12, Platform 29).
     const n = Math.max(1, ctx.homeTownsAt.length);
@@ -158,51 +209,34 @@ export function installHome(ctx: Ctx): void {
     // (Home 39) What each is worth by itself: its size, and the houses its roads bring it (./roads.ts).
     const { by } = joinedOf(ctx);
     const worth = new Map(ctx.found.map((p) => [p.key, sizeTimes(p.kind, p.cells) * roadTimes(p.kind, by.get(p.key)?.houses.length ?? 0)]));
-    // (Home 33) One of a kind pays in full, each further one, whichever town it is in, less (./works.ts shareOf): the one worth most
-    // first (Home 39), of two alike the older.
+    // (Home 47) What is bought pays in full, however many; of what is built from Blocks each further one of hers a little less
+    // (./works.ts shareOf): the one worth most first (Home 39), of two alike the older. What stands in a town that joined her cost her
+    // nothing, and falls away faster among them all.
     // (Home 43) By what each really pays, what is fitted with it: so nothing one of them gains ever makes the town earn less.
     const more = new Map(ctx.found.map((p) => [p.key, fieldShare(ctx.s.content.shop, p.kind)]));
     const pays = (key: string): number => worth.get(key)! * more.get(key)!;
-    const nths = new Map<string, number>(), before = new Map<string, number>();
+    const shares = new Map<string, number>(), before = new Map<ProducerKind, { all: number; hers: number }>();
     for (const p of [...ctx.found].sort((a, b) => pays(b.key) - pays(a.key))) {
-      const nth = before.get(p.kind) ?? 0;
-      before.set(p.kind, nth + 1);
-      nths.set(p.key, nth);
+      const n = before.get(p.kind) ?? { all: 0, hers: 0 }, hers = isHers(ctx, p);
+      shares.set(p.key, hers ? shareOf(p.kind, n.hers) : joinedShare(p.kind, n.all));
+      before.set(p.kind, { all: n.all + 1, hers: n.hers + (hers ? 1 : 0) });
     }
     paid.clear();
     ctx.list = ctx.found.map((p): Producer => {
-      const nth = nths.get(p.key)!;
-      const share = shareOf(p.kind, nth);
+      const share = shares.get(p.key)!;
       const fitted = more.get(p.key)!;
       const plain = rateOf(p.kind) * sizeTimes(p.kind, p.cells), r = isWork(p.kind) ? 0 : paidTo(p.kind, plain, share * fitted * world, by.get(p.key)?.houses.length ?? 0);
       paid.set(p.key, { plain, share: share * fitted * world });
       ctx.rate += r;
       const out: Producer = { key: p.key, kind: p.kind, at: p.at, rate: r, staffed: true, share };
-      if (isWork(p.kind)) {
-        const level = works.level[p.key] ?? 1, good = p.good === true;
-        out.work = { blocks: blocksAt(p.kind, level, good, fitted), level, good, next: level < topLevel(p.kind) ? { gold: 0, blocks: 0, makes: blocksAt(p.kind, (level + 1) as 2 | 3, good, fitted) } : null };
-      }
       return out;
     });
-    // (Home 30) Works of a kind side by side are one: the oldest makes the level they come to together, and never less than they
-    // made each by itself.
-    joined = new Map();
-    for (const group of joinedWorks(ctx.found)) {
-      const all = group.map((p) => ctx.list.find((q) => q.key === p.key)!), head = all[0]!, kind = group[0]!.kind as WorkKind;
-      const size = group.reduce((n, p) => n + sizeAt(kind, works.level[p.key] ?? 1), 0), { level } = levelOfSize(kind, size);
-      const good = group.some((p) => p.good === true);
-      const alone = all.reduce((n, q) => n + q.work!.blocks, 0);
-      const at = (l: 1 | 2 | 3): number => Math.max(alone, blocksAt(kind, l, good));
-      const next = level < topLevel(kind) && at((level + 1) as 2 | 3) > at(level) ? { gold: 0, blocks: 0, makes: at((level + 1) as 2 | 3) } : null;
-      head.work = { blocks: at(level), level, good, next };
-      for (const q of all.slice(1)) q.work = { blocks: 0, level, good, next: null, of: head.key };
-      for (const p of group) joined.set(p.key, size);
+    const { made, sizes } = worksNow(by);
+    joined = sizes;
+    for (const p of ctx.list) {
+      const w = made.get(p.key);
+      if (w) p.work = w;
     }
-    // (Home 33) What a level costs: by the Blocks a minute it adds, and all she makes already.
-    const workers = ctx.list.filter((p) => p.work);
-    made = workers.reduce((n, p) => n + p.work!.blocks, 0);
-    const all = made + laidUp();
-    for (const p of workers) if (p.work!.next) p.work!.next.gold = makingPrice(all, p.work!.next.makes - p.work!.blocks);
     // A friendly town's route pays a steady rate (no workers of the player's: her crew sails it).
     const shore = ctx.landingAt();
     for (const t of ctx.townList) {
@@ -479,12 +513,13 @@ export function installHome(ctx: Ctx): void {
     const kind = piece === 'dock' ? 'pier' : piece;
     if (!grows(kind)) return null;
     let was = 0, size = n, blocks = 0, head: Producer | null = null;
-    const met = new Set<string>();
+    const met = new Set<string>(), houses = new Set<number>(), { by } = joinedOf(ctx);
     for (const p of ctx.found) {
       if (p.kind !== kind || !beside(p.cells, cells)) continue;
       const q = ctx.byKey.get(p.key), key = q?.work?.of ?? p.key;
       if (!q || met.has(key)) continue;
       met.add(key);
+      by.get(p.key)?.houses.forEach((h) => houses.add(h));
       head ??= ctx.byKey.get(key) ?? q;
       const its = kind === 'pier' ? p.cells.length : (joined.get(p.key) ?? sizeAt(kind, q.work?.level ?? 1));
       was = Math.max(was, levelOfSize(kind, its).level);
@@ -499,7 +534,7 @@ export function installHome(ctx: Ctx): void {
       kind, level, more: now.level > was ? 0 : now.more!,
       gold: kind === 'pier' ? paidAt(plainRates(ctx.found.map((p) => p.kind))('pier') * (1 + (size + (now.level > was ? 0 : now.more!) - 1) / PIER_MORE), share * times()) : 0,
       // (Home 33) Never less than each by itself.
-      blocks: kind === 'pier' ? 0 : Math.max(blocks + blocksAt(kind, 1, false, share) * n, blocksAt(kind, level, head.work?.good ?? false, share)),
+      blocks: kind === 'pier' ? 0 : Math.max(blocks + blocksAt(kind, 1, false, share) * n, blocksAt(kind, level, head.work?.good ?? false, roadTimes(kind, houses.size))),
     };
   }
   /** (Home 39) What her fields of these kinds, or orchards, pay more with these squares laid (`Empire.wouldGrow`). */
@@ -522,7 +557,7 @@ export function installHome(ctx: Ctx): void {
     const more = fieldShare(ctx.s.content.shop, kind);
     return Math.max(0, all([...rest, size]) - all(was)) * RATE[kind] * more * times();
   }
-  homeOf.set(ctx, { wouldGrow, ideas, joins, offered: offeredNow, reach, prizeTown, reached, shownRate, works, paid });
+  homeOf.set(ctx, { wouldGrow, wouldMake, ideas, joins, offered: offeredNow, reach, prizeTown, reached, shownRate, works, paid });
   Object.assign(ctx, { awake, restaff, waited, sizeOf, ripeGold, barnFor, gather, carried, ripen, sky, discover, nearestHolding, boatEvery, boatDue, cutTick, fell, fellable });
 }
 
@@ -573,8 +608,8 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return s.played;
     },
     // (Slice 04d, Derek: "Stalls should only cost 1 block.") Every Stall is a Block, as a house is: never gold.
-    // (Slice 04e) And every Windmill is 2 Blocks (IN_BLOCKS).
-    priceInBlocks: (p) => (p === 'stall' || p === 'windmill' ? (IN_BLOCKS[p] ?? null) : null),
+    // (Slice 04e) And every Windmill is 2 Blocks (IN_BLOCKS). (Home 47) The first: each further one climbs (CLIMB).
+    priceInBlocks: (p) => inBlocks(s, p),
     buyBlocks(n) {
       if (!home.ideas.knows('gold')) return false;
       const was = s.bought.blocks;
@@ -585,9 +620,9 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     // (Home 18) The works, the falling pay, the market post (./works.ts).
     paysNext(kind, at, good = false, cells = []) {
-      const n = ctx.found.filter((p) => p.kind === kind).length;
+      const n = ctx.found.filter((p) => p.kind === kind && isHers(ctx, p)).length;
       const share = shareOf(kind, n), more = fieldShare(ctx.s.content.shop, kind);
-      if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, share * more), share };
+      if (isWork(kind)) return { gold: 0, blocks: blocksAt(kind, 1, good, more * roadTimes(kind, customersAt(ctx, cells))), share };
       const kinds = ctx.found.map((p) => p.kind);
       return { gold: paidTo(kind, plainRates([...kinds, kind])(kind), share * more * reachTimes(home.reached().towns + home.reached().lights, home.reached().areas), sells(kind) ? customersAt(ctx, cells) : 0), blocks: 0, share };
     },
@@ -625,8 +660,8 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
       return true;
     },
     buySpecial(p) {
-      const blocks = p === 'stall' || p === 'windmill' ? IN_BLOCKS[p] : undefined;
-      if (blocks === undefined) return ledger.buySpecial!(p);
+      const blocks = inBlocks(s, p);
+      if (blocks === null) return ledger.buySpecial!(p);
       if (SPECIAL[p].chapter > s.chapter || ctx.blocksLeft() < blocks) return false;
       s.lost.blocks += blocks; // spent, outside the world
       s.owned[p] = (s.owned[p] ?? 0) + 1;
@@ -642,7 +677,13 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     },
     tells: (cell, id, cells) => {
       const x = tellsOf(ctx, cell, id, cells);
-      if (!x || x.gold <= 0) return x;
+      if (!x) return x;
+      if (isWork(x.kind)) {
+        // (Works side by side share their houses.)
+        const h = ctx.list.find((p, i) => p.kind === x.kind && ctx.found[i]?.cells === x.cells)?.work?.houses;
+        return h ? { ...x, roads: { houses: h.n, most: h.most, adds: h.adds } } : x;
+      }
+      if (x.gold <= 0) return x;
       const r = home.reached(), at = ctx.found.find((p) => p.kind === x.kind && p.cells === x.cells), times = reachTimes(r.towns + r.lights, r.areas);
       const houses = at && joinedOf(ctx).by.get(at.key)?.houses.length || 0, brings = at ? roadTimes(at.kind, houses) : 1;
       return { ...x, reach: { ...r, times }, own: x.gold / times / brings, ...(at && sells(at.kind) ? { roads: { houses, most: SERVES[at.kind]!, adds: brings - 1 } } : {}) };
@@ -662,14 +703,14 @@ export function homeApi(ctx: Ctx): Partial<Empire> {
     wouldEarn: (cells, what) => {
       let gold = 0;
       // (On a field of hers the field loses by it: nothing is promised.)
-      if (cells.some((c) => ctx.world?.floors.get(c) === 'garden')) return 0;
+      if (cells.some((c) => ctx.world?.floors.get(c) === 'garden')) return { gold: 0, blocks: 0 };
       const more = wouldJoin(ctx, cells, what), { by } = joinedOf(ctx);
       // (The very sum the pay is made by, its rounding too: the hand says what comes.)
       for (const p of ctx.list) {
         const n = more.get(p.key), was = home.paid.get(p.key), had = by.get(p.key)?.houses.length ?? 0;
-        if (n && was) gold += paidTo(p.kind, was.plain, was.share, Math.min(had, SERVES[p.kind]!) + n) - p.rate;
+        if (n && was && !isWork(p.kind)) gold += paidTo(p.kind, was.plain, was.share, Math.min(had, SERVES[p.kind]!) + n) - p.rate;
       }
-      return gold;
+      return { gold, blocks: home.wouldMake(more) };
     },
     wouldGrow: (cells, what) => home.wouldGrow(cells, what),
     get blocksAMinute() {

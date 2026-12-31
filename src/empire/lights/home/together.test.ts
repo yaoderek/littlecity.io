@@ -95,7 +95,7 @@ test('(Home 43) what the hand says a house will earn comes when it is laid, neve
   for (let i = 0; i < 400 && laid < 12; i++) {
     const x = fx - 10 + (i % 20), z = fz - 10 + Math.floor(i / 20), y = h[columnIndex(x, z)]!, cell = key(x, y, z);
     if (!y || st.b.world.blocks.has(cell) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => st.b.world.blocks.has(key(x + a!, y, z + b!)))) continue;
-    const said = st.e.wouldEarn!([cell], 'house'), was = st.e.rate, stand = () => st.e.producers().map((p) => p.key).sort().join(), kinds = stand();
+    const said = st.e.wouldEarn!([cell], 'house').gold, was = st.e.rate, stand = () => st.e.producers().map((p) => p.key).sort().join(), kinds = stand();
     if (!said) continue;
     st.b.block('house', x, y, z);
     if (!st.b.world.blocks.has(cell)) continue;

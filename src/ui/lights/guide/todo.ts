@@ -43,6 +43,8 @@ export interface TodoPay {
   good?: Good;
   /** (Home 30) Gold a second it adds. */
   rate?: number;
+  /** (Home 47) Blocks a minute it adds. */
+  makes?: number;
 }
 
 export interface TodoStop {
@@ -78,7 +80,7 @@ const stallUp = (f: Facts): boolean => !!f.stall && f.stall.built > 0;
 const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 
 /** (Home 30) What would earn her more while she waits for gold (./half-hour.ts `earnStep`): listed only while it is offered. */
-function earnStop(kind: Earner, cost: () => TodoCost): TodoStop {
+function earnStop(kind: Earner, cost: (f: Facts) => TodoCost): TodoStop {
   return {
     id: `earn-${kind}`,
     steps: [`earn-${kind}`],
@@ -150,6 +152,27 @@ export const STOPS: readonly TodoStop[] = [
     pays: () => ({ good: 'apples' }),
   },
   {
+    id: 'house-near',
+    steps: ['house-near'],
+    want: (f) => f.chapter <= 3 && f.orchards > 0 && selling(f) && !f.boat.repaired && !!f.helps,
+    done: (f) => f.helps?.sells === true || f.taught.has('house-near'),
+    text: () => start.line('start.log-near'),
+    picture: () => ({ icon: 'house' }),
+    cost: () => ({ blocks: 1 }),
+    pays: (f) => ({ rate: f.helps?.gain ?? 0 }),
+  },
+  {
+    // (Home 47) Her first block works stands alone.
+    id: 'house-works',
+    steps: ['house-works'],
+    want: (f) => !!f.helps?.works,
+    done: (f) => !f.helps?.works,
+    text: (f) => start.line('start.log-near-works', { name: f.helps?.works?.name ?? '' }),
+    picture: () => ({ icon: 'house' }),
+    cost: () => ({ blocks: 1 }),
+    pays: (f) => ({ makes: f.helps?.works?.gain ?? 0 }),
+  },
+  {
     id: 'mend',
     steps: ['boat-mend'],
     want: (f) => f.chapter >= 3 || f.orchards > 0,
@@ -177,7 +200,7 @@ export const STOPS: readonly TodoStop[] = [
     picture: () => ({ boat: true }),
   },
   earnStop('shop', () => ({ free: true })),
-  earnStop('stall', () => ({ blocks: 1 })),
+  earnStop('stall', (f) => ({ blocks: f.stall?.blocks ?? 1 })),
   {
     // (Slice 04e; Home 36, Derek: "Don't have them build the bakery, just windmill and wheat field is enough, make that
     // mission later too") Once she is home from her first voyage. Both pay by themselves (RATE).
@@ -187,7 +210,7 @@ export const STOPS: readonly TodoStop[] = [
     done: (f) => !!f.bread && f.bread.part === null,
     text: () => breadLines.line('bread.log'),
     picture: () => ({ entry: 'wheat-field' }),
-    cost: () => ({ blocks: 1 + (IN_BLOCKS.windmill ?? 0) }),
+    cost: () => ({ blocks: 1 + IN_BLOCKS.windmill }),
     pays: () => ({ rate: RATE['wheat-field'] + RATE.windmill }),
   },
   {

@@ -29,7 +29,7 @@ const CLOTH: ReadonlySet<string> = new Set(['awning', 'bunting', 'laundry-line',
 const THINGS: ReadonlySet<string> = new Set(['weathervane', 'bell', 'mill-cap', 'windmill-sails', 'door-leaf', 'water-wheel', 'clock-hands', 'port-crane']);
 /** Of the actors, those that end with the wall. */
 const ENDS: ReadonlySet<string> = new Set(['smoke', 'window-light', 'lighthouse-beam', 'beam-glow', 'water-jet', 'insect', 'leaf']);
-const BIG: ReadonlySet<string> = new Set(['mill-cap', 'windmill-sails', 'water-wheel', 'port-crane', 'barracks', 'work-yard', 'statue', 'street-tree', 'maypole']);
+const BIG: ReadonlySet<string> = new Set(['mill-cap', 'windmill-sails', 'water-wheel', 'port-crane', 'barracks', 'statue', 'street-tree', 'maypole']);
 
 const slabs = new Map<string, MeshData>();
 /** A square of paving or turf, or a length of fence or low wall, as it comes down: one mesh of each, shared. */
@@ -157,7 +157,7 @@ export class Fittings {
       const had = stage.detach?.(item);
       if (!had) return;
       const mesh = had.mesh, type = item.type;
-      const spec: StandSpec = { mesh: () => mesh, at: had.at, on: this.under(item, shape, fresh, cellsOf), cloth: CLOTH.has(type), small: !BIG.has(type), ...(type === 'barracks' || type === 'work-yard' ? { lengths: 0.9, halves: true } : {}) };
+      const spec: StandSpec = { mesh: () => mesh, at: had.at, on: this.under(item, shape, fresh, cellsOf), cloth: CLOTH.has(type), small: !BIG.has(type), ...(type === 'barracks' ? { lengths: 0.9, halves: true } : {}) };
       if (line) {
         let span = 0;
         for (let i = 0; i < mesh.position.length; i += 3) span = Math.max(span, mesh.position[i]!);
