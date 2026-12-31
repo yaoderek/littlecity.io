@@ -715,7 +715,7 @@ export function createGuide(o: {
       afloat: ships.filter((s) => s.state !== 'building' && !goingDown.some((l) => l.ship === s.id)).length,
       houses: housesNow(),
       discoveries: shapes(e) + made,
-      realm: realmStep(e, o.stage),
+      realm: realmStep(e),
       realmDone: realmDone(e),
       town: townFact(),
       light: nextLight(e),

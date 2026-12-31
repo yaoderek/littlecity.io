@@ -21,9 +21,10 @@ function setup(build: (b: TownBuilder) => void = () => {}): ActionContext {
 const pickAt = (ctx: ActionContext, ray: Parameters<typeof pickCell>[0]): Pick => pickCell(ray, ctx.world, ctx.terrain)!;
 
 describe('the tray catalogue', () => {
-  test("Empire's bar: Blocks (the ground's pieces and what makes Blocks with them), Town, Harbour, Defence, Nature and Tools; Free has none of the bought ones", () => {
+  test("Empire's bar: Blocks (the ground's pieces and what makes Blocks with them), Town, Harbour, Defence and Nature, and no Tools; Free has none of the bought ones", () => {
     const ids = (d: (typeof DRAWER_IDS)[number]): string[] => drawerItems(d, true).map((i) => i.id);
-    expect(ids('build')).toEqual(['auto', 'house', 'tower', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'path', 'plaza', 'field', 'fence', 'wall', 'goldblock', 'sawpit', 'quarry', 'brickworks', 'factory']);
+    expect(ids('build')).toEqual(['auto', 'house', 'tower', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'path', 'plaza', 'field', 'fence', 'wall', 'goldblock', 'sawpit', 'quarry', 'brickworks', 'factory', 'paint', 'erase']);
+    expect([...ids('tools'), ...ids('mischief')]).toEqual([]);
     expect(ids('buildings')).toEqual(['stall', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse', 'fountain', 'windmill', 'monument']);
     expect(ids('harbour')).toEqual(['fishmarket', 'boatyard', 'marketpost', 'greatmarket', 'drydock', 'runway', 'lighthouse']);
     expect(ids('defence')).toEqual(['seafort', 'cannon', 'longgun', 'greatgun', 'mortar', 'greatmortar']);

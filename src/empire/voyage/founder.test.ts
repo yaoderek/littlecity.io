@@ -149,10 +149,4 @@ describe('far out', () => {
     expect(CRAFT.dinghy.top).toBe(1.5);
     expect(DINGHY).toMatchObject({ sight: 10, run: 2.0, home: 4 });
   });
-
-});
-    expect(most).toBeGreaterThan(73);
-    expect(e.sunk()).toEqual([]);
-    expect(v.craft.kind).toBe('first');
-  });
 });

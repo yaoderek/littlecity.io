@@ -110,7 +110,7 @@ describe('a trader\'s stall (Sea 54): the gold', () => {
     const { e, api } = at();
     const goods = api.goods(HOME);
     expect(goods.length).toBeGreaterThanOrEqual(3);
-    const i = goods.findIndex((g) => g.kind === 'own'), g = goods[i]!, price = api.price(g)!, had = e.gold;
+    const i = goods.findIndex((g) => g.kind === 'own'), g = goods[i]!, price = api.price(g, HOME)!, had = e.gold;
     expect(g).toMatchObject({ kind: 'own' });
     expect(api.buy(HOME, i).why).toBeNull();
     expect(e.gold).toBe(had - price);
