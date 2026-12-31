@@ -146,10 +146,11 @@ const person = (b: MeshBuilder): void => {
   one(0.48, -0.2, RED, WOOD, 0.88);
 };
 
-const block = (b: MeshBuilder): void => {
-  b.setInk('a').setColor(RAMPS.wall[4]!).boxAt([-0.52, 0, 0], [1, 0.9, 1]);
-  b.setInk('b').setColor(RAMPS.wall[2]!).boxAt([0.52, 0, 0], [1, 0.9, 1]);
-  b.setInk('c').setColor(WALL).boxAt([0, 0.9, 0], [1, 0.9, 1]);
+/** One Block, thick and plain, a lighter panel set in each face as the coin has its ring (Derek, 2026-12-30: one, not three). */
+const block = (body: string, panel: string) => (b: MeshBuilder): void => {
+  b.setInk('body').setColor(body).boxAt([0, 0, 0], [2, 2, 2]);
+  b.setInk('panel').setColor(panel);
+  b.boxAt([0, 0.36, 0], [2.03, 1.28, 1.28]).boxAt([0, 0.36, 0], [1.28, 1.28, 2.03]).boxAt([0, 1, 0], [1.28, 1.015, 1.28]);
 };
 
 const lighthouse = (b: MeshBuilder): void => {
@@ -217,7 +218,7 @@ export const ICONS: Record<string, () => { w: number; h: number; colour: Uint8Ar
   treasure: () => icon(treasure, { rise: 50, turn: 72 }),
   coin: () => icon(coin, { turn: 78, rise: 12, ink: 7 }),
   people: () => icon(person, { turn: 86, rise: 12, ink: 6 }),
-  blocks: () => icon(block, { turn: 52, rise: 26, ink: 6 }),
+  blocks: () => icon(block('#5b9bd0', '#a9d3f0'), { turn: 45, rise: 30, ink: 7 }),
   lighthouse: () => icon(lighthouse, { rise: 12 }),
   cargo: () => icon(crate),
   port: () => icon(port, { rise: 20 }),
