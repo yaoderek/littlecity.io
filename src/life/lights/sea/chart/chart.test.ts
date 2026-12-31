@@ -5,7 +5,7 @@ import { layChartNames } from './chart';
 test('two names with one id, one of them hard against the rim, stop nothing', () => {
   const box = (x: number, y: number) => ({ x, y, w: 10, h: 10 });
   const names = [
-    { id: 'place@1,2', name: 'A', box: box(175, 95), rank: 2 },
+    { id: 'place@1,2', name: 'A', box: box(192, 95), rank: 2 },
     { id: 'place@1,2', name: 'A long name', box: box(95, 95), rank: 1 },
   ];
   const wall = [box(107, 95), box(20, 95)];
