@@ -71,6 +71,10 @@ await p.addInitScript(() => {
   const see = () => { const l = document.querySelector('.lc-loading'); if (l) window.lcWas = true; if (window.lcWas && (!l || l.style.opacity === '0')) window.lcDrawn = now(); else setTimeout(see, 20); };
   see();
 });
+const cdp = await b.newCDPSession(p);
+await cdp.send('Profiler.enable');
+await cdp.send('Profiler.setSamplingInterval', { interval: 5000 });
+await cdp.send('Profiler.start');
 await p.goto(`http://127.0.0.1:${server.address().port}/empire/`);
 await p.waitForFunction(() => window.lcDrawn && lcParts.spent?.().drawn !== null, null, { timeout: SLOW }).catch(() => console.log('no picture in five minutes'));
 await p.waitForFunction(() => window.lcPrograms.every((r) => r.built) && (document.querySelector('.lc-loading')?.dataset.state ?? 'done') === 'done', null, { timeout: 60_000 }).catch(() => console.log('not all built, or the game not up, a minute later'));
@@ -85,6 +89,19 @@ console.log(`calls that held the page over 30 ms: ${held.length}, ${held.reduce(
 for (const h of held) console.log(`${String(h.at).padStart(7)} ${String(h.ms).padStart(6)} ms  ${h.call}  ${(h.of ?? '').slice(0, 90)}`);
 console.log(`the page's own work over 100 ms, at + long: ${tasks.map((t) => t.join('+')).join(' ')}`);
 console.log(`pictures that stood over 100 ms, at + long: ${gaps.map((t) => t.join('+')).join(' ')}`);
+// Where the page's longest stops were spent: each stretch of samples in one function over 300 ms, and who called it.
+const { profile } = await cdp.send('Profiler.stop'), node = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map();
+for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id);
+const name = (id) => { const f = node.get(id).callFrame; return `${f.functionName || '?'} ${f.url.split('/').pop()}:${f.lineNumber + 1}:${f.columnNumber + 1}`; };
+const trail = (id) => { const out = []; for (let i = id; i !== undefined && out.length < 5; i = up.get(i)) out.push(name(i)); return out.join(' < '); };
+console.log('one function without a pause over 300 ms (s from the profile\'s start, ms):');
+for (let i = 0, at = 0; i < profile.samples.length; ) {
+  const id = profile.samples[i];
+  let ms = 0;
+  for (; i < profile.samples.length && profile.samples[i] === id; i++) ms += profile.timeDeltas[i + 1] / 1000 || 0;
+  if (ms > 300 && !/^\((idle|program|root)/.test(name(id))) console.log(`${(at / 1000).toFixed(1).padStart(7)} ${String(Math.round(ms)).padStart(6)} ms  ${trail(id)}`);
+  at += ms;
+}
 if (begin) {
   // Out of the film (a click asks, a second one says so), the town kept as a page left behind keeps it.
   await p.waitForFunction(() => globalThis.__lcOpening?.t > 1.2, null, { timeout: 60_000 }).then(async () => {
