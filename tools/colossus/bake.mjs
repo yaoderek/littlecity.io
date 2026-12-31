@@ -15,8 +15,8 @@ const made = carve().filter((m) => m.part !== 'eyes');
 
 function thinned(m) {
   const n = m.idx.length / 3;
-  // (Far off a ladder is a hair and an egg nothing.)
-  if (/ladder|eggs|door|lower/.test(m.name)) return null;
+  // (Far off an egg is nothing.)
+  if (/eggs|door|lower/.test(m.name)) return null;
   if (n < 120) return m;
   const [idx] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(m.idx), new Float32Array(m.pos), 3, new Float32Array(m.nor), 3, [0.2, 0.2, 0.2], null, Math.max(90, Math.round(n / 8)) * 3, 1);
   return { ...m, idx: [...idx] };

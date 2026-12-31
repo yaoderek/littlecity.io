@@ -173,15 +173,20 @@ export class Hollow {
   private of: ShapePlan | null = null;
   /** What stands there and is not drawn yet, so cannot be taken out yet. */
   private readonly left = new Set<StructureId>();
+  private again = 0;
 
   constructor(private readonly stage: LifeStage, private readonly cells: readonly CellKey[]) {}
 
-  /** Asked every frame while it is drawn: takes out what stands there now (again after every new town, and each piece in the frame it comes to be drawn). */
+  /**
+   * Asked every frame while it is drawn: takes out what stands there now (again after every new town, and each piece in the frame it
+   * comes to be drawn). (Fighting 60) And all of it again every second: a chunk gone far off and come back is drawn anew, nothing lifted.
+   */
   empty(shape: ShapePlan): void {
-    const old = this.of === shape ? null : this.held;
+    const old = this.of === shape && ++this.again < 60 ? null : this.held;
     if (old) {
       this.of = shape;
       this.held = [];
+      this.again = 0;
       this.left.clear();
       for (const c of this.cells) {
         noPostIn.add(columnKey(keyX(c), keyZ(c)));

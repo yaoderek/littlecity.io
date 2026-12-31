@@ -1,7 +1,7 @@
 // The Colossus, part by part (World 18). Each part is shaped in its own joint's frame, looking toward −Z: the pelvis,
 // the chest and the head stand up from their joints; a length of limb hangs down −Y from its own. World units (a column
 // is one). The lengths between the joints are the skeleton's (src/life/lights/fighting/wonder-fights/colossus/bones.ts).
-import { both, box, cap, clamp, curve, ell, grow, half, join, less, many, mix, put, ring, rope, smin, step, tube, twin } from './sdf.mjs';
+import { both, box, cap, clamp, ell, grow, half, join, less, many, mix, put, ring, rope, smin, step, tube, twin } from './sdf.mjs';
 import { ARM, BODY, HEAD, LEG, newFrames, REST, stand } from '../../src/life/lights/fighting/wonder-fights/colossus/bones.ts';
 
 /** Its colours: warm worn stone, bronze gone green, the gold that is left, cloth of paler stone. */
@@ -253,7 +253,7 @@ const make = (part, name, [ox, oy, oz], yaw, draw, on = 1) => {
   hard.push({ part, name, faces });
 };
 const WALLS = [[246, 215, 124], [245, 176, 166], [176, 220, 198], [250, 243, 230], [243, 197, 154]], ROOFS = [[228, 122, 102], [109, 141, 207], [234, 166, 92]];
-const WOOD = [169, 122, 80], ROPE = [190, 156, 112], PANE = [255, 217, 110];
+const WOOD = [169, 122, 80], PANE = [255, 217, 110];
 /** A cottage about a column wide: its door looks to its own −z. */
 export const cottage = (part, i, at, yaw, on = 1, floors = 1) => {
   const col = WALLS[i % 5], roof = ROOFS[i % 3], h = 0.75 * floors, w = 0.46, d = 0.42;
@@ -272,19 +272,6 @@ export const cottage = (part, i, at, yaw, on = 1, floors = 1) => {
     block(0.12, h + 0.2, 0.05, 0.3, h + 0.75, 0.22, [217, 138, 108]);
   }, on);
 };
-/** A rope ladder down a line of points lying on the part, its rungs along `side`. */
-const ladder = (part, n, pts, side, wide = 0.3) => make(part, `ladder${n}`, [0, 0, 0], 0, ({ quad }) => {
-  const bar = (a, b, r, col) => {
-    const d = a.map((v, i) => b[i] - v), l = Math.hypot(...d), u = d.map((v) => v / l), t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-    let p = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]]; const pl = Math.hypot(...p); p = p.map((v) => (v / pl) * r);
-    const q = [u[1] * p[2] - u[2] * p[1], u[2] * p[0] - u[0] * p[2], u[0] * p[1] - u[1] * p[0]], o = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => p.map((v, k) => v * i + q[k] * j));
-    for (let i = 0; i < 4; i++) { const m = o[i], k = o[(i + 1) % 4]; quad(a.map((v, z) => v + m[z]), a.map((v, z) => v + k[z]), b.map((v, z) => v + k[z]), b.map((v, z) => v + m[z]), col); }
-  };
-  const c = curve(pts, 4), off = (p, s) => p.map((v, i) => v + side[i] * s * wide);
-  for (let i = 0; i + 1 < c.length; i++) for (const s of [-1, 1]) bar(off(c[i], s), off(c[i + 1], s), 0.05, ROPE);
-  let left = 0;
-  for (let i = 0; i + 1 < c.length; i++) { const l = Math.hypot(...c[i].map((v, d) => c[i + 1][d] - v)); for (; left < l; left += 0.42) { const p = c[i].map((v, d) => mix(v, c[i + 1][d], left / l)); bar(off(p, -1), off(p, 1), 0.06, WOOD); } left -= l; }
-});
 
 // The islet its light stands on, in the hollow of its hand (its top is the lighthouse's foot).
 {
@@ -293,14 +280,11 @@ const ladder = (part, n, pts, side, wide = 0.3) => make(part, `ladder${n}`, [0, 
   add('hand-east', 'green', (x, y, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x); return Math.max((r - 2.16 - 0.16 * Math.cos(a * 5 + 2) - 0.08 * Math.cos(a * 11)) * 0.8, Math.abs(y - T + 0.12) - 0.13); }, 'grass', [-2.7, 1.4, -2.7], [2.7, 2.2, 2.7], 0.1, 700);
   cottage('hand-east', 0, [-1.35, T, 0.35], 0.5, 0.95);
   add('hand-east', 'tree', join(0.1, cap([1.2, T, 0.95], [1.2, T + 0.6, 0.95], 0.1, 0.08), ell(1.2, T + 0.86, 0.95, 0.52, 0.4, 0.52), ell(0.92, T + 1.2, 0.8, 0.36, 0.34, 0.36), ell(1.5, T + 1.22, 1.1, 0.36, 0.33, 0.36), ell(1.2, T + 1.55, 0.95, 0.36, 0.36, 0.36)), 'leaf', [0.4, T - 0.2, 0.2], [2.1, T + 2.1, 1.8], 0.07, 600);
-  ladder('hand-east', 0, [[0.5, T, -2.3], [0.55, T - 0.5, -2.45], [0.6, -1.5, -2.35], [0.6, -5.2, -2.1]], [1, 0, 0]);
 }
-// On its shoulder, on its belt, on its feet; ladders between them.
+// On its shoulder and on its foot. (Fighting 60: no ladders hung from them: from the sea they read as posts under the houses.)
 {
   cottage('chest', 1, [4.0, 11.15, 1.6], 0.35, 1, 1);
   cottage('chest', 2, [2.75, 11.35, 2.3], -0.2, 0.9, 2);
-  ladder('chest', 1, [[3.4, 11.2, 3.0], [3.5, 10.2, 4.05], [3.5, 4, 4.75], [3.0, -4, 6.3], [2.5, -13, 7.1]], [1, 0, 0]);
-  ladder('shin-east', 2, [[0.4, -0.2, 2.35], [0.4, -3, 2.75], [0.4, -6, 2.3], [0.4, -11.2, 1.9]], [1, 0, 0]);
   cottage('foot-west', 3, [0.1, 0.02, -2.35], 0.3, 0.9);
 }
 // Birds have built on it: a nest on its crown's band, one in the crook of its shoulder.

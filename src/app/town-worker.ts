@@ -4,6 +4,7 @@
 
 import { SIZE_X } from '@/core/grid';
 import { styleVersion } from '@/core/style';
+import { noPiers } from '@/gen/arch/no-piers';
 import type { BuiltPiece, PieceMaker } from '@/render/pieces';
 import { partViews, styleSnapshot } from '@/render/tiles/tile-build';
 import { ResultInPieces, type DistrictHead } from '@/resolve/district-pieces';
@@ -148,7 +149,7 @@ export function createTownWorker(districtOf: (id: StructureId) => District | nul
     const v = styleVersion();
     if (v === style) return;
     style = v;
-    port.post({ t: 'style', values: styleSnapshot() });
+    port.post({ t: 'style', values: styleSnapshot(), noPiers: [...noPiers()] });
   };
   /** A district's inputs, or null when the worker has its plan. */
   const inputs = (d: District, opts: Parameters<DistrictWorker['post']>[3]): DistrictJob | null => {
