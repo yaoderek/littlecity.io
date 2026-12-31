@@ -336,10 +336,6 @@
   "Bakery": "Panadería",
   "Home island": "Volver al Hogar",
   "Not enough gold": "No hay suficiente oro",
-  "{n} blocks": {
-    "one": "{n} bloque",
-    "other": "{n} bloques"
-  },
   "{gold} gold": "{gold} de oro",
   "Build": "Construir",
   "Skiff": "Esquife",

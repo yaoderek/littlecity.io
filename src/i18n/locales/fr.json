@@ -336,10 +336,6 @@
   "Bakery": "Boulangerie",
   "Home island": "Retour chez nous",
   "Not enough gold": "Pas assez d’or",
-  "{n} blocks": {
-    "one": "{n} bloc",
-    "other": "{n} blocs"
-  },
   "{gold} gold": "{gold} or",
   "Build": "Bâtir",
   "Skiff": "Esquif",

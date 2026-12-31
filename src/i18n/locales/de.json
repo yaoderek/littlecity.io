@@ -336,10 +336,6 @@
   "Bakery": "Bäckerei",
   "Home island": "Zur Heimat",
   "Not enough gold": "Nicht genug Gold",
-  "{n} blocks": {
-    "one": "{n} Block",
-    "other": "{n} Blöcke"
-  },
   "{gold} gold": "{gold} Gold",
   "Build": "Bauen",
   "Skiff": "Jolle",
