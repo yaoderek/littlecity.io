@@ -33,6 +33,17 @@ const named = (name: string, target: THREE.WebGLRenderTarget | null, reversed = 
 };
 
 describe('first draws', () => {
+  it('keeps one waiting whose shader has not been asked for its uniforms yet', async () => {
+    const d = drawer();
+    let known = false;
+    const f = createFirstDraws(d.renderer as unknown as Parameters<typeof createFirstDraws>[0], () => known);
+    f.add([named('page', null)]);
+    await d.link(0);
+    expect([f.step(), f.left]).toEqual([false, 1]);
+    known = true;
+    expect([f.step(), f.left]).toEqual([true, 0]);
+  });
+
   it('draws each once, one a step, only once it is linked, into its own kind of target, and leaves the target as it was', async () => {
     const d = drawer(), small = new THREE.WebGLRenderTarget(4, 4);
     const f = createFirstDraws(d.renderer as unknown as Parameters<typeof createFirstDraws>[0]);

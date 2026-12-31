@@ -95,7 +95,7 @@ import { Ease, MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, farVertex, paperFragment, screenVertex, skyFragment } from './shaders/composite';
-import { packOutputs, plainReads, unpackFragment, usesDirect3D, type Properties } from './packed';
+import { packOutputs, plainReads, unpackFragment, usesDirect3D, type Compiled, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
 import { mottleFragment } from './shaders/mist-page';
@@ -3633,6 +3633,40 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   compile(surfaceMaterial, moverMaterial, blocksMist ? misted(overlayMaterial, { ...overlayMaterial.defines, LIGHT_MIST: 1 } as Defines) : overlayMaterial, shadeMaterial, heightMaterial, paperMaterial, ...(unpackMaterial ? [unpackMaterial] : []));
   queueMicrotask(() => compile(blocksMist && !mistTex ? misted(compositeMaterial, pageDress({ halfInk, superSample }, true)) : compositeMaterial, ...(halfInk ? [inkMaterial] : [])));
+  /**
+   * (Platform 44) Whether a program is built, asked without waiting for it, and three has asked it what it asks of one it is to draw
+   * with for the first time (its log, its uniforms). Each of those waits for all the card was given before: one program a frame, as soon
+   * as it is built, and not all of them in the first frame that draws with them.
+   */
+  const metPrograms = new WeakSet<object>();
+  let metOne = false;
+  const met = (program: NonNullable<Compiled['currentProgram']>): boolean => {
+    if (!program.isReady()) return false;
+    if (!packed || !buildsAhead || metPrograms.has(program)) return true;
+    if (metOne) return false;
+    metOne = true;
+    program.getUniforms();
+    metPrograms.add(program);
+    return true;
+  };
+  const metIn = (drawn: THREE.Object3D): boolean => {
+    const all: THREE.Material[] = [];
+    drawn.traverse((o) => void all.push(...[(o as THREE.Mesh).material ?? []].flat()));
+    return all.every((m) => {
+      const program = (renderer as unknown as { properties: Properties }).properties.get(m).currentProgram;
+      return !program || met(program);
+    });
+  };
+  /** The same for these, one after another, while no frame of the town's is drawn (its opening film is over it). */
+  const meet = async (materials: readonly THREE.Material[]): Promise<void> => {
+    for (const m of materials)
+      for (let late = packed && buildsAhead; late; ) {
+        const program = (renderer as unknown as { properties: Properties }).properties.get(m).currentProgram;
+        metOne = false;
+        late = !!program && !met(program);
+        await new Promise((next) => setTimeout(next, late ? 50 : 16));
+      }
+  };
   /** Packed only: whether the first frame's shaders are built, asked without waiting for them. */
   const shadersReady = (): boolean => {
     if (!starting) return true;
@@ -3640,7 +3674,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const known = (renderer as unknown as { properties: Properties }).properties;
     for (const m of starting) {
       const program = known.get(m).currentProgram;
-      if (program && !program.isReady()) return false;
+      if (program && !met(program)) return false;
     }
     if (!renderer.extensions.has('KHR_parallel_shader_compile')) {
       // Firefox cannot say whether a program is built. A fence after the last of them is passed when they are.
@@ -3690,7 +3724,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   };
   const built = (m: THREE.Material): boolean => {
     const program = (renderer as unknown as { properties: Properties }).properties.get(m).currentProgram;
-    return !!program && program.isReady();
+    return !!program && met(program);
   };
   /** (Platform 44) Whether each is built as it is now (its defines may have changed since it was last asked for); those not asked for are, and nothing waits. */
   const askedAs = new WeakMap<THREE.Material, number>();
@@ -4041,7 +4075,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         compiling.push(renderer.compileAsync(inkScene, postCamera));
       }
       if (mistBlocks) compiling.push(mistBlocks.compile(true).then(() => scene));
-      eyeReady = Promise.allSettled(compiling).then(() => undefined);
+      const eyes = [twins.surface, twins.movers, twins.cap, twins.overlay, twins.sky, twins.composite, ...(halfInk && twins.ink ? [twins.ink] : []), ...(mistBlocks?.eyed ?? [])];
+      eyeReady = Promise.allSettled(compiling).then(() => meet(eyes));
       renderer.setRenderTarget(was);
       wearing = 'orbit';
       dress();
@@ -4289,11 +4324,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
     render(signals: Signals) {
       if (firstsAsked && mistTex) {
-        firsts = createFirstDraws(renderer);
+        firsts = createFirstDraws(renderer, metIn);
         firsts.add(firstList(firstsAsked.hover));
         firstsAsked = null;
       }
       // Packed: nothing is drawn, and nothing waited for, until the first frame's shaders are built.
+      metOne = false;
       if (!shadersReady()) return;
       // (Platform 44) Nor later, when it is drawn another way: the picture there was stays till this one's shaders are built, and the page goes on.
       if (packed && bigWorld) {
@@ -4922,7 +4958,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         blastPass = createBlastPass({ light: surfaceUniforms.uLight, page: compositeUniforms, revz, town: townPass, screen: screenGeometry, screenVertex }, blast);
         scene.add(blastPass.solid);
         const { solid, over } = blastPass.ahead(lens !== null || blastPass.room === 0);
-        (firsts ??= createFirstDraws(renderer)).add([{ name: 'blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'blast light', scene: over, camera: eyeCamera, target: null }]);
+        (firsts ??= createFirstDraws(renderer, metIn)).add([{ name: 'blast', scene: solid, camera: eyeCamera, target: target.draw, reversed }, { name: 'blast light', scene: over, camera: eyeCamera, target: null }]);
       }
       // (A light alone is told at the opening, to be made behind the loader: seen through her helm's eye only.)
       const blasting = blastPass?.take(blastPass.room === 0 && !lens ? null : blast, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
@@ -4937,7 +4973,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (smallPass && smallView !== undefined && (smallView === eyed || !firsts?.left)) {
         smallFor.add(smallView);
         const { solid, over } = smallPass.ahead(smallView), later = smallView !== eyed;
-        (firsts ??= createFirstDraws(renderer)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed: smallView ? revz : false, later }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null, later }]);
+        (firsts ??= createFirstDraws(renderer, metIn)).add([{ name: 'small blast', scene: solid, camera: eyeCamera, target: target.draw, reversed: smallView ? revz : false, later }, { name: 'small blast light', scene: over, camera: eyeCamera, target: null, later }]);
       }
       const smallOn = smallPass?.take(smalls, lens ? lens.eye : frame.eye, lens !== null, grade.glow) ?? false;
       renderer.setRenderTarget(target.draw);
@@ -4979,7 +5015,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (air) {
         if (!airClouds) {
           airClouds = createAirClouds({ page: compositeUniforms, revz, screen: screenGeometry, screenVertex });
-          (firsts ??= createFirstDraws(renderer)).add(airClouds.ahead().map((a) => ({ ...a, camera: eyeCamera })));
+          (firsts ??= createFirstDraws(renderer, metIn)).add(airClouds.ahead().map((a) => ({ ...a, camera: eyeCamera })));
         }
         const { uSkyWarm: warm, uSkyDim: dim } = mistUniforms;
         airClouds.ready(renderer, eyeCamera, { eye: lens ? lens.eye : frame.eye, persp: lens !== null, half: Math.max(frame.halfW, frame.halfH), w: Math.round(width * pixelRatio), h: Math.round(height * pixelRatio), seconds, dt }, { warm: warm.value, dim: dim.value, night: Math.min(1, Math.max(0, (dim.value - 0.6) / 0.4)), storm: Math.min(1, Math.max(mistUniforms.uMistStorm.value.w, gloom())) }, air);

@@ -39,7 +39,8 @@ export interface FirstDraws {
 
 type Drawer = Pick<THREE.WebGLRenderer, 'compileAsync' | 'getRenderTarget' | 'setRenderTarget' | 'render'> & { state: { buffers: { depth: { setReversed(on: boolean): void } } } };
 
-export function createFirstDraws(renderer: Drawer): FirstDraws {
+/** `met`: whether what it is drawn with has been asked all three asks of a program it first draws with (index.ts: one a frame); not yet: it waits. */
+export function createFirstDraws(renderer: Drawer, met: (scene: THREE.Object3D) => boolean = () => true): FirstDraws {
   const waiting: { draw: FirstDraw; linked: boolean }[] = [];
   return {
     add(draws) {
@@ -57,6 +58,7 @@ export function createFirstDraws(renderer: Drawer): FirstDraws {
     step() {
       const needed = waiting.findIndex((w) => w.linked && !w.draw.later), i = needed >= 0 ? needed : waiting.findIndex((w) => w.linked);
       if (i < 0) return waiting.length === 0;
+      if (!met(waiting[i]!.draw.scene)) return false;
       const { draw } = waiting.splice(i, 1)[0]!;
       // (Told to the tools: the page waits for nothing here, the next pictures may.)
       performance.mark(`lc:first:${draw.name}`);

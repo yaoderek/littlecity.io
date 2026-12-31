@@ -28,7 +28,9 @@ if (like) await p.addInitScript(() => {
 await p.addInitScript(() => {
   const G = window.WebGL2RenderingContext.prototype, now = () => Math.round(performance.now()), DONE = 0x91b1;
   const all = (window.lcPrograms = []), held = (window.lcHeld = []), of = new WeakMap(), sources = new WeakMap(), parts = new WeakMap(), pages = [];
-  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'multiDrawElementsWEBGL', 'getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'getAttribLocation', 'clientWaitSync', 'getSyncParameter', 'readPixels', 'texImage3D', 'finish', 'compileShader', 'linkProgram', 'useProgram', 'clear', 'getError', 'checkFramebufferStatus']) {
+  // (Every call, but the questions that wait for nothing.)
+  for (const k of Object.getOwnPropertyNames(G)) {
+    if (typeof Object.getOwnPropertyDescriptor(G, k).value !== 'function' || k === 'constructor' || k === 'isContextLost') continue;
     const was = G[k];
     if (!was) continue;
     G[k] = function (...a) {
@@ -54,6 +56,12 @@ await p.addInitScript(() => {
     const look = setInterval(() => { if (getProgramParameter.call(this, q, DONE) !== false) { row.built = now(); clearInterval(look); } }, 25);
     return out;
   };
+  // How long each picture of the page stood, where it stood long, and the page's own long tasks.
+  const gaps = (window.lcGaps = []), tasks = (window.lcTasks = []);
+  let last = now();
+  const beat = () => { const t = now(); if (t - last > 100) gaps.push([last, t - last]); last = t; requestAnimationFrame(beat); };
+  requestAnimationFrame(beat);
+  new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 100 && tasks.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] });
   // The first picture: the loading drawing gone, or gone clear over the film.
   const see = () => { const l = document.querySelector('.lc-loading'); if (l) window.lcWas = true; if (window.lcWas && (!l || l.style.opacity === '0')) window.lcDrawn = now(); else setTimeout(see, 20); };
   see();
@@ -62,7 +70,7 @@ await p.goto(`http://127.0.0.1:${server.address().port}/empire/`);
 await p.waitForFunction(() => window.lcDrawn && lcParts.spent?.().drawn !== null, null, { timeout: SLOW }).catch(() => console.log('no picture in five minutes'));
 await p.waitForFunction(() => window.lcPrograms.every((r) => r.built) && (document.querySelector('.lc-loading')?.dataset.state ?? 'done') === 'done', null, { timeout: 60_000 }).catch(() => console.log('not all built, or the game not up, a minute later'));
 await p.waitForTimeout(3000);
-const { all, held, drawn, spent, marks, gpu } = await p.evaluate(() => ({ all: window.lcPrograms, held: window.lcHeld, drawn: window.lcDrawn, spent: lcParts.spent?.(), marks: performance.getEntriesByType('mark').filter((m) => m.name.startsWith('lc:')).map((m) => `${m.name.slice(3)} ${Math.round(m.startTime)}`), gpu: (() => { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return `${g.getParameter(e.UNMASKED_RENDERER_WEBGL)}; parallel: ${!!g.getExtension('KHR_parallel_shader_compile')}`; })() }));
+const { gaps, tasks, all, held, drawn, spent, marks, gpu } = await p.evaluate(() => ({ gaps: window.lcGaps, tasks: window.lcTasks, all: window.lcPrograms, held: window.lcHeld, drawn: window.lcDrawn, spent: lcParts.spent?.(), marks: performance.getEntriesByType('mark').filter((m) => m.name.startsWith('lc:')).map((m) => `${m.name.slice(3)} ${Math.round(m.startTime)}`), gpu: (() => { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return `${g.getParameter(e.UNMASKED_RENDERER_WEBGL)}; parallel: ${!!g.getExtension('KHR_parallel_shader_compile')}`; })() }));
 console.log(gpu);
 console.log('where the time went, s', JSON.stringify(spent), '\nfirst picture at', drawn, 'ms\n' + marks.join(' | '));
 console.log(`${all.length} programs, ${all.filter((r) => r.asked < drawn).length} asked for and ${all.filter((r) => r.built && r.built <= drawn).length} built before the first picture`);
@@ -70,5 +78,7 @@ console.log('  asked   built    took  source');
 for (const r of all) console.log(`${String(r.asked).padStart(7)} ${String(r.built ?? '-').padStart(7)} ${String(r.built ? r.built - r.asked : '-').padStart(7)}  ${r.kb} KB  ${r.name.slice(0, 170)}`);
 console.log(`calls that held the page over 30 ms: ${held.length}, ${held.reduce((n, h) => n + h.ms, 0)} ms`);
 for (const h of held) console.log(`${String(h.at).padStart(7)} ${String(h.ms).padStart(6)} ms  ${h.call}  ${(h.of ?? '').slice(0, 90)}`);
+console.log(`the page's own work over 100 ms, at + long: ${tasks.map((t) => t.join('+')).join(' ')}`);
+console.log(`pictures that stood over 100 ms, at + long: ${gaps.map((t) => t.join('+')).join(' ')}`);
 await b.close();
 server.close();
