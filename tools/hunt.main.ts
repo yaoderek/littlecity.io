@@ -199,7 +199,7 @@ export async function hunt(o: { scene: string; seed: number; seconds: number; wi
     build: [3, () => { const y = pick(e.yards()), k = pick(SHIP_KINDS); if (!y || !k) return; ask('unlock ship', () => e.unlockShip(k as Any)); ask('build ship', () => e.buildShip(y.key, k as Any)); }],
     upgrade: [2, () => void ask('upgrade', () => { const w = e.upgrade?.(ship(), pick(['hull', 'guns', 'sails'])!); return w === null ? undefined : w; })],
     gear: [4, () => { const s = api('shop'), g = pick(GEAR_IDS)!, to = ship(); safe('gear', () => pick<() => unknown>([() => s.unlock(g), () => s.buy(g, to), () => s.fit(g, to), () => s.unfit(g, to), () => s.put(g, to, pick(s.on(to)) ?? null)])!()); }],
-    trade: [3, () => { const s = ship(); if (typeof s !== 'number') return; const w = pick(e.realm.ways(s)); if (w && r() < 0.6) ask('route', () => e.realm.send(s, w.from, w.to)); else if (r() < 0.4) ask('recall', () => e.recall(s)); else ask('escort', () => e.realm.escort(s, r() < 0.3 ? null : (ship() as number))); }],
+    trade: [3, () => { const s = ship(); if (typeof s !== 'number') return; const w = pick(e.realm.ways(s)); if (w && r() < 0.6) ask('route', () => e.realm.send(s, w.from, w.to)); else ask('recall', () => e.recall(s)); }],
     raid: [2, () => { const id = e.raiding; if (id !== null) ask('raid over', () => void e.raidOver(id, { repelled: r() < 0.5, burnt: Math.floor(r() * 3), stolen: r() < 0.5 })); else safe('raid due', () => { if (ctx.s.raid.nextAt !== null) ctx.s.raid.nextAt = ctx.s.played; }); }],
     hold: [1, () => safe('hold', () => e.holdRaids(pick(['away', 'helm', 'fight'])!, r() < 0.4))],
     touch: [6, () => safe('touch', () => e.touched(play))],

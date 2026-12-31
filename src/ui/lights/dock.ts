@@ -7,7 +7,7 @@
 //
 //   hover      in the builder's view, a ship of hers under the pointer glows (src/life/lights/fighting/fleet/
 //              pier-helm.ts) and a small card of her stats stands beside her: her name and kind, her hull, speed, guns
-//              and lamp as plain bars, what is fitted to her, and how to act ("Click: take the helm · Right-click: her
+//              as plain bars, what is fitted to her, and how to act ("Click: take the helm · Right-click: her
 //              card"). A left click still takes her helm (Sea 27).
 //   right-click  on her (or the hover card's button): this card, on her. The dock no longer opens a card.
 //
@@ -42,8 +42,8 @@
 
 import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
-import { BLUE, chartShare, DRAGON, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasOwn, hasRare, hullShare, lampShare, LOOKS, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, TRADERS, turnShare, USED, type GearId, type GearKind, type OwnId } from '@/empire/lights/sea/gear';
-import { CRAFT, LAMP } from '@/empire/lights/sea/tuning';
+import { BLUE, DRAGON, fitsKind, GEAR, GEAR_FX, GEAR_GROUPS, GEAR_IDS, hasOwn, hasRare, hullShare, LOOKS, PATCHED, paceShare, reloadShare, SLOTS, SLOTTED, STOCKED, TRADERS, turnShare, USED, type GearId, type GearKind, type OwnId } from '@/empire/lights/sea/gear';
+import { CRAFT } from '@/empire/lights/sea/tuning';
 import { levelsOf, paceWith, shipKey, UPGRADE, UPGRADE_TOP, upgradePrice, UPGRADES, type Levels, type Upgrade } from '@/empire/lights/sea/upgrades';
 import { contentOf } from '@/empire/lights/shared/content';
 import { t } from '@/i18n';
@@ -81,9 +81,7 @@ import { ownPicture } from '@/life/lights/towns/stall/art';
 import stallLines from '@/life/lights/towns/stall/stall.lines';
 import wreckLines from '@/life/lights/sea/wrecks/wrecks.lines';
 import { touchLook } from './phone/look';
-import { pairsFor, routeRow, routeRows, routesKey, sendButton, trades, type RoutesFrom } from './works/routes-tab';
-import { guardedBy } from '@/empire/lights/home/realm';
-import routeLines from './works/route.lines';
+import { pairsFor, recallButton, routeRow, sendButton, trades, type RoutesFrom } from './works/routes-tab';
 import { sizeOf } from '@/life/lights/boxes';
 import { herName, shipName, shipPicture } from './shipyard';
 import './shipyard.css';
@@ -111,11 +109,11 @@ export interface DockSource {
   helm(ship: ShipRef): boolean;
   /** (Sea 29) The ship of hers glowing under the pointer in the builder's view, or null. */
   hovered?(): ShipRef | null;
-  /** (Home 18) The world's towns, by name (the Trade tab's). */
+  /** (Home 18) The world's towns, by name (a trade route's ends). */
   towns?: readonly { id: string; name: string }[];
 }
 
-export type DockTab = 'ship' | 'shop' | 'fleet' | 'trade';
+export type DockTab = 'ship' | 'shop' | 'fleet';
 
 export interface DockUi {
   readonly el: HTMLElement;
@@ -126,8 +124,6 @@ export interface DockUi {
   /** (Sea 29) The card on the Shop, for her (or the ship it was on, or none). */
   openShop(ship?: ShipRef | null, item?: string): boolean;
   /** The card on Fleet (`at`: as above; else where the card was, or under the count). */
-  /** (Home 18) The card on Trade, for this ship (the Missions' trade route). */
-  openTrade(ship: ShipRef): boolean;
   openFleet(at?: { x: number; y: number; z: number } | null): boolean;
   close(): boolean;
   /** (Home 31) The one button of the ship menu, in town and at the helm: opened on the tab it was last on (`ship`: whose, at her helm), or put away. */
@@ -198,7 +194,6 @@ const mostOf = (kinds: readonly ('first' | DockKind)[], guns: number) => ({
   // (Fighting 23 §5: with copper and topsails.)
   speed: Math.max(...kinds.map((k) => CRAFT[k].top)) * paceWith({ hull: 0, guns: 0, sails: UPGRADE_TOP }) * GEAR_FX.copper * GEAR_FX.topsails.pace,
   guns: guns + UPGRADE.guns * UPGRADE_TOP,
-  lamp: Math.max(...kinds.map((k) => LAMP[k])) * 1.5,
 });
 const MOST = mostOf(KINDS, 6), MOST_IRON = mostOf([...KINDS, 'ironclad'], 8);
 const mostFor = (e: Empire): typeof MOST => (e.ships().some((s) => s.kind === 'ironclad') ? MOST_IRON : MOST);
@@ -207,12 +202,11 @@ const mostFor = (e: Empire): typeof MOST => (e.ships().some((s) => s.kind === 'i
 export interface ShipStats {
   /** Hits she takes before she sinks, and hits left now. */
   hull: { left: number; of: number; next: number };
-  /** Guns a side (0: none), her speed (columns a second at the helm), her lamp's reach. */
+  /** Guns a side (0: none), her speed (columns a second at the helm). */
   guns: number;
   speed: number;
   /** (Fighting 33) The share of her pace a giant's item leaves her (1: none). */
   slowed: number;
-  lamp: number;
   /** What is fitted to her, and her slots. */
   gear: readonly GearId[];
   slots: number;
@@ -237,7 +231,6 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
     guns,
     speed: CRAFT[s.kind].top * paceWith(lv) * paceShare(sh?.bag, shipKey(s.ship)) * slowed,
     slowed,
-    lamp: LAMP[s.kind] * lampShare(sh?.bag, shipKey(s.ship)),
     gear,
     slots: SLOTS[s.kind as GearKind] ?? 0,
   };
@@ -245,10 +238,10 @@ export function shipStats(e: Empire, s: Pick<DockShip, 'ship' | 'kind'>, l?: Lev
 
 /**
  * (Fighting 23 §5) What her fittings do to a bar, said beside it ("+15%"), with the fittings' names as its title:
- * Speed (copper, topsails, plating; and turning: rudder, topsails), Hull (plating), Guns (swivel guns' reload), Lamp
- * (the spyglass's chart). Null: nothing fitted changes it.
+ * Speed (copper, topsails, plating; and turning: rudder, topsails), Hull (plating), Guns (swivel guns' reload).
+ * Null: nothing fitted changes it.
  */
-export function gearNotes(gear: readonly GearId[], what: 'sails' | 'hull' | 'guns' | 'lamp'): { text: string; title: string } | null {
+export function gearNotes(gear: readonly GearId[], what: 'sails' | 'hull' | 'guns'): { text: string; title: string } | null {
   const bag = { on: { x: [...gear] } };
   const pct = (k: number): string => `${k >= 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`;
   const names = (ids: readonly GearId[]): string => ids.filter((id) => gear.includes(id)).map(gearName).join(', ');
@@ -258,9 +251,7 @@ export function gearNotes(gear: readonly GearId[], what: 'sails' | 'hull' | 'gun
     return parts.length ? { text: parts.join(' '), title: names(['copper', 'topsails', 'plating', 'rudder']) } : null;
   }
   if (what === 'hull') return gear.includes('plating') ? { text: pct(GEAR_FX.plating.hull), title: names(['plating']) } : null;
-  if (what === 'guns') return gear.includes('swivel') ? { text: `↺ ${pct(2 - reloadShare(bag, 'x'))}`, title: names(['swivel']) } : null;
-  const parts = [...(gear.includes('lamp') ? ['+50%'] : []), ...(gear.includes('spyglass') ? [`◎ ×${chartShare(bag, 'x')}`] : [])];
-  return parts.length ? { text: parts.join(' '), title: names(['lamp', 'spyglass']) } : null;
+  return gear.includes('swivel') ? { text: `↺ ${pct(2 - reloadShare(bag, 'x'))}`, title: names(['swivel']) } : null;
 }
 
 /** Three pips, `n` of them filled (the town card's pips). */
@@ -295,8 +286,7 @@ export function createDockUi(o: {
   const tabShip = tab('ship', lines.line('dock.ship'));
   const tabShop = tab('shop', shopLines.line('shop.tab'));
   const tabFleet = tab('fleet', lines.line('dock.fleet'));
-  const tabTrade = tab('trade', routeLines.line('route.tab'));
-  const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabShip, tabShop, tabFleet, tabTrade]);
+  const title = el('strong', { class: 'lc-town-title lc-dock-tabs', attrs: { role: 'tablist' } }, [tabShip, tabShop, tabFleet]);
   const body = el('div', { class: 'lc-lights-card-body' });
   // (Look 04) On a phone her card's one act for a thumb, at its foot: her helm (a mouse clicks the ship for it).
   const helmFoot = el('button', { class: 'lc-text-btn lc-primary lc-sheet-foot', html: `${HELM_WHEEL}<span></span>`, attrs: { type: 'button', 'data-ui': 'dock-helm', hidden: '' } });
@@ -460,7 +450,7 @@ export function createDockUi(o: {
     return el('p', { class: 'lc-deal-line lc-dock-what lc-dock-stat', attrs: { title: hasTubes(s.kind) && what === 'guns' ? crackerLines.line('firecracker.tube-more') : lines.line(UP_WHAT[what]) } }, [
       bar(v, most, nv),
       el('span', { class: 'lc-dock-num', text: words }),
-      ...(fit ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on lc-dock-fit', attrs: { title: fit.title, 'data-ui': `fit-${what}` }, text: fit.text })] : []),
+      ...(fit ? [el('span', { class: 'lc-dock-num lc-dock-fits lc-dock-fit', attrs: { title: fit.title, 'data-ui': `fit-${what}` }, text: fit.text })] : []),
       ...(then ? [el('span', { class: 'lc-dock-then', text: lines.line('dock.then', { n: then }) })] : []),
     ]);
   };
@@ -482,14 +472,6 @@ export function createDockUi(o: {
     }
     return el('div', { class: 'lc-deal lc-dock-up', attrs: { 'data-up': what } }, [el('div', { class: 'lc-deal-words' }, [head, statLine(s, what, l, st)])]);
   };
-  /** (Sea 29) Her lamp: a bar, no upgrade (the Shop's bright lamp lengthens it). */
-  const lampRow = (st: ShipStats): HTMLElement =>
-    el('div', { class: 'lc-deal lc-dock-up lc-dock-lamp', attrs: { 'data-up': 'lamp' } }, [
-      el('div', { class: 'lc-deal-words' }, [
-        el('p', { class: 'lc-deal-head' }, [el('span', { class: 'lc-dock-word', text: lines.line('dock.lamp') }), bar(st.lamp, mostFor(o.empire()).lamp), ...((n) => (n ? [el('span', { class: 'lc-dock-num lc-dock-lamp-on', attrs: { title: n.title }, text: n.text })] : []))(gearNotes(st.gear, 'lamp'))]),
-      ]),
-    ]);
-
   // (Sea 29) Fitting and taking off: her slots and her store.
   const fitNow = (ship: ShipRef, id: GearId, btn: HTMLElement, ev: MouseEvent): void => {
     const why = shop()?.fit(id, ship);
@@ -625,9 +607,9 @@ export function createDockUi(o: {
       const p = upgradePrice(l[w]);
       return p ? `${e.gold >= p.gold ? 1 : 0}${e.blocks >= p.blocks ? 1 : 0}` : '-';
     }).join('')}`;
-    const goes = typeof ship === 'number' && e.realm && trades(s.kind) ? `|w${JSON.stringify(e.realm.routes().filter((x) => x.ship === ship).map((x) => [x.from, x.to, x.pays, x.robbed > 0]))}${s.where === 'helm'}${JSON.stringify(pairsFor(e, ship)[0] ?? e.realm.harbours().length)}` : '';
-    // (A ship she sails herself, or a guard beside a trader, is not to be sent.)
-    const may = goes && typeof ship === 'number' && s.where !== 'helm' && !guards(ship);
+    const goes = typeof ship === 'number' && e.realm && trades(s.kind) ? `|w${JSON.stringify(e.realm.routes().filter((x) => x.ship === ship).map((x) => [x.from, x.to, x.pays]))}${s.where === 'helm'}${JSON.stringify(pairsFor(e, ship)[0] ?? e.realm.harbours().length)}` : '';
+    // (A ship she sails herself is not to be sent.)
+    const may = goes && typeof ship === 'number' && s.where !== 'helm';
     const gift = giftRow(e, ship, s.kind, {
       name: (id) => dockName(id),
       changed: () => {
@@ -648,14 +630,14 @@ export function createDockUi(o: {
     if (now === key) return;
     key = now;
     const back = homeButton(ship);
-    const way = may && typeof ship === 'number' ? routeRow(routesFrom(e, ship), ship, () => showTrade()) : null;
+    const way = may && typeof ship === 'number' ? routeRow(routesFrom(e), ship) : null;
     card.dataset.ship = String(ship);
     const head = el('p', { class: 'lc-deal-head lc-dock-ship-head' }, [
       el('span', { class: 'lc-deal-pic', html: dockPicture(s.kind) }),
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), lampRow(st), ...gift.row, ...gearRows(s, st), ...sellRow(ship));
+    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), ...gift.row, ...gearRows(s, st), ...sellRow(ship));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
@@ -791,30 +773,16 @@ export function createDockUi(o: {
     body.replaceChildren(...head, ...foundShelf(forShip), ...GEAR_GROUPS.flatMap((g) => [el('p', { class: 'lc-dock-shelf', text: shopLines.line(`shop.g-${g.id}`), attrs: { 'data-shelf': g.id } }), ...g.items.map((id) => shopRow(id, e.gold, forShip))]));
   };
 
-  // ── Trade (Home 18): her routes, and every pair of harbours a ship may be sent between (./works/routes-tab.ts) ──
-  const routesFrom = (e: Empire, ship: number | null): RoutesFrom => ({
+  /** What a route's button and rows need (./works/routes-tab.ts). */
+  const routesFrom = (e: Empire): RoutesFrom => ({
     empire: e,
     towns: o.source.towns ?? [],
-    on: ship,
-    name: (id) => dockName(id),
-    picture: (kind) => dockPicture(kind as DockKind),
     changed: () => {
       key = '';
       fill();
     },
     track: (event, props) => o.track?.(event, props),
   });
-  /** She sails beside a trader as her escort. */
-  const guards = (ship: number): boolean => guardedBy(o.empire().ships().find((x) => x.id === ship)?.route ?? null) !== null;
-  const fillTrade = (): void => {
-    const e = o.empire(), ship = typeof on === 'number' ? on : null;
-    if (!e.realm) return void body.replaceChildren();
-    const k = routesKey(e, ship);
-    if (k === key) return;
-    key = k;
-    body.replaceChildren(...routeRows(routesFrom(e, ship)));
-  };
-
   // ── Fleet ────────────────────────────────────────────────────────────
   /** (Sea 35) Where her fleet has each ship lie (moored, with her, lying at sea). */
   const liesOf = (ship: ShipRef): FleetShipView['lies'] | undefined => contentOf(o.empire(), fleetRules)?.ships().find((x) => x.ship === ship)?.lies;
@@ -911,17 +879,10 @@ export function createDockUi(o: {
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
     const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: upWord(s.kind, w) }), pips(l[w], w)])));
     const acts = el('div', { class: 'lc-find-acts lc-dock-acts' });
-    // (Home 38) Lying idle: one click and she trades, on the best paid route there is. On hers: the tab, her route on it.
-    const send = typeof s.ship === 'number' && o.empire().realm && trades(s.kind) && s.where !== 'helm' ? sendButton(routesFrom(o.empire(), s.ship), s.ship, true) : null;
+    // (Home 38) Lying idle: one click and she trades, on the best paid route there is. On hers: called home.
+    const send = typeof s.ship === 'number' && o.empire().realm && trades(s.kind) && s.where !== 'helm' ? sendButton(routesFrom(o.empire()), s.ship, true) : null;
     if (send) acts.append(send);
-    else if (s.where === 'route' && typeof s.ship === 'number' && !guards(s.ship)) {
-      const b = el('button', { class: 'lc-text-btn', text: routeLines.line('route.tab'), attrs: { type: 'button', 'data-act': 'trade' } });
-      b.addEventListener('click', () => {
-        on = s.ship;
-        showTrade();
-      });
-      acts.append(b);
-    }
+    else if (s.where === 'route' && typeof s.ship === 'number') acts.append(recallButton(routesFrom(o.empire()), s.ship));
     if (s.where !== 'helm' && s.where !== 'route') {
       const h = el('button', { class: 'lc-text-btn lc-primary', text: t('Take the helm'), attrs: { type: 'button', 'data-act': 'helm' } });
       h.addEventListener('click', (ev) => {
@@ -954,19 +915,18 @@ export function createDockUi(o: {
     bars();
   };
 
-  const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : open === 'trade' ? 'trade' : 'ship');
+  const tabNow = (): DockTab | null => (open === null ? null : open === 'fleet' ? 'fleet' : open === 'shop' ? 'shop' : 'ship');
   const fill = (): void => {
     const tb = tabNow();
     if (tb === 'fleet') fillFleet();
     else if (tb === 'shop') fillShop();
-    else if (tb === 'trade') fillTrade();
     else if (on !== null) fillShip(on);
     const s = tb === 'ship' && on !== null && touchLook() ? find(on) : null;
     setHidden(helmFoot, !s || s.where === 'helm' || s.where === 'route');
   };
   const tabs = (): void => {
     const tb = tabNow() ?? 'ship';
-    for (const [b, id] of [[tabShip, 'ship'], [tabShop, 'shop'], [tabFleet, 'fleet'], [tabTrade, 'trade']] as const) b.setAttribute('aria-selected', String(tb === id));
+    for (const [b, id] of [[tabShip, 'ship'], [tabShop, 'shop'], [tabFleet, 'fleet']] as const) b.setAttribute('aria-selected', String(tb === id));
     // (Ship needs a ship: from Fleet or Shop with none picked, the first one.)
     tabShip.disabled = on === null && !shipsNow().length;
     card.dataset.tab = tb;
@@ -985,10 +945,6 @@ export function createDockUi(o: {
   };
   const showShop = (): void => show('shop');
   const showFleet = (): void => show('fleet');
-  const showTrade = (): void => show('trade');
-  tabTrade.addEventListener('click', () => {
-    if (tabNow() !== 'trade') showTrade();
-  });
   tabShip.addEventListener('click', () => {
     if (tabNow() === 'ship') return;
     const pick = on !== null && find(on) ? on : (shipsNow()[0]?.ship ?? null);
@@ -1071,7 +1027,7 @@ export function createDockUi(o: {
     el('p', { class: 'lc-ship-hover-row' }, [el('span', { class: 'lc-ship-hover-word', text: word }), bar(v, most), ...(num ? [el('span', { class: 'lc-ship-hover-num', text: num })] : [])]);
   const fillHover = (s: DockShip): void => {
     const st = shipStats(o.empire(), s), full = mostFor(o.empire());
-    const k = `${s.ship}|${s.kind}|${st.hull.of}|${st.guns}|${st.speed.toFixed(2)}|${st.lamp}|${st.gear.join(',')}|${s.where}|${homeKey(s.ship)}`;
+    const k = `${s.ship}|${s.kind}|${st.hull.of}|${st.guns}|${st.speed.toFixed(2)}|${st.gear.join(',')}|${s.where}|${homeKey(s.ship)}`;
     // (Sea 48) Her hull fills as she mends, in place: the buttons under it are not made anew.
     const hullNow = (): void => {
       if (!hoverHull) return;
@@ -1115,7 +1071,6 @@ export function createDockUi(o: {
       hoverHull,
       statRow(lines.line('dock.speed'), st.speed, full.speed, null),
       statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
-      statRow(lines.line('dock.lamp'), st.lamp, full.lamp, null),
       ...(st.slots > 0 ? [gear] : []),
       el('div', { class: 'lc-act-rows' }, rows),
     );
@@ -1186,7 +1141,6 @@ export function createDockUi(o: {
       card.classList.add('lc-dock-asked');
       if (tab === 'shop') showShop();
       else if (tab === 'fleet') showFleet();
-      else if (tab === 'trade' && !tabTrade.hidden) showTrade();
       place();
     },
     get open() {
@@ -1217,11 +1171,6 @@ export function createDockUi(o: {
       row?.scrollIntoView({ block: 'center' });
       row?.classList.add('lc-dock-new');
       o.track?.('empire_dock_card', { tab: 'shop', kind: on !== null ? (find(on)?.kind ?? '') : '' });
-      return true;
-    },
-    openTrade(ship) {
-      if (!api.openShip(ship)) return false;
-      showTrade();
       return true;
     },
     openFleet(where = null) {

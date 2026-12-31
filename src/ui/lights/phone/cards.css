@@ -49,8 +49,6 @@
 .lc-touch .lc-dock-card .lc-deal-words p.lc-dock-gear-what { margin-top: -6px; padding-right: 122px; font-size: 12.5px; }
 /* (Its word over its price: as narrow in German as in English.) */
 .lc-touch .lc-dock-gear .lc-dock-buy { flex-direction: column; gap: 0; max-width: 112px; line-height: 1.2; }
-.lc-touch .lc-dock-lamp { min-height: 0; }
-.lc-touch .lc-dock-lamp .lc-dock-bar { margin-left: 0; }
 .lc-touch :is(.lc-yard-fleet-link, .lc-yard-tile-show) { min-height: 44px; padding: 0 6px; font-size: 14px; }
 
 /* The yard: a tile a ship, its whole foot the button. */

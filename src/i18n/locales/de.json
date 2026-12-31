@@ -131,9 +131,6 @@
   "Skip": "Überspringen",
   "+{n}/min": "+{n}/Min.",
   "The Red Sails’ fort": "Die Festung der Roten Segel",
-  "No lightning held: buy a strike first": "Kein Blitz übrig: kauf erst einen",
-  "No bomb held: buy one first": "Keine Bombe übrig: kauf erst eine",
-  "No Big One held: buy it first": "Keine Atombombe übrig: kauf erst eine",
   "that is not damaged": "das ist nicht beschädigt",
   "Not enough blocks or gold to mend this: {gold} gold": "Nicht genug Blöcke oder Gold zum Flicken: {gold} Gold",
   "click something that needs mending": "klick auf etwas, das geflickt werden muss",
@@ -431,13 +428,13 @@
   "Sails in the mist! Raiders are coming.": "Segel im Nebel! Plünderer kommen.",
   "Seen off, but they took {gold} gold.": "Zurückgeschlagen, aber sie nahmen {gold} Gold mit.",
   "Seen off.": "Zurückgeschlagen.",
-  "They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.": {
-    "one": "Sie haben {n} Gebäude niedergebrannt und {gold} Gold mitgenommen. Flick es: Werkzeug, Flicken.",
-    "other": "Sie haben {n} Gebäude niedergebrannt und {gold} Gold mitgenommen. Flick sie: Werkzeug, Flicken."
+  "They burnt {n} buildings and took {gold} gold. Click them to mend them.": {
+    "one": "Sie haben {n} Gebäude niedergebrannt und {gold} Gold mitgenommen. Klick darauf, um es zu flicken.",
+    "other": "Sie haben {n} Gebäude niedergebrannt und {gold} Gold mitgenommen. Klick darauf, um sie zu flicken."
   },
-  "They burnt {n} buildings. Mend them: Tools, Mend.": {
-    "one": "Sie haben {n} Gebäude niedergebrannt. Flick es: Werkzeug, Flicken.",
-    "other": "Sie haben {n} Gebäude niedergebrannt. Flick sie: Werkzeug, Flicken."
+  "They burnt {n} buildings. Click them to mend them.": {
+    "one": "Sie haben {n} Gebäude niedergebrannt. Klick darauf, um es zu flicken.",
+    "other": "Sie haben {n} Gebäude niedergebrannt. Klick darauf, um sie zu flicken."
   },
   "This island has no coast for a harbour.": "Diese Insel hat keine Küste für einen Hafen.",
   "This island has no room for a forum.": "Auf dieser Insel ist kein Platz für ein Forum.",
@@ -581,8 +578,6 @@
   "Ground": "Boden",
   "Nature": "Natur",
   "Tools": "Werkzeug",
-  "Big One": "Atombombe",
-  "The Big One: a mushroom cloud and a crater": "Die ganz große: ein Atompilz und ein Krater",
   "{label}:": "{label}:",
   "Shorter": "Kürzer",
   "Longer": "Länger",

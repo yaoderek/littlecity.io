@@ -17,7 +17,7 @@
 //                how many, what it makes from then on (Home 18: "14 a minute"), and what finding it pays
 //   A building   the one she tapped, the same way, with what makes it give more: houses by road, its size
 //   Found        everything found, small and in colour, what gives most first; what is offered and not yet found in pencil
-// What wonders give, charters, trade routes and great works are the Missions'; the films are in the menu.
+// What wonders give, trade routes and great works are the Missions'; the films are in the menu.
 //
 // A tap on a drawing pencils that building's plot on the ground where it fits (the sheet stays open). A Discovery
 // is told with Free build's unlock moment (../unlock.ts), its stars landing on this button.

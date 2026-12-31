@@ -1,5 +1,5 @@
-// The small pictures of a charter, a trade route and a great work (Home 18), drawn as the bar's pictures are
-// (src/ui/icons.ts: ink, flat colours, the same wobble): the standard with its cloth, her cog going out and back, a hall
+// The small pictures of a trade route and a great work (Home 18), drawn as the bar's pictures are
+// (src/ui/icons.ts: ink, flat colours, the same wobble): her cog going out and back, a hall
 // half up with its hoist. For the Missions and the Almanac. Owner: Home.
 
 import { PALETTE, RAMPS } from '@/style/palette';
@@ -7,12 +7,7 @@ import { PALETTE, RAMPS } from '@/style/palette';
 const wrap = (body: string): string =>
   `<svg class="lc-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="${PALETTE.ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g filter="url(#lc-wobble)">${body}</g></svg>`;
 
-export const REALM_ICON: Readonly<Record<'charter' | 'route' | 'great', string>> = {
-  charter: wrap(
-    `<path d="M16 43.4 L32 43.4 L29.8 39.2 L18.2 39.2 Z" fill="${PALETTE.stone}"/><path d="M24 39 L24 5.4" stroke-width="2.6"/>` +
-      `<path d="M10.6 9.6 L37.4 9.4 L37 33.6 L30.6 29.4 L24 34.4 L17.4 29.4 L11 33.6 Z" fill="${PALETTE.leaf}"/><path d="M8.4 9.6 L39.6 9.4" stroke-width="2.6"/>` +
-      `<path stroke-width="1.5" d="M24 13.6 L18.4 23.4 L29.6 23.4 Z M24 23.6 L24 26.6" fill="${PALETTE.white}"/><circle cx="24" cy="4.8" r="1.9" fill="${PALETTE.yellow}"/>`,
-  ),
+export const REALM_ICON: Readonly<Record<'route' | 'great', string>> = {
   route: wrap(
     `<path d="M8 29.6 L40 29.4 L35 37.8 L13.4 38 Z" fill="${RAMPS.wood[3]}"/><path d="M24 29.4 L24 8.6"/>` +
       `<path d="M14.6 11.6 Q24 9.4 33.6 11.4 Q35.4 18 33.4 25 Q24 22.8 14.8 25.2 Q16.6 18 14.6 11.6 Z" fill="${PALETTE.white}"/><path stroke="none" d="M15.8 15.6 Q24 13.8 34.2 15.4 L34.4 19.6 Q24 17.8 15.9 19.8 Z" fill="${PALETTE.red}"/>` +

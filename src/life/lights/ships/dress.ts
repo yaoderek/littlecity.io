@@ -330,7 +330,6 @@ const GEAR_AT: Record<Exclude<Fitting, Worn | 'dye'>, { t: number; side: number;
   spyglass: { t: 0.14, side: 0, size: 0.9, deck: true },
   hold: { t: 0.7, side: 0, size: 0.9, deck: true, dx: 0.5 },
   swivel: { t: 0.88, side: 1, size: 0.8 },
-  lamp: { t: 0.5, side: 0, size: 1.25 },
   long: { t: 0.96, side: 0, size: 0.5 },
   heavy: { t: 0.66, side: 0, size: 1, deck: true },
   chain: { t: 0.76, side: 0, size: 1, deck: true },
@@ -391,8 +390,6 @@ export function gearSpot(h: DressHull, id: Fitting): GearSpot {
     const t0 = 0.01, st = h.top(t0);
     return { x: 0, y: st, z: h.z(t0, st * 0.5), fz, size: (st + h.keel(t0) * 0.5) / h.halfBeam / 2 };
   }
-  // (The bright lamp hangs on her mast, under her yard: seen from any side, and from far off.)
-  if (id === 'lamp' && h.yard) return { x: h.yard[0], y: Math.max(top, h.yard[1] - h.halfBeam * 1.9), z: h.yard[2] + fz * h.halfBeam * 0.14, fz, size: a.size * (h.small ? 0.85 : 1) };
   // (Sea 50) The lucky coin is nailed to her mast at a man's height, its face to the helm.
   if (id === 'luckycoin' && h.yard) return { x: h.yard[0], y: top + h.halfBeam * 0.55, z: h.yard[2] - fz * h.halfBeam * 0.16, fz, size: a.size * (h.small ? 0.85 : 1) };
   // (The net is hung over both her rails to dry, half beam out from her middle each side.)
@@ -403,7 +400,6 @@ export function gearSpot(h: DressHull, id: Fitting): GearSpot {
 const NET = '#d9cba6';
 const NET_LINE = '#8a7a5e';
 const FLOAT = '#e0842f';
-const LAMP_GLASS = '#ffd96e';
 const EMBER = '#f06a32';
 const BED = '#9a5a3a';
 
@@ -560,13 +556,6 @@ export function gearMesh(id: Fitting): MeshData {
           for (const z of [-0.34, 0, 0.34]) b.box([sd > 0 ? 0.98 : -1.1, 0.02, z - 0.06], [sd > 0 ? 1.1 : -0.98, 0.13, z + 0.06]);
         });
       }
-    } else if (id === 'lamp') {
-      b.with({ color: PALETTE.trunk, pattern: PATTERN.planks, ink: 'post' }, () => b.box([-0.04, 0, -0.04], [0.04, 0.95, 0.04]));
-      b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'lantern' }, () => {
-        b.box([-0.13, 0.93, -0.13], [0.13, 0.99, 0.13]);
-        b.at(translation(0, 1.27, 0), () => b.lathe([[0.15, 0], [0.04, 0.13], [0, 0.14]], { segments: 8 }));
-      });
-      b.with({ color: LAMP_GLASS, pattern: airborne(PATTERN.glow), ink: 'glass' }, () => b.box([-0.11, 0.99, -0.11], [0.11, 1.27, 0.11]));
     } else if (id === 'long') {
       b.with({ color: CARRIAGE, pattern: PATTERN.planks, ink: 'bed' }, () => b.box([-0.13, -0.05, -0.3], [0.13, 0.1, 0.2]));
       b.with({ color: GUN_IRON, pattern: PATTERN.metal, ink: 'barrel' }, () =>

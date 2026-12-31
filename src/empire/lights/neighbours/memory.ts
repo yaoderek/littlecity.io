@@ -5,12 +5,14 @@
 //                       fell, never where it was fired from); one meant for an enemy's ship near by is none. A shot at the
 //                       town's own ship is one too (`wrongTown`). The balls of one broadside are one act.
 //   at the first        (Derek, 2026-12-25: "should immediately turn aggro") it says so there and then and is hostile: it runs its
-//                       cannon out and fires back while she goes on firing (`firesAt`), and trades no more.
+//                       cannon out and fires back while she goes on firing (`firesAt`). It trades still, and asks more for
+//                       all it sells till she has made it up (Home 45: SORE.asks; src/life/lights/towns/stall).
 //   its cannon lost     it is hers, taken by force as an enemy's place is (`fellTo`; src/life/lights/towns/mood/mood.rules.ts).
 //   revenge             MEMORY.revenge seconds of play later its own ships come for her home, in the place of the next raid
 //                       (`revengeDue`, asked by the raids' one clock: ../fighting/rules.ts). Beaten, it is over and the town is
 //                       wary still; got off with her gold, or not beaten, they come once more, and then never again.
-//   sorry               gold at its pier, any time till then: all of it forgotten, no ships.
+//   sorry               gold at its pier or on its trader's card, any time: all of it forgotten, no ships, the plain prices again.
+//                       Always less than what the dearest thing on its shelf costs her more (`shelfSays`).
 //   kindness            raiders sunk near it, or MEMORY.deals deals: it thanks her when she next comes by, and once sends a
 //                       ship when her home is attacked.
 //
@@ -23,7 +25,7 @@ import { enemy, foesOf } from '../fighting/foes';
 import type { Ctx } from '../shared/context';
 import { at, PAY, stageOf } from '../sea/pay';
 import { neighboursBag, townBag, type TownMemory } from './bag';
-import { MEMORY, STANDING } from './tuning';
+import { MEMORY, SORE, STANDING } from './tuning';
 
 export type DeedWhat = 'first' | 'again' | 'sorry' | 'thanks' | 'quits' | 'once-more';
 /** What passed between her and a town just now. */
@@ -55,7 +57,7 @@ const make = (ctx: Ctx, id: string): TownMemory => (townBag(ctx.s, id).mem ??= {
 
 /** It has been fired on, and she has not made it up. */
 export const isSore = (ctx: Pick<Ctx, 's'>, id: string): boolean => memoryOf(ctx, id)?.sore === true;
-/** Fired on, and its ships not yet beaten for it: no trade, and it fires back. */
+/** Fired on, and its ships not yet beaten for it: it fires back. */
 export const isHostile = (ctx: Pick<Ctx, 's'>, id: string): boolean => (memoryOf(ctx, id)?.wrongs ?? 0) >= 1;
 /** It is firing back now: hostile, and she has fired on it in the last MEMORY.fires seconds. */
 export const firesAt = (ctx: Pick<Ctx, 's'>, id: string): boolean => isHostile(ctx, id) && ctx.s.played - memoryOf(ctx, id)!.last <= MEMORY.fires;
@@ -80,12 +82,6 @@ export function wrongTown(ctx: Ctx, id: string, o: { x: number; z: number; ship?
     // (One clock: no raid of another's before it. The next after it is set as it ends.)
     const r = ctx.s.raid;
     if (r.nextAt !== null && r.count > 0) r.nextAt = Math.max(r.nextAt, m.due + MEMORY.apart);
-  }
-  // (It would have traded: it packs up.)
-  const here = ctx.s.trader.here;
-  if (here?.town === id) {
-    ctx.s.trader.here = null;
-    ctx.emit('traderLeft', { town: id });
   }
   tell(ctx, { what: m.wrongs >= 2 ? 'again' : 'first', town: id, x: o.x, z: o.z, ...(o.ship ? { ship: true } : {}) });
   ctx.emit('changed', null);
@@ -136,10 +132,18 @@ export function shotLanded(ctx: Ctx, x: number, z: number, o: { block?: boolean;
 
 // ── making up ──
 
-/** What sorry costs at its pier now, or null: nothing to be sorry for. */
+/** Its stall (src/life/lights/towns/stall): what the dearest thing on this town's shelf costs her more while it is sore, or null: no shelf of its is out. */
+const shelves = new WeakMap<Ctx, (town: string) => number | null>();
+export const shelfSays = (ctx: Ctx, more: (town: string) => number | null): void => void shelves.set(ctx, more);
+
+/** What sorry costs now, or null: nothing to be sorry for. By its water, and always under what she would pay more on its shelf. */
 export function sorryPrice(ctx: Ctx, id: string): number | null {
   const t = ctx.townList.find((q) => q.id === id);
-  return t && isSore(ctx, id) && !ctx.townOf(id).joined ? at(PAY.sorry, stageOf(ctx.s, t.x, t.z)) : null;
+  if (!t || !isSore(ctx, id) || ctx.townOf(id).joined) return null;
+  const price = at(PAY.sorry, stageOf(ctx.s, t.x, t.z)), more = shelves.get(ctx)?.(id) ?? null;
+  if (more === null) return price;
+  const most = more * SORE.sorry;
+  return Math.min(price, Math.max(1, most >= 100 ? Math.floor(most / 10) * 10 : Math.floor(most)));
 }
 /** She says sorry with gold. False: nothing to be sorry for, or not the gold. */
 export function saySorry(ctx: Ctx, id: string): boolean {

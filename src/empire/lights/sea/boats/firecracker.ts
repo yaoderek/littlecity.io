@@ -9,8 +9,6 @@ export const firecracker: BoatDef = {
   minutes: 1,
   top: 2.3,
   turn: 38,
-  lamp: 100,
-  rides: true,
   hits: 10,
   // (What her rockets count for where a fleet is weighed; she has no cannon: `hasTubes`.)
   guns: 3,

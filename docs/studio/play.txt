@@ -3,6 +3,10 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+colossus-fight | NEW: the Colossus fights back | Faster, harder, more health. It can crouch and pick your ship up: fire at its face.
+colossus-grab | NEW: in its hand | The grab right away.
+colossus-last | NEW: its last chain | The end of the fight, at its angriest.
+sore-town | NEW: a town you shot at charges double | Say sorry for 200 gold and the old prices come back.
 missions-hunts | NEW: missions worth picking | Sink ships, meet a whale, ride out a storm. No pins, paid on the spot. Pick with 1 to 4, Tab for all.
 hunt-whale | NEW: find a whale | The whale mission, from the clue to the pay.
 old-turtle&at=dusk | FIXED: clear water round your ship, calmer reflections | If the sea ever turns yellow again, press F8 and send me the file.
@@ -97,7 +101,6 @@ red-pair-coming | NEW: the Red Sails warn you first | They are told while still 
 sails-seen | NEW: a word before the first raid | You are told some minutes before it comes.
 sea-wall | NEW: win the Sea Wall | Missions count its guns. All the gold can be reached now.
 star-fortress | NEW: the Star Fortress | The same. What you break stays broken for the next visit.
-first-raid-tools | NEW: find the raiders | Click "Defend your harbor" and it takes you to them.
 fight-from-town | NEW: your ship is in a fight | The red arrow says which one.
 warned | NEW: forts warn you first | Hold W to the Star Fortress in your first boat, then turn away when the shots start.
 warned-frigate | NEW: a frigate at the Sea Wall | Turn away, or stay and fight.
@@ -204,7 +207,6 @@ kraken-fleet | The kraken against your fleet | The same with more ships.
 kraken-spear | The kraken spear (F) | The item that hurts it most.
 serpent | The sea serpent | One ship against it.
 serpent-fleet | The serpent against a whole fleet | The same with more ships.
-colossus-fight | The Colossus | The bronze giant.
 colossus-fleet | The Colossus against a whole fleet | The same with more ships.
 cathedral-fight | The Drowned Cathedral | A wonder that fights back.
 floating-isles-fight | The Floating Isles | A wonder that fights back.
@@ -221,7 +223,6 @@ krakens-arm-fight | NEW: the Kraken's Arm, in a fight | G sends two great arms t
 serpents-crest-fight | NEW: the Serpent's Crest, in a fight | G makes you dash behind a wave that throws enemies aside.
 gift-fist | NEW: the Bronze Fist | The whole ship cast in bronze. Ram something.
 # Raids on your town
-bolt-on-ship | NEW: lightning on a raider ship | Tools, Lightning, then click a ship.
 raid-steals | NEW: raiders come for your gold | They land, take a quarter of it and run.
 raid-chase | NEW: chase the ship with your gold | Sink it and every coin comes back.
 raid | The first raid | Raiders land for the first time.

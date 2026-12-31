@@ -158,7 +158,7 @@ export default defineRules<HomewardBag, Homeward>({
     };
     const api: Homeward = {
       send(ship) {
-        // (Off her route first, her escort with her: both sail home from where they are.)
+        // (Off her route first: she sails home from where she is.)
         const at = trading(ship);
         if (at && ship !== 'first') {
           const all = ctx.s.ships.filter((x) => x.state === 'route').flatMap((x) => ({ id: x.id, at: trading(x.id) }));

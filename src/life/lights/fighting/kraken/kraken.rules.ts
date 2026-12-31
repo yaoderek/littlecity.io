@@ -6,7 +6,7 @@
 // take visible damage, and it shouldn't just be four static tentacles standing up … It should be an actual thing you
 // struggle to fight."
 //
-// When. A thing met at sea, dealt by the deck (../../sea/met/deck/deck.rules.ts) like the squall, but only when:
+// When. A thing met at sea, dealt by the deck (../../sea/met/deck/deck.rules.ts) but only when:
 //   - she sails a ship with a gun aboard (the first boat's fitted long gun, any shipyard ship's built-in guns);
 //   - it is not her first sail out (her helm taken KRAKEN.sails times at least, counted here);
 //   - (Fighting 23) she is out of home waters (./fair.ts: the home harbour and past its mouth, her shipyards' water):

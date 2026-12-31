@@ -173,8 +173,8 @@ export function installNeighbours(ctx: Ctx): void {
   }
   function barred(): boolean {
     const t = ctx.townList[0];
-    // (Fighting 30) None sails into a fight. (Neighbours 10) Nor from a town she has fired on.
-    return !t || s.chapter < 4 || !!s.raid.under || isHostile(ctx, t.id);
+    // (Fighting 30) None sails into a fight.
+    return !t || s.chapter < 4 || !!s.raid.under;
   }
   /** She is here: her stay's clock begun, the next call set (Sea 54: what she sells and buys is her stall's, src/life/lights/towns/stall). False: barred, or here already. */
   function callNow(): boolean {
@@ -189,8 +189,11 @@ export function installNeighbours(ctx: Ctx): void {
     return true;
   }
   function dealDone(town: string): void {
-    addStanding(town, STANDING.deal);
-    dealCounted(ctx, town);
+    // (Home 45) One she has fired on sells to her, and thinks no better of her for it: she says sorry for that.
+    if (!isHostile(ctx, town)) {
+      addStanding(town, STANDING.deal);
+      dealCounted(ctx, town);
+    }
     s.traded = true;
     firstRaid();
     emit('traded', { town, standing: townOf(town).standing });

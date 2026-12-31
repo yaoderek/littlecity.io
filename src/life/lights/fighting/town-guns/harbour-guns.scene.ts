@@ -3,8 +3,6 @@
 import { pierOf } from '@/app/lights-ready';
 import { tellSea, tillDay } from '@/app/ready/harbour-town';
 import { defineScene } from '@/app/ready/scene';
-import { contentOf } from '@/empire/lights/shared/content';
-import tools from '../tools/tools.rules';
 import { raise, spotAt } from '../raiders/scenes';
 import { comes, guarded } from '../town-attack/scenes';
 
@@ -19,10 +17,6 @@ export default defineScene({
     // (WRITTEN: the guns, as `guarded` writes a Cannon.)
     (['cannon', 'longgun', 'greatgun'] as const).forEach((kind, i) => raise(st, kind, spotAt(st, shore, 1.5 + i * 1.6, 1, pier)));
     raise(st, 'mortar', spotAt(st, shore, 5.5, 1, pier));
-    // (The first raid's tools are hers and shown: no lesson talks over the guns.)
-    const own = contentOf(st.e, tools);
-    own?.gift();
-    own?.teach();
     st.grant({ setGold: 12_000, setBlocks: 40 });
     tellSea(st);
     return { x: shore.x + 0.5, z: shore.z + 0.5, zoom: 1.5 };

@@ -84,6 +84,17 @@ things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag:
 - Orders 02 to 08 are in `home/orders/`. Sea prices the boat (150 gold); the second settlement's boat act is an Ask to Sea.
 - 2026-12-30, building again (Home 43): what changed, the numbers and what is left are in `home/building.md`.
 
+## Home 45: what was cut, and plain prices, 2026-12-30
+Gone from Empire: settlement charters, robbers on trade routes and escorts, squalls and the spar, the lamp (its stat, its item, its
+reach), every power (lightning, bomb, Big One, fog, wave), the Tools tab, the jellies' sting. Nothing makes her founder. A save that holds
+any of it opens, and what was paid comes back once (src/life/lights/home/old-cuts.test.ts).
+- **Tools went to:** taking down is a right click; mending the hammer over a broken building, or Mend all; Paint is the last button of
+  Blocks (Erase beside it where there is only a finger). Change, the Hand and the Mallet are dropped. Raise, Dig and Level were in Nature.
+- **Market post:** a Block costs 20 and sells for 5, always (MARKET). Without a post, buying by the count climbs as before.
+- **A town she fired on** asks double for all it sells (SORE), the plain price crossed out; sorry is on the same card and at its
+  pier, never over 60% of what the dearest thing there costs her more. It sells while it is angry; its guns and revenge are as they were.
+- **"Guard your harbour"** now begins as the first raid ends (it waited for the tools' lesson).
+
 ## Home 44: every mission, 2026-12-30
 
 Derek: "have some of them be more dynamic… 'discover xyz town' kind of sucks as a mission, it would happen organically… sinking ships

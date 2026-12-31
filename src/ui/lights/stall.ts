@@ -2,6 +2,8 @@
 //
 //   her goods   drawn large side by side, the price under each: a click buys. What only the traders have lies on a gold cloth
 //               with "Only here" on it. Bought, it says so and stays where it lay
+//   a sore town (Home 45) one the player fired on asks more: each plain price crossed out beside the dearer one, one line
+//               why, and sorry with its price right there
 //   your finds  a click each, the gold beside it. What is worth much asks once more on the same row; the small things are one
 //               row together, asked for once more too. Nothing on a ship is ever here
 //
@@ -12,12 +14,14 @@ import type { Empire } from '@/empire/lights-api';
 import { contentOf } from '@/empire/lights/shared/content';
 import { isItem } from '@/empire/lights/sea/items';
 import { RARES, TRADERS, type GearId, type OwnId, type RareId } from '@/empire/lights/sea/gear';
+import { neighboursOf } from '@/empire/lights/neighbours/rules';
 import { itemPicture } from '@/life/lights/fighting/wonder-gifts/pictures';
 import { itemName } from '@/life/lights/sea/treasure/items.lines';
 import { COIN_PICTURE } from '@/life/lights/sea/touch/pictures';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
 import wreckLines from '@/life/lights/sea/wrecks/wrecks.lines';
 import { mapPicture, ownPicture, planPicture } from '@/life/lights/towns/stall/art';
+import moodLines from '@/life/lights/towns/mood/mood.lines';
 import { STALL } from '@/life/lights/towns/stall/goods';
 import lines from '@/life/lights/towns/stall/stall.lines';
 import stallRules, { type Good, type Stall } from '@/life/lights/towns/stall/stall.rules';
@@ -38,7 +42,7 @@ export const ownWhat = (id: OwnId): string => lines.line(`stall.${id}-what`);
 const nameOf = (id: string): string => (isOwn(id) ? ownName(id) : isRare(id) ? wreckLines.line(`wrecks.${id}`) : isItem(id) ? itemName(id) : gearName(id as GearId));
 const pictureOf = (id: string, cls: string): string => (isOwn(id) ? ownPicture(id, cls) : isRare(id) ? rareIcon(id, cls) : isItem(id) ? itemPicture(id, cls) : gearIcon(id as GearId, cls));
 
-const SHORT = ['lamp', 'firework', 'spear', 'oars', 'maiden', 'mortar', 'pumps', 'smoke'] as const;
+const SHORT = ['firework', 'spear', 'oars', 'maiden', 'mortar', 'pumps', 'smoke'] as const;
 const whatOf = (id: GearId): string => {
   const s = SHORT.find((k) => k === id);
   return s ? lines.line(`stall.short-${s}`) : gearWhat(id);
@@ -68,6 +72,7 @@ export function createStallCard(o: {
   shake(b: HTMLElement): void;
   say(line: string, x: number, y: number): void;
   short?(): void;
+  townName(id: string): string;
   /** It was bought: carried ashore; `map`: unrolled, and the card is put away. */
   bought(map: boolean): void;
   track?(event: string, props: Record<string, string | number>): void;
@@ -78,7 +83,7 @@ export function createStallCard(o: {
   const coin = (): HTMLElement => el('span', { class: 'lc-stall-coin', html: COIN_PICTURE });
 
   const goodCell = (stall: Stall, port: string, g: Good, i: number): HTMLElement => {
-    const s = said(g), price = stall.price(g), gold = o.empire().gold;
+    const s = said(g), price = stall.price(g, port), was = stall.plain(g), gold = o.empire().gold;
     const cell = el('div', { class: `lc-stall-good${g.kind === 'own' ? ' lc-stall-own' : ''}${g.got ? ' lc-stall-got' : ''}`, attrs: { 'data-good': g.kind === 'map' ? 'map' : g.id } }, [
       el('div', { class: 'lc-stall-draw', html: s.picture }, g.kind === 'own' ? [el('em', { class: 'lc-stall-only', text: lines.line('stall.only') })] : []),
       el('b', { text: s.name }),
@@ -88,12 +93,12 @@ export function createStallCard(o: {
       cell.append(el('p', { class: 'lc-stall-done', text: g.got ? t('Bought') : '' }));
       return cell;
     }
-    const b = el('button', { class: 'lc-text-btn lc-stall-buy', attrs: { type: 'button', 'data-ui': `stall-buy-${i}`, 'aria-label': `${s.name}: ${goldText(price)}`, ...(gold < price || o.far() ? { 'aria-disabled': 'true' } : {}) } }, [coin(), el('span', { text: goldText(price) })]);
+    const b = el('button', { class: 'lc-text-btn lc-stall-buy', attrs: { type: 'button', 'data-ui': `stall-buy-${i}`, 'aria-label': `${s.name}: ${goldText(price)}`, ...(gold < price || o.far() ? { 'aria-disabled': 'true' } : {}) } }, [coin(), ...(was !== null && was < price ? [el('s', { text: goldText(was) })] : []), el('span', { text: goldText(price) })]);
     b.addEventListener('click', (ev) => {
       if (o.refused(b, ev)) return;
       const r = stall.buy(port, i);
       if (r.why === 'gold') {
-        const n = Math.ceil((stall.price(g) ?? 0) - o.empire().gold);
+        const n = Math.ceil((stall.price(g, port) ?? 0) - o.empire().gold);
         o.say(`${t('Not enough gold')} · ${works.line('blockworks.short-gold', { n: goldText(Math.max(1, n)) })}`, ev.clientX, ev.clientY);
         o.short?.();
       }
@@ -108,6 +113,20 @@ export function createStallCard(o: {
     });
     cell.append(b);
     return cell;
+  };
+
+  /** Why it is dearer here, and sorry with its price. */
+  const soreRow = (town: string, sorry: number): HTMLElement => {
+    const b = el('button', { class: 'lc-text-btn', attrs: { type: 'button', 'data-ui': 'stall-sorry', ...(o.empire().gold < sorry || o.far() ? { 'aria-disabled': 'true' } : {}) }, text: moodLines.line('mood.sorry', { gold: goldText(sorry) }) });
+    b.addEventListener('click', (ev) => {
+      if (o.refused(b, ev)) return;
+      key = '';
+      if (neighboursOf(o.empire()).saySorry(town)) return void o.track?.('empire_sorry', { town, gold: sorry });
+      o.say(moodLines.line('mood.short', { gold: goldText(sorry), have: goldText(Math.floor(o.empire().gold)) }), ev.clientX, ev.clientY);
+      o.short?.();
+      o.shake(b);
+    });
+    return el('div', { class: 'lc-stall-sore', attrs: { 'data-ui': 'stall-sore' } }, [el('p', { text: lines.line('stall.sore', { town: o.townName(town) }) }), b]);
   };
 
   /** One thing to sell, or the small things together; `sure`: a second click on it sells. */
@@ -136,10 +155,12 @@ export function createStallCard(o: {
       const stall = stallOf(o.empire());
       if (!stall) return key === '-' ? null : ((key = '-'), []);
       const goods = stall.goods(port), finds = stall.finds(), rest = stall.rest(), gold = o.empire().gold, far = o.far();
-      const k = JSON.stringify([goods, goods.map((g) => [stall.price(g), (stall.price(g) ?? 0) <= gold]), finds, rest, asked, far]);
+      const town = stall.sore(port), sorry = town === null ? null : neighboursOf(o.empire()).sorryPrice(town);
+      const k = JSON.stringify([goods, goods.map((g) => [stall.price(g, port), (stall.price(g, port) ?? 0) <= gold]), finds, rest, asked, far, sorry, sorry !== null && sorry <= gold]);
       if (k === key) return null;
       key = k;
-      const out: HTMLElement[] = [el('div', { class: 'lc-stall-goods', attrs: { 'data-n': String(goods.length) } }, goods.map((g, i) => goodCell(stall, port, g, i)))];
+      const out: HTMLElement[] = town !== null && sorry !== null ? [soreRow(town, sorry)] : [];
+      out.push(el('div', { class: 'lc-stall-goods', attrs: { 'data-n': String(goods.length) } }, goods.map((g, i) => goodCell(stall, port, g, i))));
       if (far) out.push(el('p', { class: 'lc-find-hint', attrs: { 'data-ui': 'trader-far' }, text: t('Sail alongside her to trade') }));
       if (finds.length || rest)
         out.push(

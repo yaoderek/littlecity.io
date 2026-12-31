@@ -59,6 +59,9 @@ export default defineRules<GearBag, Shop>({
   read: readGear,
   install({ ctx, bag }) {
     const s = ctx.s;
+    // (Home 45) The bright lamp is gone: what it cost comes back, once (the bag kept from here on holds none).
+    s.gold += bag.owed ?? 0;
+    delete bag.owed;
     const kindOf = (ship: ShipRef): GearKind | null => {
       if (ship === 'first') return s.boatRepaired ? 'first' : null;
       const sh = s.ships.find((x) => x.id === ship);

@@ -2,7 +2,7 @@
 // Plain data only (numbers, strings, arrays, records); readState never throws.
 
 import type { CellKey, EdgeKey } from '@/core/grid';
-import { SPECIAL_PIECES, type NationId, type Power, type ShipKind, type SpecialPiece } from '../../lights-api';
+import { SPECIAL_PIECES, type NationId, type ShipKind, type SpecialPiece } from '../../lights-api';
 import { giftShipsToItems } from '../sea/items';
 import { FIRE_LEVELS, SHIP_KINDS, STANDING, WRECK_BLOCKS } from '../tuning';
 import { newSea, readSea, type SeaState } from '../sea/state';
@@ -100,8 +100,6 @@ export interface LightsState {
   /** Seconds of play at the last input (null: none yet this session counts as untouched). */
   lastTouch: number | null;
   /** Powers held, and bought in all (prices rise). */
-  powers: Partial<Record<Power, number>>;
-  powersBought: Partial<Record<Power, number>>;
   /** The mini-games played this town day, for their taper. */
   jobs: { day: number; goes: Record<string, number> };
   /** Each piece of content's own bag, by its name (shared/content.ts). A bag whose content is gone is kept untouched. */
@@ -165,8 +163,6 @@ export function newState(seed: number, now: number): LightsState {
     traded: false,
     raid: { nextAt: null, count: 0, nextId: 1, under: null, owed: false, answered: false },
     lastTouch: null,
-    powers: {},
-    powersBought: {},
     content: {},
     sea: newSea(),
     chain: newChain(),
@@ -186,6 +182,18 @@ function readLaid(v: unknown): [number, number][] {
   const out: [number, number][] = [];
   for (const r of v) if (Array.isArray(r) && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[0] < r[1]) out.push([r[0], r[1]]);
   return out;
+}
+
+/** (Home 45) Lightning, the bomb and the Big One are gone: what a first one cost, and how much dearer each bought made the next. */
+const OLD_POWERS = { lightning: 100, bomb: 500, 'big-one': 4000 } as const, OLD_DEARER = 1.15;
+/** The gold for those an older save still holds, at what the last ones bought cost. More held than were ever bought: those were gifts, and pay nothing. (This save holds none: paid once.) */
+function oldPowers(held: Record<string, unknown>, bought: Record<string, unknown>): number {
+  let gold = 0;
+  for (const [id, price] of Object.entries(OLD_POWERS)) {
+    const b = Math.floor(num(bought[id], 0)), n = Math.min(Math.floor(num(held[id], 0)), b);
+    for (let i = b - n; i < b; i++) gold += Math.round(price * OLD_DEARER ** i);
+  }
+  return gold;
 }
 
 /** A saved state read back; anything missing or broken takes its new value (never throws). */
@@ -248,8 +256,10 @@ export function readState(was: unknown, seed: number, now: number): LightsState 
   if (Array.isArray(o.ships))
     for (const x of o.ships as Record<string, unknown>[]) {
       if (!x || !SHIP_KINDS.includes(x.kind as ShipKind)) continue;
-      const state = x.state === 'building' || x.state === 'route' ? x.state : 'idle';
-      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' ? x.route : null, ...(x.inFleet === true ? { inFleet: true } : {}) });
+      // (Home 45) An escort's route (`guard@` and the trader she sailed beside): those are cut, she is free again.
+      const freed = typeof x.route === 'string' && x.route.startsWith('guard@');
+      const state = x.state === 'building' || (x.state === 'route' && !freed) ? x.state : 'idle';
+      s.ships.push({ id: num(x.id, 0), kind: x.kind as ShipKind, state, startedAt: num(x.startedAt, 0), yard: typeof x.yard === 'string' ? x.yard : '', route: typeof x.route === 'string' && !freed ? x.route : null, ...(x.inFleet === true ? { inFleet: true } : {}) });
     }
   s.nextShip = Math.max(1, num(o.nextShip, 1), ...s.ships.map((x) => x.id + 1));
   s.launchedEver = o.launchedEver === true;
@@ -315,12 +325,7 @@ export function readState(was: unknown, seed: number, now: number): LightsState 
     answered: rd.answered === true,
   };
   s.lastTouch = o.lastTouch === null || o.lastTouch === undefined ? null : num(o.lastTouch, 0);
-  for (const pw of ['lightning', 'bomb', 'big-one'] as const) {
-    const h = num(rec(o.powers)[pw], 0);
-    const b = num(rec(o.powersBought)[pw], 0);
-    if (h > 0) s.powers[pw] = h;
-    if (b > 0) s.powersBought[pw] = b;
-  }
+  s.gold += oldPowers(rec((saved as Record<string, unknown>).powers), rec((saved as Record<string, unknown>).powersBought));
   // Kept as saved: each content reads its own bag when installed, and a bag nobody reads stays as it was.
   s.content = { ...rec(o.content) };
   s.nextGathering = Math.max(1, num(o.nextGathering, 1), ...s.carrying.map((c) => c.id + 1));

@@ -148,7 +148,6 @@ import { fleetOf } from '../ships/fleet.system';
 import { townsLife } from '../towns/towns.system';
 import deck from './met/deck/deck.rules';
 import ghostShip from './met/ghost-ship/ghost-ship.rules';
-import jellies from './met/jellies/jellies.rules';
 import dolphins from './met/dolphins/dolphins.rules';
 import { carryHer, roughPace, type SeaAtHer } from './hostile/carry';
 import firstBoat from './firstboat.lines';
@@ -170,7 +169,7 @@ import { itemPicture } from '../fighting/wonder-gifts/pictures';
 import harpooners from '../fighting/harpooners/harpooners.rules';
 import herHarpoonRules from '../fighting/harpooners/her-harpoon.rules';
 import shopRules from './shop/shop.rules';
-import { fitted, keelShare, lampShare, turnShare } from '@/empire/lights/sea/gear';
+import { fitted, keelShare, seeShare, turnShare } from '@/empire/lights/sea/gear';
 import serpent from '../fighting/serpent/serpent.rules';
 import { scaleTurn } from '../fighting/serpent/scale';
 import { craftUpKey, shipKey } from '@/empire/lights/sea/upgrades';
@@ -433,9 +432,9 @@ export function startSea(host: SeaHost): Sea {
     rules: empire,
     saved: host.state.voyage ?? null,
     wreck: laidFor,
-    // (Sea 33) The bright lamp widens the lane she clears as she sails ("she sees further through the mist").
-    // (Lighthouses 10) So does Firstlight (her chart fills in wider), and the Drowned Cathedral's lamp.
-    sightShare: (c) => (huntNow()?.sees ?? 1) * (empire.lightPower('chart') ?? 1) * (1 + ((empire.lightPower('lamp') ?? 1) - 1) / 2) * lampShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)) * (boatOf(c.kind)?.sees ?? 1),
+    // The spyglass widens the lane she clears as she sails, and (Lighthouses 10) so do Firstlight (her chart fills in
+    // wider) and the Drowned Cathedral (she sees farther).
+    sightShare: (c) => (huntNow()?.sees ?? 1) * (empire.lightPower('chart') ?? 1) * (empire.lightPower('sight') ?? 1) * seeShare(contentOf(empire, shopRules)?.bag, shipKey(c.kind === 'first' || c.ship === null ? 'first' : c.ship)) * (boatOf(c.kind)?.sees ?? 1),
     // (Sea 35) Her helm is taken where her fleet has her now (she may have sailed in a line, or been moored, since the
     // voyage last had her). Her first boat at home is where the voyage keeps her.
     lies: (c) => {
@@ -1528,7 +1527,7 @@ export function startSea(host: SeaHost): Sea {
   /** The lowest passing line's bottom, CSS pixels (the bottom line's own, ../../../empire/jobs/jobs.css). */
   const passBottom = (): number => (touch && H() > W() ? 180 : 16);
   let frameHint: HTMLElement | null = null;
-  // (Sea 20, Sea 33) One note at the top: the chart's edge, or a rough patch (./turnback.ts). Nothing turns her back.
+  // (Sea 20, Sea 33) One note at the top: the chart's edge (./turnback.ts). Nothing turns her back.
   const turnback = mountTurnback(layer, touch);
   let keysUp = false, keysFade = 0;
   /** She is steered now (the helm's view): the passing line is at the bottom. */
@@ -2219,7 +2218,6 @@ export function startSea(host: SeaHost): Sea {
   // (The job's frame takes every key at a helm: C is handed to the weapons first, F to the kraken spear.)
   host.jobs.frame.keyFirst = onMortarKey;
   let sight = empire.farSight();
-  let heavyShown = 0;
   // A wonder's name over it while she is in its waters at the helm: Q (the helm's own key), or a click with the cursor
   // free, shows its look round (src/empire/jobs/helm.ts).
   const wonderTag = actTag({ ui: 'sea-wonder-name', how: 'q', act: () => void helm.showWonder() });
@@ -2383,22 +2381,19 @@ export function startSea(host: SeaHost): Sea {
         keysFade = 0;
       }
       // Things met at sea (order 07a, ./met/deck): the deck is told where she is; what the thing dealt does to
-      // her is handed to the voyage here and only here: its rough patches, its sideways set, her sight.
+      // her is handed to the voyage here and only here: its sideways set.
       const wind = host.wind(b.x, b.z);
       const met = contentOf(empire, deck);
       if (met) {
         const berth = voyage.berth;
         met.step(dt, { x: b.x, z: b.z, heading: b.heading, kind: voyage.craft.kind, helm: voyage.helm && !racing(empire), home: { x: berth.x, z: berth.z }, bay: plan.landing.bay ?? null, docked: !voyage.helm && voyage.repaired && hyp(b.x - berth.x, b.z - berth.z) <= 8, wind: { x: wind.dirX, z: wind.dirZ }, dark: (x, z) => voyage.darkAt(x, z) });
-        // (In place: the voyage reads its own array.)
-        const rp = voyage.roughPatches;
-        if (rp.length !== 0 || met.effect.patches.length !== 0) rp.splice(0, rp.length, ...met.effect.patches);
       }
       // Her craft's share of its pace, the duel's, read for the ship at the helm (none while she goes down: order 12).
       // (Sea 30) Rough water takes a share of it too (Sea 44: none in a race, her rivals sail the same water). (Sea 36) Dolphins at her bow carry her along quicker.
       // (Sea 43) And her storm keel, and what is up from her belt: a kite sail, an anchor dragging, oars.
       const upKey = craftUpKey(voyage.craft), sash = contentOf(empire, beltRules), shopBag = contentOf(empire, shopRules)?.bag;
       const keel = keelShare(shopBag, upKey);
-      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel, voyage.craft.ship)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) * (contentOf(empire, jellies)?.pace ?? 1) : 1);
+      (b as Boat).pace = (contentOf(empire, duel)?.craftPace(voyage.craft) ?? 1) * (voyage.helm ? (racing(empire) ? 1 : roughPace(empire, b.x, b.z, voyage.craft.kind, keel, voyage.craft.ship)) * (sash?.pace ?? 1) * (race?.hold ?? 1) * (contentOf(empire, dolphins)?.pace ?? 1) : 1);
       // (Fighting 23 §5) Her turn: a big rudder, topsails.
       (b as Boat).turn = turnShare(shopBag, upKey) * scaleTurn(contentOf(empire, serpent)) * (voyage.helm ? (sash?.turn ?? 1) : 1);
       // (Fighting 33) The Serpent's Crest: she leaps to her pace at once, and hardly answers her helm.
@@ -2714,18 +2709,15 @@ export function startSea(host: SeaHost): Sea {
         }
       }
       host.setBoat(seen ? seen : there ? there.her : voyage.repaired ? { x: b.x, z: b.z } : null);
-      // The sea as the mist is told it: the lit lights nearest her, and how heavy the sea is (eased).
-      heavyShown += ((voyage.helm ? voyage.heavy : 0) - heavyShown) * Math.min(1, dt * 0.7);
+      // The sea as the mist is told it: the lit lights nearest her.
       const lights = [{ x: voyage.berth.x, z: voyage.berth.z, reach: 30 }, ...empire.litWater().map((l) => ({ x: l.x, z: l.z, reach: l.reach ?? 30 }))];
       lights.sort((p, q) => hyp(p.x - b.x, p.z - b.z) - p.reach - (hyp(q.x - b.x, q.z - b.z) - q.reach));
       if (there) lights.unshift(there);
       if (seen) lights.unshift({ ...seen, reach: 170 });
-      setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: there ? 0 : heavyShown });
+      setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: 0 });
       // What glows above the mist, through the helm's eye.
       const sw = W(), sh = H();
-      const far = empire.farSight();
-      const closed = met?.effect.sight ?? Infinity;
-      sight += (Math.min(closed, far) - sight) * Math.min(1, dt * 2.5);
+      sight += (empire.farSight() - sight) * Math.min(1, dt * 2.5);
       if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, dark: darkOn(view.stage), sight, things: standing() });
       else horizon.clear();
     },

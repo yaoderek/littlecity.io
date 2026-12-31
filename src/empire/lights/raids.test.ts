@@ -8,7 +8,7 @@ import { packRuin } from '@/world/damage';
 import { createEmpire, type Empire, type EmpireEvents } from '../lights-api';
 import { raidSize, stolenFrom, theftOf } from './fighting/raids';
 import { inChapter4, orchardTown, play, town, TOWNS } from './testing';
-import { BOAT_EVERY, MEND, POWER, RAID, TRADE } from './tuning';
+import { BOAT_EVERY, MEND, RAID, TRADE } from './tuning';
 
 /** Plays with the player's hands on the game: touched every few seconds; a raid due in the night is played on to morning. */
 function playTouched(e: Empire, seconds: number, from: { play: number; now: number }) {
@@ -181,23 +181,7 @@ describe('ruins and Mend', () => {
   });
 });
 
-describe('powers', () => {
-  test('lightning is cheap enough to buy during a first raid, the bomb a real purchase, the Big One far off', () => {
-    const { e } = inChapter4(1000);
-    const price = Object.fromEntries(e.powers().map((p) => [p.power, p.price]));
-    expect(price.lightning).toBe(POWER.lightning);
-    expect(price.lightning).toBeLessThan(price.bomb!);
-    expect(price.bomb).toBeLessThan(price['big-one']!);
-    expect(e.usePower('lightning')).toBe(false);
-    expect(e.buyPower('lightning')).toBe(true);
-    expect(e.gold).toBe(1000 - POWER.lightning);
-    expect(e.powers().find((p) => p.power === 'lightning')).toMatchObject({ held: 1, price: Math.round(POWER.lightning * POWER.growth) });
-    expect(e.buyPower('big-one')).toBe(false);
-    const back = createEmpire(1, JSON.parse(JSON.stringify(e.snapshot())), 0);
-    expect(back.usePower('lightning')).toBe(true);
-    expect(back.usePower('lightning')).toBe(false);
-  });
-
+describe('the Cannon', () => {
   test("the Cannon joins the tray in chapter 4", () => {
     const { e } = inChapter4(0);
     expect(e.specials().some((s) => s.piece === 'cannon')).toBe(true);

@@ -84,7 +84,7 @@ export interface Facts {
   claimed?: boolean;
   /** (Sea 34) Her ships afloat: launched, not on a slip (absent: as `ships`). "Take the helm" waits for one. */
   afloat?: number;
-  /** (Home 18) Her first charter, trade route or great work, whichever can be done now, and which are done (./realm-todo.ts). */
+  /** (Home 18) Her first trade route or great work, whichever can be done now, and which are done (./realm-todo.ts). */
   realm?: RealmStep | null;
   realmDone?: ReadonlySet<string>;
   /** (Sea 16) The first boat's four steps as the rules give them (`Empire.boatSteps()`): empty before chapter 3 and once she has cast off. */

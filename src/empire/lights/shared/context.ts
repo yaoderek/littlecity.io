@@ -10,7 +10,7 @@ import type { CellKey, EdgeKey } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import type { Light, LightMask } from '../../light';
-import type { EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Power, Producer, SpecialPiece, Town } from '../../lights-api';
+import type { EarnedWhy, EmpireEvents, Find, Gathering, Goal, LighthousePlace, NationId, Producer, SpecialPiece, Town } from '../../lights-api';
 import type { Found } from '../home/gold';
 import type { Home } from '../home/staff';
 import type { SeenBoatyard } from '../sea/boatyard';
@@ -110,7 +110,7 @@ export interface Ctx {
   contentTick(dt: number): boolean;
 
   // ── Home (home/) ──
-  /** (Home 18) Settlements and charters, routes, the great works (home/realm.ts). */
+  /** (Home 18) Settlements, routes, the great works (home/realm.ts). */
   realm: Realm;
   awake(): number;
   restaff(): void;
@@ -144,7 +144,7 @@ export interface Ctx {
   // ── Fighting (fighting/) ──
   raidFrom(id: number): { x: number; z: number };
   raidTick(): boolean;
-  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number; prize?: string | null }): { stolen: number; burnt: number; seenOff: boolean };
+  closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number }): { stolen: number; burnt: number; seenOff: boolean };
   /** (Fighting 30) She is at a helm or looks elsewhere than her town (the raids' own holds). */
   elsewhere(): boolean;
   /** (Fighting 30) An attack a content rules began itself is the one under way now (else the save's clock sends them). */
@@ -152,7 +152,6 @@ export interface Ctx {
   /** (Fighting 42) The raid under way turned back: nothing lost, and the same comes again. */
   callOff(repelled: boolean): void;
   mendPrice(squares: number): { blocks: number; gold: number };
-  powerPrice(p: Power): number;
   warTick(): boolean;
   closeAssault(id: NationId, rep: { repelled: boolean; burnt: number; stolen: boolean }): { stolen: number; burnt: number; seenOff: boolean };
   endExpedition(): void;

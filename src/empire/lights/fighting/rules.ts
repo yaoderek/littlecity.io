@@ -1,9 +1,9 @@
-// Fighting's rules: raids, cannon, battles at sea, Mend, powers. Owner: Fighting.
+// Fighting's rules: raids, cannon, battles at sea, Mend. Owner: Fighting.
 // installFighting() puts the rules other areas call onto the context; fightingApi() is Fighting's part of the Empire.
 
 import { isGun } from '@/core/guns';
 import { rand } from '@/core/rand';
-import type { Empire, NationId, Power } from '../../lights-api';
+import type { Empire, NationId } from '../../lights-api';
 import type { Ctx } from '../shared/context';
 import { NATION_IDS } from '../shared/state';
 import { holdRevenge, revengeDue } from '../neighbours/memory';
@@ -18,7 +18,6 @@ import { isWorlds } from '../shared/own';
 import { dropUpgrades } from '../sea/upgrades';
 import { powerOf } from '../lighthouses/powers';
 import { dropGear } from '../sea/gear';
-import { buyPowerOf, givePowerOf, installPowers, POWERS, priceOf, usePowerOf } from '@/life/lights/fighting/powers/powers';
 
 /** Fighting's own bag of the save (`s.content['@fighting']`, raids.ts): whether a raid has burnt anything yet (the end line's Mend hint), the raids' kinds. */
 export { FIGHTING_BAG };
@@ -50,7 +49,6 @@ const holds = (ctx: Ctx): RaidHolds => {
 
 export function installFighting(ctx: Ctx): void {
   installFoes(ctx);
-  installPowers(ctx);
   const s = ctx.s;
   const emit = ctx.emit;
   const held = holds(ctx);
@@ -159,7 +157,7 @@ export function installFighting(ctx: Ctx): void {
     }
     if (r.under) {
       // Never reported (the page closed mid-raid and Defence did not take it up): closed, nothing lost.
-      if (!sea?.under(r.under.id) && s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false, prize: null });
+      if (!sea?.under(r.under.id) && s.played - r.under.startedAt >= RAID.staleAfter) closeRaid({ repelled: true, burnt: 0, stolen: false });
       return false;
     }
     // (Neighbours 10) A town she fired on comes for her home, in the place of a raid. (Her very first raid is the gentle one: it waits for that.)
@@ -222,9 +220,8 @@ export function installFighting(ctx: Ctx): void {
   }
   /**
    * `took`: gold already carried off in it (an attack from the sea takes it as the chest comes aboard). (Fighting 37)
-   * `prize`: the power a raid beaten off leaves her (lightning; null: none).
    */
-  function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number; prize?: string | null }) {
+  function closeRaid(rep: { repelled: boolean; burnt: number; stolen: boolean; took?: number }) {
     const r = s.raid;
     const under = r.under!;
     const kind = raiderOfRaid(ctx, under.id);
@@ -240,7 +237,6 @@ export function installFighting(ctx: Ctx): void {
     else r.owed = true;
     r.under = null;
     if (burnt > 0) fightingBag(s).grace = true;
-    if (rep.repelled && rep.prize !== null) givePowerOf(ctx, rep.prize ?? 'lightning');
     r.nextAt = s.played + nextIn(ctx, under.id) * (powerOf(s, 'guard') ?? 1); // (Lighthouses 10: the Colossus keeps them off)
     if (left > 0 && !under.first) seaAttacksOf(ctx)?.robbed(left);
     emit('raidEnded', { id: under.id, repelled: rep.repelled, burnt, gold: stolen });
@@ -255,9 +251,6 @@ export function installFighting(ctx: Ctx): void {
     const least = MEND.goldShare * ctx.blockPrice(1);
     if (readFightingBag(s).grace && ctx.blocksLeft() < 1 && s.gold < least) return { blocks: 0, gold: 0 };
     return { blocks, gold };
-  }
-  function powerPrice(p: Power): number {
-    return priceOf(ctx, p);
   }
   /** Nations' assaults only while the game is played; their fleets rebuilt. */
   function warTick(): boolean {
@@ -339,7 +332,7 @@ export function installFighting(ctx: Ctx): void {
     emit('changed', null);
     return true;
   }
-  Object.assign(ctx, { elsewhere, raidBegun, callOff, raidFrom, raidTick, closeRaid, mendPrice, powerPrice, warTick, closeAssault, endExpedition, loseShips });
+  Object.assign(ctx, { elsewhere, raidBegun, callOff, raidFrom, raidTick, closeRaid, mendPrice, warTick, closeAssault, endExpedition, loseShips });
 }
 
 export function fightingApi(ctx: Ctx): Partial<Empire> {
@@ -490,16 +483,6 @@ export function fightingApi(ctx: Ctx): Partial<Empire> {
       if (readFightingBag(s).grace) delete fightingBag(s).grace;
       emit('changed', null);
       return true;
-    },
-    // The raid's powers (src/life/lights/fighting/powers/, `raid: true`); every power is bought and spent by name there.
-    powers() {
-      return POWERS.filter((p) => p.raid).map((p) => ({ power: p.name as Power, price: ctx.powerPrice(p.name as Power), held: s.powers[p.name as Power] ?? 0 }));
-    },
-    buyPower(p) {
-      return buyPowerOf(ctx, p);
-    },
-    usePower(p) {
-      return usePowerOf(ctx, p) !== null;
     },
     setRaided() {
       if (s.raided) return;

@@ -14,10 +14,6 @@ export interface BoatDef {
   /** Columns a second and degrees a second at the helm. */
   top: number;
   turn: number;
-  /** Columns past lit water her lamp carries her. */
-  lamp: number;
-  /** She rides rough water (else it slows her as it does a skiff). */
-  rides: boolean;
   /** Hits her hull takes, her own guns, the pieces from the Shop she carries. */
   hits: number;
   guns: number;

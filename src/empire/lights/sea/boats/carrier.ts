@@ -9,8 +9,6 @@ export const carrier: BoatDef = {
   minutes: 2.5,
   top: 2.1,
   turn: 20,
-  lamp: 150,
-  rides: true,
   hits: 36,
   guns: 2,
   slots: 2,

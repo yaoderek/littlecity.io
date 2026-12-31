@@ -165,6 +165,7 @@ export function createTownsUi(o: {
       return true;
     },
     shake,
+    townName: (id) => townOf(id)?.name ?? '',
     say: o.say,
     ...(o.short ? { short: o.short } : {}),
     bought(map) {

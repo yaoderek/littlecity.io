@@ -2,15 +2,13 @@
 //
 // (Sea 33, Derek 2026-12-18: "You should be able to sail anywhere: you just push into the mist, and the only areas you
 // can't go are the borders of the map.") Nothing turns her back for unlit water any more: no "too rough beyond your
-// light", no water taken, no arrow home. Two plain notes are left, one at a time:
+// light", no water taken, no arrow home. One plain note is left (Home 45: the rough water's went with the squalls):
 //
 //   edge     near the chart's edge (the voyage's `edge`, src/empire/voyage/voyage.ts: she eases over its last
 //            columns and is held at its line): "The chart ends here…". Up from NOTE.edgeOn, gone under NOTE.edgeOff
-//   rough    in a rough patch she does not ride (a squall's; the voyage's `heavy`): "The water is rough here…"
 //
 // The note is the helm's keys line's look (`lc-card lc-job-hint`) set under the top edge where the frame's caption
-// stands (`.lc-job-show`). The dinghy and anything but her helm: no note. Never two at once: one element, one line;
-// it fades in and out and its words change in place.
+// stands (`.lc-job-show`). The dinghy and anything but her helm: no note. It fades in and out.
 
 import lines from './turnback.lines';
 import './turnback.css';
@@ -22,18 +20,16 @@ export const NOTE = {
   edgeOff: 0.2,
 } as const;
 
-export type Note = 'edge' | 'rough';
+export type Note = 'edge';
 
 /** What she feels, as the voyage says it. */
 export interface Felt {
-  heavy: number;
   edge: number;
 }
 
 /** The note for what she feels, or null. `was`: the note up now (the edge's holds until `edge` is under NOTE.edgeOff). */
 export function noteOf(f: Felt, was: Note | null = null): Note | null {
-  if (f.edge >= NOTE.edgeOn || (was === 'edge' && f.edge >= NOTE.edgeOff)) return 'edge';
-  return f.heavy > 0 ? 'rough' : null;
+  return f.edge >= NOTE.edgeOn || (was === 'edge' && f.edge >= NOTE.edgeOff) ? 'edge' : null;
 }
 
 /** The words for a note (`short`: a phone's few). */

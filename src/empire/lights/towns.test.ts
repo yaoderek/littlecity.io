@@ -92,6 +92,5 @@ describe('saved', () => {
     old.setTowns(TOWNS);
     expect(old.towns()[0]!.standing).toBe(STANDING.start);
     expect(old.raidDue).toBeNull();
-    expect(old.powers().every((p) => p.held === 0)).toBe(true);
   });
 });

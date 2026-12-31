@@ -754,7 +754,7 @@ function syncJobs(): void {
     : null;
   if (dockUi) ui.el.append(dockUi.el);
   if (lightsUi) lightsUi.shipMenu = shipMenu;
-  if (lightsUi) lightsUi.openTrade = (ship) => dockUi?.openTrade(ship) ?? false;
+  if (lightsUi) lightsUi.openTrade = (ship) => dockUi?.openShip(ship) ?? false;
   if (lightsUi) lightsUi.openShop = (item) => dockUi?.openShop(null, item) ?? false;
   if (lightsUi) lightsUi.openYard = (key) => shipyardUi?.openYard(key) ?? false;
   // (Interface: at the helm the first Escape closes an open card, the next leaves the helm.)

@@ -8,14 +8,11 @@
 //               world's last EDGE columns are shores. Nothing turns her or takes the helm: (Sea 33, Derek 2026-12-18:
 //               "You should just be able to sail, honestly, infinitely") she sails anywhere on the chart, lit or
 //               not. Only the chart's edge holds her: over its last EDGE_SOFT.band columns she eases and is held
-//               (`edge`, 0 to 1). `lamp`, `heavy` and `taking` say what a rough patch (a squall's) does to her
-//               (../lights/sea/water.ts); the dark itself does nothing to her
+//               (`edge`, 0 to 1). The dark does nothing to her, and (Home 45) nothing founders her
 //   the helm    the first boat (`takeHelm(true)`: she needs her lamp oil) or any ship of the player's
 //               (`takeHelm(id)`), each at her kind's speed and turn
-//   foundering  with `wrecks` on, at the end of `taking` she founders: the rules keep her hull where she sank,
-//               and the helm passes to her dinghy (slow, cannot founder, quicker toward the nearest light),
-//               home within reach of a lit pier or beach. (Slice 03: raising a sunk hull and towing her home is
-//               cut.) With `wrecks` off she is held at the end of `taking` as at the world's edge
+//   the dinghy  every ship of hers sunk, the helm is her dinghy's (slow, quicker toward the nearest light), home within
+//               reach of a lit pier or beach
 //   seeing      she explores a swath SAIL_SIGHT columns either side of her whole track, for good (saved with
 //               the empire's seen mask): `field.look(x, z, SAIL_SIGHT)` along the way from where she last
 //               looked to where she is, at most SWEEP_STEP apart, so no speed or long frame leaves a gap;
@@ -48,7 +45,7 @@ import type { WorldPlan } from '@/world/big/empire-world';
 import { layered } from '@/world/over';
 import { FIND_REACH, type Find } from '@/world/big/finds';
 import type { ShipKind } from '@/empire/lights-api';
-import { craftOf, darkAt, lampOf, seaAt, type RoughPatch, type SeaFelt, type SeaLight } from '@/empire/lights/sea/water';
+import { craftOf, darkAt, type SeaLight } from '@/empire/lights/sea/water';
 import type { Sunk } from '@/empire/lights/sea/state';
 import { DINGHY, type CraftKind } from '@/empire/lights/sea/tuning';
 import { depthIn, lasting, nearestClear, SOLID_TOL, withShapes } from './solid';
@@ -70,13 +67,13 @@ export const EDGE_SOFT = { band: 12, off: 3.5, slow: 0.45 } as const;
 export const LOOK_STEP = 1.5;
 /**
  * She explores this far either side of her track (the light owner's BOAT_SIGHT is 14). (Sea 33: a wider lane, so her
- * voyages visibly open the map behind her; a ship of longer lamp sees wider, `sightOf`.)
+ * voyages visibly open the map behind her. Home 45: the same for every ship; a spyglass widens it, `sightShare`.)
  */
 export const SAIL_SIGHT = 18;
-/** (Sea 33) How far either side of her track a craft explores: SAIL_SIGHT for the first boat, wider for a longer lamp (a galleon 25, a pathfinder 31). */
-export function sightOf(kind: CraftKind): number {
-  return kind === 'dinghy' ? DINGHY.sight : SAIL_SIGHT + Math.max(0, lampOf(kind) - lampOf('first')) / 14;
-}
+/** (Sea 33) How far either side of her track a craft explores. */
+export const sightOf = (kind: CraftKind): number => (kind === 'dinghy' ? DINGHY.sight : SAIL_SIGHT);
+/** The most `sightShare` may widen it. */
+const SIGHT_MOST = 3.4;
 /** Looks along her way are at most this far apart. */
 export const SWEEP_STEP = 1.5;
 
@@ -160,7 +157,7 @@ export interface VoyageRules {
   /** What has become of the finds (a test's rules may leave out salvaged and mended: then only relit is done). */
   finds(): { seen: readonly string[]; relit: readonly string[]; salvaged?: readonly string[]; mended?: readonly string[] };
   // The voyage's rules (the real Empire has them; a test's rules may leave them out: then only the home pier lights
-  // the sea, and nothing founders).
+  // the sea).
   litWater?(): readonly SeaLight[];
   ships?(): readonly { id: number; kind: ShipKind; state: string }[];
   yards?(): readonly { at: number }[];
@@ -195,8 +192,6 @@ export interface VoyageEvents {
   alongside: Mooring;
   /** She lies moored (Sea 37: alongside, her ropes over), or came to rest at her berth. */
   moored: Mooring;
-  /** She went past her lamp's end and foundered (wrecks on): her hull lies here; the helm is her dinghy's. */
-  foundered: { sunk: number; kind: Exclude<CraftKind, 'dinghy'>; x: number; z: number };
   /** The dinghy came home to a lit pier or beach: the helm is released. */
   home: { x: number; z: number };
 }
@@ -228,26 +223,14 @@ export interface Voyage {
   readonly berth: Mooring;
   /** How hard a shore holds her (0 free, 1 at rest against it). */
   readonly held: number;
-  /** The heavy sea (kept for the present drawing until Sea order 03): equal to `heavy`. */
-  readonly rough: number;
-  /** Her lamp: 1 in lit water, falling evenly to 0 at her reach. */
-  readonly lamp: number;
-  /** 1 past her lamp's reach, or in a rough patch she does not ride (60% of her speed); else 0. */
-  readonly heavy: number;
-  /** 0 to 1 over the columns past her reach: at 1 she founders (wrecks on) or is held. */
-  readonly taking: number;
   /** (Sea 33) 0 to 1 over the chart's last EDGE_SOFT.band columns: at 1 she is held (the only place she is). */
   readonly edge: number;
   /** What is at the helm, or was last. */
   readonly craft: Readonly<Craft>;
   /** The first boat (where she lies when another craft is at the helm). */
   readonly first: Readonly<Boat>;
-  /** Rough patches (a squall's): each adds its `adds` to the dark felt inside it. Filled by the sea's things met. */
-  roughPatches: RoughPatch[];
   /** Columns from the nearest lit water (the home pier's, and every light the rules know), 0 inside it. */
   darkAt(x: number, z: number): number;
-  /** What a craft of `kind` would feel at a point. */
-  feel(x: number, z: number, kind?: CraftKind): SeaFelt;
   /** Why the helm cannot be taken now, or null. */
   castOff(craft?: boolean | number): 'unmended' | 'no-ship' | null;
   /** The nearest find within reach of her, if any. */
@@ -335,9 +318,7 @@ export interface VoyageHost {
   saved?: unknown;
   /** Where the wreck lay (the town's beach.ts): her berth is the water nearest it. Else the cove. */
   wreck?: { x: number; z: number; yaw?: number } | null;
-  /** A craft past her lamp's end founders (on from Sea order 05); off, she is held there. */
-  wrecks?: boolean;
-  /** (Sea 33) Her lane's width as a share of her kind's (`sightOf`): the bright lamp's 1.5, Firstlight's and the Cathedral's powers. Left out: 1. */
+  /** (Sea 33) Her lane's width as a share of `sightOf`: the spyglass's, Firstlight's and the Cathedral's powers (SIGHT_MOST at the most). Left out: 1. */
   sightShare?(craft: Readonly<Craft>): number;
   /** Where a ship of the player's lies (her berth), for taking her helm; else she puts out from the home berth. */
   shipAt?(id: number): { x: number; z: number; heading: number } | null;
@@ -549,28 +530,22 @@ export function createVoyage(host: VoyageHost): Voyage {
   const berth: Mooring = { ...landingBerth };
   // (Sea 46: the shipwrecked are met by their own act, never come upon as a find.)
   const finds = plan.finds.filter((f) => f.kind !== 'rescue');
-  const wrecksOn = host.wrecks === true;
 
-  // ── Lit water and the lamp ──
-  const roughPatches: RoughPatch[] = [];
+  // ── Lit water ──
   /** Lit water's sources: the home pier, and every light the rules know (worked out once a step). */
   let sources: readonly { x: number; z: number; reach?: number }[] = [{ x: berth.x, z: berth.z }];
   const light = (): void => {
     sources = [{ x: berth.x, z: berth.z }, ...(rules.litWater?.() ?? [])];
   };
   light();
+  // (Sea 33) How far out she is, for what reads it (the dinghy's way home, things met): it never slows, warns or holds her.
   const dark = (x: number, z: number): number => darkAt(sources, x, z);
-  // (Sea 33) What she feels is a rough patch's alone: the dark (columns from lit water) never slows, warns or holds
-  // her. `dark` is still how far out she is, for what reads it (the dinghy's way home, things met).
-  const feelAt = (x: number, z: number, kind: CraftKind): SeaFelt => ({ ...seaAt(kind, 0, roughPatches, x, z), dark: dark(x, z) });
   // (Sea 33) The chart's edge: 0 until its last EDGE_SOFT.band columns, 1 at the line she is held at. Never the unseen
   // wall of the world's last columns (the helm's stops, src/life/lights/sea/stops.ts).
   const edgeAt = (x: number, z: number): number => {
     const e = Math.min(x, z, size - x, size - z) - EDGE - EDGE_SOFT.off;
     return Math.max(0, Math.min(1, 1 - e / EDGE_SOFT.band));
   };
-  /** Only a test's rules that know nothing of foundering leave this out: then nothing founders. */
-  const sinks = (): boolean => wrecksOn && typeof rules.sink === 'function';
 
   const saved = host.saved as Partial<VoyageSaved> | null | undefined;
   const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -619,7 +594,6 @@ export function createVoyage(host: VoyageHost): Voyage {
 
   let helm = false;
   let held = 0;
-  let felt: SeaFelt = feelAt(boat.x, boat.z, craft.kind);
   let edge = edgeAt(boat.x, boat.z);
   let lookedAt: { x: number; z: number } | null = null;
   let fieldSeen = -1;
@@ -675,7 +649,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     const under = hulls.length ? underHulls(hulls, hullOf(craft.kind)[1] / 2 + COURSE_HULL_PAD, size) : null;
     const shut = (i: number): boolean => {
       const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
-      return under?.has(i) || edgeAt(x, z) >= 1 || feelAt(x, z, craft.kind).taking >= 0.5;
+      return under?.has(i) || edgeAt(x, z) >= 1;
     };
     for (const clear of [3, 2]) {
       const p = seaWay(size, mask, clear, a, { x: c.x, z: c.z, reach: FIND_REACH - 1.5 }, shut);
@@ -1064,7 +1038,7 @@ export function createVoyage(host: VoyageHost): Voyage {
     if (rules.boat.repaired && (!lookedAt || Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) >= LOOK_STEP)) {
       // A jump (a save opened, her berth after the launch's cut): looked at afresh, not swept across.
       const from = lookedAt && Math.hypot(boat.x - lookedAt.x, boat.z - lookedAt.z) < 12 ? lookedAt : null;
-      sweep(field, from, { x: boat.x, z: boat.z }, sightOf(craft.kind) * (craft.kind === 'dinghy' ? 1 : Math.max(1, Math.min(2.6, host.sightShare?.(craft) ?? 1))));
+      sweep(field, from, { x: boat.x, z: boat.z }, sightOf(craft.kind) * (craft.kind === 'dinghy' ? 1 : Math.max(1, Math.min(SIGHT_MOST, host.sightShare?.(craft) ?? 1))));
       lookedAt = { x: boat.x, z: boat.z };
     }
     if (field.version === fieldSeen) return;
@@ -1085,44 +1059,27 @@ export function createVoyage(host: VoyageHost): Voyage {
     }
     return best;
   };
-  /** She went past her lamp's end: her hull is the rules' sunk record, the helm her dinghy's. */
-  const founder = (): void => {
-    const kind = craft.kind as Exclude<CraftKind, 'dinghy'>;
-    const at = { x: boat.x, z: boat.z };
-    const id = rules.sink!({ kind, ship: craft.ship, x: at.x, z: at.z });
-    if (craft.ship !== null) shipPose.delete(craft.ship);
-    dinghy = { x: boat.x, z: boat.z, heading: boat.heading, speed: Math.min(boat.speed, craftOf('dinghy').top), throttle: 0 };
-    [craft, boat] = [{ kind: 'dinghy', ship: null }, dinghy];
-    felt = feelAt(boat.x, boat.z, 'dinghy');
-    awayOnce = true;
-    course = null;
-    emit('foundered', { sunk: id, kind, x: at.x, z: at.z });
-  };
   /** The dinghy within reach of a lit pier or a lit beach: home, and the helm is released. */
   const dinghyHome = (): boolean => {
     if (Math.hypot(berth.x - boat.x, berth.z - boat.z) <= DINGHY.home) return true;
     const l = landing();
     return !!l && l.how !== 'dock' && Math.hypot(l.x - boat.x, l.z - boat.z) <= DINGHY.home && dark(l.x, l.z) === 0;
   };
-  /** One step at the helm (or adrift): her kind's speed and turn, the sea she feels, foundering. */
+  /** One step at the helm (or adrift): her kind's speed and turn, the chart's edge. */
   const sail = (steer: number, wind: SeaWind, t: number): void => {
     light();
     const kind = craft.kind;
     const c = craftOf(kind);
-    felt = feelAt(boat.x, boat.z, kind);
     edge = edgeAt(boat.x, boat.z);
-    let top = c.top * felt.speed * (1 - EDGE_SOFT.slow * edge);
+    let top = c.top * (1 - EDGE_SOFT.slow * edge);
     if (kind === 'dinghy') {
       const l = nearestLight();
       if (Math.abs(turnFrom(boat.heading, headingOf(l.x - boat.x, l.z - boat.z))) <= DINGHY.cone) top = DINGHY.run;
     }
-    // (Sea 33) The chart's edge is a line no craft crosses outward; with wrecks off a rough patch's taking holds her too.
-    const limit = kind === 'dinghy' || sinks() ? edgeAt : (x: number, z: number) => Math.max(edgeAt(x, z), feelAt(x, z, kind).taking);
-    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, limit, hull: hullOf(kind), hulls: v.hulls(), momentum: kind !== 'dinghy' && !course, engine: boatOf(kind)?.engine });
-    felt = feelAt(boat.x, boat.z, kind);
+    // (Sea 33) The chart's edge is a line no craft crosses outward.
+    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, limit: edgeAt, hull: hullOf(kind), hulls: v.hulls(), momentum: kind !== 'dinghy' && !course, engine: boatOf(kind)?.engine });
     edge = edgeAt(boat.x, boat.z);
-    if (kind !== 'dinghy' && felt.taking >= 1 && sinks()) founder();
-    else if (kind === 'dinghy' && helm) {
+    if (kind === 'dinghy' && helm) {
       // Home once she has been away from it (taken at the pier, she is not home at once).
       const at = dinghyHome();
       if (at && awayOnce) {
@@ -1147,18 +1104,6 @@ export function createVoyage(host: VoyageHost): Voyage {
     get held() {
       return held;
     },
-    get rough() {
-      return felt.heavy;
-    },
-    get lamp() {
-      return felt.lamp;
-    },
-    get heavy() {
-      return felt.heavy;
-    },
-    get taking() {
-      return felt.taking;
-    },
     get edge() {
       return edge;
     },
@@ -1168,7 +1113,6 @@ export function createVoyage(host: VoyageHost): Voyage {
     get first() {
       return first;
     },
-    roughPatches,
     darkAt: dark,
     feel(x, z, kind = craft.kind) {
       return feelAt(x, z, kind);
@@ -1259,7 +1203,6 @@ export function createVoyage(host: VoyageHost): Voyage {
         if (coming && (coming.boat !== boat || coming.moor)) coming = null;
         helm = true;
         lookedAt = null;
-        felt = feelAt(boat.x, boat.z, craft.kind);
         edge = edgeAt(boat.x, boat.z);
         return true;
       }
@@ -1296,7 +1239,6 @@ export function createVoyage(host: VoyageHost): Voyage {
       sailIn = null;
       [boat.x, boat.z, boat.heading, boat.speed, boat.throttle] = [to.x, to.z, to.heading, 0, 0];
       lookedAt = null;
-      felt = feelAt(boat.x, boat.z, craft.kind);
       edge = edgeAt(boat.x, boat.z);
       see();
       return true;
@@ -1372,7 +1314,6 @@ export function createVoyage(host: VoyageHost): Voyage {
           const how = sailIn.how, place = sailIn.way.place;
           const tied = sailIn.ropes !== null;
           const r = tied ? 'done' : stepSailIn(sailIn.way, boat, hullOf(craft.kind), solid, v.hulls(), t);
-          felt = feelAt(boat.x, boat.z, craft.kind);
           edge = edgeAt(boat.x, boat.z);
           if (r === 'done') {
             // Alongside: a moment while her ropes go over, then she is moored.

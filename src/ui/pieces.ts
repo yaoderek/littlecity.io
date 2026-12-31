@@ -41,13 +41,6 @@ export interface TrayItem {
   group?: 'land';
 }
 
-/**
- * Empire, chapter 4 (CONTRACTS Stage 3, Interface): the Tools drawer holds the Hand and the Mallet (free), Mend
- * and the three powers after Change, Paint and Erase. Free build's Tools and Mischief drawers are unchanged. (Slice 04f:
- * the Axe of 04d is gone; a right-click on a tree fells it, ./lights/index.ts `fell`.)
- */
-export const EMPIRE_TOOL_IDS: readonly MischiefToolId[] = ['hand', 'mallet', 'mend', 'torch', 'bomb', 'nuke'];
-
 /** Empire: the special pieces bought with gold, in the Buildings drawer (Home 20), in the order they arrive (the block works after the Stall). */
 export const EMPIRE_SPECIALS: readonly PieceId[] = ['stall', 'fountain', 'windmill', 'lighthouse', 'cannon', 'longgun', 'greatgun', 'mortar', 'greatmortar', 'monument'] as PieceId[];
 /** The tab of what is bought whole, where it is not the town's own. */
@@ -187,7 +180,8 @@ export function paintsRuns(id: ItemId): boolean {
 
 /** One tray item; `empire`: as Empire's tray names it. */
 export function trayItem(id: ItemId, empire = false): TrayItem {
-  if (empire && (EMPIRE_TOOL_IDS as readonly string[]).includes(id)) return { id, drawer: 'tools', ...toolInfo()[id as ToolId], ...(id === 'nuke' ? { label: t('Big One'), hint: t('The Big One: a mushroom cloud and a crater') } : {}) };
+  // (Home 45) Empire has no Tools: Paint and Erase end its Blocks.
+  if (empire && (id === 'paint' || id === 'erase')) return { id, drawer: 'build', ...toolInfo()[id] };
   if (isToolId(id)) return { id, drawer: isMischiefTool(id) ? 'mischief' : 'tools', ...toolInfo()[id] };
   if (isLandTool(id)) return { id, drawer: 'nature', ...landInfo()[id], ...(id === 'raise' ? { group: 'land' as const } : {}) };
   if (isWorkItem(id)) return { id, drawer: BOUGHT_IN[id] ?? 'buildings', ...workInfo()[id] };
@@ -197,11 +191,12 @@ export function trayItem(id: ItemId, empire = false): TrayItem {
 
 /** The items of one drawer, in tray order (`empire`: with Empire's own pieces). Keys 1–9 and 0 pick them by position. */
 export function drawerItems(drawer: DrawerId, empire = false): TrayItem[] {
-  if (drawer === 'tools') return [...TOOL_IDS, ...(empire ? EMPIRE_TOOL_IDS : [])].map((id) => trayItem(id, empire));
-  if (drawer === 'mischief') return MISCHIEF_TOOL_IDS.filter((id) => !empire || !(EMPIRE_TOOL_IDS as readonly string[]).includes(id)).map((id) => trayItem(id));
+  if (drawer === 'tools') return empire ? [] : TOOL_IDS.map((id) => trayItem(id));
+  if (drawer === 'mischief') return empire ? [] : MISCHIEF_TOOL_IDS.map((id) => trayItem(id));
   // The Land group comes first in the Nature drawer.
   const land = drawer === 'nature' ? LAND_IDS.map((id) => trayItem(id)) : [];
-  return land.concat(pieceItems(drawer, empire));
+  const tools = empire && drawer === 'build' ? [trayItem('paint', true), trayItem('erase', true)] : [];
+  return land.concat(pieceItems(drawer, empire), tools);
 }
 
 function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
@@ -218,7 +213,7 @@ function pieceItems(drawer: DrawerId, empire: boolean): TrayItem[] {
   return works.length ? [...list.slice(0, at), ...works, ...list.slice(at)] : list;
 }
 
-/** The drawer an item is in (`empire`: as Empire's tray has it: the Hand, Mallet, Mend and powers in Tools). */
+/** The drawer an item is in (`empire`: as Empire's tray has it). */
 export function drawerOf(id: ItemId, empire = false): DrawerId {
   return trayItem(id, empire).drawer;
 }

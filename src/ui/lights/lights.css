@@ -529,28 +529,7 @@
 .lc-part-done .lc-tick::after { content: ''; position: absolute; left: 2.5px; top: 0; width: 3px; height: 6px; border: solid var(--lc-ink); border-width: 0 1.6px 1.6px 0; rotate: 45deg; }
 .lc-part-done > span:last-child { opacity: 0.6; }
 
-/* A power's count when some are held: a small badge on the button's corner (inside it, over nothing else). */
-.lc-held {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border: 1.3px solid var(--lc-ink);
-  border-radius: 7px;
-  background: #f2c14e;
-  color: var(--lc-ink);
-  font-size: 9.5px;
-  font-weight: 800;
-  line-height: 11.5px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
 
-/* Mend's price by the pointer: the fire's pill, without its tail; it never takes the pointer. */
 .lc-mend-pill { pointer-events: none; animation: none; z-index: 3; }
 .lc-mend-pill::after, .lc-mend-pill::before { display: none; }
 .lc-lights-map .lc-mend-pill { display: none; }

@@ -8,8 +8,6 @@ export const towboat: BoatDef = {
   minutes: 0.6,
   top: 2.3,
   turn: 60,
-  lamp: 70,
-  rides: true,
   hits: 8,
   guns: 0,
   slots: 1,

@@ -8,8 +8,6 @@ export const fireship: BoatDef = {
   minutes: 0.4,
   top: 3.0,
   turn: 45,
-  lamp: 50,
-  rides: false,
   hits: 2,
   guns: 0,
   slots: 0,

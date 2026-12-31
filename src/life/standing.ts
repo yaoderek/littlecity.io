@@ -8,7 +8,7 @@ const STANDING: ReadonlySet<string> = new Set([
   'dusk.lamps', 'dusk.silhouettes',
   'lights.discovery', 'lights.doorlight', 'lights.finds', 'lights.firstwindow', 'lights.floating-isles', 'lights.guarded-places',
   'lights.fighting.iron-works', 'lights.fighting.mends',
-  'lights.home.charter', 'lights.home.claim', 'lights.home.earners', 'lights.home.great', 'lights.home.market',
+  'lights.home.claim', 'lights.home.earners', 'lights.home.great', 'lights.home.market',
   'lights.lighthouses.fallen-tower', 'lights.lighthouses.firstlight', 'lights.lighthouses.towers', 'lights.lighthouses.wreckers-rock',
   'lights.mending', 'lights.nations', 'lights.pieces.yards', 'lights.place-stack', 'lights.reef', 'lights.ripe', 'lights.roads', 'lights.ruins',
   'lights.sea.boatyard', 'lights.sea.jobs', 'lights.sea.racers-dock', 'lights.sea.shop', 'lights.shore.firepool', 'lights.shore.ground', 'lights.shore.runon',

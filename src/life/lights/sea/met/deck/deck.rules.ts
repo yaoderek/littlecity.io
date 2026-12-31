@@ -10,7 +10,7 @@
 //   - which entry, by the save's seed, the count of voyages and the count dealt: never the one dealt last;
 //   - where: DECK.near to DECK.far columns ahead of her bow (within DECK.cone degrees), on open water, never
 //     within DECK.keep columns of a pier (home's, a shipyard's) or a lighthouse (its tower or where a boat lies
-//     off it); the entry may refuse the spot (a squall: only in dark water).
+//     off it); the entry may refuse the spot.
 //   - never in the picture (Sea 52, src/empire/lights/shared/births.ts): what comes to her begins beside or behind her,
 //     out of sight; what lies still (`still`) ahead, as far out as it takes to be a speck, and she sails up to it; weather
 //     (`grows`) where it was, for it grows from nothing. No such place now: tried again a second later.
@@ -20,7 +20,7 @@
 // near her already; then the fights are tried first. The rest (sights, weather) fill the time between.
 // Leaving the helm ends the thing (`off`: it goes as it would, under or away; without one it is cut), but not a fight while a ship of hers is there to fight on (Fighting 32: it goes
 // on against the ship that leads them, foes.ts `leadOf`). Closing the game cuts any: only what a thing leaves is saved, in
-// the entry's own bag. What the dealt thing does to her (rough patches, a sideways set, her sight) is read
+// the entry's own bag. What the dealt thing does to her (a sideways set, her bow drawn round) is read
 // back by the sea and handed to the voyage.
 //
 // Its bag (`state.content.deck`): voyages (helm taken, counted), dealt (things dealt, counted), last (the
@@ -29,7 +29,6 @@
 import { keyX, keyZ } from '@/core/grid';
 import { rand } from '@/core/rand';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
-import type { RoughPatch } from '@/empire/lights/sea/water';
 import { inSight, SIGHT, unseenSpot } from '@/empire/lights/shared/births';
 import { defineRules } from '@/empire/lights/shared/content';
 import type { Ctx } from '@/empire/lights/shared/context';
@@ -86,14 +85,10 @@ export interface Her {
 
 /** What the dealt thing does to her now. */
 export interface MetEffect {
-  /** Rough patches (water.ts: each adds its `adds` to the dark felt inside it). */
-  patches: RoughPatch[];
   /** A sideways set (columns a second). */
   set: { x: number; z: number };
   /** (Fighting 27) Her bow drawn round by it (degrees a second, + to port). Left out: not. */
   turn?: number;
-  /** Her sight closed to this many columns, or null. */
-  sight: number | null;
 }
 
 /** An entry of the deck: the rules of one thing met at sea. */
@@ -123,7 +118,7 @@ export interface MetEntry {
   off?(): void;
   /** What it does to her now (left out: nothing). */
   effect?(her: Readonly<Her>): Partial<MetEffect>;
-  /** Every frame, dealt or not: what it left (a spar to pick up, people aboard to come ashore). */
+  /** Every frame, dealt or not: what it left (people aboard to come ashore). */
   always?(dt: number, her: Readonly<Her>): void;
 }
 
@@ -187,7 +182,7 @@ export const seekInDeck = (ctx: Ctx, names: () => readonly string[]): void => vo
 /** Her hunts look for this one. */
 export const soughtInDeck = (ctx: Ctx, name: string): boolean => tableOf(ctx).sought?.().includes(name) ?? false;
 
-const NONE: MetEffect = Object.freeze({ patches: [], set: { x: 0, z: 0 }, sight: null }) as MetEffect;
+const NONE: MetEffect = Object.freeze({ set: { x: 0, z: 0 } }) as MetEffect;
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 function readPrepared(p: unknown): Pick<DeckBag, 'prepared'> {
   const o = p && typeof p === 'object' ? (p as Record<string, unknown>) : null;
@@ -349,7 +344,7 @@ export default defineRules<DeckBag, Deck>({
             if (!current.step(dt, her)) end(fought);
             else {
               const f = current.effect?.(her) ?? {};
-              effect = { patches: f.patches ?? [], set: f.set ?? { x: 0, z: 0 }, sight: f.sight ?? null, ...(f.turn ? { turn: f.turn } : {}) };
+              effect = { set: f.set ?? { x: 0, z: 0 }, ...(f.turn ? { turn: f.turn } : {}) };
             }
             return;
           }

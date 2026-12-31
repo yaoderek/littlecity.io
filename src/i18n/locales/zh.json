@@ -128,9 +128,6 @@
   "Skip": "跳过",
   "+{n}/min": "+{n}/分",
   "The Red Sails’ fort": "红帆的堡垒",
-  "No lightning held: buy a strike first": "没有闪电了：先买一道",
-  "No bomb held: buy one first": "没有炸弹了：先买一颗",
-  "No Big One held: buy it first": "没有核弹：先买一颗",
   "that is not damaged": "那个没有损坏",
   "Not enough blocks or gold to mend this: {gold} gold": "方块和金币都不够修补这里：要 {gold} 金币",
   "click something that needs mending": "点一处需要修补的东西",
@@ -420,11 +417,11 @@
   "Sails in the mist! Raiders are coming.": "雾里有帆！海盗要来了。",
   "Seen off, but they took {gold} gold.": "击退了，但他们抢走了 {gold} 金币。",
   "Seen off.": "击退了。",
-  "They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.": {
-    "other": "他们烧了 {n} 座房子，抢走 {gold} 金币。修补：工具，修补。"
+  "They burnt {n} buildings and took {gold} gold. Click them to mend them.": {
+    "other": "他们烧了 {n} 座房子，抢走 {gold} 金币。点它们就能修好。"
   },
-  "They burnt {n} buildings. Mend them: Tools, Mend.": {
-    "other": "他们烧了 {n} 座房子。修补：工具，修补。"
+  "They burnt {n} buildings. Click them to mend them.": {
+    "other": "他们烧了 {n} 座房子。点它们就能修好。"
   },
   "This island has no coast for a harbour.": "这座岛没有能建港口的海岸。",
   "This island has no room for a forum.": "这座岛没有地方建古罗马广场。",
@@ -568,8 +565,6 @@
   "Ground": "地面",
   "Nature": "自然",
   "Tools": "工具",
-  "Big One": "核弹",
-  "The Big One: a mushroom cloud and a crater": "大家伙：一朵蘑菇云，一个大坑",
   "{label}:": "{label}：",
   "Shorter": "变短",
   "Longer": "变长",

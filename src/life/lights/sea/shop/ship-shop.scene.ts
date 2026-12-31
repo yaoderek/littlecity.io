@@ -1,6 +1,6 @@
 // `?empire=new&ready=ship-shop` (Sea 29): the Shop on a ship's card. Chapter 6, her first boat and three cogs at the
 // yard's quay (the listed `fleet` scene); the fishing net unlocked (one in the store), the rest still to unlock; 1,500
-// gold. The Gull's card opens on Shop: buy a net and it goes straight onto her; unlock the bright lamp and it pops in.
+// gold. The Gull's card opens on Shop: buy a net and it goes straight onto her; unlock the spyglass and it pops in.
 
 import { defineScene, type SceneHandle } from '@/app/ready/scene';
 import { contentOf } from '@/empire/lights/shared/content';
@@ -15,7 +15,7 @@ let gull: number | null = null;
 export default defineScene({
   id: 'ship-shop',
   name: 'The Shop on a ship’s card',
-  sees: 'Chapter 6, her ships at the quay, 1,500 gold. The Gull’s card is open on Shop: the fishing net unlocked (one in store), the bright lamp, long guns, heavy, chain and fire shot and the mortar each with its unlock price; buy one and it goes straight onto her.',
+  sees: 'Chapter 6, her ships at the quay, 1,500 gold. The Gull’s card is open on Shop: the fishing net unlocked (one in store), the spyglass, long guns, heavy, chain and fire shot and the mortar each with its unlock price; buy one and it goes straight onto her.',
   from: 'fleet',
   make({ st, look, state }) {
     inTheDay(state);

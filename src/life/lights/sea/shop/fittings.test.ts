@@ -151,7 +151,6 @@ describe('the fittings (Fighting 23 §5)', () => {
     expect(gearNotes(['rudder'], 'sails')?.text).toBe('↻ +35%');
     expect(gearNotes(['plating'], 'hull')?.text).toBe('+40%');
     expect(gearNotes(['swivel'], 'guns')?.text).toBe('↺ +30%');
-    expect(gearNotes(['spyglass'], 'lamp')?.text).toBe('◎ ×2');
     expect(gearNotes([], 'sails')).toBeNull();
   });
 

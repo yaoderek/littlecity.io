@@ -131,9 +131,6 @@
   "Skip": "Passer",
   "+{n}/min": "+{n}/min",
   "The Red Sails’ fort": "Le fort des Voiles Rouges",
-  "No lightning held: buy a strike first": "Pas de foudre en réserve : achètes-en d’abord",
-  "No bomb held: buy one first": "Pas de bombe en réserve : achètes-en une d’abord",
-  "No Big One held: buy it first": "Pas de bombe A en réserve : achète-la d’abord",
   "that is not damaged": "ce n’est pas abîmé",
   "Not enough blocks or gold to mend this: {gold} gold": "Pas assez de blocs ni d’or pour réparer ceci : {gold} or",
   "click something that needs mending": "clique sur quelque chose à réparer",
@@ -431,13 +428,13 @@
   "Sails in the mist! Raiders are coming.": "Des voiles dans la brume ! Des pillards arrivent.",
   "Seen off, but they took {gold} gold.": "Repoussés, mais ils ont pris {gold} or.",
   "Seen off.": "Repoussés.",
-  "They burnt {n} buildings and took {gold} gold. Mend them: Tools, Mend.": {
-    "one": "Ils ont brûlé {n} bâtiment et pris {gold} or. Répare-le : Outils, Réparer.",
-    "other": "Ils ont brûlé {n} bâtiments et pris {gold} or. Répare-les : Outils, Réparer."
+  "They burnt {n} buildings and took {gold} gold. Click them to mend them.": {
+    "one": "Ils ont brûlé {n} bâtiment et pris {gold} or. Clique dessus pour le réparer.",
+    "other": "Ils ont brûlé {n} bâtiments et pris {gold} or. Clique dessus pour les réparer."
   },
-  "They burnt {n} buildings. Mend them: Tools, Mend.": {
-    "one": "Ils ont brûlé {n} bâtiment. Répare-le : Outils, Réparer.",
-    "other": "Ils ont brûlé {n} bâtiments. Répare-les : Outils, Réparer."
+  "They burnt {n} buildings. Click them to mend them.": {
+    "one": "Ils ont brûlé {n} bâtiment. Clique dessus pour le réparer.",
+    "other": "Ils ont brûlé {n} bâtiments. Clique dessus pour les réparer."
   },
   "This island has no coast for a harbour.": "Cette île n’a pas de côte pour un port.",
   "This island has no room for a forum.": "Cette île n’a pas de place pour un forum.",
@@ -581,8 +578,6 @@
   "Ground": "Sol",
   "Nature": "Nature",
   "Tools": "Outils",
-  "Big One": "Bombe A",
-  "The Big One: a mushroom cloud and a crater": "La grosse : un champignon atomique et un cratère",
   "{label}:": "{label} :",
   "Shorter": "Plus court",
   "Longer": "Plus long",

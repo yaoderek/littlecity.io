@@ -9,8 +9,6 @@ export const catamaran: BoatDef = {
   minutes: 0.5,
   top: 3,
   turn: 95,
-  lamp: 60,
-  rides: false,
   hits: 3,
   guns: 0,
   slots: 2,

@@ -9,8 +9,6 @@ export const steamer: BoatDef = {
   minutes: 0.75,
   top: 2.9,
   turn: 40,
-  lamp: 90,
-  rides: true,
   hits: 7,
   guns: 2,
   slots: 2,

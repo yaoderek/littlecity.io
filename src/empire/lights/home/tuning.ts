@@ -222,11 +222,11 @@ export const SERVES: Readonly<Partial<Record<ProducerKind, number>>> = {
 export const EARNERS = { glassworks: 'frigate', exchange: 'galleon', mint: 'ironclad' } as const;
 
 /**
- * (Home 18) The market post: a Block's home price and what each one bought adds to it (gentler than BLOCK_PRICE, never
- * dearer: ten cost 194, the next ten 381); what one sells for and what each one sold takes off it. `sell` is under the cheapest Block there is (13.2), so
- * trading makes no gold. A step home each BLOCK_EASE. `price`: what the post costs; `swing`: how many steps lay the arrow right over.
+ * (Home 45, Derek: no price that drifts) The market post: what a Block costs there and what one sells for, always. `buy`:
+ * what each of ten cost there on average before. `sell`: a works whose every Block is sold pays for itself slowly, far
+ * under what sailing brings.
  */
-export const MARKET = { home: 14, growth: 1.07, sell: 12, fall: 0.96, swing: 20 } as const;
+export const MARKET = { buy: 20, sell: 5 } as const;
 
 /** A second town by Flag (Stage 4): a Flag planted on lit land more than 40 columns from every town's flag founds one. */
 export const FLAG_TOWN = { apart: 40 } as const;
@@ -262,19 +262,15 @@ export const FIRST_DUSK = 315;
 /** Offered in turn (Slice 03b): the LATER producers are offered from this many people (was the Flag's offer). */
 export const LATER_FROM = { people: 12 } as const;
 
-// ── (Home 18, part 2) Settlements and their charters, trade routes, great works (./realm.ts) ──
+// ── (Home 18, part 2) Settlements, trade routes, great works (./realm.ts) ──
 
 /** A settlement: one of these of hers on another island than her landing's, more than FLAG_TOWN.apart columns from every town of hers, founds one. */
 export const SETTLERS = ['shop', 'inn', 'smithy', 'watermill', 'barn', 'greenhouse', 'bandstand', 'theatre', 'port', 'brickworks', 'factory', 'countinghouse', 'glassworks', 'exchange', 'mint', 'rocketworks', 'charthouse'] as const;
 /** Columns of land looked over, at the most, to tell whether a building stands on her landing's own island. */
 export const ISLAND_MOST = 9000;
 
-/**
- * A settlement's charter, one of three. `timber`: its block works make this many times the Blocks; `trade`: its buildings
- * this many times the gold; `harbour`: ships from a yard there cost this share and take this share of the time, and a
- * route with an end there pays `route` times. The first is free; `change`: gold to take another.
- */
-export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minutes: 0.5, route: 1.25 }, change: 1000 } as const;
+/** (Home 45) Settlements took a charter once, 1,000 gold to change: given back for each a save still holds. */
+export const OLD_CHARTER = 1000;
 
 /**
  * A trade route: gold a second by the columns between its two harbours, `base + columns × per`, `least` to `most` (Home 33:
@@ -283,32 +279,14 @@ export const CHARTER = { timber: 1.5, trade: 1.25, harbour: { price: 0.75, minut
  */
 export const ROUTE = { base: 0.24, per: 1 / 1250, least: 0.28, most: 0.56, slots: 2, by: { cog: 1, pathfinder: 1.25, frigate: 1.75, galleon: 6, ironclad: 12 } as Partial<Record<ShipKind, number>> } as const;
 
-/** Raiders on a route: robbed, she earns nothing for `robbed` seconds of play (she limps home and mends). */
-export const ROUTE_RAID = {
-  /** (Home 38) Guns from which a trader needs no escort: she drives it off herself (a frigate and up). */
-  armed: 8,
-  robbed: 240,
-  /** Seconds of play from her first route to the first raider, and between one raider and the next (least, most). */
-  first: 240,
-  every: [420, 780],
-  /** Columns off the trader it is first seen, its pace (a trader sails 1.8 a second), the balls it takes, the seconds it lies alongside. */
-  from: 22,
-  speed: 2.5,
-  hits: 4,
-  alongside: 8,
-  /** An escort fires on it within `reach` columns, a ball each `each` seconds, and `off` hits drive it away. */
-  guard: { reach: 11, each: 2.4, off: 3 },
-  /** Sunk by her own guns, its wreckage pays ../sea/pay.ts PAY.routeRaider. */
-} as const;
-
 /**
  * What stands on her harbour's water (Home 18; Home 30: pieces on the build bar, their price in ../shared/tuning.ts SPECIAL).
  * Each comes to the bar once there is a use for it: the dry dock by a shipyard and the sea fort, each to a fleet of `ships`,
  * the great market once a market post stands. `slots`: routes more at every harbour, for each. A yard builds one time
- * faster for each dry dock. No raider touches a trader within `guards` columns of a fort.
+ * faster for each dry dock. (Home 45) The sea fort kept raiders off traders; with those gone it is only to look at.
  */
 export const GREAT = {
   drydock: { ships: 2 },
   greatmarket: { slots: 1 },
-  seafort: { guards: 90, ships: 3 },
+  seafort: { ships: 3 },
 } as const;

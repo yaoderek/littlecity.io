@@ -7,7 +7,7 @@ import { setMapSize } from '@/core/grid';
 import { BEACON_REACH, maskOf, FIRE_REACH, type Light } from '@/empire/light';
 import { generateEmpireWorld, type EmpireWorld } from '@/world/big/empire-world';
 import { FIND_REACH } from '@/world/big/finds';
-import { CRAFT, LAMP, LIT_WATER, TAKING } from '@/empire/lights/tuning';
+import { CRAFT, LIT_WATER } from '@/empire/lights/tuning';
 import { directionOf, HELM, HULL, hullFits, hullPoints, stepBoat, steerToward, targetSpeed, turnFrom, type Afloat } from './sailing';
 import { depthIn, SOLID_TOL } from './solid';
 import { BERTH_REACH, createVoyage, EDGE, EDGE_SOFT, LOOK_STEP, SAIL_SIGHT, sweep, type Voyage, type VoyageHost, type VoyageRules } from './voyage';
@@ -286,7 +286,7 @@ describe('the boat', () => {
     for (const p of track) for (const [dx, dz] of [[14, 0], [-14, 0], [0, 14], [0, -14], [9, 9], [-9, -9]] as const) expect(field.seen(Math.floor(p.x + dx), Math.floor(p.z + dz))).toBe(true);
   });
 
-  test('(Sea 33) far out past her old lamp end her lane is explored SAIL_SIGHT either side, into the saved seen array (its size fixed however far she sails); a bright lamp widens it', () => {
+  test('(Sea 33) far out her lane is explored SAIL_SIGHT either side, into the saved seen array (its size fixed however far she sails); `sightShare` widens it', () => {
     const w = worldOf(7);
     const fire = w.plan.landing.fire;
     const run = (share?: number) => {
@@ -304,7 +304,7 @@ describe('the boat', () => {
       return { seen, field, track, bytes: seen.byteLength };
     };
     const plain = run();
-    const far = plain.track.filter((p) => p.far > LAMP.first + TAKING);
+    const far = plain.track.filter((p) => p.far > 53);
     expect(far.length).toBeGreaterThan(100);
     // Square across her track either side, SAIL_SIGHT − 1 out: explored (whatever her heading, one of the pair lies across it).
     const r = SAIL_SIGHT - 1.5;
@@ -316,7 +316,7 @@ describe('the boat', () => {
     // Kept: a field made again from the saved array sees the same lane.
     const again = maskOf(w.plan.size, [], new Uint8Array(plain.seen));
     for (const p of far.filter((_, i) => i % 25 === 0)) expect(again.seen(Math.floor(p.x), Math.floor(p.z))).toBe(true);
-    // The bright lamp (1.5): more explored for the same voyage.
+    // Seeing half as far again: more explored for the same voyage.
     const count = (a: Uint8Array) => a.reduce((n, x) => n + (x ? 1 : 0), 0);
     expect(count(run(1.5).seen)).toBeGreaterThan(count(plain.seen) * 1.2);
   });
@@ -357,26 +357,21 @@ describe('the boat', () => {
     expect(v.solid(w.plan.size - 1, 128)).toBe(true);
   });
 
-  test.each(SEEDS)('seed %i: (Sea 33) nothing turns her back: out toward the capital, far past her old lamp end, nothing slows, warns or holds her', (seed) => {
+  test.each(SEEDS)('seed %i: (Sea 33) nothing turns her back: out toward the capital, far from any light, nothing holds her', (seed) => {
     const { v, w } = boatIn(seed);
     // Out along the seaway to the beacon, then straight on out toward the capital at full sail.
     sailTheWay(v, w);
     const cap = w.plan.capital;
-    let most = 0, felt = 0, least = 1, edge = 0;
+    let most = 0, edge = 0;
     for (let t = 0; t < 240; t += 0.1) {
       v.steer = steerToward(v.boat as never, cap.x, cap.z, v.solid);
       v.step(0.1, WIND);
       most = Math.max(most, v.darkAt(v.boat.x, v.boat.z));
-      felt = Math.max(felt, v.heavy, v.taking);
-      least = Math.min(least, v.lamp);
       edge = Math.max(edge, v.edge);
-      expect(v.rough).toBe(v.heavy);
     }
-    expect(felt).toBe(0);
-    expect(least).toBe(1);
     expect(edge).toBe(0);
     // (Before Sea 33 she was held at 45 + 8 columns from lit water.)
-    expect(most).toBeGreaterThan(LAMP.first + TAKING + 20);
+    expect(most).toBeGreaterThan(73);
     expect(LIT_WATER).toBe(30);
   });
 
@@ -410,9 +405,6 @@ describe('the boat', () => {
     expect(off()).toBeGreaterThan(EDGE + EDGE_SOFT.off - 0.6);
     expect(off()).toBeLessThan(EDGE + EDGE_SOFT.off + 0.6);
     expect(slowest).toBeLessThan(CRAFT.first.top * 0.9);
-    // Nothing else: no water, no heavy sea, her lamp whole.
-    expect(v.taking).toBe(0);
-    expect(v.heavy).toBe(0);
     // Turned about (held still, she turns at her least rate: HELM.minTurn of her turn), she sails off at once.
     const [ox, oz] = directionOf(at!.heading);
     const h0 = v.boat.heading;

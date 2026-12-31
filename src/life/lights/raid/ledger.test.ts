@@ -53,7 +53,7 @@ describe('the end line, in words (Fighting 03a)', () => {
       { key: 'raid.lost', vars: { burnt: 1, gold: 12 } },
       { key: 'raid.mendHow', vars: {} },
     ];
-    expect(sayRaidEnd(said, piece)).toBe('Beaten off: 1 ship sunk, 3 raiders in the sea. They never reached the house. Burnt: 1 building. Taken: 12 gold. Mend: Tools, Mend, tap the ruin.');
+    expect(sayRaidEnd(said, piece)).toBe('Beaten off: 1 ship sunk, 3 raiders in the sea. They never reached the house. Burnt: 1 building. Taken: 12 gold. Click the hammer over a ruin to mend it.');
     expect(sayRaidEnd([{ key: 'raid.beatenOff', vars: { sunk: 0, sea: 1 } }, { key: 'raid.nothingLost', vars: {} }], piece)).toBe('Beaten off: 1 raider in the sea. Nothing lost.');
     expect(sayRaidEnd([{ key: 'raid.beatenOff', vars: { sunk: 1, sea: 2, back: 1 } }, { key: 'raid.nothingLost', vars: {} }], piece)).toBe('Beaten off: 1 ship sunk, 2 raiders in the sea, 1 party driven back. Nothing lost.');
     expect(sayRaidEnd([{ key: 'raid.beatenOff', vars: { sunk: 0, sea: 0, back: 2 } }], piece)).toBe('Beaten off: 2 parties driven back.');

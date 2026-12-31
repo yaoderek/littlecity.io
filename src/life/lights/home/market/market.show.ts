@@ -1,5 +1,5 @@
 // The market posts of her harbour (Home 18; Home 30: pieces she sets down, drawn by src/gen/marketpost): what moves on them.
-// The beam of the scales tips as the price leans (the pan of Blocks goes down as they grow dear), easing as she trades; a
+// The beam of the scales sways a little; a
 // keeper stands between counter and scales. One set down comes down with a drop and a soft squash. The card a click on one
 // opens: src/ui/lights/works/market-ui.ts. Owner: Home.
 
@@ -8,7 +8,7 @@ import { compose, rotationY, rotationZ, scaling, translation } from '@/core/mat4
 import { wholeCells } from '@/core/whole';
 import type { Empire } from '@/empire/lights-api';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
-import { beamMesh, panMesh, SCALES, TIP } from '@/parts/lights/market-post';
+import { beamMesh, panMesh, SCALES } from '@/parts/lights/market-post';
 import { wholeFrame } from '@/parts/lights/whole-works';
 import { poseOf } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
@@ -44,8 +44,6 @@ interface State {
   posts: Map<CellKey, Standing> | null;
   list: Standing[];
   clock: number;
-  /** The beam's tip now. */
-  tip: number;
 }
 
 const gone = (p: Standing): void => {
@@ -68,7 +66,7 @@ function look(st: State): void {
 
 export default defineSystem<State>({
   id: 'lights.home.market',
-  create: (ctx) => ({ stage: ctx.stage, seed: ctx.seed, shape: null, fresh: false, pool: new MeshPool(ctx.stage), posts: null, list: [], clock: 0, tip: 0 }),
+  create: (ctx) => ({ stage: ctx.stage, seed: ctx.seed, shape: null, fresh: false, pool: new MeshPool(ctx.stage), posts: null, list: [], clock: 0 }),
   sync(st, next: { shape: ShapePlan }) {
     st.fresh ||= st.shape?.world !== next.shape.world;
     st.shape = next.shape;
@@ -82,9 +80,8 @@ export default defineSystem<State>({
       look(st);
     }
     st.pool.begin();
-    if (st.list.length) st.tip += (Math.max(-1, Math.min(1, e.market().lean)) * TIP - st.tip) * Math.min(1, dt * 2.5);
     // (It rests with the smallest sway, held drawings four a second, as the town's signs do.)
-    const tip = st.tip + 0.018 * Math.sin(Math.floor(st.clock * 4) * 0.42);
+    const tip = 0.018 * Math.sin(Math.floor(st.clock * 4) * 0.42);
     for (const p of st.list) {
       const { x, y, z, yaw } = p.at, t = (st.clock - p.put) / DROP, k = (st.clock - p.put - DROP) / SETTLE;
       if (!p.done) {
@@ -99,7 +96,7 @@ export default defineSystem<State>({
         if (t < 1) continue;
       }
       const base = compose(translation(x, y, z), rotationY(yaw));
-      // The Blocks' pan hangs on the left arm: dear, it goes down (a turn to the left is a positive turn about Z).
+      // (The Blocks' pan hangs on the left arm.)
       st.pool.draw('beam', beamMesh, compose(base, translation(SCALES.x, SCALES.y, SCALES.z + 0.05), rotationZ(tip)));
       for (const s of [-1, 1] as const)
         st.pool.draw(s < 0 ? 'blocks' : 'gold', () => panMesh(s < 0 ? 'blocks' : 'gold'), compose(base, translation(SCALES.x + s * SCALES.arm * Math.cos(tip), SCALES.y + s * SCALES.arm * Math.sin(tip), SCALES.z + 0.05)));

@@ -1,5 +1,5 @@
 // The market post (Home 18, 30): `?empire=new&ready=market-post`. The chapter 2 town with a pier, a market post set down by
-// it, and gold and Blocks in hand, so the price can be seen to lean both ways and drift home.
+// it, and gold and Blocks in hand.
 
 import { defineScene } from '@/app/ready/scene';
 import { keyX, keyZ } from '@/core/grid';
@@ -31,7 +31,7 @@ export function pier(st: Stage): void {
 export default defineScene({
   id: 'market-post',
   name: 'The market post',
-  sees: 'A market post by the pier, its scales level. Click it: buy and sell Blocks, and watch the arrow and the scales tip as you do. Buildings has another.',
+  sees: 'A market post by the pier, its scales level. Click it: a Block costs 20 gold and sells for 5, always. Buildings has another.',
   from: 'town',
   make({ st, look }) {
     pier(st);

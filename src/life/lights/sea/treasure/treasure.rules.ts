@@ -25,7 +25,6 @@ import { defineRules } from '@/empire/lights/shared/content';
 import { key } from '@/core/grid';
 import { townMet, wreckedAt } from '../rescue/early';
 import { at as rowAt, PAY, stageWith } from '@/empire/lights/sea/pay';
-import { givePowerOf } from '../../fighting/powers/powers';
 import { layLead, laySpot, type LayWorld, type Shun } from './lay';
 import { GREAT, mapOf, MAPS, QUARTERS, type MapDef, type P } from './maps';
 
@@ -297,7 +296,6 @@ export default defineRules<TreasureBag, Treasure>({
         const m = mapOf(bag.up);
         if (!m || !api.canDig(x, z)) return null;
         bag.dug.push(m.id);
-        givePowerOf(ctx, 'bomb'); // (Fighting 37) and a bomb lay with it
         bag.up = null;
         bag.wait = ctx.s.played + TREASURE.next;
         if (m !== GREAT) bag.purse = { gold: api.holds + (bag.purse?.gold ?? 0), x, z };

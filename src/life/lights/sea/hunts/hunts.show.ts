@@ -15,7 +15,6 @@ import whirlpool from '../hostile/whirlpool/whirlpool.rules';
 import { sealifeBy } from '../life/sealife.show';
 import dolphins from '../met/dolphins/dolphins.rules';
 import manta from '../met/manta/manta.rules';
-import squall from '../met/squall/squall.rules';
 import { seaOf } from '../show';
 import wrecks from '../wrecks/wrecks.rules';
 import lines from './hunts.lines';
@@ -73,7 +72,7 @@ export default defineSystem<State>({
       ...sealifeBy(st.stage, b.x, b.z),
       manta: ray && !ray.angry && ray.phase === 'glide' ? Math.hypot(ray.x - b.x, ray.z - b.z) : null,
       dolphins: pod?.riding === true,
-      storm: Math.max(contentOf(e, squall)?.depth(b.x, b.z) ?? 0, contentOf(e, roughSea)?.stormAt(b.x, b.z) ?? 0),
+      storm: contentOf(e, roughSea)?.stormAt(b.x, b.z) ?? 0,
       pull: contentOf(e, whirlpool)?.flowAt(b.x, b.z)?.u ?? 0,
     });
   },

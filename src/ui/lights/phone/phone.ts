@@ -34,7 +34,7 @@ export interface Phone {
 }
 
 /** The drawers' pictures, for their tabs. */
-const TAB: Readonly<Record<string, string>> = { build: 'marble', buildings: 'stall', harbour: 'lighthouse', defence: 'cannon', nature: 'tree', tools: 'mend', mischief: 'bomb' };
+const TAB: Readonly<Record<string, string>> = { build: 'marble', buildings: 'stall', harbour: 'lighthouse', defence: 'cannon', nature: 'tree', };
 /** A piece's name stays over it this long after the tap (ms). */
 const NAME_MS = 1300;
 /** Frames between looks at what is open. */

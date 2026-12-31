@@ -7,7 +7,7 @@
 //               (In Empire this line takes the place of the base game's "Raiders off the coast!" card.)
 //               (Fighting 03b: the lines now stand on the guide's paper note, src/life/lights/raid/kept.ts; none here.)
 //   the end     the rules' `raidEnded`: one line saying what happened ("Seen off." / "They burnt 2 buildings
-//               and took 40 gold. Mend them: Tools, Mend.").
+//               and took 40 gold. Click them to mend them.").
 //
 // The guns' bubbles are the Defence owner's and left alone. Nothing here decides anything.
 

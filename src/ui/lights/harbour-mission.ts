@@ -8,7 +8,7 @@
 //   meets      a light brig comes by day and her gun sinks it: "Your Cannon got one!"
 //   Mortar     once it is offered: in her hand, as the Cannon was
 //
-// Silent while the first raid's tools are shown (./raid-tools.ts), and in any raid. Owner: Fighting.
+// Silent in any raid. Owner: Fighting.
 
 import { CELL_H, columnIndex, key, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import { isGrownGun } from '@/core/guns';
@@ -17,7 +17,6 @@ import { contentOf } from '@/empire/lights/shared/content';
 import type { LifeStage } from '@/life/api';
 import lines from '@/life/lights/fighting/town-guns/town-guns.lines';
 import rules from '@/life/lights/fighting/town-guns/town-guns.rules';
-import { toolsOf } from '@/life/lights/fighting/tools/tools.show';
 import { addTodos } from '@/life/lights/todo';
 import { inJob } from '@/life/lights/view';
 import { el } from '../dom';
@@ -51,8 +50,6 @@ export function createHarbourMission(o: {
   can(e: Edit): boolean;
   /** The top of the ground at a square is seen and clicked from the view as it is now. */
   seen(cell: CellKey): boolean;
-  /** The first raid's tools are being shown. */
-  teaching(): boolean;
   tray(): { select(id: ItemId): void; inHand: ItemId | null } | null;
   screen(p: [number, number, number]): readonly [number, number];
   look(x: number, z: number): void;
@@ -78,7 +75,7 @@ export function createHarbourMission(o: {
 
   const TEXT = { place: 'town-guns.place', upgrade: 'town-guns.first-up', mortar: 'town-guns.build-mortar' } as const;
   const off = addTodos(o.stage, () => {
-    const asks = o.teaching() ? null : (api()?.asks ?? null);
+    const asks = api()?.asks ?? null;
     return asks ? [{ id: HARBOUR_ROW, text: lines.line(TEXT[asks]), picture: asks === 'mortar' ? 'mortar' : 'cannon', isDone: () => api()?.asks !== asks }] : [];
   });
 
@@ -161,14 +158,14 @@ export function createHarbourMission(o: {
       const g = api(), attack = attackOf(o.empire());
       if (!g) return;
       if (g.step === 'no') {
-        if (toolsOf(o.stage)?.taught && !o.teaching() && o.empire().raiding === null) g.begin();
+        if (o.empire().raiding === null) g.begin();
         return;
       }
       const sunk = attack?.got ?? 0;
       if (got !== null && sunk > got && g.gotOne()) till = now() + T.got;
       got = sunk;
       if (g.look()?.lone) attack?.next('shelling', true);
-      const quiet = map || inJob() || o.teaching();
+      const quiet = map || inJob();
       say(!quiet && now() < till ? lines.line('town-guns.got') : null);
       const asks = quiet ? null : g.asks;
       drawPlaces(asks === 'place' && o.tray()?.inHand === 'cannon');

@@ -1,6 +1,6 @@
 // The defence in Empire, with the app's own wiring and no renderer (tests/helpers/turmoil.ts): a raid of the
 // rules played and reported once; nothing rebuilt by itself (and Free build's rebuilding unchanged); Mend
-// paid before it starts and refused when it cannot be; a power not held not used.
+// paid before it starts and refused when it cannot be.
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setStyle } from '@/core/style';
@@ -14,14 +14,13 @@ import { raidsOf } from '../../raid/raids';
 import { throwerOf } from '../../mischief/thrown.system';
 import { useEmpire } from '../empire';
 import { fakeEmpire } from '../testing/fake';
-import type { DefenceEmpire, Power } from './empire';
+import type { DefenceEmpire } from './empire';
 import { lightsRaidsOf } from './raid.system';
 import { loadContentShows } from '@/life/discover';
 import { FULL } from '../../../../tests/helpers/tier';
 
 interface Fake extends DefenceEmpire {
   calls: unknown[][];
-  held: Partial<Record<Power, number>>;
   canPay: boolean;
   emit: ReturnType<typeof fakeEmpire>['emit'];
 }
@@ -29,7 +28,6 @@ interface Fake extends DefenceEmpire {
 function defenceFake(): Fake {
   const base = fakeEmpire({ chapter: 4, night: 1, gold: 500, blocks: 20, people: 24 });
   const f = base as unknown as Fake;
-  f.held = {};
   f.canPay = true;
   Object.assign(f, {
     raiding: null,
@@ -42,13 +40,6 @@ function defenceFake(): Fake {
       f.calls.push(['payMend', squares, paidWith, f.canPay]);
       return f.canPay;
     },
-    usePower(p: Power) {
-      f.calls.push(['usePower', p]);
-      if ((f.held[p] ?? 0) <= 0) return false;
-      f.held[p]! -= 1;
-      return true;
-    },
-    powers: () => [],
   });
   return f;
 }
@@ -118,16 +109,6 @@ describe('nothing rebuilds by itself in Empire', () => {
     expect(t.mischief.gate!('mend', sound.cells[0]!)).toBe('that is not damaged');
   });
 
-  test('a power not held is not used; one held is spent', () => {
-    const e = defenceFake();
-    const t = town(e);
-    expect(t.mischief.gate!('torch', null)).toMatch(/No lightning held/);
-    expect(t.mischief.gate!('nuke', null)).toMatch(/No Big One held/);
-    e.held.bomb = 1;
-    expect(t.mischief.gate!('bomb', null)).toBeNull();
-    expect(e.held.bomb).toBe(0);
-    expect(t.mischief.gate!('bomb', null)).toMatch(/No bomb held/);
-  });
 });
 
 describe('raiders out of the mist', () => {

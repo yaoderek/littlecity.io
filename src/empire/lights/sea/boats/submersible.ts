@@ -9,8 +9,6 @@ export const submersible: BoatDef = {
   minutes: 1,
   top: 2.2,
   turn: 55,
-  lamp: 60,
-  rides: true,
   hits: 5,
   guns: 0,
   slots: 1,

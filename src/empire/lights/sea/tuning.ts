@@ -17,13 +17,6 @@ export const BOAT_REPAIR = 25;
 /** Lit water: the sea within this many columns of the home pier, a lit lighthouse, a relit beacon or a sea light. Calm and bright. */
 export const LIT_WATER = 30;
 
-/** A lamp's reach past lit water, columns, by what sails: the first boat and a skiff 45, a cog 80, a galleon 140. The dinghy has none. */
-export const LAMP = { first: 45, skiff: 45, cog: 80, galleon: 140, pathfinder: 220, frigate: 100, ironclad: 150, ...ofBoats((b) => b.lamp) } as const;
-/** Past her lamp's reach she ships water over this many columns; at its end she founders. */
-export const TAKING = 8;
-/** Her top speed in a heavy sea (past her reach, or in a rough patch she does not ride); a cog or galleon riding a rough patch. */
-export const HEAVY = { speed: 0.6, ride: 0.85 } as const;
-
 /** Speed (columns a second) and turn (degrees a second) at the helm, by what sails. */
 export const CRAFT = {
   first: { top: 2.6, turn: 45 },

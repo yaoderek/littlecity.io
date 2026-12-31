@@ -94,10 +94,10 @@ export default defineRules<{ lost: LostShip[]; paid?: number }, Raise>({
         known.set(sh.id, { kind: sh.kind, yard: sh.yard, levels: up ? { ...levelsOf(s.sea.up, k) } : null, gear: Array.isArray(gear) ? [...(gear as string[])] : [] });
       }
     };
-    /** The yard's own price (../../../../../empire/lights/home/realm.ts), at the yard that built her, else at one she has. */
+    /** The yard's own price (../../../../../empire/lights/home/realm.ts). */
     const price: Raise['price'] = (id) => {
-      const l = bag.lost.find((x) => x.id === id), yard = ctx.yardList.find((y) => y.key === l?.yard) ?? ctx.yardList[0] ?? ctx.boatyards[0];
-      return l ? Math.round(ctx.realm.shipPrice(l.kind, yard?.at ?? key(0, 0, 0)) * RAISE.price * raiseShare(s.content.shop)) || 0 : 0;
+      const l = bag.lost.find((x) => x.id === id);
+      return l ? Math.round(ctx.realm.shipPrice(l.kind) * RAISE.price * raiseShare(s.content.shop)) || 0 : 0;
     };
     const may: Raise['may'] = (id) => {
       const h = her(), l = bag.lost.find((x) => x.id === id);

@@ -288,7 +288,7 @@ export function townStops(): TodoStop[] {
 }
 
 /**
- * (Home 18) Her first charter, first trade route and first great work, one at a time and only while it can be done
+ * (Home 18) Her first trade route and first great work, one at a time and only while it can be done
  * (./realm-todo.ts). A tap on it goes there and opens its card (../index.ts).
  */
 export function realmStops(f: Facts): TodoStop[] {
@@ -357,7 +357,7 @@ export function nextStops(f: Facts): TodoStop[] {
 /** (Home 32) She waits for her first sail: mended, no yard, never out. */
 const firstSail = (f: Facts): boolean => f.boat.repaired && f.yards === 0 && f.chapter <= 3 && !sailed(f);
 
-/** The whole story now: the stops in order, `more` after them, her first charter, route or great work, the next lighthouse's, the town in sight's, then the shows' own. */
+/** The whole story now: the stops in order, `more` after them, her first route or great work, the next lighthouse's, the town in sight's, then the shows' own. */
 export function storyOf(f: Facts, more: readonly TodoStop[] = []): TodoStop[] {
   // (Home 32) Her boat mended and never sailed: a show's errand (a net to buy) waits, so nothing leads away from the helm.
   const shows = showStops();
