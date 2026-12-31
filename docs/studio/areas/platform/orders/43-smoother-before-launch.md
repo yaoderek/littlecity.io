@@ -41,5 +41,6 @@ The longest frames in every one were the browser clearing memory, 83 to 194 ms. 
 - A house in the biggest town: 236 ms once in `contentKeys` on the page's thread, not seen in the other run.
 - The missile's blow at a wonder: 41 ms once in `looseAfter`; the rules looking the world over after it, 47 ms once.
 - Garbage still lasting: things new to the view (`dressMore`), the thumbnails' `take`, the town handed over from the worker.
+- The wide sky view was looked at before and after at full size (2560x1440) and is the same; no town close up was compared.
 - Not measured: the walled city, plane-blimp, missile-flight, sea and town still or moving, 1440x900 at 2x.
 - To settle it: `tools/turn.sh alone node tools/slow-frames.mjs sky --brief --bare --dist <build>`, before and after by turns, on a Mac with nothing else running.
