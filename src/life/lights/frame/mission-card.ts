@@ -3,7 +3,6 @@
 // she has picked stands large: what to do now in one line, and where (the pin's own place); the rest fold under it. Nothing
 // picked: the list, and nothing points. It only draws: what the missions are is src/ui/lights/missions. Owner: Home.
 
-import { blocksFine } from './numbers';
 import { paint } from './places';
 import './frame.css';
 
@@ -121,7 +120,7 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
   const reward = (r: readonly Reward[]): HTMLElement => {
     const out = make('span', 'lc-mission-reward');
     for (const q of r) {
-      const [pic, text] = 'gold' in q ? [paint('coin'), w.gold(q.gold)] : 'rate' in q ? [paint('coin'), w.rate(q.rate)] : 'blocks' in q ? [paint('blocks'), w.blocks(q.blocks)] : 'makes' in q ? [paint('blocks'), blocksFine(q.makes)] : 'item' in q ? [q.item, q.name] : ['<i class="lc-mission-ask">?</i>', w.surprise];
+      const [pic, text] = 'gold' in q ? [paint('coin'), w.gold(q.gold)] : 'rate' in q ? [paint('coin'), w.rate(q.rate)] : 'blocks' in q ? [paint('blocks'), w.blocks(q.blocks)] : 'makes' in q ? [paint('blocks'), `+${Math.round(q.makes * 100)}%`] : 'item' in q ? [q.item, q.name] : ['<i class="lc-mission-ask">?</i>', w.surprise];
       const one = make('span', 'lc-mission-pay');
       one.innerHTML = pic;
       one.append(make('b', '', text));

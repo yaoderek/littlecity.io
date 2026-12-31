@@ -8,7 +8,7 @@
 // through src/life/lights/todo.ts. Which of them are missions, what each pays and which is picked: ../missions.
 
 import type { Good } from '../api';
-import { HANDS, IN_BLOCKS, RATE } from '@/empire/lights/home/tuning';
+import { HANDS, IN_BLOCKS, RATE, STEP } from '@/empire/lights/home/tuning';
 import breadLines from '@/life/lights/home/bread/bread.lines';
 import { DOCK_FREE } from '@/empire/lights/sea/tuning';
 import { townsAtSea } from '@/life/lights/towns/hail';
@@ -43,7 +43,7 @@ export interface TodoPay {
   good?: Good;
   /** (Home 30) Gold a second it adds. */
   rate?: number;
-  /** (Home 47) Blocks a minute it adds. */
+  /** (Home 47) The share more a block works makes by it: 0.05 is "+5%". */
   makes?: number;
 }
 
@@ -170,7 +170,7 @@ export const STOPS: readonly TodoStop[] = [
     text: (f) => start.line('start.log-near-works', { name: f.helps?.works?.name ?? '' }),
     picture: () => ({ icon: 'house' }),
     cost: () => ({ blocks: 1 }),
-    pays: (f) => ({ makes: f.helps?.works?.gain ?? 0 }),
+    pays: () => ({ makes: STEP }),
   },
   {
     id: 'mend',
