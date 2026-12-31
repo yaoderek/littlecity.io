@@ -117,7 +117,7 @@
       de: ['Das Spiel wird heruntergeladen… {n} %', 'Langsame Verbindung, lädt noch… {n} %', 'Die Verbindung ist abgebrochen. Neuer Versuch…', 'Das Spiel konnte nicht heruntergeladen werden. Prüf deine Verbindung und versuch es noch einmal.', 'Noch einmal versuchen'],
       tr: ['Oyun indiriliyor… %{n}', 'Bağlantı yavaş, indirme sürüyor… %{n}', 'Bağlantı koptu. Yeniden deneniyor…', 'Oyun indirilemedi. Bağlantını kontrol edip yeniden dene.', 'Yeniden dene'],
     }[(document.documentElement.lang || 'en').slice(0, 2)];
-    var loading = document.querySelector('.lc-loading'), line = loading.querySelector('.lc-loading-line'), drawing = line.textContent;
+    var loading = document.querySelector('.lc-loading'), text = loading.querySelector('.lc-loading-line'), drawing = text.textContent;
     var track = document.createElement('div'), bar = document.createElement('div'), retry = null;
     track.style.cssText = 'width:min(200px,60vw);height:4px;border-radius:2px;overflow:hidden;background:rgba(58,47,42,.14)';
     bar.style.cssText = 'height:100%;border-radius:2px;background:#3a2f2a;transform:scaleX(0);transform-origin:0 50%;transition:transform .5s ease-out;will-change:transform';
@@ -160,13 +160,13 @@
       if (here === first.length || mark('asked') !== null) {
         ready = true;
         if (retry) retry.remove();
-        line.textContent = drawing;
+        text.textContent = drawing;
         bar.style.transition = 'transform 20s cubic-bezier(.1,.6,.3,1)';
         bar.style.transform = 'scaleX(.97)';
         return;
       }
       bar.style.transform = 'scaleX(' + share * 0.7 + ')';
-      line.textContent = say[performance.now() - began > 15000 ? 1 : 0].replace('{n}', Math.floor(share * 100));
+      text.textContent = say[performance.now() - began > 15000 ? 1 : 0].replace('{n}', Math.floor(share * 100));
       // Nothing for half a minute: the player may begin again (what has come is kept). For three minutes: it begins again by itself.
       if (still === 60) button(function () { again(tries); });
       if (still === 0 && retry) { retry.remove(); retry = null; }
@@ -178,7 +178,7 @@
     var rescuing = false;
     var lost = function () {
       loading.setAttribute('data-state', 'failed');
-      line.textContent = say[3];
+      text.textContent = say[3];
       track.style.display = 'none';
       button(function () { again(0); });
       window.addEventListener('online', function () { again(0); });
@@ -189,7 +189,7 @@
       broke = why;
       if (tries >= 3 || !window.fetch) return lost();
       loading.setAttribute('data-state', 'loading');
-      line.textContent = say[2];
+      text.textContent = say[2];
       if (retry) retry.remove();
       surely(location.pathname, 5, 'reload').then(function (page) {
         if (new TextDecoder().decode(page).indexOf(parts.main) < 0) return;
