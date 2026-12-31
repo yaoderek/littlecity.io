@@ -81,6 +81,8 @@ export interface MenuActions {
   setRaiders?(on: boolean): void;
   /** "What's new" again (./whats-new.ts). Left out of the menu when absent. */
   whatsNew?(): void;
+  /** To the Empire beta (./empire-card.ts), for whoever was invited. Left out of the menu when absent. */
+  empireBeta?(): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
   /** Graphics (Settings): the choice in use, and the player's choice of another. Left out of the menu when absent. */
@@ -226,6 +228,7 @@ export function createMenu(actions: MenuActions): Menu {
       el('div', { class: 'lc-menu-rule' }),
       item('share-save', 'share', t('Share and save'), showShare, true),
       item('settings', 'tune', t('Settings'), showSettings, true),
+      ...(actions.empireBeta ? [item('empire', 'lighthouse', t('Empire (beta)'), actions.empireBeta)] : []),
       ...(actions.whatsNew ? [item('whats-new', 'sparkle', t('What’s new'), actions.whatsNew)] : []),
       // Phones only: Derek, 2026-11-25, wanted it in the menu there, not on the town.
       ...(isPhone()

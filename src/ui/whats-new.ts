@@ -37,6 +37,8 @@ export interface WhatsNewItem {
    * on a card of several; on a card of one, 640 × 400, shown across the card's width.
    */
   picture?: string;
+  /** On a card of one: a short silent loop in the picture's place, public/whatsnew/<clip>.mp4, 640 × 400, and its first frame, <clip>-first.webp (where less motion is asked for: the picture). */
+  clip?: string;
   try?: WhatsNewTry;
 }
 
@@ -80,27 +82,43 @@ export function rememberWhatsNew(storage: Pick<Storage, 'setItem'> | null, versi
   }
 }
 
+const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The loop, silent; its first frame while it loads, and for good where it cannot play. */
+function heroClip(item: WhatsNewItem, base: string): HTMLVideoElement {
+  const v = document.createElement('video');
+  v.className = 'lc-whatsnew-hero';
+  v.muted = v.defaultMuted = v.loop = v.autoplay = v.playsInline = v.disablePictureInPicture = true;
+  v.width = 320;
+  v.height = 200;
+  v.poster = `${base}whatsnew/${item.clip}-first.webp`;
+  for (const a of ['muted', 'playsinline', 'aria-hidden']) v.setAttribute(a, a === 'aria-hidden' ? 'true' : '');
+  v.setAttribute('tabindex', '-1');
+  v.src = `${base}whatsnew/${item.clip}.mp4`;
+  return v;
+}
+
 /**
  * The card: its items, "Try it" on each that has one, "Got it" and the corner's close to put it away. One item
  * (1.2) is laid out as one piece: the picture across the card, the title and its paragraph under it, and at the
  * foot "Try it" bottom left and "Got it" bottom right, the same size.
  */
-export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(item: WhatsNewItem): void; close(): void }): HTMLElement {
+export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(item: WhatsNewItem): void; close(): void }, words?: { title: string; tryIt: string; ok: string }): HTMLElement {
   const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
-  const title = t('What’s new in Little City 1.2');
-  const ok = el('button', { class: 'lc-text-btn lc-primary', text: t('Got it'), attrs: { type: 'button', 'data-ui': 'whats-new-ok' }, on: { click: () => actions.close() } });
+  const title = words?.title ?? t('What’s new in Little City 1.2');
+  const ok = el('button', { class: `lc-text-btn${words ? '' : ' lc-primary'}`, text: words?.ok ?? t('Got it'), attrs: { type: 'button', 'data-ui': 'whats-new-ok' }, on: { click: () => actions.close() } });
   const closer = iconButton('close', t('Close'), { class: 'lc-welcome-close', attrs: { 'data-ui': 'whats-new-close' }, on: { click: () => actions.close() } });
   if (items.length === 1) {
     const item = items[0]!;
     return el('div', { class: 'lc-card lc-welcome lc-whatsnew lc-whatsnew-one', attrs: { role: 'dialog', 'aria-label': title, 'data-ui': 'whats-new', 'data-whatsnew': item.id } }, [
       closer,
       el('strong', { text: title }),
-      ...(item.picture ? [el('img', { class: 'lc-whatsnew-hero', attrs: { src: `${base}whatsnew/${item.picture}.webp`, alt: '', width: '320', height: '200', draggable: 'false' } })] : []),
+      ...(item.clip && !reducedMotion() ? [heroClip(item, base)] : item.picture ? [el('img', { class: 'lc-whatsnew-hero', attrs: { src: `${base}whatsnew/${item.picture}.webp`, alt: '', width: '320', height: '200', draggable: 'false' } })] : []),
       el('b', { class: 'lc-whatsnew-title', text: item.title() }),
       ...(item.line ? [el('p', { class: 'lc-whatsnew-line', text: item.line() })] : []),
       el('div', { class: 'lc-whatsnew-actions' }, [
-        ...(item.try
-          ? [el('button', { class: 'lc-text-btn lc-whatsnew-try', text: t('Try it'), attrs: { type: 'button', 'data-ui': `whats-new-try-${item.id}` }, on: { click: () => actions.tryIt(item) } })]
+        ...(item.try || words
+          ? [el('button', { class: `lc-text-btn lc-whatsnew-try${words ? ' lc-primary' : ''}`, text: words?.tryIt ?? t('Try it'), attrs: { type: 'button', 'data-ui': `whats-new-try-${item.id}` }, on: { click: () => actions.tryIt(item) } })]
           : []),
         ok,
       ]),
