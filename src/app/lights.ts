@@ -44,6 +44,7 @@ import '@/life/lights/towns/grow';
 import { nearKeep } from './near-keep';
 import { EMPIRE_SIZE, generateEmpireWorldSoon, generateLanding, keptNear, LANDING, landOf, nearKeyOf, shapeOf, type NearKeep, type Shape, type WorldPlan } from '@/world/big/empire-world';
 import { nearSoon } from './near-soon';
+import { bakedComes, bakedWorld } from './baked-world';
 import { geographySoon } from '@/world/big/geography/soon';
 import { settled } from '@/world/stands';
 import { packSteps, readRecord, toRecord, versionOf, worldsSeq, type PackedLists } from '@/world/big/save';
@@ -123,6 +124,8 @@ let begun: { params: string; now: number; keep: NearKeep | null; seed: number | 
  * beach the way it was composed (on most others, in a mirror). A kept Empire stays in the world it was begun in, whatever this says.
  */
 export const THE_WORLD = 7;
+/** (Platform 44) The world the beta's build writes down (./baked-world.ts, tools/bake-world.main.ts). */
+const isBaked = (seed: number, landing: Shape): boolean => seed === THE_WORLD && landing === LANDING;
 /** A new Empire's seed: the address's (for looking at another), or the one world's. */
 const seedAt = (params: URLSearchParams): number => (params.has('seed') ? Number(params.get('seed')) | 0 : THE_WORLD);
 
@@ -140,6 +143,8 @@ function newSeedOf(params: URLSearchParams): number | null {
  */
 async function geographyEarly(fresh: boolean, open: () => Promise<Shelf | null>, save: string, keep: NearKeep | null = null): Promise<void> {
   const rec = fresh ? null : await open().then((s) => s?.get(save)).catch(() => null);
+  // (Platform 44) What the build wrote down needs none of it made (`fresh`: the caller has seen that it is another world, or a scene).
+  if (!fresh && bakedComes() && (!rec || isBaked(Number((rec as { seed?: unknown }).seed), shapeOf((rec as { state?: { landing?: unknown } }).state?.landing)))) return;
   const landing = rec ? shapeOf((rec as { state?: { landing?: unknown } }).state?.landing) : LANDING;
   // (4 to 6 are put aside for a new Empire: see `bootOf`.)
   if (landing >= 4) await geographySoon(landOf(landing >= 7 ? landing : LANDING), keep);
@@ -155,11 +160,11 @@ export function startLights(params: URLSearchParams, now: number): void {
   if (asked === null || begun) return;
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
   const keep = ready ? null : nearKeep();
-  void geographyEarly(asked === 'new' || ready, () => openShelf(), ID, keep);
+  const seed = newSeedOf(params), baked = seed !== null && bakedComes() && isBaked(seed, LANDING);
+  if (!baked) void geographyEarly(asked === 'new' || ready, () => openShelf(), ID, keep);
   // (Platform 33) The page's sound too: made later it froze one frame of play (src/life/sound/context.ts).
   if (soundOn()) void warmAudioAside();
-  const seed = newSeedOf(params);
-  const b = (begun = { params: params.toString(), now, keep, seed, near: seed !== null ? nearUnlessKept(keep, seed, LANDING) : null, looked: Promise.resolve() });
+  const b = (begun = { params: params.toString(), now, keep, seed, near: seed !== null && !baked ? nearUnlessKept(keep, seed, LANDING) : null, looked: Promise.resolve() });
   // (Platform 36) At the game's own address a new Empire is begun where none is kept: its sea too is made from now on, not once
   // everything else is here.
   if (seed === null && !ready && !debugAsked(params) && !surveyAsked(params))
@@ -168,6 +173,7 @@ export function startLights(params: URLSearchParams, now: number): void {
       .then((kept) => {
         if (kept) return;
         b.seed = seedAt(params);
+        if (bakedComes() && isBaked(b.seed, LANDING)) return;
         b.near = nearUnlessKept(keep, b.seed, LANDING);
       })
       .catch(() => undefined);
@@ -211,19 +217,19 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   // (Platform 17) The chart's geography, the same on every seed, is made in a worker while the near sea is made here.
   const ready = (asked === 'new' && params.has('ready')) || asked === 'scenes';
   const was = begun && begun.params === params.toString() && begun.now === now ? begun : null;
-  if (!was) void geographyEarly(asked === 'new' || ready, open, save);
+  const newSeedNow = newSeedOf(params), baked = newSeedNow !== null && bakedComes() && isBaked(newSeedNow, LANDING);
+  if (!was && !baked) void geographyEarly(asked === 'new' || ready, open, save);
   // (Platform 17b) The near sea as this build made it last time for this seed, if the page kept it (./near-keep.ts).
   const keep = was ? was.keep : ready ? null : nearKeep();
   // (Platform 31, Derek's notes M2) A new Empire's near sea is made in a worker (begun by startLights, or from here on),
   // while the content below is fetched (./near-soon: off the page's thread; a kept copy is taken instead, unasked).
-  const newSeedNow = newSeedOf(params);
-  const early = was ? was.near : newSeedNow !== null ? nearUnlessKept(keep, newSeedNow, LANDING) : null;
+  const early = was ? was.near : newSeedNow !== null && !baked ? nearUnlessKept(keep, newSeedNow, LANDING) : null;
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
   // drawing and lines, fetched here only (each kind one module, ./content-all.ts), before any empire is made or drawn.
   await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
   const say: string[] = [];
-  const made = (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> =>
-    generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, landing === LANDING && seed === newSeedNow && early ? early : landing === LANDING && was?.near && seed === was.seed ? was.near : () => nearSoon(seed, { landing }));
+  const made = async (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> =>
+    (isBaked(seed, landing) ? await bakedWorld(seed, landing) : null) ?? generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, landing === LANDING && seed === newSeedNow && early ? early : landing === LANDING && was?.near && seed === was.seed ? was.near : () => nearSoon(seed, { landing }));
   const fresh = async (seed: number, keeps: boolean, shelf: Shelf | null): Promise<LightsBoot> => {
     // (Home 04: a new empire lands as landings are shaped now; the save keeps the number, and is opened with it below.)
     // (Slice 11: the opening film and its lighthouse are sent for meanwhile.)

@@ -1,6 +1,8 @@
 // Last thing on the page of the Empire beta (./head.js): fetches the game, or says why not. `lcParts` is written by the build.
 (function (parts) {
   if (window.lcMayPlay) {
+    // The world every new Empire opens in (tools/bake-world.main.ts), sent for first: src/app/baked-world.ts takes it.
+    if (parts.world && window.fetch) parts.worldSoon = fetch(parts.world).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
     parts.preload.forEach(function (href) {
       var l = document.createElement('link');
       l.rel = 'modulepreload'; l.crossOrigin = ''; l.href = href;
