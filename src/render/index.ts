@@ -3730,7 +3730,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       stormKept.set(m, k);
       // Built where they wait for nothing (a program is keyed by its shaders and defines alone: the very ones the
       // materials will find); kept from then on, never drawn.
-      void renderer.compileAsync(stillScene().add(screenMesh(k.calm), screenMesh(k.stormy)), camera).catch(() => undefined);
+      // (Platform 44) Not the bare trees' with the storm on Direct3D: seconds of its compiler, for what no storm so far is told over.
+      const idle = packed && (m === bareMaterial || m === persp?.bare);
+      void renderer.compileAsync(stillScene().add(screenMesh(k.calm), ...(idle ? [] : [screenMesh(k.stormy)])), camera).catch(() => undefined);
     }
     return k;
   };
