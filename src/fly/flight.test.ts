@@ -105,6 +105,15 @@ describe('flying', () => {
     expect(f.eye[1]).toBeLessThan(SEA_Y + R + 0.02);
   });
 
+  test('W keeps level whichever way the eye looks: only Space and Shift climb and dive', () => {
+    for (const pitch of [-60, 0, 45]) {
+      const f = startFlight(map, [24, 6, 24], 90, pitch);
+      fly(map, f, { forward: 1 }, 1);
+      expect(f.eye[1]).toBeCloseTo(6, 6);
+      expect(f.eye[0]).toBeLessThan(24 - 3);
+    }
+  });
+
   test('it stays over the map: a margin round it and a ceiling', () => {
     const box = flightBox(map);
     const f = startFlight(map, [24, 3, 24], 90, 0, FLIGHT.maxScale);
@@ -120,10 +129,9 @@ describe('flying', () => {
     fly(map, f, { forward: 1 }, 1);
     expect(f.eye[0]).toBeCloseTo(-40, 6);
     expect(f.eye[1]).toBeCloseTo(50, 6);
-    // In and down (yaw −90 looks east).
+    // In and down, 30° below level (yaw −90 looks east).
     f.yaw = -90;
-    f.pitch = -30;
-    fly(map, f, { forward: 1 }, 12);
+    fly(map, f, { forward: 1, rise: -Math.tan(Math.PI / 6) }, 12);
     expect(f.eye[0]).toBeGreaterThan(-FLIGHT.margin);
     f.yaw = 90;
     f.pitch = 0;
