@@ -228,7 +228,7 @@ if __name__ == '__main__':
 # built from Blocks a little less each. The player here also decides what to lay: one works and one other building each five
 # minutes, a works with its houses (2 Blocks a house), eight of a kind at most and ten Factories.
 # kind: gold/s, price (gold, Blocks), step, the stage it opens in, the houses it serves
-SOLD = {'stall': (.30, 0, 1, 10, 0, 4), 'windmill': (.11, 0, 2, 2, 0, 0), 'fish market': (.14, 120, 0, .8, 1, 10), 'counting house': (.16, 200, 0, .6, 1, 16),
+SOLD = {'stall': (.30, 0, 1, 1, 0, 4), 'windmill': (.11, 0, 2, .5, 0, 0), 'fish market': (.14, 120, 0, .8, 1, 10), 'counting house': (.16, 200, 0, .6, 1, 16),
         'glassworks': (.25, 480, 0, .7, 2, 12), 'rocket works': (.16, 200, 0, 1, 2, 8), 'chart house': (.25, 480, 0, .7, 2, 12), 'exchange': (.40, 1000, 0, .8, 3, 24), 'mint': (.80, 2700, 0, .8, 4, 32)}
 LAID = {'shop': (.20, 3, 1, 6), 'inn': (.20, 10, 2, 8), 'bakery': (.21, 2, 0, 6), 'orchard': (.06, 4, 0, 0), 'theatre': (.22, 30, 3, 12)}  # gold/s, Blocks, opens, houses
 MAKES = {'sawpit': (100, 2, (1, 2), 4, 0), 'quarry': (100, 2, (1, 2), 4, 0), 'brickworks': (150, 2.5, (1.5, 3), 6, 0), 'factory': (2500, 12, (8,), 12, 1)}  # gold, Blocks/min, levels, houses, opens

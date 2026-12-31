@@ -3,6 +3,7 @@ import { afterEach, beforeAll, afterAll, expect, test } from 'vitest';
 import { allChunks, CHUNKS_X, setMapSize } from '@/core/grid';
 import type { World } from '@/core/world';
 import { allGenerators } from '@/gen/discover';
+import { taken } from '@/gen/terrain/crag';
 import { createDistrictResolver, setDressFocus } from '@/resolve/districts';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { randomEdit } from '@/scenario/edits';
@@ -11,6 +12,7 @@ import { packRuin } from '@/world/damage';
 import { layerEdits } from '@/world/over';
 import { applyEdit, applyEdits } from '@/world/world';
 import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './plan-delta';
+import { farLandHash } from './stream';
 
 let ow: OneWorld;
 beforeAll(() => {
@@ -47,7 +49,7 @@ function compare(was: ShapePlan, next: ShapePlan, by: Map<string, readonly { id:
 test('edit by edit, undone, in runs and damaged: the districts and chunks named hold all that changed', () => {
   layerEdits(true);
   const r = createDistrictResolver(ow.terrain);
-  let w: World = ow.world, shape = r.update(w), known = 0, most = 0;
+  let w: World = ow.world, shape = r.update(w), known = 0, most = 0, dug = 0;
   const by = new Map(structuresByChunk(shape)), past: World[] = [];
   const all = [...shape.structures.values()].length;
   const check = (next: World, at: string): void => {
@@ -55,12 +57,12 @@ test('edit by edit, undone, in runs and damaged: the districts and chunks named 
     w = next;
     const was = shape;
     shape = r.update(w);
-    // (The land moved: everything is looked at.)
+    // (Platform 45) The land moved: the far land of every chunk not named is as it was.
     if (was.terrain !== shape.terrain) {
-      expect(planDelta(was, shape), at).toBe(null);
-      by.clear();
-      for (const [k, l] of structuresByChunk(shape)) by.set(k, l);
-      return;
+      const d = planDelta(was, shape)!;
+      expect(d.chunks.size, at).toBeLessThan(allChunks().length / 2);
+      for (const c of allChunks()) if (!d.chunks.has(`${c.cx}:${c.cz}`)) expect([farLandHash(c, shape.terrain), [...taken(shape.terrain, shape.world, c)]], at).toEqual([farLandHash(c, was.terrain), [...taken(was.terrain, was.world, c)]]);
+      dug++;
     }
     if (planDelta(was, shape)!.layers) known++;
     most = Math.max(most, compare(was, shape, by, at));
@@ -78,6 +80,7 @@ test('edit by edit, undone, in runs and damaged: the districts and chunks named 
   }
   expect(all).toBeGreaterThan(50);
   expect(known).toBeGreaterThan(40);
+  expect(dug).toBeGreaterThan(0);
   expect(most).toBeGreaterThan(0);
   // Nothing changed: nothing to look at.
   const same = planDelta(shape, shape)!;

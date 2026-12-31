@@ -6,7 +6,8 @@
 //
 // (Sea 52) It points along the water, not over the land: to the next turning of the way there (./goal-way.ts), at the
 // edge of the view on the line she would sail there, until the place is in sight over open water. The distance is
-// to the place, as the crow. Where it points now is read a few times a second, and the pin glides to it.
+// to the place, as the crow. (Sea 60, Derek 2026-12-31: "directional pointers point at the sky") It always stands on the
+// water: over a place near enough to see, else no further ahead of her than she can see plainly, never up at the horizon. Where it points now is read a few times a second, and the pin glides to it.
 
 import { SEA_Y } from '@/core/grid';
 import { defineSystem, type LifeStage } from '@/life/api';
@@ -26,6 +27,8 @@ import { goalsOf, pinSvg, tipTo, type Goal } from './goals';
 const ARROW = { there: 12, find: FIND_REACH - 1.5, metres: 4, every: 0.3, side: 40, top: 96, bottom: 150 } as const;
 /** The room under a pin that points along the water, and the low corners it keeps out of (CSS pixels): the chart's, the keys'. */
 const FOOT = { up: 90, wide: 190, high: 150 } as const;
+/** Columns off to which a place wears its pin; and how far ahead of her at most one that points the way stands. */
+const SEEN = { place: 45, ahead: 20 } as const;
 /** Seconds the pin takes to glide most of the way to where it points now. */
 const GLIDE = 0.22;
 
@@ -69,7 +72,7 @@ export function pinOver(eye: EyePose, x: number, z: number, w: number, h: number
 
 /**
  * Where the pin stands on a w × h view when it points over the water from her to (x, z), and the way its tip points: on
- * the line she would sail as it is seen, at the edge of the view's room (its low corners cut off: the chart and the keys).
+ * the line she would sail as it is seen, at the edge of the view's room (its low corners cut off: the chart and the keys), or SEEN.ahead of her if that is nearer.
  */
 export function pinToward(eye: EyePose, her: { x: number; z: number }, x: number, z: number, w: number, h: number): { x: number; y: number; dx: number; dy: number } {
   const d = Math.hypot(x - her.x, z - her.z) || 1, l = ARROW.side, r = w - l, t = Math.min(ARROW.top, h * 0.3), b = h - Math.min(FOOT.up, h * 0.25);
@@ -84,6 +87,8 @@ export function pinToward(eye: EyePose, her: { x: number; z: number }, x: number
     const out = dx * ox + dy * oy;
     if (out > 1e-6) go = Math.min(go, Math.max(0, (far - sx * ox - sy * oy) / out));
   }
+  const k = Math.min(d, SEEN.ahead) / d, up = eyeToScreen(eye, [her.x + (x - her.x) * k, SEA_Y, her.z + (z - her.z) * k], w, h);
+  if (up) go = Math.min(go, Math.max(0, (up[0] - sx) * dx + (up[1] - sy) * dy));
   return { x: sx + dx * go, y: sy + dy * go, dx, dy };
 }
 
@@ -140,7 +145,7 @@ export default defineSystem<State>({
     /** Where it stands for what is known now. */
     const stand = (): At | null => {
       if (!st.goal || !st.way) return null;
-      const over = st.to ? null : pinOver(eye!, st.goal.x, st.goal.z, w, h, st.cards), to = st.to ?? st.goal;
+      const over = st.to || Math.hypot(st.goal.x - v!.boat.x, st.goal.z - v!.boat.z) > SEEN.place ? null : pinOver(eye!, st.goal.x, st.goal.z, w, h, st.cards), to = st.to ?? st.goal;
       if (over) return { ...over, on: true, turn: 0 };
       const p = pinToward(eye!, v!.boat, to.x, to.z, w, h);
       clearOf(st.cards, p, h);

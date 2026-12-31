@@ -505,7 +505,7 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       return field.bytes;
     },
   };
-  setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(gateMask, e));
+  setBuildGate((e) => onRuin(ruins, e) ?? mayBuild(gateMask, e), (cell) => empire.stumps().some((t) => t.at === cell));
   let play = typeof boot.state.play === 'number' && Number.isFinite(boot.state.play) ? Math.max(0, boot.state.play) : 0;
   let dressing: DressingPlan | null = null;
   /**

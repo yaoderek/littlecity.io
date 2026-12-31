@@ -181,11 +181,11 @@ export const GROWS = { works: [1, 2, 5], factory: [1, 2], pier: [1, 8, 16] } as 
 /**
  * (Home 47, Derek 2026-12-30: "ideally you should be able to place down a lot of factories and brickworks and have to space out your
  * empire") What a further one of a kind costs: its first price and this much of it more for each of its own kind she has, whatever
- * else she owns (./works.ts `priceOf`). The first price is ../shared/tuning.ts SPECIAL's, in gold, or IN_BLOCKS's. All of these make in full, however many stand.
+ * else she owns (./works.ts `priceOf`). The first price is ../shared/tuning.ts SPECIAL's, in gold, or IN_BLOCKS's (a Stall 1, 2, 3 … Blocks, a Windmill 2, 3, 4 …). All of these make in full, however many stand.
  */
 export const CLIMB = {
   sawpit: 0.2, quarry: 0.2, brickworks: 0.2, factory: 0.2,
-  stall: 10, windmill: 2, fishmarket: 0.8, countinghouse: 0.6, glassworks: 0.7, rocketworks: 1, charthouse: 0.7, exchange: 0.8, mint: 0.8,
+  stall: 1, windmill: 0.5, fishmarket: 0.8, countinghouse: 0.6, glassworks: 0.7, rocketworks: 1, charthouse: 0.7, exchange: 0.8, mint: 0.8,
 } as const;
 /**
  * (Home 47) What is built from Blocks alone has no price to climb: each further one of a kind pays `fall` of the first less than the

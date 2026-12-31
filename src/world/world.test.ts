@@ -1,11 +1,11 @@
 // Edits: one test per placement, colour and erase rule in design section 7.
 
 import { describe, expect, test } from 'vitest';
-import { E, edgeKey, key, N, S, SIZE_Y, W, type CellKey } from '@/core/grid';
+import { E, edgeKey, key, N, S, SIZE_X, SIZE_Y, W, type CellKey } from '@/core/grid';
 import { hash } from '@/core/rand';
 import type { Edit, Terrain, World } from '@/core/world';
 import { flatTerrain, TerrainBuilder } from '@/scenario';
-import { applyEdit, applyEdits, canApply, edgeIsValid, emptyWorld, nextChangeKind, stairsUpDirs } from './world';
+import { applyEdit, applyEdits, canApply, edgeIsValid, emptyWorld, nextChangeKind, setBuildGate, stairsUpDirs } from './world';
 import type { PlacedKind } from '@/core/kinds';
 
 const flat = flatTerrain(4); // height 1 on columns 4–43, water around
@@ -41,6 +41,21 @@ describe('placing blocks', () => {
     const w = place(w0, 'house', 10, 1, 10);
     expect(tryPlace(w, 'tower', 10, 1, 10)).toEqual({ ok: false, reason: 'something is already there' });
     expect(tryPlace(w, 'tower', 10, 0, 10)).toEqual({ ok: false, reason: 'inside the ground' });
+  });
+
+  test('(Home 48) a tree she felled, unseen till it grows back, is in the way of nothing: a building takes its place, a dig its ground', () => {
+    const w = place(place(w0, 'tree', 10, 1, 10), 'tree', 12, 1, 10), at = key(10, 1, 10), dig: Edit = { type: 'land', up: [10 + 10 * SIZE_X], down: [] };
+    expect(tryPlace(w, 'house', 10, 1, 10).ok).toBe(false);
+    setBuildGate(() => ({ ok: true }), (c) => c === at);
+    try {
+      expect(place(w, 'house', 10, 1, 10).blocks.get(at)!.kind).toBe('house');
+      expect(w.blocks.get(at)!.kind).toBe('tree');
+      expect(tryPlace(w, 'house', 12, 1, 10).ok).toBe(false);
+      expect(canApply(w, flat, { type: 'eraseBlock', cell: at }).ok).toBe(false);
+      expect([...applyEdit(w, flat, dig).blocks.keys()]).toEqual([key(12, 1, 10)]);
+    } finally {
+      setBuildGate(null);
+    }
   });
 
   test('cannot build directly on a non-solid block', () => {

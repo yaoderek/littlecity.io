@@ -6,7 +6,7 @@
 // ask the same questions.
 
 import { phrase, type Vars } from '@/core/phrase';
-import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X } from '@/core/grid';
+import { above, below, columnIndex, edgeCells, edgeOf, inBounds, inColumnBounds, key, keyX, keyY, keyZ, neighbor, NO_CELL, type CellKey, type Dir4, type EdgeKey, KEY_LIMIT, SIZE_X, SIZE_Y } from '@/core/grid';
 import { NEXT_GUN } from '@/core/guns';
 import { AUTO_KINDS, EDGE_KINDS, FLOOR_KINDS, KINDS, PALETTE_SIZE, placedInfo, type EdgeKind, type PlacedKind } from '@/core/kinds';
 import { hash } from '@/core/rand';
@@ -162,8 +162,38 @@ export function landGate(): LandGate | null {
  * light's gate (src/app/lights.ts); absent in Free build.
  */
 let buildGate: ((e: Edit) => EditResult) | null = null;
-export function setBuildGate(gate: ((e: Edit) => EditResult) | null): void {
+/** (Home 48) The gate's: a tree she felled at this cell, which the world keeps, unseen, till it grows back. What she lays there takes its place. */
+let felledAt: ((cell: CellKey) => boolean) | null = null;
+export function setBuildGate(gate: ((e: Edit) => EditResult) | null, felled: ((cell: CellKey) => boolean) | null = null): void {
   buildGate = gate;
+  felledAt = gate && felled;
+}
+/** The felled trees standing unseen where this edit goes. */
+function felledIn(w: World, t: Terrain, e: Edit): readonly CellKey[] {
+  if (!felledAt || !buildGate) return [];
+  const at = (c: CellKey): boolean => c !== NO_CELL && w.blocks.get(c)?.kind === 'tree' && felledAt!(c);
+  switch (e?.type) {
+    case 'placeBlock':
+    case 'placeFloor':
+    case 'eraseBlock':
+    case 'setKind':
+    case 'paint':
+      return cellInGrid(e.cell) && at(e.cell) ? [e.cell] : [];
+    case 'turnWhole':
+      return turnedCells(e).filter(at);
+    case 'land':
+      return [...e.up, ...e.down].filter((i) => t.height[i] !== undefined && t.height[i]! < SIZE_Y).map((i) => key(i % SIZE_X, t.height[i]!, Math.floor(i / SIZE_X))).filter(at);
+    default:
+      return [];
+  }
+}
+let cleared: { w: World; e: Edit; next: World } | null = null;
+/** The world this edit is made in: its own, without the felled trees in the way. (The last one kept: a dab of land is asked, then made.) */
+function clearedFor(w: World, t: Terrain, e: Edit): World {
+  const gone = felledIn(w, t, e);
+  if (gone.length === 0) return w;
+  if (cleared?.w !== w || cleared.e !== e) cleared = { w, e, next: { ...w, blocks: without(w.blocks, gone) } };
+  return cleared.next;
 }
 /** The refusal for a piece on locked land. */
 export const LOCKED_LAND = 'that land is not yours yet';
@@ -230,7 +260,7 @@ const without = (blocks: ReadonlyMap<CellKey, Block>, gone: readonly CellKey[]):
 export function canApply(w: World, t: Terrain, e: Edit): EditResult {
   try {
     // The world's own island: the terrain passed may be the generated one, or one from before a land edit.
-    const v = verdict(w, islandOf(w, t), e);
+    const island = islandOf(w, t), v = verdict(clearedFor(w, island, e), island, e);
     // Empire: the game's own yes, then the light's (src/empire/light.ts mayBuild, set by the shell).
     return v.ok && buildGate ? buildGate(e) : v;
   } catch {
@@ -426,6 +456,7 @@ function applied(w: World, t: Terrain, e: Edit): World {
   const v = canApply(w, t, e);
   if (!v.ok) throw new Error(`applyEdit(${e?.type}): ${v.reason}`);
   t = islandOf(w, t);
+  w = clearedFor(w, t, e);
   switch (e.type) {
     case 'placeBlock': {
       let color: number;

@@ -196,6 +196,10 @@ export function installLook(ctx: Ctx): void {
       if (o.cost.special) s.lost.specials[o.cost.special] = Math.max(0, (s.lost.specials[o.cost.special] ?? 0) - 1);
     }
     ctx.spent = now;
+    // (Home 48) A tree planted where she had felled one is another tree: it stands. (Not one an undo brings back: that one is felled yet.)
+    const next = ctx.world?.nextSeq ?? Infinity;
+    const planted = (t: { at: CellKey }): boolean => w.blocks.get(t.at)?.kind === 'tree' && w.blocks.get(t.at)!.seq >= next;
+    if (s.stumps.some(planted)) s.stumps = s.stumps.filter((t) => !planted(t));
     ctx.world = w;
     // (Home 40) An older save may have more standing than its count was ever told of (pieces priced since, a building given
     // whole): what stands was paid for, so a thing taken back is one more in her hand, never a debt made smaller.

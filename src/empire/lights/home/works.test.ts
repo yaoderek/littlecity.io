@@ -28,7 +28,7 @@ describe('the sums', () => {
     expect([0, 1, 2, 40].map((n) => shareOf('shop', n))).toEqual([1, 0.85, 0.7, 0.05]);
     expect([0, 1, 9].map((n) => shareOf('factory', n) + shareOf('mint', n))).toEqual([2, 2, 2]);
     expect([0, 1, 2, 9].map((n) => priceOf('factory', SPECIAL.factory.price, n))).toEqual([2500, 3000, 3500, 7000]);
-    expect([0, 1, 2].map((n) => priceOf('stall', 1, n))).toEqual([1, 11, 21]);
+    expect([0, 1, 2].map((n) => priceOf('stall', 1, n) + priceOf('windmill', 2, n))).toEqual([3, 5, 7]);
     expect(paidAt(0.2, 0.3)).toBe(0.06);
     expect(paidAt(0.04, 0.02)).toBe(0.01);
     // No older town earns less for it: every share is at least what Home 33 paid, and a joined town's is what it was.

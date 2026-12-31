@@ -206,9 +206,17 @@ export function districtsOf(w: World, t: Terrain): { list: DistrictSpec[]; owner
   for (const c of w.floors.keys()) mark(c);
   for (const e of w.edges.keys()) mark(e >> 1);
   if (lastSolid && lastParts && lastSolid.length === n) {
-    let same = true;
-    for (let i = 0; i < n && same; i++) same = lastSolid[i] === solid[i];
-    if (same) return lastParts;
+    const turned: number[] = [];
+    for (let i = 0; i < n && turned.length <= MOST_TURNED; i++) if (lastSolid[i] !== solid[i]) turned.push(i);
+    if (turned.length === 0) return lastParts;
+    // (Platform 45) A dab of Dig at the shore turns a column or two to water: only the districts round it are divided anew.
+    const few = turned.length <= MOST_TURNED && !turned.some(inCuts) ? shiftDistricts(lastParts.list, lastParts.owner, turned, (col) => solid[col] === 1, DISTRICT_JOIN, DISTRICT_REACH) : null;
+    if (few) {
+      const owner = lastParts.owner.slice();
+      few.owner.forEach((p, col) => (owner[col] = p));
+      lastSolid = solid;
+      return (lastParts = { list: few.list, owner, solid });
+    }
   }
   lastSolid = solid;
   return (lastParts = { ...partition(solid), solid });

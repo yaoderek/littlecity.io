@@ -4,6 +4,8 @@
 // hashed every chunk and tile of it, each time: 5 to 14 ms of the frame of every click, and of each district that came in.
 
 import { CHUNK, keyX, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
+import type { Terrain } from '@/core/world';
+import { CRAG_REACH } from '@/gen/terrain/crag';
 import { partsOfMap } from '@/resolve/layers';
 import { keptBy, shapeParts } from '@/resolve/parts';
 import type { ShapePlan, Structure, StructureId } from '@/resolve/plan';
@@ -66,9 +68,23 @@ export function refreshChunks(by: Map<string, readonly Structure[]>, plan: Shape
 /** A block at a step in the ground squares the land's corner two columns off (src/gen/terrain/terrain.gen.ts landHash). */
 const STEP_REACH = 2;
 
+/** So many columns moved are a blast's or a stroke of the land tools; more (another island) and all of it is looked at. */
+const MOST_COLUMNS = 2000;
+/** The columns whose land differs, or null: another chart, or too many. (Half a millisecond over the Empire's.) */
+function movedColumns(a: Terrain, b: Terrain): number[] | null {
+  const out: number[] = [];
+  if (a === b) return out;
+  if (a.seed !== b.seed || a.height.length !== b.height.length || !a.shelf !== !b.shelf) return null;
+  const { height: ha, material: ma, shelf: sa } = a, { height: hb, material: mb, shelf: sb } = b;
+  for (let i = 0; i < ha.length; i++) if (ha[i] !== hb[i] || ma[i] !== mb[i] || (sa !== sb && sa![i] !== sb![i])) if (out.push(i) > MOST_COLUMNS) return null;
+  return out;
+}
+
 /** What differs from `was` to `next`, or null: the land itself is another, and all of it is looked at. */
 export function planDelta(was: ShapePlan, next: ShapePlan): PlanDelta | null {
-  if (was.terrain !== next.terrain) return null;
+  // (Platform 45) A dab of Dig or Raise moves a few columns: the chunks whose drawing reads those, not all the world's (150 ms a dab).
+  const land = movedColumns(was.terrain, next.terrain);
+  if (!land) return null;
   const pa = shapeParts(was), pb = shapeParts(next), ha = partsOfMap(was.structures), hb = partsOfMap(next.structures);
   if (pa.length !== ha.length || pb.length !== hb.length) return null;
   const had = new Map<Home, ShapePlan>(), has = new Map<Home, ShapePlan>();
@@ -78,7 +94,14 @@ export function planDelta(was: ShapePlan, next: ShapePlan): PlanDelta | null {
   const chunks = new Set<string>();
   for (const h of [...gone, ...come]) for (const k of chunksOf(h).keys()) chunks.add(k);
 
-  const moved = deltaBetween(was.world, next.world);
+  for (const col of land) {
+    const x = col % SIZE_X, z = (col / SIZE_X) | 0;
+    for (let cz = Math.max(0, z - CRAG_REACH) >> SHIFT; cz <= Math.min(SIZE_Z - 1, z + CRAG_REACH) >> SHIFT; cz++)
+      for (let cx = Math.max(0, x - CRAG_REACH) >> SHIFT; cx <= Math.min(SIZE_X - 1, x + CRAG_REACH) >> SHIFT; cx++) chunks.add(`${cx}:${cz}`);
+  }
+
+  // (The town on moved land is not known piece by piece: the land of every chunk in full view is asked.)
+  const moved = land.length ? null : deltaBetween(was.world, next.world);
   if (!moved) return { gone, come, chunks, layers: null };
   const layers = new Set<number>(), width = Math.ceil(SIZE_X / CHUNK);
   const near = (c: CellKey, r: number): void => {
