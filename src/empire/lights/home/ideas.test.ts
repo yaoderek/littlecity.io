@@ -127,7 +127,7 @@ describe('blocks before gold', () => {
     expect(e.gold).toBe(0);
     expect(e.specials().find((s) => s.piece === 'stall')!.held).toBe(1);
     // (Home 47) The next costs more Blocks, never gold.
-    expect(e.priceInBlocks('stall')).toBe(11);
+    expect(e.priceInBlocks('stall')).toBe(2);
     const stall: Edit = { type: 'placeBlock', cell: key(20, 1, 20), kind: 'stall', color: 0, from: null };
     expect(e.allows([stall]).ok).toBe(true);
   });

@@ -10,7 +10,7 @@ import { randomEdit } from '@/scenario/edits';
 import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { packRuin } from '@/world/damage';
 import { layerEdits } from '@/world/over';
-import { applyEdit, applyEdits } from '@/world/world';
+import { applyEdit, applyEdits, canApply } from '@/world/world';
 import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './plan-delta';
 import { farLandHash } from './stream';
 
@@ -78,9 +78,15 @@ test('edit by edit, undone, in runs and damaged: the districts and chunks named 
       if (e) check(applyEdit(w, ow.terrain, e), `${e.type} ${i}`);
     }
   }
+  // Dug and raised, here and there (steep rock among them).
+  for (let i = 0; i < 24; i++) {
+    const cols = [...shape.terrain.height.keys()].filter((c) => shape.terrain.height[c]! > 1), col = cols[Math.floor((cols.length * (i + 0.5)) / 24)]!;
+    const e = { type: 'land' as const, up: i % 2 ? [col] : [], down: i % 2 ? [] : [col] };
+    if (canApply(w, ow.terrain, e).ok) check(applyEdit(w, ow.terrain, e), `land ${i}`);
+  }
   expect(all).toBeGreaterThan(50);
   expect(known).toBeGreaterThan(40);
-  expect(dug).toBeGreaterThan(0);
+  expect(dug).toBeGreaterThan(8);
   expect(most).toBeGreaterThan(0);
   // Nothing changed: nothing to look at.
   const same = planDelta(shape, shape)!;

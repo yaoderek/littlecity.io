@@ -28,7 +28,7 @@ const ARROW = { there: 12, find: FIND_REACH - 1.5, metres: 4, every: 0.3, side: 
 /** The room under a pin that points along the water, and the low corners it keeps out of (CSS pixels): the chart's, the keys'. */
 const FOOT = { up: 90, wide: 190, high: 150 } as const;
 /** Columns off to which a place wears its pin; and how far ahead of her at most one that points the way stands. */
-const SEEN = { place: 45, ahead: 20 } as const;
+const SEEN = { place: 45, ahead: 14 } as const;
 /** Seconds the pin takes to glide most of the way to where it points now. */
 const GLIDE = 0.22;
 
