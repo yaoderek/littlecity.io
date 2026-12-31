@@ -94,7 +94,7 @@ if (begin) {
     await p.waitForFunction(() => globalThis.__lcOpening.over, null, { timeout: 60_000 });
   }).catch(() => console.log('the film was not left'));
   await p.waitForTimeout(5000);
-  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await p.evaluate(() => window.dispatchEvent(new window.Event('pagehide')));
   await p.waitForTimeout(1500);
 }
 await b.close();
