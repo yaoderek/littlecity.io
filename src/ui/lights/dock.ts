@@ -597,7 +597,7 @@ export function createDockUi(o: {
     return box;
   };
   /** (Home 46) A container ship: no guns, nothing fitted, nothing to upgrade. */
-  const isTrader = (kind: string): boolean => inDryDock(kind as ShipKind);
+  const isTrader = (kind: DockKind): boolean => kind !== 'first' && inDryDock(kind);
   const fillShip = (ship: ShipRef): void => {
     const s = find(ship);
     if (!s) return void showFleet();

@@ -127,14 +127,16 @@ function defences(ctx: Ctx, w: World, inTown: (x: number, z: number) => boolean)
 }
 
 /** (Home 31) What of the town's defence these cells of hers are (a gun, a tower, a castle, her wall), or null. */
-export function defendsWith(ctx: Ctx, cells: readonly CellKey[]): GunKind | 'wall' | null {
+export function defendsWith(ctx: Ctx, cells: readonly CellKey[]): Exclude<GunKind, 'seafort'> | 'wall' | null {
   const w = ctx.world, home = ctx.homeTownsAt[0];
   if (!w || !home || !cells.some((c) => DEFEND.has(w.blocks.get(c)?.kind ?? ''))) return null;
   const { guns, walls } = defences(ctx, w, (x, z) => Math.hypot(x - home.x, z - home.z) <= TOWN_R);
   const own = new Set(cells);
   // (Fighting 40: a gun of hers past the town's edge is a gun still.)
   const lone = cells.length === 1 ? w.blocks.get(cells[0]!)?.kind : undefined;
-  return guns.find((g) => own.has(g.cell))?.kind ?? (isGun(lone) && sound(w, cells[0]!) ? lone : null) ?? (cells.some((c) => walls.get(colOf(keyX(c), keyZ(c))) !== undefined && w.blocks.get(c)?.kind === 'wall') ? 'wall' : null);
+  // (A Sea fort is told of by its own card: src/ui/lights/works/great-ui.ts.)
+  const sort = guns.find((g) => own.has(g.cell))?.kind;
+  return (sort === 'seafort' ? null : sort) ?? (isGun(lone) && sound(w, cells[0]!) ? lone : null) ?? (cells.some((c) => walls.get(colOf(keyX(c), keyZ(c))) !== undefined && w.blocks.get(c)?.kind === 'wall') ? 'wall' : null);
 }
 const DEFEND: ReadonlySet<string> = new Set([...GUN_KINDS, 'tower', 'marble', 'wall']);
 

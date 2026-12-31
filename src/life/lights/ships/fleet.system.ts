@@ -414,8 +414,8 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   const dr = drawingOf(kind);
   const a = st.show!.director.take(id);
   const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0, { style: EMPIRE_STYLE.hers });
-  // (Home 46) A container ship is stacked with boxes wherever she lies; at her port the cranes see to them (../home/port).
-  if (dr.hull === 'freighter') body.stow(id * 31 + 4, 0.95);
+  // (Home 46) A container ship is stacked with boxes wherever she lies, but empty out of the dock; at her port the cranes see to them (../home/port).
+  if (dr.hull === 'freighter' && !a) body.stow(id * 31 + 4, 0.95);
   const d: Drawn = {
     id, kind, scale: dr.scale, body,
     x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, smoke: 0, puffs: 0, speed: 0,
@@ -929,7 +929,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
       d.glide = null;
       d.way = null;
       d.inLane = false;
-      keepPlace(show, d);
+      keepPlace(st.show!, d);
     }
   } else if (d.glide && d.moor) {
     d.glide.t += dt;
@@ -966,7 +966,7 @@ function stepShip(st: State, d: Drawn, rules: { state: string; route: string | n
     }
     if (d.glide.t >= GLIDE) {
       d.glide = null;
-      keepPlace(show, d);
+      keepPlace(st.show!, d);
     }
   } else if (d.moor) {
     want = d.moor;

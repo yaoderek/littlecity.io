@@ -26,6 +26,9 @@ import { SeaRoute } from '../../towns/trader';
 import { greatWorks, type GreatWork } from '../great/great.show';
 import { drawnOf, lead, type Led } from './led';
 import { alongAt, alongside, TRIP } from './trip';
+import { backed, dense, waysFrom, type Lying, type Pt, type Water } from './way';
+import { hullOf } from '@/empire/voyage/sailing';
+import { GREAT } from '@/empire/lights/home/tuning';
 
 /** The cranes work this many times as fast as the Free game's: her ships lie half as long. */
 const BRISK = 1.7;
@@ -54,12 +57,18 @@ interface HerPort {
   bodies: InstanceHandle[];
   cranes: Crane[];
   yard: Yard;
-  /** The way there and back, and of which it was laid (null: not yet). */
-  way: SeaRoute | null;
   visit: Visit | null;
+}
+/** A way there and back, and whether she leaves the quay, or comes to it, backward. */
+interface Round {
+  way: SeaRoute;
+  backOut: boolean;
+  backIn: boolean;
 }
 interface Sailing {
   port: CellKey;
+  /** This trip's way, laid as she casts off. */
+  round: Round;
   /** Her trip as last drawn, eased to the rules'. */
   k: number;
   /** How many trips she has begun, and whether this one's load is aboard. */
@@ -106,7 +115,7 @@ function raise(st: State, w: GreatWork, arrive: boolean): HerPort {
   });
   const yard = new Yard(st.stage, st.seed, `her-port:${w.first}`);
   yard.layout(plan, arrive);
-  return { work: w, plan, yaw, bodies, cranes, yard, way: null, visit: null };
+  return { work: w, plan, yaw, bodies, cranes, yard, visit: null };
 }
 function raze(p: HerPort, puff: boolean): void {
   for (const c of p.cranes) {
@@ -118,43 +127,38 @@ function raze(p: HerPort, puff: boolean): void {
   else p.yard.release();
 }
 
-/** The way there and back: off ahead, out to open sea, about, and in from astern. */
-function wayOf(show: ShipsShow, p: HerPort): SeaRoute {
-  const { port } = p.plan, at = (a: number, b: number): { x: number; z: number } => {
+/** The ships of hers lying still, but these. */
+function lyingBut(st: State, e: Pick<Empire, 'ships'>, but: number): Lying[] {
+  return e.ships().flatMap((s): Lying[] => {
+    const d = s.state === 'idle' && s.id !== but ? drawnOf(st.stage, s.id) : null, [long, beam] = hullOf(s.kind);
+    return d ? [{ x: d.x, z: d.z, yaw: d.yaw, half: long / 2, beam: beam / 2 }] : [];
+  });
+}
+/**
+ * The way there and back: off ahead, out to open sea, about, and in from astern. Where one of the two is shut in (a pier close by her
+ * bow) she keeps to the other for both, and backs out or in on it.
+ */
+function wayOf(show: ShipsShow, p: HerPort, lying: readonly Lying[]): Round {
+  const { port } = p.plan, at = (a: number, b: number): Pt => {
     const [x, z] = portPoint(port, 3.5 + a, -b);
     return { x, z };
   };
-  const size = show.size, col = (q: { x: number; z: number }): number => Math.floor(q.x) + Math.floor(q.z) * size, pt = (c: number): { x: number; z: number } => ({ x: (c % size) + 0.5, z: Math.floor(c / size) + 0.5 });
-  const wet = (q: { x: number; z: number }): boolean => show.open(Math.floor(q.x), Math.floor(q.z));
-  const side = (s: 1 | -1): { x: number; z: number }[] => {
-    for (const [a, b] of [[14, 5], [11, 7], [9, 10], [6, 14]] as const) {
-      const legs = [at(s * 5, OFF + 0.15), at(s * (5 + a) * 0.5, (OFF + b) * 0.5), at(s * a, b)];
-      if (legs.every(wet)) return legs;
-    }
-    return [at(s * 3, 4), at(s * 4, 9)];
-  };
-  const out = side(1), back = side(-1), berth = at(0, OFF), a = out[out.length - 1]!, b = back[back.length - 1]!;
-  const lay = (far: { x: number; z: number }[]): SeaRoute => {
-    return new SeaRoute(dense([berth, ...out, ...far, ...[...back].reverse(), berth]));
-  };
-  for (let r = FAR.out as number; r >= FAR.least; r -= 10)
-    for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
-      const f = at(Math.sin(turn) * r, 5 + Math.cos(turn) * r), f1 = at(Math.sin(turn) * r + 4.5, 5 + Math.cos(turn) * r), f2 = at(Math.sin(turn) * r - 4.5, 5 + Math.cos(turn) * r);
-      if (![f, f1, f2].every(wet)) continue;
-      const go = show.way(col(a), col(f1)), come = go && show.way(col(f2), col(b));
-      if (!go || !come || go.length + come.length > FAR.longest) continue;
-      return lay([...go.map(pt), { x: f.x + (f.x - berth.x) * 0.04, z: f.z + (f.z - berth.z) * 0.04 }, ...come.map(pt)]);
-    }
-  return lay([at(5, 18), at(0, 21), at(-5, 18)]);
-}
-/** Points about one column apart (SeaRoute keeps every third and cuts the corners). */
-function dense(pts: readonly { x: number; z: number }[]): { x: number; z: number }[] {
-  const out = [pts[0]!];
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1]!, b = pts[i]!, n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z)));
-    for (let j = 1; j <= n; j++) out.push({ x: a.x + ((b.x - a.x) * j) / n, z: a.z + ((b.z - a.z) * j) / n });
+  const water: Water = { open: (x, z) => show.open(x, z), size: show.size, lying }, wet = (q: Pt): boolean => show.open(Math.floor(q.x), Math.floor(q.z));
+  const side = (s: 1 | -1): Pt => [at(s * 8, OFF + 1.6), at(s * 6, OFF + 1.4), at(s * 4, OFF + 1.2)].find(wet) ?? at(s * 2, OFF + 1);
+  const ahead = side(1), astern = side(-1), berth = at(0, OFF);
+  for (let r = FAR.out as number; r >= FAR.least; r -= 10) {
+    const turn = [0, 0.35, -0.35, 0.7, -0.7].find((a) => [0, 5, -5].every((k) => wet(at(Math.sin(a) * r + k, 5 + Math.cos(a) * r))));
+    if (turn === undefined) continue;
+    const f = (k: number, more = 0): Pt => at(Math.sin(turn) * (r + more) + k, 5 + Math.cos(turn) * (r + more));
+    const go = waysFrom(water, f(5), [ahead, astern]), come = waysFrom(water, f(-5), [ahead, astern]);
+    // (Shut in: half as dear again as the other side, both ways.)
+    const a = go.cost(ahead) + come.cost(ahead), b = go.cost(astern) + come.cost(astern);
+    if (!Number.isFinite(Math.min(a, b))) continue;
+    const out = a > b * 1.5 ? astern : ahead, back = b > a * 1.5 ? ahead : astern;
+    const way = new SeaRoute(dense([berth, ...go.path(out), f(3, 3), f(-3, 3), ...come.path(back).reverse(), berth]));
+    if (way.length <= FAR.longest || r - 10 < FAR.least) return { way, backOut: out === astern, backIn: back === ahead };
   }
-  return out;
+  return { way: new SeaRoute(dense([berth, ahead, at(5, 18), at(0, 21), at(-5, 18), astern, berth])), backOut: false, backIn: false };
 }
 /** On a way, a long ship's middle and the way she heads: the chord under her, so she swings slowly. */
 function onWay(way: SeaRoute, s: number): { x: number; z: number; yaw: number } {
@@ -162,19 +166,20 @@ function onWay(way: SeaRoute, s: number): { x: number; z: number; yaw: number } 
   if (r < 0.3) return m;
   return { x: (a.x + b.x + 2 * m.x) / 4, z: (a.z + b.z + 2 * m.z) / 4, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
 }
-function onTrip(p: HerPort, k: number): Led {
-  const way = p.way!, s = alongAt(k, way.length);
+function onTrip(p: HerPort, { way, backOut, backIn }: Round, k: number): Led {
+  const s = alongAt(k, way.length);
   if (alongside(k)) {
     const [x, z] = portPoint(p.plan.port, 3.5, -OFF), [ax, az] = DIR4[p.plan.port.along]!;
     return { x, z, yaw: Math.atan2(ax, az), speed: 0 };
   }
-  return { ...onWay(way, s), speed: 0 };
+  const at = onWay(way, s), rest = way.length - s;
+  return { x: at.x, z: at.z, yaw: at.yaw + (backOut && s < rest ? backed(s) : backIn && rest < s ? backed(rest) : 0), speed: 0 };
 }
 
 const turned = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** One ship at work: where she is this frame, and her load. */
-function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm'>, id: number, port: HerPort, dt: number): void {
+function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm' | 'ships'>, id: number, port: HerPort, dt: number): void {
   const trip = e.realm.trip(id);
   if (trip === null) return;
   let s = st.ships.get(id);
@@ -182,8 +187,8 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm'>, id: number, 
   if (!s || s.port !== port.work.first) {
     // (New out of the dock: the fleet has her first, then she sails.)
     if (!her && st.fresh.has(id)) return;
-    st.ships.set(id, (s = { port: port.work.first, k: trip, trips: s?.trips ?? 0, loaded: false, old: !st.fresh.has(id), join: null }));
-    if (her) s.join = joinFrom(st, show, port, her, trip);
+    st.ships.set(id, (s = { port: port.work.first, round: wayOf(show, port, lyingBut(st, e, id)), k: trip, trips: s?.trips ?? 0, loaded: false, old: !st.fresh.has(id), join: null }));
+    if (her) s.join = joinFrom(show, port, s.round, her, trip, lyingBut(st, e, id));
     st.fresh.delete(id);
   }
   // Eased to the rules' own count (told by the tick, a few times a second or every frame).
@@ -192,6 +197,7 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm'>, id: number, 
   if (ahead < -0.5) {
     s.k -= 1;
     s.trips++;
+    s.round = wayOf(show, port, lyingBut(st, e, id));
     s.loaded = false;
     ahead += 1;
   }
@@ -204,7 +210,7 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm'>, id: number, 
     s.loaded = true;
     s.old = false;
   }
-  const at = onTrip(port, s.k);
+  const at = onTrip(port, s.round, s.k);
   if (s.join) {
     const j = s.join;
     j.t += dt;
@@ -220,15 +226,18 @@ function sail(st: State, show: ShipsShow, e: Pick<Empire, 'realm'>, id: number, 
   if (alongside(s.k) && Math.abs(s.k - wasK) < 0.1 && !s.join) at.speed = 0;
   lead(st.stage, id, at);
 }
-/** Her way from where she lies to where her trip has her by the time she is there. */
-function joinFrom(st: State, show: ShipsShow, port: HerPort, her: { x: number; z: number; yaw: number }, trip: number): Sailing['join'] {
-  const size = show.size, col = (x: number, z: number): number => Math.floor(x) + Math.floor(z) * size, per = 1 / 120;
+/** Her way from where she lies to where her trip has her by the time she is there: on ahead first, and round in a curve if that is behind her. */
+function joinFrom(show: ShipsShow, port: HerPort, round: Round, her: { x: number; z: number; yaw: number }, trip: number, lying: readonly Lying[]): Sailing['join'] {
+  const water: Water = { open: (x, z) => show.open(x, z), size: show.size, lying }, fx = Math.sin(her.yaw), fz = Math.cos(her.yaw);
+  const on = (a: number, b: number): Pt => ({ x: her.x + fx * a + fz * b, z: her.z + fz * a - fx * b }), wet = (q: Pt): boolean => show.open(Math.floor(q.x), Math.floor(q.z));
   let of: number = JOIN.least, way: SeaRoute | null = null;
   for (let i = 0; i < 3; i++) {
-    const to = onTrip(port, trip + of * per);
+    const to = onTrip(port, round, trip + of / GREAT.greatmarket.trip);
     if (Math.hypot(to.x - her.x, to.z - her.z) < 1.5 && i === 0) return null;
-    const cols = show.way(col(her.x, her.z), col(to.x, to.z));
-    way = new SeaRoute(dense([{ x: her.x, z: her.z }, ...(cols ?? []).slice(1, -1).map((c) => ({ x: (c % size) + 0.5, z: Math.floor(c / size) + 0.5 })), { x: to.x, z: to.z }]));
+    const ahead = (to.x - her.x) * fx + (to.z - her.z) * fz, s = (to.x - her.x) * fz - (to.z - her.z) * fx >= 0 ? 1 : -1;
+    const first = (ahead > 4 ? [on(4, 0)] : [on(6, 0), on(10, s * 3), on(10, s * 7)]).filter(wet), last = first[first.length - 1] ?? her;
+    const path = waysFrom(water, to, [last]).path(last);
+    way = new SeaRoute(dense([{ x: her.x, z: her.z }, ...first, ...path, { x: to.x, z: to.z }]));
     of = Math.max(JOIN.least, way.length / JOIN.pace);
   }
   return way && { way, t: 0, of, yaw: her.yaw };
@@ -285,10 +294,9 @@ export default defineSystem<State>({
       for (const q of e.realm.ports()) {
         const p = st.ports.get(q.first);
         if (!p) continue;
-        if (q.ships.length) p.way ??= wayOf(show, p);
         for (const id of q.ships) {
           at.add(id);
-          sail(st, show, e as Pick<Empire, 'realm'>, id, p, dt);
+          sail(st, show, e as Pick<Empire, 'realm' | 'ships'>, id, p, dt);
         }
         work(st, p, q.ships, dt);
       }

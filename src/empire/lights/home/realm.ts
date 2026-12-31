@@ -282,7 +282,7 @@ export function installRealm(ctx: Ctx): Realm {
   };
   /** The port with room she would go to: the emptiest, of two alike the older. */
   const freePort = (): CellKey | null => {
-    let best: CellKey | null = null, least = EACH;
+    let best: CellKey | null = null, least: number = EACH;
     for (const p of standing('greatmarket')) {
       const n = atPort(p.first).length;
       if (n < least) [best, least] = [p.first, n];

@@ -60,7 +60,8 @@
 .lc-great-card .lc-works-price { margin-top: 1px; }
 /* (Home 46) The dry dock's card: the shipyard's tile, one ship wide; the port's line of what its ships bring. */
 .lc-great-card .lc-yard-tile { margin: 0 0 8px; padding: 8px 10px 10px; gap: 2px; }
-.lc-great-card .lc-yard-tile-pic { width: 176px; height: 122px; }
+.lc-great-card.lc-yard-card .lc-lights-card-body { margin-right: -20px; max-height: min(420px, calc(100dvh - 228px)); }
+.lc-great-card .lc-yard-tile-pic { width: 176px; height: 104px; margin: -8px 0 -6px; }
 .lc-great-card .lc-yard-tile-name { font-size: 15px; }
 .lc-great-card .lc-yard-tile-role { font-size: 12.5px; }
 .lc-great-facts { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 5px; }

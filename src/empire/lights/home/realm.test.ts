@@ -166,6 +166,6 @@ describe('her harbour', () => {
     expect(t.s.ships.map((x) => x.state)).toEqual(['idle', 'idle', 'idle']);
   });
   test('a broken bag reads as nothing', () => {
-    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, traded: false });
+    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, traded: false, extra: null, stay: [] });
   });
 });
