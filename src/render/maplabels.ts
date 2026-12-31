@@ -65,6 +65,16 @@ export function placeLabels(asks: readonly LabelAsk[], marks: readonly Box[], sc
   return out;
 }
 
+/** One name for each id, the first of the best rank: `placeLabels` answers by id, and an answer for one of two is no place in the other's `at`. */
+export function oncePerId<T extends { id: string; rank: number }>(names: readonly T[]): T[] {
+  const best = new Map<string, T>();
+  for (const n of names) {
+    const was = best.get(n.id);
+    if (!was || n.rank < was.rank) best.set(n.id, n);
+  }
+  return [...best.values()];
+}
+
 /**
  * The places a name may take beside a mark whose drawing is `mark` (CSS pixels): right of it, middle to middle; then
  * left of it; then above and below it, centred.

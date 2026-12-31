@@ -29,7 +29,7 @@
 
 import { anchorOf, artBox, drawArt, homeNameNow, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
 import { Drawn, STEP } from '../../drawn';
-import { besideMark, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
+import { besideMark, oncePerId, placeLabels, type Box, type LabelAsk } from '@/render/maplabels';
 import type { ChartAsk, ChartPicture } from '@/render/chart-window';
 import { drawPin, PIN_BOX, tipTo, type Goal } from './goals';
 import type { AreasOnMap } from '../areas/names';
@@ -177,9 +177,11 @@ export interface ChartName {
  * inside the rim, never over another name or a mark (`marks`: every mark's box, her boat's too). `width`: a name's
  * width in pixels. Returns each name laid with its box.
  */
-export function layChartNames(names: readonly ChartName[], marks: readonly Box[], S: number, width: (name: string) => number, pad = 3): { name: string; at: Box }[] {
+export function layChartNames(given: readonly ChartName[], marks: readonly Box[], S: number, width: (name: string) => number, pad = 3): { name: string; at: Box }[] {
   const R = S / 2 - pad;
   const inside = (b: Box): boolean => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].every(([px, py]) => Math.hypot(px! - S / 2, py! - S / 2) <= R);
+  // (Two things on one spot share an id: 2026-12-31 that stopped the frame, twice, for a player.)
+  const names = oncePerId(given);
   const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: besideMark(n.box, width(n.name), NAME.h, 2).filter(inside) }));
   const got = placeLabels(asks, marks);
   const out: { name: string; at: Box }[] = [];

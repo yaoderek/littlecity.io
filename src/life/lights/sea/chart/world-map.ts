@@ -17,7 +17,7 @@ import { EMPIRE_SIZE } from '@/world/big/empire-world';
 import type { ChartPicture } from '@/render/chart-window';
 import { mapWhirlReach } from '@/render/map-whirls';
 import { anchorOf, artBox, drawArt, homeNameNow, layMarks, rankOf, type MapMark, type MarkArt } from '@/render/mapmarks';
-import { besideMark, placeLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
+import { besideMark, oncePerId, placeLabels, RANK, type Box, type LabelAsk } from '@/render/maplabels';
 import { t } from '@/i18n';
 import { besidePin, drawPin, goalName, isPicked, pick, PIN_BOX, tipTo, type Goal } from './goals';
 import type { AreasOnMap } from '../areas/names';
@@ -335,10 +335,11 @@ export function mountWorldMap(parent: HTMLElement, src: ChartSource, o: { touch:
     g.lineWidth = PX.edge;
     g.strokeStyle = PAPER;
     g.fillStyle = INK;
-    const asks: LabelAsk[] = names.map((n) => ({ id: n.id, rank: n.rank, at: n.id.startsWith('goal:') ? besidePin(n.box, width(n.name), PX.nameH) : besideMark(n.box, width(n.name), PX.nameH) }));
+    const once = oncePerId(names.filter((n) => !wide.some((a) => a.id === n.id)));
+    const asks: LabelAsk[] = once.map((n) => ({ id: n.id, rank: n.rank, at: n.id.startsWith('goal:') ? besidePin(n.box, width(n.name), PX.nameH) : besideMark(n.box, width(n.name), PX.nameH) }));
     for (const a of wide) asks.push({ id: a.id, rank: RANK.area, at: [0, 1, -1, 2, -2].map((r) => ({ x: a.at[0] - a.w / 2, y: a.at[1] - PX.areaH / 2 + r * PX.areaH, w: a.w, h: PX.areaH })) });
     const got = placeLabels(asks, boxes, { w: S, h: S });
-    names.forEach((n, i) => {
+    once.forEach((n, i) => {
       const w = got.get(n.id);
       if (w === undefined) return;
       const b = asks[i]!.at[w]!;

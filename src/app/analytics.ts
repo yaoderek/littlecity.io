@@ -48,7 +48,7 @@
 //   empire_feedback     {fun, confusing, from: menu | asked, and how far she has come}: the beta's form (src/ui/beta/form.ts)
 //   empire_worker_given_up {why: shape | answer | failed}: the town worker was given up and the page works the towns out
 //                       itself from then on, slower and with far more memory (src/app/town-worker.ts). Once a session (a tab, reloads and all) at most.
-//   empire_loaded       {seconds, up, broke, page, fetched, ran, framed, drawn, files, kb}: the beta's page was up after so long, or
+//   empire_loaded       {seconds, up, broke, page, fetched, ran, framed, drawn, hidden, tries, files, kb}: the beta's page was up after so long, or
 //                       (up: false) left before it was, and where the time went (tools/empire-beta/start.js, once a visit)
 //   empire_error        {message, at}: something in the page threw, or the graphics were lost; each once, three a page at most
 //   empire_crashed      {seconds, and how far she had come}: the page died while an empire was played (out of memory, mostly) and was

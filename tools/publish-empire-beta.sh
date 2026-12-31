@@ -17,6 +17,11 @@ git rm -rq --cached --ignore-unmatch empire
 if [ "${1:-}" != --remove ]; then
   node tools/build-empire-beta.mjs "$tmp/dist"
   mkdir "$tmp/site"; mv "$tmp/dist" "$tmp/site/empire"
+  # The files of the build that is live now stay one publish longer: a page opened before this one still asks for them.
+  git archive "$live" empire | tar -x -C "$tmp" 2>/dev/null || mkdir -p "$tmp/empire/assets"
+  (cd "$tmp/empire" && { cat files.txt 2>/dev/null || ls assets; }) | while read -r f; do
+    [ -e "$tmp/site/empire/assets/$f" ] || cp "$tmp/empire/assets/$f" "$tmp/site/empire/assets/$f"
+  done
   git --work-tree="$tmp/site" add -f empire
 fi
 tree="$(git write-tree)"

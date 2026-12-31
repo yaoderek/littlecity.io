@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -73,7 +74,14 @@ const tell = { key: setting('VITE_POSTHOG_KEY'), host: setting('VITE_POSTHOG_HOS
 const more = needs(...first).filter((f) => f !== main && !preload.includes(f) && !html.includes(f));
 // What src/app/lights.ts showsBehind sends for once a new Empire is up.
 const later = needs('src/life/content-later.ts').filter((f) => /\.js$/.test(f) && f !== main && !preload.includes(f) && !more.includes(f) && !html.includes(f));
-put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, later, langs, world: `/empire/assets/${world}`, tell })};\n${js('start.js')}</script>\n  </body>`);
+// What each of them weighs on the way: the loading page says how much has come (start.js).
+const worldAt = `/empire/assets/${world}`, onDisk = (f) => path.join(out, f.replace(/^\/empire\//, ''));
+const sizes = Object.fromEntries([...new Set([main, ...preload, ...more, ...Object.values(langs).flat(), worldAt])].map((f) => [f, gzipSync(fs.readFileSync(onDisk(f))).length]));
+// The same list for the live game, which fetches them while the player reads its card (src/ui/empire-card.ts there).
+fs.writeFileSync(path.join(out, 'first.json'), JSON.stringify({ files: [...preload, main, ...more, worldAt], langs }));
+// And every file of this build: the next one published leaves them there, for who has this page open (tools/publish-empire-beta.sh).
+fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(path.join(out, 'assets')).sort().join('\n') + '\n');
+put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, later, langs, world: worldAt, worldSize: fs.statSync(onDisk(worldAt)).size, sizes, tell })};\n${js('start.js')}</script>\n  </body>`);
 html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
 // What a link to it shows (Derek, 2026-12-30): the card's ten seconds, silent, and its picture where no film plays; the card's words.
 const line = 'A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands.';

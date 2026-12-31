@@ -11,9 +11,11 @@ import { chromium } from 'playwright';
 const [D, shots, ...flags] = process.argv.slice(2);
 fs.mkdirSync(shots, { recursive: true });
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.wasm':'application/wasm'};
+let broken=()=>false;
 const server=http.createServer((q,r)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);
  if(p==='/'){r.setHeader('content-type','text/html');return r.end('<title>LIVE</title>live');}
  if(p.startsWith('/empire'))p=p.slice(7); if(p.endsWith('/')||!p)p='/index.html';
+ if(broken(p)){r.statusCode=503;return r.end();}
  const f=path.join(D,p); if(!fs.existsSync(f)){r.statusCode=404;return r.end();}
  r.setHeader('content-type',T[path.extname(f)]||'application/octet-stream'); fs.createReadStream(f).pipe(r);});
 await new Promise((r)=>server.listen(0,'127.0.0.1',r));
@@ -100,6 +102,23 @@ for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 li
  assert.deepEqual(bad, []);
  assert.deepEqual(errs.filter((e) => !/ERR_FAILED/.test(e)), []); // (the send that was stopped)
  await c.close();
+}
+// 3. A file of the game does not come, twice: the page fetches it again by itself, begins again, and the game opens. One that never
+// comes: she is told, with a button.
+{const c=await b.newContext({viewport:{width:1440,height:900}}),p=await c.newPage();await p.route('**/i/v0/e/**',r=>r.abort());
+ const parts=JSON.parse(/var lcParts = (.*);\n/.exec(fs.readFileSync(path.join(D,'index.html'),'utf8'))[1]);
+ for(const file of [parts.main,parts.more.find((f)=>/lights-main/.test(f))]){
+  let left=2;broken=(q)=>file.endsWith(q)&&left-->0;
+  await p.goto(base+'/');await p.goto(base+'/empire/?opening=0');
+  await p.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});
+  assert.ok(left<=0,file+' was not asked for');log('came through without',file);
+ }
+ await c.close();
+ const d=await b.newContext({viewport:{width:1440,height:900}}),q=await d.newPage();broken=(f)=>parts.main.endsWith(f);
+ await q.goto(base+'/empire/');await q.waitForSelector('.lc-loading[data-state="failed"] button',{timeout:SLOW});
+ await q.screenshot({path:shots+'/lost.png'});log('told:',(await q.innerText('.lc-loading')).replace(/\n/g,' | '));
+ broken=()=>false;await q.click('.lc-loading button');await q.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});
+ await d.close();
 }
 await b.close();
 server.close();
