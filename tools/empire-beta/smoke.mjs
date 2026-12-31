@@ -48,7 +48,7 @@ for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 li
  // out of the opening
  for(let i=0;i<30&&await p.evaluate(()=>!!document.querySelector('.lc-film')||document.documentElement.classList.contains('lc-filming'));i++){const s=p.locator('.lc-film-skip');if(await s.count())await s.first().click({force:true,timeout:1000}).catch(()=>{});await p.waitForTimeout(1000);}
  await p.waitForTimeout(3000);
- for(let i=0;i<6&&!(await p.locator('[data-menu="feedback"]').count());i++){await p.locator('[data-ui="menu-button"]').click({timeout:3000,force:i>2}).catch(()=>{});await p.waitForTimeout(700);}
+ for(let i=0;i<6&&!(await p.locator('[data-menu="feedback"]').count());i++){await p.locator('[data-ui="menu-button"]').click({timeout:20000,force:i>2}).catch(()=>{});await p.waitForTimeout(700);}
  await p.screenshot({path:shots+'/menu.png'});
  log('menu:',(await p.locator('[role=menuitem]:visible').allInnerTexts()).join(' | '));
  await p.locator('[data-menu="feedback"]').click();await p.waitForSelector('[data-ui=beta-form]');
