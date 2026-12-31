@@ -11,6 +11,7 @@
 // put aside until it is done; closing the menu or Back calls it off.
 // Owner: Interface.
 
+import { sendForEmpire } from './empire-card';
 import { LANG_NAMES, LANGS, t, type Lang } from '@/i18n';
 import { ISLAND_KIND_NAMES, ISLAND_KINDS, type IslandKind } from '@/terrain/kinds';
 import { CHARACTER_NAMES, CHARACTERS, type Character } from '@/townmaker/character';
@@ -295,9 +296,14 @@ export function createMenu(actions: MenuActions): Menu {
             true,
           )
         : null;
+    const empireRow = (go: () => void): HTMLElement => {
+      const row = item('empire', 'lighthouse', t('Empire (beta)'), go);
+      row.addEventListener('pointerenter', sendForEmpire);
+      return row;
+    };
     panel.replaceChildren(
       ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
-      ...(actions.empireBeta ? [item('empire', 'lighthouse', t('Empire (beta)'), actions.empireBeta), el('div', { class: 'lc-menu-rule' })] : []),
+      ...(actions.empireBeta ? [empireRow(actions.empireBeta), el('div', { class: 'lc-menu-rule' })] : []),
       item('grow', 'grow', t('Grow a town'), showGrow, true),
       el('div', { class: 'lc-menu-rule' }),
       ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),

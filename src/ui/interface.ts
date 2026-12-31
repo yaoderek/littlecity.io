@@ -31,7 +31,7 @@ import { icon } from './icons';
 import { createFeedback, wiggle, type Feedback } from './feedback';
 import { createFly, type FlyMode, type FlyPhase } from './fly';
 import { createFlyPost, flyButtonsShown, type FlyPost } from './fly-post';
-import { empireItem, empireOffer, EMPIRE_URL, INVITED_KEY, onComputer } from './empire-card';
+import { empireItem, empireOffer, EMPIRE_URL, INVITED_KEY, onComputer, sendForEmpire } from './empire-card';
 import { rememberWhatsNew, shownItems, WHATS_NEW, whatsNewCard, whatsNewDue, type WhatsNewItem } from './whats-new';
 import { createGrowth, onlyStartingTrees, type Growth } from './growth';
 import { planTown, type GrownTown } from '@/townmaker/index';
@@ -1908,6 +1908,7 @@ export function createInterface(host: InterfaceHost): Interface {
     track('empire_beta', { action: 'shown' });
     whatsNewEl = whatsNewCard([empireItem()], { tryIt: () => toEmpire('card'), close: closeWhatsNew }, { title: t('Try the Empire beta'), tryIt: t('Try it'), ok: t('Not now') });
     root.append(whatsNewEl);
+    sendForEmpire();
   };
   /** Shown once the town is on screen (the loading drawing gone) with nothing else up: no growing town, flight, forum or tutorial. */
   const whatsNewFrame = (): void => {
