@@ -95,7 +95,7 @@ import { Ease, MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, farVertex, paperFragment, screenVertex, skyFragment } from './shaders/composite';
-import { packOutputs, plainReads, unpackFragment, usesDirect3D, type Compiled, type Properties } from './packed';
+import { packOutputs, unpackFragment, usesDirect3D, type Compiled, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
 import { mottleFragment } from './shaders/mist-page';
@@ -438,7 +438,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const townPass = (fragment: string): string => (packed ? packOutputs(fragment) : fragment);
   /** (Platform 33) The Empire's shaders read their noise from pictures worked out once (./lattice.ts). */
   const bakedNoise = Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT;
-  const noisy = (fragment: string): string => (!bakedNoise ? fragment : packed ? plainReads(withBakedNoise(fragment)) : withBakedNoise(fragment));
+  const noisy = (fragment: string): string => (bakedNoise ? withBakedNoise(fragment) : fragment);
   const overlayFragment = noisy(surfaceFragment);
   /** (Platform 33) … and leave open grass and water to the page, which shades them once a pixel (shaders/page-ground.ts). */
   const pageGround = bakedNoise;
