@@ -1,21 +1,13 @@
-// The brickworks' yard and what the works grow at their second and third levels (Home 18), meshes only. Owner: Home.
-// Frames as ./work-yard.ts: on the floor, the yard's first square's middle at the origin, +Z along the yard (toward the
-// kiln, the shed's far end, or the rock).
+// Bricks, and what the block works grow at their second and third levels (Home 18), meshes only. Owner: Home.
 //
-//   brick yard   a bottle kiln round the works' tower (it hides the tower whole), its fire mouth on the yard's side, coal
-//                by it; the moulding bench and the clay heap on the near square; bricks drying in rows between
-//   level 2      a second pair of hands' worth of gear, seen from across the town: a sawpit's loading crane with a log in
-//                its sling; a quarry's timber gantry with a slab; a brickworks' long drying shed
-//   level 3      its landmark, tall and moving: a sawpit's wind engine (the wheel turns, src/life/lights/pieces); a quarry's
-//                treadwheel crane; a brickworks' tall stack over the kiln
+//   a sawpit     level 3: a wind engine (the wheel turns, src/life/lights/pieces)
+//   a quarry     level 2: a timber gantry with a slab; level 3: a treadwheel crane
 
-import { CELL_H } from '@/core/grid';
 import { compose, rotationX, rotationY, rotationZ, translation, type Vec3 } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
-import { PALETTE } from '@/style/palette';
 import { cached } from './art';
-import { drawLog, YARD } from './work-yard';
+import { YARD } from './work-yard';
 
 export const BRICK = {
   /** Fired brick, and the kiln's older courses. */
@@ -43,95 +35,10 @@ export function brickStack(b: MeshBuilder, x: number, y: number, z: number, nx: 
   });
 }
 
-/** The bottle kiln's top (where its smoke leaves), over a tower of `storeys`. */
-export const kilnTop = (storeys: number): number => storeys * CELL_H + 0.98;
-
-/** The brick yard whole: the kiln stands on the square two along (z = `at`, the tower's). */
-export function drawBrickYard(b: MeshBuilder, storeys: number, seed: number, at = 2): void {
-  const H = storeys * CELL_H;
-  b.at(translation(0, 0, at), () => {
-    b.with({ color: BRICK.brick, pattern: PATTERN.brick, ink: 'kiln' }, () =>
-      b.lathe([[0.485, 0], [0.485, H * 0.55], [0.47, H + 0.06], [0.43, H + 0.24], [0.34, H + 0.44], [0.235, H + 0.66], [0.19, H + 0.84], [0.185, H + 0.94]], { segments: 18 }),
-    );
-    // Iron bands round its belly, and the lip.
-    b.with({ color: BRICK.band, pattern: PATTERN.none, ink: 'kiln-bands' }, () => {
-      for (const y of [H * 0.5, H + 0.02]) b.lathe([[0.485, y], [0.505, y + 0.01], [0.505, y + 0.05], [0.475, y + 0.06]], { segments: 18 });
-      b.lathe([[0.185, H + 0.9], [0.225, H + 0.92], [0.225, H + 0.98], [0.15, H + 0.98], [0.13, H + 0.9]], { segments: 14 });
-    });
-    // The fire mouth, on the yard's side: an arch of dark brick, the fire in it.
-    b.at(translation(0, 0, -0.47), () => {
-      b.with({ color: BRICK.band, pattern: PATTERN.brick, ink: 'mouth' }, () => {
-        b.box([-0.17, 0, -0.07], [-0.1, 0.27, 0.08], { skip: ['bottom'] });
-        b.box([0.1, 0, -0.07], [0.17, 0.27, 0.08], { skip: ['bottom'] });
-        b.box([-0.17, 0.25, -0.07], [0.17, 0.33, 0.08]);
-      });
-      b.with({ color: PALETTE.ink, pattern: PATTERN.none, ink: 'mouth-dark' }, () => b.box([-0.1, 0, 0.0], [0.1, 0.25, 0.03], { skip: ['bottom'] }));
-      b.with({ color: BRICK.fire, pattern: PATTERN.glow, ink: 'mouth-fire' }, () => b.box([-0.075, 0.01, -0.015], [0.075, 0.12, 0.0], { skip: ['bottom'] }));
-    });
-  });
-  // Coal by the mouth.
-  b.with({ color: BRICK.coal, pattern: PATTERN.rock, ink: 'coal' }, () => b.at(translation(-0.32, 0, at - 0.72), () => b.lathe([[0.13, 0], [0.1, 0.06], [0.05, 0.1], [0, 0.11]], { segments: 8 })));
-  // Bricks drying on boards, between the bench and the kiln.
-  b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'boards' }, () => {
-    for (const z of [0.42, 0.66]) b.box([-0.12, 0, z - 0.07], [0.42, 0.018, z + 0.07], { skip: ['bottom'] });
-  });
-  for (const z of [0.42, 0.66])
-    b.with({ color: BRICK.raw, pattern: PATTERN.none, ink: 'drying' }, () => {
-      for (let i = 0; i < 6; i++) b.box([-0.09 + i * 0.085 - 0.022, 0.018, z - 0.055], [-0.09 + i * 0.085 + 0.022, 0.06, z + 0.055], { skip: ['bottom'] });
-    });
-  // The clay heap, wet, with a spade in it, and the moulding bench.
-  b.at(translation(-0.27, 0, -0.2), () => {
-    b.with({ color: BRICK.clay, pattern: PATTERN.earth, ink: 'clay' }, () => b.lathe([[0.19, 0], [0.17, 0.07], [0.09, 0.15], [0, 0.17]], { segments: 9 }));
-    b.with({ color: YARD.timber, pattern: PATTERN.none, ink: 'spade' }, () => stick(b, [0.05, 0.1, 0], [0.13, 0.42, 0.05 + (seed - 0.5) * 0.05], 0.014));
-  });
-  b.at(translation(0.26, 0, -0.12), () => {
-    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'bench' }, () => {
-      b.box([-0.13, 0.17, -0.24], [0.13, 0.2, 0.24]);
-      for (const x of [-0.1, 0.1]) for (const z of [-0.2, 0.2]) b.box([x - 0.016, 0, z - 0.016], [x + 0.016, 0.17, z + 0.016], { skip: ['bottom'] });
-    });
-    b.with({ color: BRICK.raw, pattern: PATTERN.none, ink: 'mould' }, () => {
-      b.box([-0.06, 0.2, -0.15], [0.06, 0.235, -0.04]);
-      b.box([-0.06, 0.2, 0.02], [0.06, 0.235, 0.13]);
-    });
-  });
-}
-
-/** The fired bricks stacked by the bench: `n` (0–6) layers. */
-export function bricksMesh(n: number): MeshData {
-  const k = Math.max(0, Math.min(6, Math.round(n)));
-  return cached(`brick-stack-${k}`, () => {
-    const b = new MeshBuilder({ ink: 'brick-stack' });
-    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'pallet' }, () => b.box([-0.13, 0, -0.12], [0.13, 0.022, 0.12], { skip: ['bottom'] }));
-    if (k > 0) brickStack(b, 0, 0.022, 0, 4, k, 2, BRICK.brick);
-    return b.build();
-  });
-}
-
 /** A hook's rope from (x, y0) to y1 at z. */
 const rope = (b: MeshBuilder, x: number, y0: number, y1: number, z: number): void => {
   b.with({ color: ROPE, pattern: PATTERN.none, ink: 'rope' }, () => stick(b, [x, y0, z], [x, y1, z], 0.01));
 };
-
-/** Level 2, a sawpit's: a post crane by the shed's outer corner, its jib over the logs, a log in the sling. */
-export function sawCraneMesh(): MeshData {
-  return cached('works-saw-crane', () => {
-    const b = new MeshBuilder({ ink: 'works-saw-crane' });
-    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'crane' }, () => {
-      b.box([-0.035, 0, -0.035], [0.035, 1.5, 0.035], { skip: ['bottom'] });
-      stick(b, [0, 1.42, -0.1], [0, 1.52, 0.62], 0.032);
-      stick(b, [0, 0.95, 0], [0, 1.47, 0.42], 0.022);
-      stick(b, [-0.14, 0.02, 0.0], [0, 0.34, 0], 0.02);
-      stick(b, [0.14, 0.02, 0.0], [0, 0.34, 0], 0.02);
-    });
-    rope(b, 0, 1.5, 1.05, 0.58);
-    b.with({ color: ROPE, pattern: PATTERN.none, ink: 'sling' }, () => {
-      stick(b, [0, 1.06, 0.58], [-0.18, 0.93, 0.58], 0.008);
-      stick(b, [0, 1.06, 0.58], [0.18, 0.93, 0.58], 0.008);
-    });
-    b.at(compose(translation(0, 0.88, 0.58), rotationY(Math.PI / 2)), () => drawLog(b, 0, 0, -0.27, 0.27, 0.06));
-    return b.build();
-  });
-}
 
 /** Level 3, a sawpit's: the wind engine's tower over the shed (its wheel is `windWheelMesh`, turning at ENGINE_TOP). */
 export const ENGINE_TOP = 2.35;
@@ -231,39 +138,6 @@ export function treadWheelMesh(): MeshData {
       for (const x of [-0.13, 0.13]) for (let i = 0; i < 4; i++) b.at(compose(translation(x, 0, 0), rotationX((i / 4) * Math.PI)), () => b.box([-0.014, -R, -0.022], [0.014, R, 0.022]));
       b.box([-0.24, -0.03, -0.03], [0.24, 0.03, 0.03]);
     });
-    return b.build();
-  });
-}
-
-/** Level 2, a brickworks': an open drying shed over the drying rows, bricks on its shelves. */
-export function dryingShedMesh(): MeshData {
-  return cached('works-drying-shed', () => {
-    const b = new MeshBuilder({ ink: 'works-drying-shed' });
-    const x0 = -0.2, x1 = 0.47, z0 = 0.3, z1 = 0.98, E = 0.72;
-    b.with({ color: YARD.timber, pattern: PATTERN.planks, ink: 'dry-frame' }, () => {
-      for (const x of [x0 + 0.03, x1 - 0.03]) for (const z of [z0 + 0.03, z1 - 0.03]) b.box([x - 0.024, 0, z - 0.024], [x + 0.024, E, z + 0.024], { skip: ['bottom'] });
-      for (const y of [0.24, 0.46]) b.box([x0, y - 0.012, z0], [x1, y + 0.012, z1]);
-    });
-    b.with({ color: BRICK.raw, pattern: PATTERN.none, ink: 'dry-bricks' }, () => {
-      for (const y of [0.252, 0.472]) for (let i = 0; i < 6; i++) for (const z of [0.42, 0.6, 0.78]) b.box([x0 + 0.075 + i * 0.1, y, z - 0.06], [x0 + 0.12 + i * 0.1, y + 0.05, z + 0.06], { skip: ['bottom'] });
-    });
-    // One long slope of tiles, falling away from the house's side.
-    const w = x1 - x0 + 0.16, a = 0.28;
-    b.with({ color: BRICK.brickDark, pattern: PATTERN.shingles, ink: 'dry-roof' }, () =>
-      b.at(compose(translation((x0 + x1) / 2, E + 0.09, (z0 + z1) / 2), rotationZ(-a)), () => b.box([-w / 2, -0.02, -(z1 - z0) / 2 - 0.06], [w / 2, 0.022, (z1 - z0) / 2 + 0.06])),
-    );
-    return b.build();
-  });
-}
-
-/** Level 3, a brickworks': the tall stack that goes up out of the kiln's neck (its foot at the origin, the kiln's lip). */
-export const STACK_TALL = 1.25;
-export function tallStackMesh(): MeshData {
-  return cached('works-tall-stack', () => {
-    const b = new MeshBuilder({ ink: 'works-tall-stack' });
-    b.with({ color: BRICK.brick, pattern: PATTERN.brick, ink: 'stack' }, () => b.lathe([[0.2, -0.1], [0.17, 0.35], [0.13, STACK_TALL - 0.1]], { segments: 14 }));
-    b.with({ color: '#f3ead7', pattern: PATTERN.brick, ink: 'stack-ring' }, () => b.lathe([[0.15, STACK_TALL - 0.36], [0.152, STACK_TALL - 0.36], [0.143, STACK_TALL - 0.22], [0.13, STACK_TALL - 0.22]], { segments: 14 }));
-    b.with({ color: BRICK.band, pattern: PATTERN.none, ink: 'stack-lip' }, () => b.lathe([[0.13, STACK_TALL - 0.12], [0.18, STACK_TALL - 0.07], [0.18, STACK_TALL], [0.1, STACK_TALL], [0.09, STACK_TALL - 0.08]], { segments: 14 }));
     return b.build();
   });
 }

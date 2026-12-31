@@ -50,7 +50,8 @@ describe('in a town', () => {
     // A square beside it, on the same ground: the rules only read the squares.
     const cells = [lot.house, ...lot.yard], near = cells.map((c) => key(keyX(c) + 1, keyY(c), keyZ(c)));
     const says = st.e.joins!('brickworks', near)!;
-    expect(says).toMatchObject({ kind: 'brickworks', level: 2, more: 0, blocks: blocksAt('brickworks', 2, one.good) });
+    expect(says).toMatchObject({ kind: 'brickworks', level: 2, more: 0 });
+    expect(says.blocks).toBeGreaterThanOrEqual(blocksAt('brickworks', 2, one.good));
     expect(st.e.joins!('brickworks', [key(3, 1, 3)])).toBeNull();
     expect(st.e.joins!('sawpit', near)).toBeNull();
     // Laid there: the nearest place that touches it.

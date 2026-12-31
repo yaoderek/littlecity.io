@@ -183,6 +183,7 @@ export function rewardsOf(e: Empire, s: OpenStop, far: (at: { x: number; z: numb
       if (id.startsWith('realm-earner-')) return [{ rate: e.paysNext(id.slice('realm-earner-'.length) as Parameters<Empire['paysNext']>[0]).gold }];
       if (id.startsWith('wonder-task-')) return [{ surprise: true }];
       if (s.pays?.rate) return [{ rate: s.pays.rate }];
+      if (s.pays?.makes) return [{ makes: s.pays.makes }];
       return s.pays?.blocks ? [{ blocks: s.pays.blocks }] : [];
   }
 }

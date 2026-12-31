@@ -7,7 +7,7 @@
 //   a factory     anywhere on land, no ground better than another (Home 19)
 
 import { columnIndex, inColumnBounds, keyX, keyZ, type CellKey } from '@/core/grid';
-import type { ShapePlan, Structure } from '@/resolve/plan';
+import type { ShapePlan } from '@/resolve/plan';
 import { faceOf, treesNear, WOOD_REACH, WOOD_TREES } from '@/rules/roles/work-yard.lib';
 import type { WorkKind } from './works';
 
@@ -37,11 +37,4 @@ function byWater(facts: ShapePlan['facts'], yard: readonly CellKey[]): boolean {
         if (inColumnBounds(x, z) && facts.terrain.height[columnIndex(x, z)]! === 0) return true;
       }
   return false;
-}
-
-/** The yard's squares of a works' house: the path region its 'work-yard' socket's square lies in (no such square: the house's own stand in). */
-export function yardAt(shape: ShapePlan, house: Structure, socket: CellKey | undefined): readonly CellKey[] {
-  if (socket === undefined) return house.cells;
-  const id = shape.facts.floorAt.get(socket);
-  return (id !== undefined ? shape.structures.get(id)?.cells : undefined) ?? [socket];
 }

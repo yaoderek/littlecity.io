@@ -91,7 +91,7 @@ export interface Producer {
   share?: number;
   /** (Home 30) `of`: it stands side by side with others of its kind and is one with them, the one of this key, which makes for them all. */
   /** (Home 18) A block works: Blocks a minute, its level, whether it stands on its best ground, its next level's price (null: the top). */
-  work?: { blocks: number; level: 1 | 2 | 3; good: boolean; next: { gold: number; blocks: number; makes: number } | null; of?: string };
+  work?: { blocks: number; level: 1 | 2 | 3; good: boolean; next: { gold: number; blocks: number; makes: number } | null; of?: string; /** (Home 47) Houses near it or by road (those of all it is one with), the most it can use, and what they add (0.2: a fifth). */ houses: { n: number; most: number; adds: number } };
 }
 
 /** (Home 31) What a building of hers is and does: one of `gold` (a second), `blocks` (a minute), `people`, `defends`. */
@@ -106,7 +106,7 @@ export interface Tells {
   reach?: { towns: number; lights: number; areas: number; times: number };
   /** (Home 39) What it pays before her reach and before any house: gold a second. */
   own?: number;
-  /** (Home 39) What sells: houses near it or joined to it by road (Home 43), the most it can serve, and what they add (0.6: 60%). */
+  /** (Home 39) What sells, and (Home 47) a block works: houses near it or joined to it by road (Home 43), the most it can serve, and what they add (0.6: 60%). */
   roads?: { houses: number; most: number; adds: number };
 }
 
@@ -552,7 +552,7 @@ export interface Empire {
   readonly firstDusk: number;
   /** (Slice 04d) Seconds of play in all (the year's count is read from it). Optional for older fakes. */
   readonly played?: number;
-  /** What the next special piece costs in Blocks now (the first Stall, before gold is known), or null: it costs gold. */
+  /** What the next Stall or Windmill costs in Blocks now (Home 47: each further one more than the last), or null: it costs gold. */
   priceInBlocks(piece: SpecialPiece): number | null;
   /** Trees felled and not yet grown back: where, and seconds of play until each is back. A stump cannot be felled. */
   stumps(): readonly { at: CellKey; back: number }[];
@@ -561,10 +561,10 @@ export interface Empire {
   producers(): readonly Producer[];
   /** (Home 31) What the building of hers at `cell` is and does; `id`, `cells`: the structure it is of. Null: none of hers. */
   tells?(cell: CellKey, id: number | null, cells: readonly CellKey[]): Tells | null;
-  /** (Home 39) Her buildings that sell, with the roads and houses that serve each. */
+  /** (Home 39) Her buildings that sell, and (Home 47) her block works, with the roads and houses that serve each. */
   served?(): readonly Served[];
-  /** (Home 39, 43) What a house, or road, laid on these squares would have all of them together pay more, by the customers it brings: gold a second. */
-  wouldEarn?(cells: readonly CellKey[], what: 'house' | 'road'): number;
+  /** (Home 39, 43) What a house, or road, laid on these squares would have all of them together pay more, by the houses it brings: gold a second, and (Home 47) Blocks a minute at her works. */
+  wouldEarn?(cells: readonly CellKey[], what: 'house' | 'road'): { gold: number; blocks: number };
   /** (Home 39) What these squares of Garden, or this Tree, would add to a field or an orchard of hers: gold a second. */
   wouldGrow?(cells: readonly CellKey[], what: 'garden' | 'tree'): number;
   ripe(): readonly Ripe[];

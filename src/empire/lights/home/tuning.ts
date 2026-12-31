@@ -160,16 +160,12 @@ export const BLOCK_WORKS = { every: 60 } as const;
  * (Home 18) The block works. `level`: Blocks a minute at levels 1 to 3; `size`: a brickworks is half as big again; `ground`:
  * more a minute on the best ground.
  *
- * (Home 33) What they cost is one law, in gold alone (./works.ts `makingPrice`): each further Block a minute is dearer
- * than the one before, `first` gold for the third she makes (her first works bring the first two, for the same), `growth`
- * times it for each after. A yard more, a level more, a factory: whichever way she takes it. So each makes in full,
- * however many she has.
+ * What they cost: SPECIAL's price, by CLIMB for each more of the kind; a level, the share of a new one it adds (./works.ts `levelPrice`).
  */
 export const WORKS = {
   level: [1, 2, 4],
   size: { sawpit: 1, quarry: 1, brickworks: 1.5, factory: 1 },
   ground: 1,
-  price: { first: 100, growth: 1.17, free: 2 },
 } as const;
 
 /** (Home 19) The Factory: Blocks a minute at its two levels (a brickworks at its third makes 6), whatever ground it stands on. */
@@ -183,10 +179,19 @@ export const FACTORY = { level: [12, 20] } as const;
 export const GROWS = { works: [1, 2, 5], factory: [1, 2], pier: [1, 8, 16] } as const;
 
 /**
- * (Home 33) Of each kind of building her first `full`, in whichever of her towns, pays in full; each one after pays `fall` of
- * the one before, never under `least`. Without it a Stall for one Block paid more than a Theatre for thirty, for ever.
+ * (Home 47, Derek 2026-12-30: "ideally you should be able to place down a lot of factories and brickworks and have to space out your
+ * empire") What a further one of a kind costs: its first price and this much of it more for each of its own kind she has, whatever
+ * else she owns (./works.ts `priceOf`). The first price is ../shared/tuning.ts SPECIAL's, in gold, or IN_BLOCKS's. All of these make in full, however many stand.
  */
-export const FURTHER = { full: 1, fall: 0.3, least: 0.02 } as const;
+export const CLIMB = {
+  sawpit: 0.2, quarry: 0.2, brickworks: 0.2, factory: 0.2,
+  stall: 10, windmill: 2, fishmarket: 0.8, countinghouse: 0.6, glassworks: 0.7, rocketworks: 1, charthouse: 0.7, exchange: 0.8, mint: 0.8,
+} as const;
+/**
+ * (Home 47) What is built from Blocks alone has no price to climb: each further one of a kind pays `fall` of the first less than the
+ * one before, never under `least`. `joined`: of what stands in a town that joined her, each pays this share of the one before (it cost her nothing), never under `few`.
+ */
+export const FURTHER = { fall: 0.15, least: 0.05, joined: 0.3, few: 0.02 } as const;
 
 /**
  * (Home 38, Derek 2026-12-25: "orchards and fields are like extremely ineffective at late game prices") What her town sells is
@@ -215,6 +220,8 @@ export const STEP = 0.05;
 /** (Home 43) A house this near a building that sells (squares between them, less one) is its customer without a road. */
 export const NEAR = 5;
 export const SERVES: Readonly<Partial<Record<ProducerKind, number>>> = {
+  // (Home 47) The works too, in Blocks a minute.
+  sawpit: 4, quarry: 4, brickworks: 6, factory: 12,
   stall: 4, smithy: 4, bakery: 6, shop: 6, bandstand: 6, inn: 8, fishmarket: 10, theatre: 12, glassworks: 12, countinghouse: 16, rocketworks: 8, charthouse: 12, exchange: 24, mint: 32,
 };
 
@@ -249,9 +256,9 @@ export const BEFORE_GOLD = { prizeMin: 2, prizeMax: 4, first: 3, stallBlocks: 1 
  * block") and every Windmill. Derek, 2026-12-16, on the bread chain: "make the field pretty cheap … otherwise blocks are
  * unequal, because a house is a block too". The Windmill was 90 gold, two minutes of the orchard's whole income in the wait
  * for the mend's 150; at 2 Blocks the chain (a field 1, the Windmill 2, the bakery's House 1) is the 4 Blocks she holds
- * once the orchard is found on seed 7, and it never slows the mend.
+ * once the orchard is found on seed 7, and it never slows the mend. (Home 47: these are the first's; a further one climbs by CLIMB.)
  */
-export const IN_BLOCKS: Readonly<Partial<Record<'stall' | 'windmill', number>>> = { stall: BEFORE_GOLD.stallBlocks, windmill: 2 };
+export const IN_BLOCKS: Readonly<Record<'stall' | 'windmill', number>> = { stall: BEFORE_GOLD.stallBlocks, windmill: 2 };
 
 /**
  * The first dusk (Home 02): a new Empire opens at dawn, so its first dusk comes after dawn and the whole day,

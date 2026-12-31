@@ -159,3 +159,56 @@ Derek: "make combat pay more blocks too". Gold stands. In all, every piece of th
 | The Angler, the Sirens, the first time | 48, 64 | 180, 224 |
 
 Twenty a minute of works cost about 9,500 gold in all, thirty 47,000: a battleship is a quarter of an hour of the first.
+
+## Many of every building (Home 47, 2026-12-30)
+Derek: "placing down one factory causes sawpit, quarry cost to scale… it should be independent (and scale a bit less aggressively)", "you should be able to place down a lot of factories and brickworks and have to space out your empire", "consider this for the scaling of all other productive buildings".
+
+One law (`home/works.ts` priceOf, `home/tuning.ts` CLIMB): the next of a kind costs `first × (1 + step × how many of that kind she has)`; no other kind and no house makes it dearer. What is bought pays in full, however many. What is built from Blocks alone pays 15% less each, to a floor of 5% (FURTHER). A works' level costs its share of a new one. This replaces Home 33's `makingPrice` and its "a third of the one before".
+A house near or by road adds 5% to a works too: Sawpit and Quarry use 4 houses, Brickworks 6, Factory 12.
+
+The 1st / 2nd / 3rd / 5th / 10th, nothing else bought; gold a minute before towns, lights and houses:
+
+| | Cost, was | Cost, now | Pays, was | Pays, now |
+|---|---|---|---|---|
+| Sawpit, Quarry (Blocks a minute) | 100 / 215 / 295 / 555 / 2,675 | 100 / 120 / 140 / 180 / 280 | 2 each | 2 each |
+| Brickworks (Blocks a minute) | 100 / 305 / 455 / 995 / 7,065 | 150 / 180 / 210 / 270 / 420 | 2.5 each | 2.5 each |
+| Factory (Blocks a minute) | 2,240 / 15,780 / 103,820 / 4,495,110 / 55,448,763,645 | 2,500 / 3,000 / 3,500 / 4,500 / 7,000 | 12 each | 12 each |
+| Fish market | 120 each | 120 / 216 / 312 / 504 / 984 | 8.4 / 2.5 / 0.8 / 0.2 / 0.2 | 8.4 each |
+| Counting house | 200 each | 200 / 320 / 440 / 680 / 1,280 | 9.6 / 2.9 / 0.9 / 0.2 / 0.2 | 9.6 each |
+| Rocket works | 200 each | 200 / 400 / 600 / 1,000 / 2,000 | 9.6 / 2.9 / 0.9 / 0.2 / 0.2 | 9.6 each |
+| Glassworks, Chart house | 480 each | 480 / 816 / 1,152 / 1,824 / 3,504 | 15 / 4.5 / 1.3 / 0.3 / 0.3 | 15 each |
+| Great exchange | 1,000 each | 1,000 / 1,800 / 2,600 / 4,200 / 8,200 | 24 / 7.2 / 2.2 / 0.5 / 0.5 | 24 each |
+| Mint | 2,700 each | 2,700 / 4,860 / 7,020 / 11,340 / 22,140 | 48 / 14.4 / 4.3 / 1.0 / 1.0 | 48 each |
+| Stall (Blocks) | 1 each | 1 / 11 / 21 / 41 / 91 | 14.4 / 4.3 / 1.3 / 0.3 / 0.3 | 14.4 each |
+| Windmill (Blocks) | 2 each | 2 / 6 / 10 / 18 / 38 | 6.6 / 2.0 / 0.6 / 0.1 / 0.1 | 6.6 each |
+| Shop, Inn (their Blocks) | the same | the same | 12 / 3.6 / 1.1 / 0.2 / 0.2 | 12 / 10.2 / 8.4 / 4.8 / 0.6 |
+
+Paid back, at the reach she has by then: the first in 5 to 9 minutes, the tenth in 51 to 60. (With no towns or lights yet, the first in 9 to 13.) A second and a third Factory are 6,500 gold together, ten 47,500, for 120 Blocks a minute (192 with 12 houses each).
+
+| Campaign (`model.py`, Home 47) | Cog | Frigate | Galleon | Ironclad | The last voyage |
+|---|---|---|---|---|---|
+| Sails 60%, before | 10 min | 31 min | 1.1 h | 2.3 h | 4.0 h |
+| Sails 60%, now | 10 min | 25 min | 52 min | 1.6 h | 2.5 h |
+| Sails 35%, before | 12 min | 30 min | 1.3 h | 2.7 h | 4.5 h |
+| Sails 35%, now | 15 min | 35 min | 1.0 h | 1.9 h | 3.0 h |
+
+The town is 28, 47, 50, 66, 75% of the income (sails 60%). So the campaign is shorter, and the sea is no longer the larger earner from the galleon on; the ships as priced use few of the Blocks. Hence:
+
+### Proposal, not built: big ships dear in Blocks (waits for Derek's yes)
+Gold as it is; cog and smaller untouched.
+
+| Ship | Blocks now | Blocks proposed |
+|---|---|---|
+| Frigate | 85 | 600 |
+| Galleon | 315 | 8,000 |
+| Ironclad | 1,200 | 55,000 |
+
+| Factories, with houses | Ironclad, sails 60% / 35% | The last voyage, sails 60% / 35% |
+|---|---|---|
+| Ships as now (ten) | 1.6 / 1.9 h | 2.5 / 3.0 h |
+| Proposed, ten | 3.9 / 4.1 h | 7.8 / 8.1 h |
+| Proposed, five | 4.7 / 4.8 h | 10.5 / 10.6 h |
+| Proposed, three | 5.4 / 5.5 h | 12.5 / 12.7 h |
+| Proposed, none | 7.4 / 7.5 h | 18.4 / 18.4 h |
+
+Assumed: one works and one other building laid each five minutes, eight of a kind at most, a last voyage of two more ironclads; Blocks won in fights not counted. The change is three numbers in `src/empire/lights/sea/tuning.ts` SHIPS (`blocks` of galleon, frigate, ironclad); the stages in `home/economy.test.ts` and STAGES in `model.py` pin the old ones. The submersible (1,600), carrier (500) and planes would then look cheap in Blocks beside them.

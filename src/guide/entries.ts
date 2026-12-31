@@ -1877,8 +1877,7 @@ export const EMPIRE_ENTRIES: readonly GuideEntry[] = [
     pad: 0,
     frame: [18, 18, 22, 20, 4],
   },
-  // (Home 19, 19b) The block works, laid whole and bought with gold: pieces of their own (R-K06). Those of Stage 4 and Home 18,
-  // a cottage and its yard (R-K01, R-K02, R-K05), still work where they stand.
+  // (Home 19, 19b) The block works, laid whole and bought with gold: pieces of their own (R-K06).
   {
     id: 'sawpit',
     group: 'empire',
@@ -2008,7 +2007,6 @@ export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
   'garden-wall': 'a wall variant (around a garden)',
   'curtain-wall': 'a wall variant (touching marble or a tower): shown in the castle turret and gatehouse pictures',
   'forge-chimney': 'the smithy’s tower: shown in the smithy picture',
-  'brick-kiln': 'the tower of an old brickworks (Empire, Home 18): the Brickworks is a piece of its own now',
 };
 
 /** The recipe as a scenario (`also` picks one of the other ways): what the proof test and the picture tool use. */

@@ -31,6 +31,8 @@ import { pencilOn, plotHiddenOf, plotTrees, setPlotHidden } from '@/life/lights/
 import { ripeTop } from '@/life/lights/ripe.system';
 import { el, iconButton } from '../../dom';
 import { icon } from '../../icons';
+import { trayItem, type ItemId } from '../../pieces';
+import { isWork } from '@/empire/lights/home/works';
 import start from './start.lines';
 import type { Empire } from '../api';
 import { goldHere } from '../count';
@@ -585,7 +587,7 @@ export function createGuide(o: {
       }
     }
     if (!earnPlan) return null;
-    return { kind: earnPlan.kind, gain: earnPlan.gain, short: earnPlan.kind === 'shop' || (earnPlan.kind === 'stall' && (f.stall?.held ?? 0) > 0) ? 0 : Math.max(0, 1 - e.blocks) };
+    return { kind: earnPlan.kind, gain: earnPlan.gain, short: earnPlan.kind === 'shop' || (earnPlan.kind === 'stall' && (f.stall?.held ?? 0) > 0) ? 0 : Math.max(0, (earnPlan.kind === 'stall' ? (e.priceInBlocks('stall') ?? 1) : 1) - e.blocks) };
   };
   /** (Slice 04) The nearest thing in the mist worth sailing to from home: a wreck not yet sailed through, a dead lighthouse. */
   let sailAt: { x: number; z: number } | null = null, errand = false;
@@ -723,6 +725,7 @@ export function createGuide(o: {
       cannons: cannonsNow(),
       seen,
       claimed: claimNow(),
+      helps: helpsNow(e, earning > 0),
       taught: progress.taught,
     };
     f.earn = earnNow(e, f);
@@ -842,6 +845,11 @@ export function createGuide(o: {
   const findClaim = (): (P2 & { y: number }) | null => {
     const fire = o.source.fire;
     if (!fire) return null;
+    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), ...inView() }, fire);
+    return at && { ...at, y: level(at.x, at.z) * CELL_H };
+  };
+  /** What a square on the ground is to the eye: in plain sight, and how far from the middle of the view. */
+  const inView = (): { seen(x: number, z: number): boolean; aside(x: number, z: number): number } => {
     const hidden = plotHiddenOf(o.stage);
     // (Near the middle of the view, not at its corner: half the new ground lay off the screen there.)
     const w = window.innerWidth / 2, h = window.innerHeight / 2;
@@ -857,8 +865,48 @@ export function createGuide(o: {
       const [px, py] = o.worldToScreen([x + 0.5, level(x, z) * CELL_H, z + 0.5]);
       return Math.max(Math.abs(px - w) / w, Math.abs(py - h) / h);
     };
-    const at = claimSpot({ level, lit: litAt, may: (x, z) => canBlock(x, z, 'house') && !hidesFire(x, z), seen: (x, z) => !under(x, z) && !hidden?.(x + 0.5, level(x, z) * CELL_H, z + 0.5), aside }, fire);
-    return at && { ...at, y: level(at.x, at.z) * CELL_H };
+    return { seen: (x, z) => !under(x, z) && !hidden?.(x + 0.5, level(x, z) * CELL_H, z + 0.5), aside };
+  };
+  /**
+   * (Home 47) The good square for a house: near a building of hers that sells, or a block works, where it brings the most; standing by
+   * itself (against another house it would be one with it), clear of doors and of the fire. Kept till the town changes.
+   */
+  type Helps = P2 & { y: number; gain: number };
+  const helpsAt = new Map<'near' | 'near-works', Helps | null>();
+  const findHelps = (what: 'near' | 'near-works'): Helps | null => {
+    const had = helpsAt.get(what);
+    if (had !== undefined) return had;
+    const e = empire(), view = inView();
+    let best: Helps | null = null, score = -Infinity;
+    for (const s of (e.served?.() ?? []).filter((s) => isWork(s.kind) === (what === 'near-works')).slice(0, 4)) {
+      const c = s.cells[0]!;
+      for (let dz = -4; dz <= 4; dz++)
+        for (let dx = -4; dx <= 4; dx++) {
+          const x = keyX(c) + dx, z = keyZ(c) + dz;
+          if (!inColumnBounds(x, z) || level(x, z) <= 0 || lies(x, z) !== null || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, az]) => lies(x + ax!, z + az!) !== null)) continue;
+          if (!canBlock(x, z, 'house') || hidesFire(x, z)) continue;
+          const g = e.wouldEarn?.([key(x, level(x, z), z)], 'house'), gain = (what === 'near' ? g?.gold : g?.blocks) ?? 0;
+          if (gain <= 0) continue;
+          const v = gain * 1000 - (view.seen(x, z) ? 0 : 50) - Math.max(0, view.aside(x, z) - 0.5) * 40 - Math.hypot(dx, dz);
+          if (v > score) [best, score] = [{ x, z, y: level(x, z) * CELL_H, gain }, v];
+        }
+    }
+    helpsAt.set(what, best);
+    return best;
+  };
+  /** (Home 47) How many houses had joined what sells when her stall first sold in this sitting. */
+  let joinedThen: number | null = null, helped = false;
+  const helpsNow = (e: Empire, selling: boolean): Facts['helps'] => {
+    if (!e.served) return undefined;
+    const served = e.served(), sellers = served.filter((s) => !isWork(s.kind)), works = served.filter((s) => isWork(s.kind)), n = sellers.reduce((a, s) => a + s.houses.length, 0);
+    if (progress.taught.has('house-near')) helped = true;
+    if (!helped && selling) {
+      // (A town that sold already as it opened, with a house by its stall, has done it.)
+      if (joinedThen === null) joinedThen = now ? n : 0;
+      helped = n > joinedThen || !findHelps('near');
+    }
+    const first = works[0], alone = !!first && !progress.taught.has('house-works') && works.every((s) => !s.houses.length), at = alone ? findHelps('near-works') : null;
+    return { sells: helped, gain: helped ? 0 : (findHelps('near')?.gain ?? 0), works: at ? { name: trayItem(first!.kind as ItemId, true).label, gain: at.gain } : null };
   };
   /**
    * (Home 36) New ground is hers: a house set since the step began (two houses up, a tree felled) has carried the light on
@@ -970,6 +1018,11 @@ export function createGuide(o: {
       case 'claim':
         if (claimAt === undefined) claimAt = findClaim();
         return claimAt ? [claimAt.x + 0.5, claimAt.y, claimAt.z + 0.5] : null;
+      case 'near':
+      case 'near-works': {
+        const q = findHelps(what);
+        return q && [q.x + 0.5, q.y, q.z + 0.5];
+      }
       case 'second':
         beside ??= findBeside();
         onTop ??= findTop();
@@ -1334,6 +1387,7 @@ export function createGuide(o: {
         target.world === 'spot' ? spot
         : target.world === 'beside' ? beside
         : target.world === 'claim' ? (claimAt ?? null)
+        : target.world === 'near' || target.world === 'near-works' ? findHelps(target.world)
         : target.world === 'second' ? (beside ?? onTop)
         : target.world === 'plot' ? plot
         : target.world === 'pier' ? (pierInSight() ? (pierLeft()[0] ?? null) : null)
@@ -1342,6 +1396,7 @@ export function createGuide(o: {
       // (Home 36, seed 12) The square to claim from takes the click as it is drawn: a rise of dark ground before it caught the ray,
       // and the House was refused as too dark.
       if (target.world === 'claim' && claimAt) marks.push({ x: claimAt.x, z: claimAt.z, top: claimAt.y, cell: key(claimAt.x, Math.round(claimAt.y / CELL_H), claimAt.z), piece: 'house' });
+      if ((target.world === 'near' || target.world === 'near-works') && sq) marks.push({ x: sq.x, z: sq.z, top: sq.y, cell: key(sq.x, Math.round(sq.y / CELL_H), sq.z), piece: 'house' });
       // (Home 41: the pier's too. The beach lies over the lower half of the first one, and a click there said "open water".)
       if (target.world === 'pier' && sq) for (const q of pierLeft()) marks.push({ x: q.x, z: q.z, top: q.y, cell: key(q.x, 0, q.z), piece: 'dock' });
       // (Both squares for the second Block: beside the house, and its top.)
@@ -1589,6 +1644,7 @@ export function createGuide(o: {
             besideKey = key2;
             pierRun = undefined;
             claimAt = undefined;
+            helpsAt.clear();
             beside = null;
             onTop = null;
             plot = null;

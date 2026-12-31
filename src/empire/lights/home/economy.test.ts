@@ -31,7 +31,7 @@ import { setBuildGate } from '@/world/world';
 import { FULL } from '../../../../tests/helpers/tier';
 import { routePay } from './realm';
 import { RATE, STALL_BREAD } from './tuning';
-import { blocksAt, makingPrice, paidAt, reachTimes, sellPrice, buyPrice, shareOf } from './works';
+import { blocksAt, paidAt, priceOf, reachTimes, sellPrice, buyPrice, shareOf } from './works';
 
 const OUT = process.env.LC_ECONOMY;
 const say = (text: string): void => void (OUT && appendFileSync(OUT, `${text}\n`));
@@ -120,7 +120,7 @@ function play(o: { sail?: number; works?: boolean; model?: boolean } = {}): (num
     const m = MODEL[i]!, want = n + (o.works === false ? 0 : m.works);
     const town = o.model ? m.town : townGold(i, sail > 0) * 60, brings = o.model ? m.haul : haul(i);
     const ships = o.model ? { gold: m.gold, blocks: m.blocks } : BUYS[i]!.ships, more = o.model ? { gold: m.more, blocks: m.moreBlocks } : BUYS[i]!.more;
-    const price = (k: number): number => (o.model ? 100 * 1.17 ** k : makingPrice(2 + k, 1));
+    const price = (k: number): number => priceOf('sawpit', SPECIAL.sawpit.price, 1 + Math.floor(k / 2)) / blocksAt('sawpit', 1, true); // (Home 47: a Block a minute, by sawpits)
     let out1 = 0, trips = 0;
     for (;;) {
       t++;
@@ -161,7 +161,7 @@ describe('the parts', () => {
     });
     // Three of everything is little before she sails (the earners come with her ships): it is the world that makes it much.
     const every = (Object.keys(RATE) as ProducerKind[]).filter((k) => k !== 'route' && !isEarner(k)).reduce((n, k) => n + [0, 1, 2].reduce((a, i) => a + (RATE[k] > 0 ? paidAt(RATE[k], shareOf(k, i)) : 0), 0), 0);
-    expect(every).toBeLessThan(3.3);
+    expect(every).toBeLessThan(6.1); // (Home 47: the second and third pay 85% and 70%, not 30% and 9%)
   });
   test('an ordinary trip brings what the model says; a wonder pays one and a half to two trips of its stage', () => {
     MODEL.forEach((m, i) => near(haul(i), TRIP.gold[i]!, 0.12, `${m.name}, a trip`));

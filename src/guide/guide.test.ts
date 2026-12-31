@@ -79,7 +79,7 @@ describe('the list', () => {
       // Empire's two pieces (src/vocab/empire-pieces.vocab.ts)
       'cannon', 'flagstaff',
       // Empire's working yards, Stage 4 (src/vocab/empire-work.vocab.ts)
-      'quarry', 'sawpit', 'brickworks', 'brick-kiln', 'factory', 'monument',
+      'quarry', 'sawpit', 'brickworks', 'factory', 'monument',
       // Empire's barracks, Stage 5a (src/vocab/empire-war.vocab.ts)
       'barracks',
       // What her harbour is given (Home 30)

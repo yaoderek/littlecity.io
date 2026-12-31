@@ -117,6 +117,12 @@ export interface Facts {
    * to build, the gold a second it adds, the Blocks short for it. Null or absent: nothing to offer.
    */
   earn?: { kind: Earner; gain: number; short: number } | null;
+  /**
+   * (Home 47) Houses help what stands near them. `sells`: since her stall sold, a house has joined a building that sells (or no
+   * square is good for one); `gain`: gold a second the good square brings. `works`: her first block works with no house by it, by name,
+   * and the Blocks a minute a house there adds (null: she has none, or one has had its house). Absent: not looked at.
+   */
+  helps?: { sells: boolean; gain: number; works: { name: string; gain: number } | null };
   /** (Home 30) Her shops, and her bakeries, standing. */
   shops?: number;
   bakeries?: number;
@@ -149,11 +155,12 @@ export type Target =
   /** (Home 06a) `sand`: the settlers standing on the sand; `plot`: the next free square for a tree in the Orchard's pencilled plot, marked; `stall`: the Stall. */
   /** (Sea 16) `pier`: the three squares in the water where a first pier would pass the rules' test, marked (those not yet built). */
   /** (Home 36) `claim`: the square by the light's edge where a house claims the most new ground. */
+  /** (Home 47) `near`: the good square for a house near her stall; `near-works`: the one near her first block works. */
   /** (Slice 04) `dock`: her dock's head; `part`: the shipyard's next part's squares, pale on the ground. */
   /** (Slice 04c) `tree`: the nearest tree she may fell. (Slice 04e) `bread`: the bread chain's next part's squares, pale on the ground. */
   /** (Sea 27) `boat`: her mended boat (or the ship she sails) as she lies, over her masthead: a click on her takes the helm. */
   /** (Neighbours 09) `town`: the town in sight's banner, over her roofs. (09b) `light`: the next lighthouse's tower. */
-  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'claim' | 'dock' | 'part' | 'tree' | 'bread' | 'earn' | 'boat' | 'ship' | 'town' | 'light' };
+  | { world: 'spot' | 'beside' | 'second' | 'fire' | 'skiff' | 'sand' | 'plot' | 'stall' | 'trader' | 'wreck' | 'discovery' | 'ripe' | 'yard' | 'pier' | 'claim' | 'near' | 'near-works' | 'dock' | 'part' | 'tree' | 'bread' | 'earn' | 'boat' | 'ship' | 'town' | 'light' };
 
 export interface Step {
   id: string;

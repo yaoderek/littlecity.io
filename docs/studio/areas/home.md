@@ -84,6 +84,12 @@ things at once, note and card disagree. "Ripe" arrow fells the apple tree. Flag:
 - Orders 02 to 08 are in `home/orders/`. Sea prices the boat (150 gold); the second settlement's boat act is an Ask to Sea.
 - 2026-12-30, building again (Home 43): what changed, the numbers and what is left are in `home/building.md`.
 
+## Home 47: many of every building, 2026-12-30
+A price climbs by its own kind's count only (CLIMB), what is bought pays in full, houses make works faster (SERVES), and the guide's start
+ends with a house near the stall (`house-near`; `house-works` is a mission). Numbers and a ship proposal: ../economy/README.md.
+The old recipe (a house and a yard as a Sawpit, Quarry or Brickworks) is gone: in an old save it is a house, its level dropped.
+Scenes: `many-factories`, `house-by-works`, `house-near`.
+
 ## Home 45: what was cut, and plain prices, 2026-12-30
 Gone from Empire: settlement charters, robbers on trade routes and escorts, squalls and the spar, the lamp (its stat, its item, its
 reach), every power (lightning, bomb, Big One, fog, wave), the Tools tab, the jellies' sting. Nothing makes her founder. A save that holds
