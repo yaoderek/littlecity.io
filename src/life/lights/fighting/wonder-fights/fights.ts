@@ -126,11 +126,11 @@ export function matches(ctx: Ctx, c: FoeCraft): boolean {
   return c.kind !== 'dinghy' && gunsOn(ctx, c) > 0 && (hullLeft(ctx, c)?.of ?? LEAST_HULL) >= LEAST_HULL;
 }
 
-/** A wonder's blow: one hit, two on a hull of eight and more, (Fighting 29) a fifth of a greater one: a strong ship feels it too. A ship of her fleet, which her hand does not steer, is never sunk by one. */
-export function strike(ctx: Ctx, o: Ship): boolean {
+/** A wonder's blow: one hit, two on a hull of eight and more, (Fighting 29) a fifth of a greater one: a strong ship feels it too. (Fighting 60) `share`: that much of a sound hull instead, never all of it. A ship of her fleet, which her hand does not steer, is never sunk by one. */
+export function strike(ctx: Ctx, o: Ship, share?: number): boolean {
   const h = hullLeft(ctx, o.craft), of = h?.of ?? 4;
   if (!o.helm && h && h.of - h.hits <= 1) return false;
-  return hurtShip(ctx, o.craft, Math.max(of >= 8 ? 2 : 1, Math.floor(of / 5)));
+  return hurtShip(ctx, o.craft, share === undefined ? Math.max(of >= 8 ? 2 : 1, Math.floor(of / 5)) : Math.max(1, Math.min(of - 1, Math.round(of * share))));
 }
 
 /** Her way at the helm, watched from tick to tick. */
