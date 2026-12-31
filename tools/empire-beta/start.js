@@ -9,6 +9,15 @@
     var s = document.createElement('script');
     s.type = 'module'; s.crossOrigin = ''; s.src = parts.main;
     document.body.appendChild(s);
+    // Once the game is up nothing reads `empire=1` again, and it goes out of the address (./head.js puts it back on a reload).
+    var tidy = setInterval(function () {
+      var l = document.querySelector('.lc-loading');
+      if (!document.querySelector('[data-ui="menu-button"]') || (l && l.getAttribute('data-state') !== 'done')) return;
+      clearInterval(tidy);
+      var q = new URLSearchParams(location.search);
+      q.delete('empire');
+      history.replaceState(history.state, '', location.pathname + (String(q) ? '?' + q : '') + location.hash);
+    }, 500);
     return;
   }
   var words = {
