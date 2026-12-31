@@ -2,7 +2,7 @@
 // (src/ui/lights). It took the place of the small buttons beside the chart (Home 31, Sea 48) and of the rolled treasure
 // map's own (Sea 42). Owner: Home.
 //
-//   ● 1,240 +78/min  ▣ 43  👥 18
+//   ● 1,240 +78/min  ▣ 43 +6/min  👥 18
 //   [Treasure N] [Fleet B] [Map M] [Home H]
 //   Missions (src/ui/lights/missions)
 //
@@ -19,7 +19,7 @@ import { comingNow } from '@/life/lights/gold.system';
 import chartLines from '@/life/lights/sea/chart/chart.lines';
 import homeLines from '@/life/lights/fighting/fleet/homeward.lines';
 import treasureLines from '@/life/lights/sea/treasure/treasure.lines';
-import { goldText, rateText } from './numbers';
+import { blocksRateText, goldText, rateText } from './numbers';
 import lines from './frame.lines';
 import { createPlaces, paint, type PlaceId } from './places';
 
@@ -89,10 +89,13 @@ export function mountHelmColumn(parent: HTMLElement, o: { empire: Empire; stage:
     return s.lastElementChild as HTMLElement;
   };
   const gold = part('coin');
-  const rate = document.createElement('span');
-  rate.className = 'lc-rate';
-  gold.after(rate);
-  const blocks = part('blocks'), people = part('people');
+  const rateBy = (n: HTMLElement): HTMLElement => {
+    const s = document.createElement('span');
+    s.className = 'lc-rate';
+    n.after(s);
+    return s;
+  };
+  const rate = rateBy(gold), blocks = part('blocks'), blocksRate = rateBy(blocks), people = part('people');
   [counts.gold, counts.blocks] = [gold.parentElement!, blocks.parentElement!];
 
   const places = createPlaces(
@@ -140,6 +143,9 @@ export function mountHelmColumn(parent: HTMLElement, o: { empire: Empire; stage:
       if (home && home !== was) places.say('home', homeLines.line((was = home) === 'going' ? 'homeward.stay' : 'homeward.send'));
       if (touch || looks++ % LOOK_EVERY) return;
       set(rate, rateText(e.shownRate));
+      const made = e.blocksAMinute ?? 0;
+      blocksRate.hidden = made <= 0;
+      set(blocksRate, blocksRateText(made));
       set(people, goldText(e.people));
     },
     dispose() {

@@ -7,7 +7,7 @@
 // Free build's own strip is src/ui/stats and is not this file. Owner: Interface.
 //
 //   ● 1,240 +78/min   👥 23                  the gold opens the gold card; people, The town asks
-//   (Home 42: ▣ 43 between them, the Blocks she has; what her works make a minute on hover)
+//   (Home 42: ▣ 43 between them, the Blocks she has, and what her works make a minute beside it once any does: Derek, 2026-12-30)
 //   Away 6 hours: 412 gold came in          (a passing line under it)
 //
 // In chapter 1 there is nothing yet to count: the card holds one line instead, the chapter's goal, and a tap
@@ -84,9 +84,10 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
     { class: 'lc-stat lc-gold', attrs: { type: 'button', 'data-ui': 'gold-open', 'aria-label': t('Where the gold comes from') }, on: { click: () => opts.openGold() } },
     [el('span', { class: 'lc-stat-glyph', html: paint('coin') }), goldN, rate, resting],
   );
-  // (Home 42) Beside it, her Blocks; what her works make a minute (Home 31) is told on hover.
+  // (Home 42) Beside it, her Blocks, and what her works make a minute.
   const blocksN = el('span', { class: 'lc-stat-n', attrs: { 'data-ui': 'blocks-have' } });
-  const blocks = el('span', { class: 'lc-stat', attrs: { title: t('Blocks') } }, [el('span', { class: 'lc-stat-glyph', html: paint('blocks') }), el('span', { class: 'lc-stat-sr', text: `${t('Blocks')} ` }), blocksN]);
+  const blocksRate = el('span', { class: 'lc-rate', attrs: { 'data-ui': 'blocks-rate', hidden: '' } });
+  const blocks = el('span', { class: 'lc-stat', attrs: { title: t('Blocks') } }, [el('span', { class: 'lc-stat-glyph', html: paint('blocks') }), el('span', { class: 'lc-stat-sr', text: `${t('Blocks')} ` }), blocksN, blocksRate]);
   const town = el(
     'button',
     {
@@ -185,7 +186,9 @@ export function createCount(empire: () => Empire, opts: { openGold(): void; open
       const made = e.blocksAMinute ?? 0;
       if (made !== blocksWas) {
         blocksWas = made;
-        blocks.title = made > 0 ? `${t('Blocks a minute')}: ${blocksRateText(made)}` : t('Blocks');
+        set(blocksRate, blocksRateText(made));
+        blocksRate.title = t('Blocks a minute');
+        setHidden(blocksRate, made <= 0);
       }
       const has = opts.blocks?.() ?? e.blocks;
       set(blocksN, goldText(has));
