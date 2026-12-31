@@ -17,7 +17,7 @@ import type { Vec3 } from '@/core/mat4';
 import { yardAt } from '@/empire/lights/home/ground';
 import { isHarbour, type HarbourKind } from '@/core/whole';
 import { isWork, topLevel, type WorkKind } from '@/empire/lights/home/works';
-import { RATE } from '@/empire/lights/home/tuning';
+import { GREAT, RATE } from '@/empire/lights/home/tuning';
 import { say, t } from '@/i18n';
 import { MIST_REFUSAL } from '@/empire/light';
 import type { LifeStage } from '@/life/api';

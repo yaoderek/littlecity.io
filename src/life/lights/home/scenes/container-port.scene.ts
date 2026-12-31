@@ -26,6 +26,8 @@ export default defineScene({
     for (let i = 0; i < 4 * 300; i++) {
       const k = (first && st.e.realm.trip(first.id)) ?? 0;
       if (k > TRIP.in + 0.01 && k < TRIP.in + 0.05) break;
+      // (Someone is playing: a town left alone rests, and earns a quarter.)
+      if (i % 40 === 0) st.e.touched(st.play);
       st.tick(0.25);
     }
     st.grant({ setGold: 9200, setBlocks: 340 });
