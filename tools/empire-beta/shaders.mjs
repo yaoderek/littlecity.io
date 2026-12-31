@@ -3,9 +3,11 @@
 // when it was asked for, how long until the driver had it, whether that was before the first picture, and every call to the card
 // that held the page up. For Direct3D, which takes seconds over what a Mac does in a blink (.github/workflows/empire-beta.yml): compare
 // a run only with another of the same machine. `--as-direct3d`: the page is told it draws through Direct3D (src/render/packed.ts), so the
-// same programs are asked for on any machine, though not at that speed. Owner: Platform.
+// same programs are asked for on any machine, though not at that speed. Then the empire it kept is opened again, by a new browser that
+// has no shader of the first's. Owner: Platform.
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
@@ -18,7 +20,10 @@ const server = http.createServer((q, r) => {
   fs.createReadStream(f).pipe(r);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const b = await chromium.launch({ headless: true, args: flags }), p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-shaders-'));
+/** One visit: `begin` a new empire and leave it kept, or open the kept one. */
+async function visit(begin) {
+const b = await chromium.launchPersistentContext(home, { headless: true, viewport: { width: 1440, height: 900 }, args: ['--disable-gpu-program-cache', '--disable-gpu-shader-disk-cache', ...flags] }), p = await b.newPage();
 await p.route(/posthog/, (r) => r.abort());
 p.on('pageerror', (e) => console.log('ERROR', e.message));
 if (like) await p.addInitScript(() => {
@@ -61,7 +66,7 @@ await p.addInitScript(() => {
   let last = now();
   const beat = () => { const t = now(); if (t - last > 100) gaps.push([last, t - last]); last = t; requestAnimationFrame(beat); };
   requestAnimationFrame(beat);
-  new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 100 && tasks.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] });
+  new window.PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 100 && tasks.push([Math.round(e.startTime), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] });
   // The first picture: the loading drawing gone, or gone clear over the film.
   const see = () => { const l = document.querySelector('.lc-loading'); if (l) window.lcWas = true; if (window.lcWas && (!l || l.style.opacity === '0')) window.lcDrawn = now(); else setTimeout(see, 20); };
   see();
@@ -80,5 +85,23 @@ console.log(`calls that held the page over 30 ms: ${held.length}, ${held.reduce(
 for (const h of held) console.log(`${String(h.at).padStart(7)} ${String(h.ms).padStart(6)} ms  ${h.call}  ${(h.of ?? '').slice(0, 90)}`);
 console.log(`the page's own work over 100 ms, at + long: ${tasks.map((t) => t.join('+')).join(' ')}`);
 console.log(`pictures that stood over 100 ms, at + long: ${gaps.map((t) => t.join('+')).join(' ')}`);
+if (begin) {
+  // Out of the film (a click asks, a second one says so), the town kept as a page left behind keeps it.
+  await p.waitForFunction(() => globalThis.__lcOpening?.t > 1.2, null, { timeout: 60_000 }).then(async () => {
+    await p.mouse.click(700, 450);
+    await p.waitForTimeout(400);
+    await p.mouse.click(700, 450);
+    await p.waitForFunction(() => globalThis.__lcOpening.over, null, { timeout: 60_000 });
+  }).catch(() => console.log('the film was not left'));
+  await p.waitForTimeout(5000);
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await p.waitForTimeout(1500);
+}
 await b.close();
+}
+console.log('A NEW EMPIRE');
+await visit(true);
+console.log('\nTHE EMPIRE IT KEPT');
+await visit(false);
 server.close();
+fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });

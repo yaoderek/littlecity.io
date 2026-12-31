@@ -95,7 +95,7 @@ import { Ease, MistFields } from './mist-fields';
 import type { PieceMaker } from './pieces';
 import { registriesFor, type Registries } from './registries';
 import { compositeFragment, farVertex, paperFragment, screenVertex, skyFragment } from './shaders/composite';
-import { packOutputs, unpackFragment, usesDirect3D, type Compiled, type Properties } from './packed';
+import { packOutputs, unpackFragment, wholeInputs, usesDirect3D, type Compiled, type Properties } from './packed';
 import { groundMap, heightFragment, heightVertex, shadeFragment } from './shaders/ground';
 import { canBlockMist, createMistBlocks, type MistBlocks } from './mist-blocks';
 import { mottleFragment } from './shaders/mist-page';
@@ -446,6 +446,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const grounded = (fragment: string): string => (pageGround ? withPageGround(fragment) : fragment);
   const pageFragment = grounded(noisy(compositeFragment));
   const townFragment = townPass(grounded(overlayFragment));
+  // (Platform 44) An Empire's pools are read as whole numbers there (./packed.ts says why).
+  const wholes = packed && Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT && typeof (renderer.getContext() as WebGL2RenderingContext).copyBufferSubData === 'function';
+  const townVertex = (vertex: string): string => (wholes ? wholeInputs(vertex) : vertex);
   /** The half-resolution ink mask: made the first time a level uses it. */
   let inkRT: THREE.WebGLRenderTarget | null = null;
   /** The Empire's clouds by day (./sky-clouds.ts), made when an eye first sees the sky. */
@@ -655,7 +658,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const surfaceMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: TOWN_PASSES.surface(seaDepthOn),
-    vertexShader: surfaceVertex,
+    vertexShader: townVertex(surfaceVertex),
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
   });
@@ -665,7 +668,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const bareMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: TOWN_PASSES.bare(seaDepthOn),
-    vertexShader: surfaceVertex,
+    vertexShader: townVertex(surfaceVertex),
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
   });
@@ -676,14 +679,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const moverMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: TOWN_PASSES.movers(seaDepthOn),
-    vertexShader: surfaceVertex,
+    vertexShader: townVertex(surfaceVertex),
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
   });
   const capMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: TOWN_PASSES.cap(seaDepthOn),
-    vertexShader: surfaceVertex,
+    vertexShader: townVertex(surfaceVertex),
     fragmentShader: townFragment,
     uniforms: surfaceUniforms,
     side: THREE.BackSide,
@@ -695,7 +698,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const overlayMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: { ...OVER_PASSES.overlay },
-    vertexShader: surfaceVertex,
+    vertexShader: townVertex(surfaceVertex),
     fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
     transparent: true,
@@ -710,7 +713,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   });
   const heightMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
-    vertexShader: heightVertex,
+    vertexShader: townVertex(heightVertex),
     fragmentShader: heightFragment,
     uniforms: { uSlots: surfaceUniforms.uSlots, uMap: surfaceUniforms.uMap, uMapRange: surfaceUniforms.uMapRange, uBare: { value: 0 } },
     side: THREE.DoubleSide,
@@ -734,7 +737,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const ghostMaterial = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     defines: { ...OVER_PASSES.ghost },
-    vertexShader: surfaceVertex,
+    vertexShader: townVertex(surfaceVertex),
     fragmentShader: overlayFragment,
     uniforms: surfaceUniforms,
     blending: THREE.NoBlending,
@@ -1258,7 +1261,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // keep what they are made of, packed, once for all that are made from the same mesh.
   const alone = SIZE_X > MAP_DEFAULT || SIZE_Z > MAP_DEFAULT;
   const addPool = (cull: boolean, material: THREE.Material = surfaceMaterial, keeps: boolean | ((key: string) => boolean) = !cull): PoolMesh => {
-    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone, keeps);
+    const p = new PoolMesh(material, overlayMaterial, cull, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, alone, keeps, wholes);
     if (patch && material !== moverMaterial) p.pool.changes = [];
     let drawn = false;
     p.pool.woke = (): void => {
@@ -3798,7 +3801,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   let speck: PoolMesh | null = null;
   const firstList = (hover: boolean): FirstDraw[] => {
     if (!speck) {
-      speck = new PoolMesh(surfaceMaterial, overlayMaterial, false, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null);
+      speck = new PoolMesh(surfaceMaterial, overlayMaterial, false, typeof poolGl.copyBufferSubData === 'function' ? poolGl : null, false, false, wholes);
       speck.pool.put('speck', 0, new MeshBuilder({ ink: 'ghost' }).box([0, 0, 0], [0.01, 0.01, 0.01]).build(), 0);
       speck.sync();
     }
