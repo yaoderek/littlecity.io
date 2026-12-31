@@ -37,6 +37,8 @@ export interface WhatsNewItem {
    * on a card of several; on a card of one, 640 × 400, shown across the card's width.
    */
   picture?: string;
+  /** On a card of one: a short silent loop in the picture's place, public/whatsnew/<clip>.mp4, 640 × 400, and its first frame, <clip>-first.webp (where less motion is asked for: the picture). */
+  clip?: string;
   try?: WhatsNewTry;
 }
 
@@ -80,6 +82,22 @@ export function rememberWhatsNew(storage: Pick<Storage, 'setItem'> | null, versi
   }
 }
 
+const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** The loop, silent; its first frame while it loads, and for good where it cannot play. */
+function heroClip(item: WhatsNewItem, base: string): HTMLVideoElement {
+  const v = document.createElement('video');
+  v.className = 'lc-whatsnew-hero';
+  v.muted = v.defaultMuted = v.loop = v.autoplay = v.playsInline = v.disablePictureInPicture = true;
+  v.width = 320;
+  v.height = 200;
+  v.poster = `${base}whatsnew/${item.clip}-first.webp`;
+  for (const a of ['muted', 'playsinline', 'aria-hidden']) v.setAttribute(a, a === 'aria-hidden' ? 'true' : '');
+  v.setAttribute('tabindex', '-1');
+  v.src = `${base}whatsnew/${item.clip}.mp4`;
+  return v;
+}
+
 /**
  * The card: its items, "Try it" on each that has one, "Got it" and the corner's close to put it away. One item
  * (1.2) is laid out as one piece: the picture across the card, the title and its paragraph under it, and at the
@@ -95,7 +113,7 @@ export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(it
     return el('div', { class: 'lc-card lc-welcome lc-whatsnew lc-whatsnew-one', attrs: { role: 'dialog', 'aria-label': title, 'data-ui': 'whats-new', 'data-whatsnew': item.id } }, [
       closer,
       el('strong', { text: title }),
-      ...(item.picture ? [el('img', { class: 'lc-whatsnew-hero', attrs: { src: `${base}whatsnew/${item.picture}.webp`, alt: '', width: '320', height: '200', draggable: 'false' } })] : []),
+      ...(item.clip && !reducedMotion() ? [heroClip(item, base)] : item.picture ? [el('img', { class: 'lc-whatsnew-hero', attrs: { src: `${base}whatsnew/${item.picture}.webp`, alt: '', width: '320', height: '200', draggable: 'false' } })] : []),
       el('b', { class: 'lc-whatsnew-title', text: item.title() }),
       ...(item.line ? [el('p', { class: 'lc-whatsnew-line', text: item.line() })] : []),
       el('div', { class: 'lc-whatsnew-actions' }, [

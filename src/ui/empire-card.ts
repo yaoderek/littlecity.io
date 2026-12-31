@@ -21,6 +21,7 @@ export const empireItem = (): WhatsNewItem => ({
   title: () => t('Build a fleet. Relight the world.'),
   line: () => t('A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands. Your towns stay just as they are.'),
   picture: 'empire',
+  clip: 'empire',
 });
 
 /** Not a phone or a tablet (an iPad says it is a Mac, but no Mac has a touch screen): as the beta's own page asks. */
