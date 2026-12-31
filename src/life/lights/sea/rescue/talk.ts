@@ -3,8 +3,8 @@
 
 import type { LifeStage } from '@/life/api';
 
-/** `ahoy` and `room`: on the rocks; `wait`: not now; `light`: the first aboard, one points the way; `cannon`: theirs is offered; `haul`: it comes over; `new`: it is hers. */
-export type Beat = 'ahoy' | 'room' | 'wait' | 'light' | 'cannon' | 'haul' | 'new';
+/** `ahoy` and `room`: on the rocks; `light`: the first aboard, one points the way; `cannon`: theirs is offered; `haul`: it comes over; `new`: it is hers. */
+export type Beat = 'ahoy' | 'room' | 'light' | 'cannon' | 'haul' | 'new';
 
 export interface Talk {
   beat: Beat | null;

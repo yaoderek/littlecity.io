@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+rescue-talk | CHANGED: the sailors always come aboard, and you always get their cannon | Press E to go on. There is no way out of the talk any more.
 opening-film | NEW: the intro, with new music and a faster cut | 28 seconds. For sound, click while it is still loading (a click later skips it).
 plane-blimp | CHANGED: the blimp and the planes go down much sooner | The blimp falls to about a third of the hits it stood. Dodge the rings.
 fleet-sinking | NEW: gold coins in the wreckage | Sink a ship: coins float with the timber. Health bars have no flag now.
@@ -119,7 +120,6 @@ wreck-net | NEW: your first wreck | Sail to it. The net comes up; E puts it on.
 wreck-warship | NEW: a warship's wreck | Guns, shot, mines or rockets.
 wreck-rare | NEW: a rare find | Something the Shop never sells.
 golden-town | NEW: missions that lead you there | Build the Mint, or click the World Tree mission to see where it is.
-rescue-talk | NEW: E on every pop-up | A talk at sea: E continues, X is the other answer.
 treasure-x | NEW: E on a chest | Dig it up, then E fits what you found.
 runway | NEW: the runway | Build the glider on the card, then Fly.
 new-area-far | NEW: discover a far area | Hold W. Further out pays more, up to 6,000.

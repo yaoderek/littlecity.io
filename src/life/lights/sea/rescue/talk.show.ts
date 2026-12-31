@@ -3,7 +3,8 @@
 //   near       she slows a little by herself as she comes up to them, once
 //   Talk       (../acts/talk.act.ts) she glides alongside their rock and the view flies from hers to one that has her boat
 //              and the rock in it, in one move (../../films/flight.ts); the sea goes on moving
-//   the talk   one line at a time; a click, a tap, E, Enter or Space for the next. "Come aboard" or "Not now" (Escape too)
+//   the talk   one line at a time; a click, a tap, E, Enter or Space for the next. Once begun it is gone through
+//              to the cannon: they come aboard, there is no "Not now" and Escape does not leave it (Derek, 2026-12-30)
 //   over       the view flies back to the one she would have had, and the helm is hers as it lands
 //
 // Stepped before the other shows, as the films are: her helm has set its own eye by then. Owner: Sea.
@@ -64,7 +65,7 @@ interface Going {
   el: HTMLElement;
   line: HTMLElement;
   /** What her answer does (E, X or a click: ../../ask/ask.ts). */
-  answer: (a: 'yes' | 'no' | 'next') => void;
+  answer: () => void;
   free: () => void;
   said: string;
 }
@@ -74,7 +75,7 @@ interface State {
   slowed: boolean;
 }
 
-const nextOf = (st: State, r: Rescue, answer: 'yes' | 'no' | 'next'): void => {
+const nextOf = (st: State, r: Rescue): void => {
   const t = talkOf(st.stage), g = st.going;
   if (!g || g.home || !t.beat) return;
   const to = (b: Beat | null): void => {
@@ -83,17 +84,14 @@ const nextOf = (st: State, r: Rescue, answer: 'yes' | 'no' | 'next'): void => {
   };
   switch (t.beat) {
     case 'ahoy':
-      return answer === 'no' ? over(st) : to('room');
+      return to('room');
     case 'room': {
-      if (answer === 'next') return;
-      const got = answer === 'yes' ? r.take() : null;
-      if (!got) return to('wait');
+      const got = r.take();
+      if (!got) return over(st);
       t.gun = got.gun;
       t.yes = 0;
       return to('light');
     }
-    case 'wait':
-      return over(st);
     case 'light':
       return t.gun ? to('cannon') : (r.give(), to('new'));
     case 'cannon':
@@ -112,19 +110,19 @@ function over(st: State): void {
   g.free();
 }
 
-/** Her hands during the talk: a click, a tap or E for the next, her two answers, and nothing of it reaches the game under it. */
+/** Her hands during the talk: a click, a tap or E for the next, and nothing of it reaches the game under it. */
 function hands(st: State, r: () => Rescue | null): () => void {
   const frame = frameOf(), was = frame ? { esc: frame.escapeFirst, key: frame.keyFirst } : null;
-  const act = (a: 'yes' | 'no' | 'next'): void => {
+  const act = (): void => {
     const now = r();
-    if (now) nextOf(st, now, a);
+    if (now) nextOf(st, now);
   };
   const mine = (e: Event): boolean => e.target instanceof Element && !!e.target.closest('.lc-ask button');
   const swallow = (e: Event): void => {
     if (mine(e)) return;
     e.stopImmediatePropagation();
     if (e.cancelable && e.type !== 'pointerdown') e.preventDefault();
-    if (e.type === 'pointerdown') act('next');
+    if (e.type === 'pointerdown') act();
   };
   const KINDS = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart'] as const;
   for (const k of KINDS) window.addEventListener(k, swallow, { capture: true, passive: false });
@@ -132,17 +130,14 @@ function hands(st: State, r: () => Rescue | null): () => void {
     if (e.metaKey || e.ctrlKey) return false;
     if (!e.repeat && (e.code === 'KeyE' || e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      act(talkOf(st.stage).beat === 'room' ? 'yes' : 'next');
+      act();
       return true;
     }
     // (The sailing keys are noted by the helm: held as the view lands, she sails.)
     return !/^(Key[WASD]|Arrow)/.test(e.code);
   };
-  const esc = (): boolean => {
-    const b = talkOf(st.stage).beat;
-    act(b === 'room' ? 'no' : 'next');
-    return true;
-  };
+  /** (Escape leaves nothing here.) */
+  const esc = (): boolean => true;
   st.going!.answer = act;
   frame?.hand('talk', true);
   if (frame) [frame.escapeFirst, frame.keyFirst] = [esc, key];
@@ -197,8 +192,8 @@ function words(g: Going, t: Talk): void {
   g.said = t.beat;
   g.line.textContent = t.beat === 'new' && !t.gun ? '' : lines.line(`rescue.${t.beat}`);
   if (t.beat === 'new') g.line.insertAdjacentHTML('beforeend', `${COIN}+${RESCUE.gold}`);
-  if (t.beat === 'room') ask('talk', { words: lines.line('rescue.yes'), act: () => g.answer('yes') }, { key: 'X', words: lines.line('rescue.no'), act: () => g.answer('no') });
-  else ask('talk', { words: askLines.line('ask.continue'), act: () => g.answer('next') });
+  if (t.beat === 'room') ask('talk', { words: lines.line('rescue.yes'), act: () => g.answer() });
+  else ask('talk', { words: askLines.line('ask.continue'), act: () => g.answer() });
 }
 
 const pose = (eye: readonly [number, number, number], at: readonly [number, number, number], fov: number): EyePose => {
