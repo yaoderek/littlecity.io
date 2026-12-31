@@ -160,6 +160,26 @@ Derek: "make combat pay more blocks too". Gold stands. In all, every piece of th
 
 Twenty a minute of works cost about 9,500 gold in all, thirty 47,000: a battleship is a quarter of an hour of the first.
 
+## Container ships (Home 46, 2026-12-30)
+
+| | Gold | Blocks | |
+| --- | --- | --- | --- |
+| Container ship | 7,500 | 300 | two minutes in a dry dock |
+| Container port | 2,500, then 3,000, 3,500… | | two ships each |
+| Dry dock | 6,000, then 7,200, 8,400… | | |
+| Sea fort | 12,000, then 14,400… | | |
+
+A container ship brings 1,000 gold every two minutes: 500 a minute. An ironclad's route brings 202 to 403. With her half of a port she is paid
+back (gold, not Blocks) in 17.5 minutes for the first two, 18 for the next two, 19.5 for the ninth and tenth; 23.5 for the first two with the dry dock counted.
+
+`model.py`, the last voyage at 60% of her time at sea: 4.0 h without them, 4.0 h with two, 4.7 h building four then eight, 5.3 h building two, six, twelve
+(she spends on ships what would have gone to the end). At 35%: 4.5 h without, 4.4 to 5.5 h with. The campaign was about 4 h in the model before this, not 8.
+These runs are of the town as it was before Home 47 (below), which alone brings the last voyage to 2.5 h; the two have not been run together.
+
+**The sea and the town.** Counted as the town's, these ships take the town's share of the last stage from 51% to 64 to 74%: more than fighting brings.
+They are ships, but they ask nothing of her once built. If that is too much, the port's price or its two ships are what to change.
+
+
 ## Many of every building (Home 47, 2026-12-30)
 Derek: "placing down one factory causes sawpit, quarry cost to scale… it should be independent (and scale a bit less aggressively)", "you should be able to place down a lot of factories and brickworks and have to space out your empire", "consider this for the scaling of all other productive buildings".
 

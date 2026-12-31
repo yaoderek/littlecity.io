@@ -5,6 +5,7 @@ import type { BoatDef, BoatKind } from './define';
 import { explorer } from './explorer';
 import { firecracker } from './firecracker';
 import { fireship } from './fireship';
+import { freighter } from './freighter';
 import { salvager } from './salvager';
 import { sloop } from './sloop';
 import { smack } from './smack';
@@ -15,7 +16,7 @@ import { whaler } from './whaler';
 
 export type { BoatDef, BoatKind } from './define';
 
-export const BOATS: Readonly<Record<BoatKind, BoatDef>> = { sloop, smack, catamaran, whaler, explorer, steamer, towboat, salvager, fireship, submersible, firecracker, carrier };
+export const BOATS: Readonly<Record<BoatKind, BoatDef>> = { sloop, smack, catamaran, whaler, explorer, steamer, towboat, salvager, fireship, submersible, firecracker, carrier, freighter };
 export const BOAT_KINDS = Object.keys(BOATS) as readonly BoatKind[];
 
 export const isBoat = (kind: string): kind is BoatKind => Object.hasOwn(BOATS, kind);
@@ -26,6 +27,9 @@ export const hasTubes = (kind: string): boolean => !!boatOf(kind)?.tubes;
 
 /** (Fighting 48) Planes fly from her deck. */
 export const hasDeck = (kind: string): boolean => !!boatOf(kind)?.deck;
+
+/** (Home 46) Built in a dry dock alone: the container ship. */
+export const inDryDock = (kind: string): boolean => !!boatOf(kind)?.docked;
 
 /** One thing said of every boat, by kind: what the ships' tables take in. */
 export function ofBoats<T>(say: (b: BoatDef, kind: BoatKind) => T): Record<BoatKind, T> {

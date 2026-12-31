@@ -20,6 +20,7 @@ import { contentOf } from '@/empire/lights/shared/content';
 import { directionOf } from '@/empire/voyage/sailing';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from '@/life/api';
 import { isGun } from '@/core/guns';
+import { FORT } from './town';
 import { aimRingMesh, cannonBallMesh, muzzleFlashMesh } from '@/life/cannon/art';
 import { laidOn, sound, type GunGuest, type GunGuests } from '@/life/cannon/guns';
 import { empireOf } from '@/life/lights/empire';
@@ -165,7 +166,8 @@ function fired(st: State, b: AttackBall, signals: Signals): Flying {
   if (gun) from = { x: gun[0], y: gun[1], z: gun[2] };
   else {
     // From its broadside, or the tower's top: a flash, smoke, the bang.
-    from = { x: b.from.x + dx * 0.7, y: b.from.y, z: b.from.z + dz * 0.7 };
+    const out = b.by === 'seafort' ? FORT.out : 0.7;
+    from = { x: b.from.x + dx * out, y: b.from.y, z: b.from.z + dz * out };
     st.fx.play('attack-flash', muzzleFlashMesh, 0.13, (_t, m) => place(from.x, from.y, from.z, Math.atan2(dx, dz), 1.3, 1.3, 1.3, m));
     smoke(st, from, dx, dz, signals);
     sound(st.stage, { type: 'fire', x: from.x, y: from.y, z: from.z });

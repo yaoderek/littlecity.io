@@ -12,7 +12,7 @@ import { ROUTE } from './tuning';
 function make(content: Record<string, unknown> = {}) {
   const land = (x: number, z: number): boolean => Math.hypot(x - 20, z - 20) < 12 || Math.hypot(x - 120, z - 20) < 9;
   const found: { key: string; kind: string; anchor: number }[] = [];
-  const s = { content, chapter: 5, baseSeq: null, laid: [], owned: {} as Record<string, number>, bought: { specials: {} as Record<string, number> }, fire: { x: 20, z: 20 }, gold: 10_000, played: 100, lost: { blocks: 0 }, ships: [] as { id: number; kind: string; state: string; route: string | null; inFleet?: boolean }[] };
+  const s = { content, chapter: 5, baseSeq: null, laid: [], owned: {} as Record<string, number>, bought: { specials: {} as Record<string, number> }, fire: { x: 20, z: 20 }, made: {} as Record<string, number>, nextShip: 9, now: 0, gold: 10_000, played: 100, lost: { blocks: 0 }, ships: [] as { id: number; kind: string; state: string; route: string | null; inFleet?: boolean }[] };
   const standing: Record<string, number> = { ally: 60, cold: 10 };
   const ctx = {
     s, found, world: emptyWorld(4) as World, homeTownsAt: [] as { id: string; x: number; z: number }[],
@@ -25,6 +25,7 @@ function make(content: Record<string, unknown> = {}) {
     blocksLeft: () => 1000 - s.lost.blocks,
     restaff: () => undefined,
     emit: () => undefined,
+    pay: () => undefined,
   };
   const realm = installRealm(ctx as unknown as Ctx);
   const look = (): void => {
@@ -90,8 +91,9 @@ describe('routes', () => {
     expect(t.realm.routes()).toMatchObject([{ ship: 1, from: isle, to: 'ally' }]);
     expect(t.realm.routes()[0]!.pays).toBe(t.realm.pays(isle, 'ally', 1));
   });
-  test('a harbour takes two, three with the great market; a save’s older routes sail on', () => {
+  test('a harbour takes two, and what the great markets of an older save gave (Home 46); a save’s older routes sail on', () => {
     const t = make();
+    t.realm.tick();
     t.add('shop', 121, 20);
     t.add('pier', 112, 20);
     const isle = t.realm.settlements()[0]!.id;
@@ -101,10 +103,17 @@ describe('routes', () => {
     expect(t.realm.send(2, HOME, isle)).toBe(true);
     expect(t.realm.harbours().find((h) => h.id === HOME)).toMatchObject({ routes: 2, most: 2 });
     t.set('greatmarket', 40, 22);
-    expect(t.realm.harbours()[0]!.most).toBe(3);
-    // Another, and another route.
-    t.set('greatmarket', 40, 32);
-    expect(t.realm.harbours()[0]!.most).toBe(4);
+    // A container port gives no route; one that stood as a great market in an older save gave one, and that is kept, ports or not.
+    t.realm.tick();
+    expect(t.realm.harbours()[0]!.most).toBe(2);
+    const old = make();
+    old.set('greatmarket', 40, 22);
+    old.realm.tick();
+    expect(old.realm.harbours()[0]!.most).toBe(3);
+    old.spoil('greatmarket');
+    const again = make(JSON.parse(JSON.stringify(old.s.content)) as Record<string, unknown>);
+    again.realm.tick();
+    expect(again.realm.harbours()[0]!.most).toBe(3);
     // Three from her landing, as a save from before the rule may hold.
     [t.s.ships[2]!.state, t.s.ships[2]!.route] = ['route', 'gone'];
     expect(t.realm.routes()).toHaveLength(3);
@@ -137,7 +146,26 @@ describe('her harbour', () => {
     expect(t.realm.due('drydock')).toBe(true);
     expect(t.realm.due('seafort')).toBe(true);
   });
+  test('a container ship works from a port with room, two to each, and stays when called home', () => {
+    const t = make();
+    t.realm.tick();
+    for (const i of [1, 2, 3]) t.ship(i, 'freighter');
+    t.realm.tick();
+    expect(t.s.ships.map((x) => x.state)).toEqual(['idle', 'idle', 'idle']);
+    t.set('greatmarket', 40, 22);
+    t.realm.tick();
+    expect(t.s.ships.map((x) => x.state)).toEqual(['route', 'route', 'idle']);
+    expect(t.realm.routes().map((r) => Math.round(r.pays * 60))).toEqual([500, 500]);
+    t.realm.calledHome(1);
+    [t.s.ships[0]!.state, t.s.ships[0]!.route] = ['idle', null];
+    t.realm.tick();
+    expect(t.s.ships.map((x) => x.state)).toEqual(['idle', 'route', 'route']);
+    // Her port in ruins: idle, nothing lost.
+    t.spoil('greatmarket');
+    t.realm.tick();
+    expect(t.s.ships.map((x) => x.state)).toEqual(['idle', 'idle', 'idle']);
+  });
   test('a broken bag reads as nothing', () => {
-    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, traded: false });
+    expect(readRealm({ settled: [{ id: 3 }, null], great: { dock: 'x', fort: 99 }, from: { 1: 2 }, robbed: 'no' })).toEqual({ settled: [], from: {}, traded: false, extra: null, stay: [] });
   });
 });

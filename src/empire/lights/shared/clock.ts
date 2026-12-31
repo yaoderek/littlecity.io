@@ -33,12 +33,12 @@ export function installClock(ctx: Ctx): void {
     for (const p of ctx.list) {
       if (!p.staffed || p.rate <= 0) continue;
       const m = (s.made[p.key] ?? 0) + p.rate * works;
-      const coin = coinOf(p.rate);
+      const coin = p.load ?? coinOf(p.rate); // (Home 46) a container ship's load is paid whole, as it comes ashore
       if (m >= coin) {
         const n = Math.floor(m / coin);
         s.gold += n * coin;
         s.made[p.key] = m - n * coin;
-        emit('earned', { at: p.at, gold: n * coin, why: 'rate' });
+        emit('earned', { at: p.at, gold: n * coin, why: p.load ? 'deal' : 'rate' });
         changed = true;
       } else s.made[p.key] = m;
     }

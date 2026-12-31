@@ -48,6 +48,10 @@ export const BOAT_ART: Record<BoatKind, string> = {
     water + `<path d="M2.4 15.4h27l-2.8 5H5z" fill="${CORAL}" ${INK}/><path d="M3.4 17h24.8" fill="none" stroke="${SUN}" stroke-width="1.8"/><path d="M8.4 15.4V5M8.8 5.4c-3 2-4.600 5-4.800 8.600h4.800z" fill="${SUN}" ${INK}/>` +
     `<path d="M15 15.400L12.800 8.400M17.600 15.400V7.600M20.200 15.400l2.200-7" fill="none" stroke="currentColor" stroke-width="4.600" stroke-linecap="butt"/><path d="M15 15.200L12.900 8.700M17.600 15.200V8M20.200 15.200l2.100-6.500" fill="none" stroke="${WHITE}" stroke-width="2.200"/>` +
     `<path d="M12.500 7.800l-1-3 3 1.900zM22.700 7.800l1-3-3 1.900z" fill="${BLUE}" ${INK}/><path d="M17.600 5.400V3.600M15.900 3.200l-1.300-1M19.300 3.200l1.300-1M17.600 1.800V.8" fill="none" stroke="${SUN}" stroke-width="1.500" stroke-linecap="round"/><path d="M9 5.600c5 5 14 3.400 19.400 8.600" fill="none" stroke="currentColor" stroke-width=".7" opacity=".6"/><circle cx="25.600" cy="11.800" r="1.500" fill="${LAMPLIT}" ${INK}/>`,
+  // Long and deep, stacks of coloured boxes along her, her white bridge aft.
+  freighter:
+    water + `<path d="M1.6 14.8h28.8l-2.4 5.800H4.200z" fill="${CORAL}" ${INK}/><path d="M3 5.400h5v9.400H3z" fill="${WHITE}" ${INK}/><path d="M4.200 7.600h2.600" fill="none" stroke="${BLUE}" stroke-width="1.500"/>` +
+    `<path d="M9.600 11h6v3.800h-6z" fill="${SUN}" ${INK}/><path d="M15.600 11h6v3.800h-6z" fill="${BLUE}" ${INK}/><path d="M21.600 11h6v3.800h-6z" fill="${SEA}" ${INK}/><path d="M9.600 7.200h6V11h-6z" fill="${SEA}" ${INK}/><path d="M15.600 7.200h6V11h-6z" fill="${CORAL}" ${INK}/><path d="M9.600 3.400h6v3.800h-6z" fill="${TAN}" ${INK}/>`,
   // Long, blue and flat-topped, a cream house with a red-banded funnel to one side, a plane just off her bow.
   carrier:
     water + `<path d="M3.600 15.200h24.600l-2.600 5.200H6z" fill="${BLUE}" ${INK}/><path d="M1.600 12.800h28.800v2.400H1.600z" fill="${WHITE}" ${INK}/><path d="M5 14h3M11 14h3M17 14h3M23 14h3" fill="none" stroke="${CORAL}" stroke-width="1"/>` +

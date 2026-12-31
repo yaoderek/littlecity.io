@@ -1,5 +1,5 @@
-// The Great market (Home 30; Empire only), as it stands finished: drawn in @/parts/lights/great-works.ts, straight out from its
-// shore side. How it goes up, its people and what moves are src/life/lights/home/great/great.show.ts's. Owner: Home.
+// The Container port (Home 46; the Great market of Home 30, whose kind and squares it keeps in every save; Empire only), as it stands finished: drawn in @/parts/lights/great-works.ts, straight out from its
+// shore side. How it goes up and its people are src/life/lights/home/great/great.show.ts's; its cranes, containers and ships ../../life/lights/home/port/port.show.ts's. Owner: Home.
 
 import { type Dir4 } from '@/core/grid';
 import { compose, rotationY, translation } from '@/core/mat4';

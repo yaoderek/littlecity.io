@@ -4,7 +4,7 @@
 // (Sea 43) The light boats have theirs in ./boats, a file each; the tables here take them in (`ofBoats`).
 
 import { PAY } from './pay';
-import { BOAT_KINDS, ofBoats } from './boats';
+import { BOAT_KINDS, inDryDock, ofBoats } from './boats';
 
 /**
  * Mending the settlers' boat: this much gold, no Blocks. (Home 36) 50: the guide falls silent at the orchard and no longer
@@ -73,7 +73,7 @@ export const SHIPS = {
   frigate: { ...costs(2900, 1000), blocks: 85, minutes: 1, trades: true },
   // (Sea 40) The ironclad: the end of the list, two minutes on the slip.
   ironclad: { ...costs(60000, 20000), blocks: 1200, minutes: 2, trades: true },
-  ...ofBoats((b) => ({ ...costs(b.unlock, b.build), blocks: b.blocks, minutes: b.minutes, trades: false })),
+  ...ofBoats((b) => ({ ...costs(b.unlock, b.build), blocks: b.blocks, minutes: b.minutes, trades: b.docked === true })),
 } as const;
 
 /** The Blocks a ship costs besides her gold (Home 33: every ship; Sea 40: only the ironclad's plates did). */
@@ -86,7 +86,8 @@ export const SHIP_KINDS = [...YARD_KINDS, ...BOAT_KINDS] as const;
 
 /** (Home 37) The one list a shipyard shows and builds, small to great: by what the first of a kind costs. */
 export const SHIP_LIST: readonly (typeof SHIP_KINDS)[number][] = [
-  ...[...YARD_KINDS, ...BOAT_KINDS].sort((a, b) => SHIPS[a].price - SHIPS[b].price || SHIPS[a].unlock - SHIPS[b].unlock),
+  // (Home 46: but the one a dry dock builds.)
+  ...[...YARD_KINDS, ...BOAT_KINDS].filter((k) => !inDryDock(k)).sort((a, b) => SHIPS[a].price - SHIPS[b].price || SHIPS[a].unlock - SHIPS[b].unlock),
 ];
 
 /**

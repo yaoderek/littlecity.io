@@ -50,7 +50,7 @@ import { t } from '@/i18n';
 import type { DockKind, DockShip, DockWhere } from '@/life/lights/ships/dock';
 import duelRules, { hullOf } from '@/life/lights/fighting/duel/duel.rules';
 import crackerLines from '@/life/lights/sea/firecracker/firecracker.lines';
-import { boatOf, hasTubes } from '@/empire/lights/sea/boats';
+import { boatOf, hasTubes, inDryDock } from '@/empire/lights/sea/boats';
 import gunRules from '@/life/lights/sea/acts/gun.rules';
 import shopRules from '@/life/lights/sea/shop/shop.rules';
 import shopLines from '@/life/lights/sea/shop/shop.lines';
@@ -596,6 +596,8 @@ export function createDockUi(o: {
     box.append(el('p', { class: 'lc-yard-fleet lc-dock-shop-link' }, [go]));
     return box;
   };
+  /** (Home 46) A container ship: no guns, nothing fitted, nothing to upgrade. */
+  const isTrader = (kind: DockKind): boolean => kind !== 'first' && inDryDock(kind);
   const fillShip = (ship: ShipRef): void => {
     const s = find(ship);
     if (!s) return void showFleet();
@@ -637,7 +639,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-ship-name', attrs: { 'data-ui': 'dock-name' }, text: dockName(ship) }),
       el('span', { class: 'lc-dock-kind', text: dockKindWord(s.kind) }),
     ]);
-    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), ...gift.row, ...gearRows(s, st), ...sellRow(ship));
+    body.replaceChildren(head, ...(back ? [el('div', { class: 'lc-find-acts lc-dock-acts' }, [back])] : []), ...(way ? [way] : []), ...(isTrader(s.kind) ? [] : [...UPGRADES.map((w) => upRow(s, w, l, st, e.gold, e.blocks)), ...gift.row, ...gearRows(s, st)]), ...sellRow(ship));
   };
 
   // ── Shop ─────────────────────────────────────────────────────────────
@@ -877,7 +879,7 @@ export function createDockUi(o: {
       el('span', { class: 'lc-dock-where', attrs: { 'data-where': s.where }, text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : whereWords(s.where, lies) }),
     ]);
     const kind = el('p', { class: 'lc-dock-kind lc-dock-row-kind', text: dockKindWord(s.kind) });
-    const ups = el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: upWord(s.kind, w) }), pips(l[w], w)])));
+    const ups = isTrader(s.kind) ? null : el('p', { class: 'lc-ship-bars lc-dock-levels' }, UPGRADES.map((w) => el('span', { class: 'lc-ship-bar' }, [el('span', { class: 'lc-ship-bar-word', text: upWord(s.kind, w) }), pips(l[w], w)])));
     const acts = el('div', { class: 'lc-find-acts lc-dock-acts' });
     // (Home 38) Lying idle: one click and she trades, on the best paid route there is. On hers: called home.
     const send = typeof s.ship === 'number' && o.empire().realm && trades(s.kind) && s.where !== 'helm' ? sendButton(routesFrom(o.empire()), s.ship, true) : null;
@@ -900,7 +902,7 @@ export function createDockUi(o: {
     acts.append(u);
     const back = homeButton(s.ship);
     if (back) acts.append(back);
-    return el('div', { class: 'lc-deal lc-dock-ship', attrs: { 'data-ship': String(s.ship) } }, [el('div', { class: 'lc-deal-words' }, [head, kind, ups, acts])]);
+    return el('div', { class: 'lc-deal lc-dock-ship', attrs: { 'data-ship': String(s.ship) } }, [el('div', { class: 'lc-deal-words' }, [head, kind, ...(ups ? [ups] : []), acts])]);
   };
   const fillFleet = (): void => {
     const list = shipsNow();
@@ -1060,7 +1062,7 @@ export function createDockUi(o: {
         if (no) o.say(no, at0?.x ?? 0, at0?.y ?? 0);
         fillHover(s);
       })] : []),
-      row('hover-card', lines.line('dock.upgrade'), 'click', () => void api.openShip(s.ship)),
+      ...(isTrader(s.kind) ? [] : [row('hover-card', lines.line('dock.upgrade'), 'click', () => void api.openShip(s.ship))]),
     ];
     hoverEl.dataset.ship = String(s.ship);
     // (How whole she is, not how her hull is beside the best there is: this is where a hurt ship is seen.)
@@ -1070,7 +1072,7 @@ export function createDockUi(o: {
       el('p', { class: 'lc-ship-hover-head' }, [el('span', { class: 'lc-ship-name', text: dockName(s.ship) }), el('span', { class: 'lc-dock-kind', text: homeKey(s.ship) === 'g' ? homeLines.line('homeward.going') : dockKindWord(s.kind) })]),
       hoverHull,
       statRow(lines.line('dock.speed'), st.speed, full.speed, null),
-      statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0'),
+      ...(isTrader(s.kind) ? [] : [statRow(upWord(s.kind, 'guns'), st.guns, full.guns, st.guns > 0 ? String(st.guns) : '0')]),
       ...(st.slots > 0 ? [gear] : []),
       el('div', { class: 'lc-act-rows' }, rows),
     );

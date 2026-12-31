@@ -18,6 +18,7 @@ import { craftSea } from '@/empire/voyage/solid';
 import { shoresOf, wayHome, type Point } from '@/empire/voyage/way-home';
 import type { CraftKind } from '@/empire/lights/sea/tuning';
 import { EMPIRE_SIZE } from '@/world/big/empire-world';
+import { portOf } from '@/empire/lights/home/realm';
 import { recallShip } from '@/empire/lights/sea/rules';
 import { battleOf } from '../mate/danger';
 import { FLEET_FIGHT, fleetOf, type FleetShip, type FleetShipView } from './fleet.rules';
@@ -151,8 +152,9 @@ export default defineRules<HomewardBag, Homeward>({
     const foeBy = (v: FleetShipView): boolean => foesOf(ctx).some((f) => f.armed && f.afloat && enemy(f) && f.taken < f.hits && hyp(f.x - v.x, f.z - v.z) <= FLEET_FIGHT.engage);
     const fights = (v: FleetShipView): boolean => v.order?.kind === 'fire' || !!fleetOf(ctx)?.sailsOn(v.ship) || (v.following && !!battleOf(ctx)) || foeBy(v);
     /** (Sea 48) A ship out on a trade route: where she is drawn, once she is well away from home. */
+    // (Home 46: not a container ship at her port: she is called off it from her own card alone, and "all home" leaves her at work.)
     const trading = (ship: FleetShip): Berth | null => {
-      if (ship === 'first' || !ctx.s.ships.some((x) => x.id === ship && x.state === 'route')) return null;
+      if (ship === 'first' || !ctx.s.ships.some((x) => x.id === ship && x.state === 'route' && portOf(x.route) === null)) return null;
       const at = drawnOf?.(ship), b = berth(ship);
       return at && b && hyp(at.x - b.x, at.z - b.z) > HOMEWARD.about ? at : null;
     };

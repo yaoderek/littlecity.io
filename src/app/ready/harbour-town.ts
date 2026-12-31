@@ -51,6 +51,17 @@ export function tillDay(st: Stage): void {
   }
 }
 
+/** (Home 46) Container ships built in her dry docks, one after another (WRITTEN: their gold and Blocks). */
+export function layBoxes(st: Stage, n: number): void {
+  for (let i = 0; i < n; i++) {
+    st.grant({ gold: SHIPS.freighter.price, blocks: shipBlocks('freighter') });
+    st.look();
+    const dock = st.e.realm.standing('drydock')[0];
+    if (!dock || !st.e.realm.layDown(dock.first)) throw new Error('no container ship was laid down');
+    for (let k = 0; k < 4 * 400 && st.e.realm.dock(dock.first)?.building !== null; k++) st.tick(0.25);
+  }
+}
+
 /** WRITTEN: these lighthouses relit (no gift), their light in the field as the shell gives it back at boot. */
 export function litLights(st: Stage, ids: readonly string[]): void {
   const s = st.e.snapshot() as Record<string, unknown> & { seen: string[]; relit: { id: string; x: number; z: number }[] };

@@ -282,18 +282,22 @@ export const OLD_CHARTER = 1000;
 /**
  * A trade route: gold a second by the columns between its two harbours, `base + columns × per`, `least` to `most` (Home 33:
  * a fifth of what they were; Home 38: a cog's, and a bigger ship carries more, `by` times it, so a cog and a frigate pay
- * their own price back in about 25 minutes, a galleon in 35, an ironclad in an hour). One end is always a harbour of her own. `slots`: routes a harbour takes; the great market makes it one more.
+ * their own price back in about 25 minutes, a galleon in 35, an ironclad in an hour). One end is always a harbour of her own. `slots`: routes a harbour takes; a great market from before Home 46 made it one more.
  */
 export const ROUTE = { base: 0.24, per: 1 / 1250, least: 0.28, most: 0.56, slots: 2, by: { cog: 1, pathfinder: 1.25, frigate: 1.75, galleon: 6, ironclad: 12 } as Partial<Record<ShipKind, number>> } as const;
 
 /**
  * What stands on her harbour's water (Home 18; Home 30: pieces on the build bar, their price in ../shared/tuning.ts SPECIAL).
  * Each comes to the bar once there is a use for it: the dry dock by a shipyard and the sea fort, each to a fleet of `ships`,
- * the great market once a market post stands. `slots`: routes more at every harbour, for each. A yard builds one time
- * faster for each dry dock. (Home 45) The sea fort kept raiders off traders; with those gone it is only to look at.
+ * the container port once a market post or a dry dock stands. A yard builds one time faster for each dry dock.
+ *
+ * (Home 46) The great market is a Container port now (the same piece in a save). Each port gives `ships` container ships their
+ * work: one trip takes `trip` seconds of play and is paid whole, `pays`, as her load comes ashore. `slots`: the routes more at
+ * every harbour each great market gave, kept for those that stood before. The sea fort has guns of its own: ../../../life/lights/
+ * fighting/town-attack `GUNS.seafort`. (Prices: ../shared/tuning.ts SPECIAL.)
  */
 export const GREAT = {
   drydock: { ships: 2 },
-  greatmarket: { slots: 1 },
+  greatmarket: { slots: 1, ships: 2, trip: 120, pays: 1000 },
   seafort: { ships: 3 },
 } as const;

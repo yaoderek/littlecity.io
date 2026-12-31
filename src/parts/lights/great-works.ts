@@ -1,7 +1,7 @@
 // The great works of her harbour (Home 18, part 2), meshes only: src/life/lights/home/great/great.show.ts places them.
 // Each is one drawing a stage (1 to 4), everything of the stages before it standing in the next.
 //
-//   market  a stone quay; the hall's pillars and its stalls; the great tiled roof; the clock tower, awnings and flag
+//   port    (Home 46: the great market it was, a container port now) a concrete quay; crane rails and bays; the office and masts; flag
 //   dock    two stone moles; the floor laid and the gates hung, so it is dry; the keel blocks, the shears and the pump
 //           house; the timber frames over it, the sheds and the flags (the hull in it is the show's)
 //   fort    a rock and stone foot; the round wall with its gun ports; the gun deck and the keep; the guns, roof and flag
@@ -12,24 +12,26 @@
 // stalls, its cannon, its roof tiles. Frame: the middle of the footprint's shore side at the origin, +Z straight out to
 // sea, y in the world (the sea at SEA_Y, a quay's top at CELL_H). Owner: Home.
 
-import { CELL_H, N, S } from '@/core/grid';
+import { CELL_H } from '@/core/grid';
 import type { GreatKind } from '@/core/whole';
 import { compose, rotationX, rotationY, scaling, translation, type Vec3 } from '@/core/mat4';
 import { drawCannon } from '@/gen/cannon/draw';
-import { drawStall } from '@/gen/stall/draw';
 import { MeshBuilder, PATTERN, type ColorInput, type MeshData } from '@/gen/mesh';
 import { stick } from '@/parts/actors/boats/hull';
 import { mound } from '@/parts/ground/kit';
-import { coneCap, pyramidCap } from '@/parts/monuments/caps';
+import { coneCap } from '@/parts/monuments/caps';
 import { around, ball, TAU } from '@/parts/monuments/kit';
-import { arrowSlit, clockFace, slitWindow, towerDoor } from '@/parts/monuments/openings';
+import { arrowSlit, slitWindow, towerDoor } from '@/parts/monuments/openings';
 import { PALETTE, RAMPS } from '@/style/palette';
+import { RAIL } from '@/parts/port/crane.part';
+import { drawPortMast } from '@/parts/port/port-mast.part';
+import { drawPortOffice } from '@/parts/port/port-office.part';
 import { cached } from './art';
 import { craneMesh, timberMesh } from './shipyard-pieces';
 
 
 /** Its top over the sea at each stage (tags stand over it, clicks meet it). */
-export const GREAT_TOP: Readonly<Record<GreatKind, readonly number[]>> = { greatmarket: [1, 1.6, 2.6, 4, 5.2], drydock: [1, 1.8, 2, 3.2, 3.6], seafort: [1, 1.6, 2.6, 4.6, 6] };
+export const GREAT_TOP: Readonly<Record<GreatKind, readonly number[]>> = { greatmarket: [1, 1.2, 1.6, 3, 4.6], drydock: [1, 1.8, 2, 3.2, 3.6], seafort: [1, 1.6, 2.6, 4.6, 6] };
 /** The dry floor of the dock, and the tops of its moles. */
 export const DOCK_FLOOR = 0.5;
 export const DOCK_WALL = CELL_H * 2;
@@ -47,17 +49,6 @@ function quay(b: MeshBuilder, x0: number, z0: number, x1: number, z1: number, to
   b.with({ color: STONE, pattern: PATTERN.stone, ink }, () => b.box([x0, FOOT, z0], [x1, top - 0.1, z1], { skip: ['bottom', 'top'] }));
   b.with({ color: PALE, pattern: PATTERN.none, ink: `${ink}-kerb` }, () => b.box([x0 - 0.05, top - 0.1, z0 - (z0 > 0 ? 0.05 : 0)], [x1 + 0.05, top, z1 + 0.05], { skip: ['bottom', 'top'] }));
   b.with({ color: PALETTE.plaza, pattern: PATTERN.paving, ink: `${ink}-top` }, () => b.box([x0 - 0.05, top - 0.1, z0 - (z0 > 0 ? 0.05 : 0)], [x1 + 0.05, top, z1 + 0.05], { only: ['top'] }));
-}
-
-/** A dark round-headed arch with a ring of paler stone, on a wall facing +Z at the origin, its sill at y 0. */
-function archway(b: MeshBuilder, w: number, h: number, ink: string): void {
-  const head = (r: number, y0: number, z: number): Vec3[] => {
-    const pts: Vec3[] = [[-r, y0, z], [r, y0, z]];
-    for (let i = 0; i <= 8; i++) pts.push([r * Math.cos((i / 8) * Math.PI), h - w / 2 + r * Math.sin((i / 8) * Math.PI), z]);
-    return pts;
-  };
-  b.with({ color: PALE, pattern: PATTERN.none, ink: `${ink}-ring` }, () => b.polygon(head(w / 2 + 0.07, 0, 0.012)));
-  b.with({ color: DARK, pattern: PATTERN.none, ink: `${ink}-dark` }, () => b.polygon(head(w / 2, 0, 0.024)));
 }
 
 /** A mooring post with a pale cap. */
@@ -110,128 +101,84 @@ export function lantern(b: MeshBuilder, x: number, y: number, z: number): void {
   b.with({ color: PALETTE.yellow, pattern: PATTERN.glow, ink: 'lantern' }, () => b.boxAt([x, y + 0.62, z], [0.12, 0.18, 0.12]));
 }
 
-// ───────────────────────────────────────────────────────────── the great market ──
+// ─────────────────────────────────────────────────────────── the container port ──
 
-const M = { x: 2.75, z0: 0.75, z1: 4.25, y: CELL_H, pillar: 1.5, eave: 0.42, rise: 1.25 };
+/** (Home 46) The top of its concrete apron: the Free game's port's (src/life/port/yard.ts APRON). */
+const APRON = CELL_H + 0.02;
 
-function market(b: MeshBuilder, stage: number): void {
-  quay(b, -3.4, 0, 3.4, 4.95, CELL_H, 'quay');
-  for (let i = 0; i < 4; i++) b.at(translation(-2.4 + i * 1.6, 0.05, 4.95), () => archway(b, 0.86, 0.56, `quay-arch${i}`));
-  for (const s of [1, -1]) for (const z of [1.7, 3.4]) b.at(compose(translation(s * 3.4, 0.05, z), rotationY((s * Math.PI) / 2)), () => archway(b, 0.86, 0.56, `quay-arch-s${s}${z}`));
-  for (const x of [-3.1, -1.05, 1.05, 3.1]) bollard(b, x, CELL_H, 4.72);
-  if (stage < 2) {
-    // The hall's plan marked out in its first course, the stone to go on with.
-    b.with({ color: SHADE, pattern: PATTERN.stone, ink: 'course' }, () => {
-      for (const z of [M.z0, M.z1]) b.box([-M.x - 0.12, CELL_H, z - 0.14], [M.x + 0.12, CELL_H + 0.12, z + 0.14], { skip: ['bottom'] });
-      for (const x of [-M.x, M.x]) b.box([x - 0.14, CELL_H, M.z0 + 0.14], [x + 0.14, CELL_H + 0.12, M.z1 - 0.14], { skip: ['bottom'] });
-    });
-  }
+/**
+ * (Home 46) The container port, on the great market's old footprint: the Free game's port in the Empire's hand. The quay, its
+ * rails, lanes, bays, office and floodlight masts are here; its cranes, its containers and the ship under them move, and are
+ * src/life/lights/home/port/port.show.ts's. Laid out by the same rule as the Free game's yard (`yardOf`), 7 by 5.
+ */
+function port(b: MeshBuilder, stage: number): void {
+  const X = 3.45, Z = 4.95;
+  b.with({ color: PALETTE.stoneShade, pattern: PATTERN.stone, ink: 'quay' }, () => b.box([-X, FOOT, 0], [X, CELL_H - 0.1, Z], { skip: ['bottom', 'top'] }));
+  b.with({ color: PALE, pattern: PATTERN.none, ink: 'quay-kerb' }, () => b.box([-X - 0.05, CELL_H - 0.1, 0], [X + 0.05, APRON, Z + 0.05], { skip: ['bottom', 'top'] }));
+  b.with({ color: PALETTE.stoneShade, pattern: PATTERN.paving, ink: 'apron' }, () => b.box([-X - 0.05, CELL_H - 0.1, 0], [X + 0.05, APRON, Z + 0.05], { only: ['top'] }));
+  // Rubber fenders down its face, where a ship lies.
+  b.with({ color: PALETTE.metal, pattern: PATTERN.none, ink: 'fenders' }, () => {
+    for (let i = 0; i < 7; i++) b.box([-3.06 + i, 0.3, Z], [-2.94 + i, CELL_H - 0.12, Z + 0.09]);
+  });
+  for (const x of [-3.2, -1.1, 1.1, 3.2]) bollard(b, x, APRON, 4.9);
   if (stage >= 2) {
-    b.with({ color: PALE, pattern: PATTERN.none, ink: 'floor' }, () => b.box([-M.x - 0.24, CELL_H, M.z0 - 0.24], [M.x + 0.24, CELL_H + 0.09, M.z1 + 0.24], { skip: ['bottom'] }));
-    const y = CELL_H + 0.09, spots: [number, number][] = [];
-    for (let i = 0; i < 5; i++) for (const z of [M.z0, M.z1]) spots.push([-M.x + (i * M.x) / 2, z]);
-    for (const x of [-M.x, M.x]) spots.push([x, (M.z0 + M.z1) / 2]);
-    for (const [x, z] of spots) {
-      b.at(translation(x, y, z), () => {
-        b.with({ color: SHADE, pattern: PATTERN.none, ink: 'pillar-foot' }, () => b.boxAt([0, 0, 0], [0.36, 0.13, 0.36], { skip: ['bottom'] }));
-        b.with({ color: PALE, pattern: PATTERN.stone, ink: 'pillar' }, () => b.lathe([[0.135, 0.13], [0.125, M.pillar - 0.14]], { segments: 12 }));
-        b.with({ color: SHADE, pattern: PATTERN.none, ink: 'pillar-head' }, () => b.lathe([[0.125, M.pillar - 0.16], [0.2, M.pillar - 0.05], [0.2, M.pillar]], { segments: 12, capTop: true }));
-      });
-    }
-    // Its stalls: the Free game's own, their counters out between the pillars.
-    const goods = ['fruit', 'pots', 'bread', 'cloth'] as const;
-    for (let i = 0; i < 4; i++) {
-      const x = -M.x + M.x / 4 + (i * M.x) / 2;
-      b.at(compose(translation(x, y, M.z1 - 0.62), scaling(0.98)), () => drawStall(b, { role: 'market-stall', goods: goods[i]!, front: S, seed: 0.2 + i * 0.21, color: i + 1 }));
-      b.at(compose(translation(x, y, M.z0 + 0.62), scaling(0.98)), () => drawStall(b, { role: 'market-stall', goods: goods[(i + 2) % 4]!, front: N, seed: 0.3 + i * 0.17, color: ((i + 4) % 7) + 1 }));
-    }
-  }
-  const top = CELL_H + 0.09 + M.pillar;
-  if (stage >= 2) {
-    // The beam round their heads, which the roof is laid on.
-    b.with({ color: stage < 3 ? FRESH : PALE, pattern: stage < 3 ? PATTERN.planks : PATTERN.none, ink: 'beam' }, () => {
-      for (const z of [M.z0, M.z1]) b.box([-M.x - 0.17, top, z - 0.11], [M.x + 0.17, top + 0.17, z + 0.11]);
-      for (const x of [-M.x, M.x]) b.box([x - 0.11, top, M.z0 + 0.11], [x + 0.11, top + 0.17, M.z1 - 0.11]);
+    b.with({ color: PALETTE.metal, pattern: PATTERN.metal, ink: 'rails' }, () => {
+      for (const z of [4 - RAIL, 4 + RAIL]) b.box([-3.42, APRON, z - 0.025], [3.42, APRON + 0.024, z + 0.025], { skip: ['bottom'] });
     });
-  }
-  if (stage === 2) {
-    // The first rafters up.
-    b.with({ color: FRESH, pattern: PATTERN.planks, ink: 'rafters' }, () => {
-      const zc = (M.z0 + M.z1) / 2, r = top + M.rise;
-      stick(b, [-1.6, r, zc], [1.6, r, zc], 0.09);
-      for (let i = 0; i < 5; i++) for (const z of [M.z0, M.z1]) stick(b, [-1.6 + i * 0.8, r, zc], [-1.6 + i * 0.8, top + 0.17, z], 0.06);
+    b.with({ color: PALETTE.yellow, pattern: PATTERN.none, ink: 'lane' }, () => b.box([-3.38, APRON, 2.96], [3.38, APRON + 0.004, 3.04], { only: ['top'] }));
+    // White corners for every bay of containers.
+    b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'bays' }, () => {
+      const L = 0.26, w = 0.06, y = APRON + 0.004;
+      for (const x of [-2.5, 0.5]) for (const z of [0, 1, 2])
+        for (const [cx, cz, sx, sz] of [[x + 0.06, z + 0.06, 1, 1], [x + 1.94, z + 0.06, -1, 1], [x + 0.06, z + 0.94, 1, -1], [x + 1.94, z + 0.94, -1, -1]] as const)
+          for (const [lx, lz] of [[L, w], [w, L]] as const) b.box([Math.min(cx, cx + sx * lx), APRON, Math.min(cz, cz + sz * lz)], [Math.max(cx, cx + sx * lx), y, Math.max(cz, cz + sz * lz)], { only: ['top'] });
     });
   }
   if (stage >= 3) {
-    const y0 = top + 0.12, y1 = top + 0.12 + M.rise, ex = M.x + M.eave, z0 = M.z0 - M.eave, z1 = M.z1 + M.eave, zc = (z0 + z1) / 2, rx = 1.55, t = 0.09;
-    b.with({ color: RAMPS.roof[0]!, pattern: PATTERN.shingles, ink: 'roof' }, () => {
-      // Hipped: two long slopes to a ridge, two ends.
-      b.quad([-ex, y0 + t, z1], [ex, y0 + t, z1], [rx, y1, zc], [-rx, y1, zc]);
-      b.quad([ex, y0 + t, z0], [-ex, y0 + t, z0], [-rx, y1, zc], [rx, y1, zc]);
-      b.tri([ex, y0 + t, z1], [ex, y0 + t, z0], [rx, y1, zc]);
-      b.tri([-ex, y0 + t, z0], [-ex, y0 + t, z1], [-rx, y1, zc]);
-    });
-    b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: 'eave' }, () => b.box([-ex, y0, z0], [ex, y0 + t, z1], { skip: ['top'] }));
-    b.with({ color: PALETTE.redDark, pattern: PATTERN.none, ink: 'ridge' }, () => {
-      stick(b, [-rx - 0.05, y1 + 0.01, zc], [rx + 0.05, y1 + 0.01, zc], 0.1);
-      for (const sx of [1, -1]) for (const z of [z0, z1]) stick(b, [sx * rx, y1, zc], [sx * ex, y0 + t + 0.01, z], 0.075);
-    });
-    // A gable over the middle of each long side.
-    for (const s of [1, -1]) {
-      b.at(compose(translation(0, y0 + 0.02, s > 0 ? z1 - 0.12 : z0 + 0.12), rotationY(s > 0 ? 0 : Math.PI)), () => {
-        b.with({ color: PALE, pattern: PATTERN.plaster, ink: `gable${s}` }, () => b.polygon([[-0.75, 0, 0], [0.75, 0, 0], [0.75, 0.2, 0], [0, 0.86, 0], [-0.75, 0.2, 0]]));
-        b.with({ color: RAMPS.roof[0]!, pattern: PATTERN.shingles, ink: `gable-roof${s}` }, () => {
-          b.quad([0, 0.95, 0.12], [0.92, 0.14, 0.12], [0.92, 0.14, -1.2], [0, 0.95, -1.2]);
-          b.quad([-0.92, 0.14, 0.12], [0, 0.95, 0.12], [0, 0.95, -1.2], [-0.92, 0.14, -1.2]);
-        });
-        b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: `gable-edge${s}` }, () => {
-          stick(b, [0, 0.93, 0.12], [0.94, 0.12, 0.12], 0.06, 0.08);
-          stick(b, [0, 0.93, 0.12], [-0.94, 0.12, 0.12], 0.06, 0.08);
-        });
-        if (stage >= 4) b.at(translation(0, 0.38, 0.01), () => void clockFace(b, `clock${s}`, 0.23, 10.2));
-      });
-    }
-    if (stage >= 4) {
-      // The bell tower on the ridge, the Free game's square tower in little.
-      b.at(translation(0, y1 - 0.35, zc), () => {
-        b.with({ color: PALE, pattern: PATTERN.stone, ink: 'tower' }, () => b.boxAt([0, 0, 0], [0.86, 0.95, 0.86], { skip: ['bottom'] }));
-        b.with({ color: SHADE, pattern: PATTERN.none, ink: 'tower-band' }, () => b.boxAt([0, 0.9, 0], [0.98, 0.08, 0.98]));
-        for (const x of [-0.34, 0.34]) for (const z of [-0.34, 0.34]) b.with({ color: PALE, pattern: PATTERN.none, ink: 'tower-post' }, () => b.boxAt([x, 0.98, z], [0.15, 0.55, 0.15]));
-        b.with({ color: PALETTE.yellow, pattern: PATTERN.none, ink: 'bell' }, () => b.at(translation(0, 1.5, 0), () => b.lathe([[0.2, -0.36], [0.17, -0.32], [0.13, -0.2], [0.1, -0.07], [0, 0]], { segments: 12, capBottom: true })));
-        b.at(compose(translation(0, 1.53, 0), scaling(1.12, 1.1, 1.12)), () => void pyramidCap(b, 0.43, { stone: PALE, roof: RAMPS.roof[1]!, vary: 0.4 }));
-        flag(b, 0, 2.15, 0, 0.85, PALETTE.red, 0.9);
-      });
-      // Striped awnings along both fronts, lanterns on the quay.
-      for (const [z, s] of [[M.z1 + 0.1, 1], [M.z0 - 0.1, -1]] as const)
-        for (let i = 0; i < 4; i++) {
-          const x = -M.x + M.x / 4 + (i * M.x) / 2, w = 0.58, y = top - 0.02, n = 6;
-          b.with({ pattern: PATTERN.none, ink: `awning${i}${s}` }, () => {
-            for (let k = 0; k < n; k++) {
-              b.setColor(k % 2 ? PALETTE.white : [PALETTE.red, RAMPS.roof[1]!, RAMPS.roof[3]!, RAMPS.roof[2]!][i]!);
-              const a = x - w + (2 * w * k) / n, c = x - w + (2 * w * (k + 1)) / n, out = z + s * 0.52;
-              const P: Vec3[] = [[a, y - 0.3, out], [c, y - 0.3, out], [c, y, z], [a, y, z]], V: Vec3[] = [[a, y - 0.42, out], [c, y - 0.42, out], [c, y - 0.3, out], [a, y - 0.3, out]];
-              for (const q of [P, V]) {
-                b.quad(q[0]!, q[1]!, q[2]!, q[3]!);
-                b.quad(q[3]!, q[2]!, q[1]!, q[0]!);
-              }
-            }
-          });
-        }
-      for (const x of [-2.1, 2.1]) lantern(b, x, CELL_H, 4.72);
-    }
+    b.at(translation(-3, 0, 2), () => drawPortOffice(b));
+    for (const s of [1, -1]) drawPortMast(b, s * 3.28, 0.22);
   }
+  if (stage >= 4) flag(b, -3.27, APRON + 0.67, 1.27, 0.8, PALETTE.red, 0.8);
   if (stage < 4) {
-    b.at(compose(translation(2.95, CELL_H, 4.5), rotationY(-0.7)), () => b.add(craneMesh()));
+    b.at(compose(translation(2.6, APRON, 4.1), rotationY(-0.7)), () => b.add(craneMesh()));
     if (stage < 3) {
-      b.at(compose(translation(-0.9, CELL_H + (stage > 1 ? 0.09 : 0), 2.5), rotationY(1.3)), () => b.add(timberMesh()));
-      cutStone(b, 0.8, CELL_H + (stage > 1 ? 0.09 : 0), 2.3);
-    } else scaffold(b, -2.4, -0.2, 4.45, CELL_H, 1.75);
+      b.at(compose(translation(-0.9, APRON, 2.5), rotationY(1.3)), () => b.add(timberMesh()));
+      cutStone(b, 0.8, APRON, 2.3);
+    }
   }
 }
 
 // ───────────────────────────────────────────────────────────────── the dry dock ──
 
-function dock(b: MeshBuilder, stage: number): void {
+/** Half the dry dock's mouth, and how far out its gates hang (its own frame). */
+export const DOCK_MOUTH = 1.35;
+export const DOCK_GATES = 7.45;
+/** A leaf of the dry dock's gates, hung at the origin: `s` 1 the one on the +X side. */
+function gate(b: MeshBuilder, s: 1 | -1): void {
+  const I = DOCK_MOUTH, T = DOCK_WALL, x0 = s > 0 ? -I - 0.02 : 0, x1 = s > 0 ? 0 : I + 0.02;
+  b.with({ color: FRESH, pattern: PATTERN.planks, ink: `gate${s}` }, () => b.box([x0, FOOT, -0.07], [x1, T - 0.1, 0.07]));
+  b.with({ color: PALETTE.trunk, pattern: PATTERN.none, ink: `gate-bars${s}` }, () => {
+    for (const y of [0.6, 1.05, 1.42]) for (const z of [0.07, -0.13]) b.box([x0, y, z], [x1, y + 0.1, z + 0.06]);
+  });
+  // The great beam it is swung by.
+  b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: `gate-beam${s}` }, () => b.box([s > 0 ? -I : -0.85, T + 0.02, -0.07], [s > 0 ? 0.85 : I, T + 0.15, 0.07]));
+}
+/** (Home 46) A leaf by itself: the show swings them open for a ship built in the dock. */
+export const gateMesh = (s: 1 | -1): MeshData =>
+  cached(`great-dock-gate${s}`, () => {
+    const b = new MeshBuilder({ ink: 'great-dock-gate' });
+    gate(b, s);
+    return b.build();
+  });
+/** (Home 46) The water let into the dock under a ship going out, 1 deep at the origin's height. */
+export const dockWaterMesh = (): MeshData =>
+  cached('great-dock-water', () => {
+    const b = new MeshBuilder({ ink: 'great-dock-water' });
+    b.with({ color: RAMPS.roof[3]!, pattern: PATTERN.none, ink: 'water' }, () => b.box([-DOCK_MOUTH, -0.01, 0.9], [DOCK_MOUTH, 0, DOCK_GATES], { only: ['top'] }));
+    return b.build();
+  });
+
+function dock(b: MeshBuilder, stage: number, gates = true): void {
   const W = 2.45, I = 1.35, L = 7.9, T = DOCK_WALL;
   // Two moles and the head by the shore.
   for (const s of [1, -1]) quay(b, s > 0 ? I : -W, 0, s > 0 ? W : -I, L, T, `mole${s}`);
@@ -244,16 +191,7 @@ function dock(b: MeshBuilder, stage: number): void {
       for (const s of [1, -1]) for (const [k, h] of [[0.34, 0.36], [0.17, 0.72]] as const) b.box([s > 0 ? I - k : -I, DOCK_FLOOR, 0.9], [s > 0 ? I : -I + k, DOCK_FLOOR + h, L - 0.55], { skip: ['bottom'] });
       for (const [k, h] of [[0.4, 0.36], [0.2, 0.72]] as const) b.box([-I, DOCK_FLOOR, 0.9], [I, DOCK_FLOOR + h, 0.9 + k], { skip: ['bottom'] });
     });
-    for (const s of [1, -1])
-      b.at(compose(translation(s * I, 0, L - 0.45), rotationY(s * -0.2)), () => {
-        const x0 = s > 0 ? -I - 0.02 : 0, x1 = s > 0 ? 0 : I + 0.02;
-        b.with({ color: FRESH, pattern: PATTERN.planks, ink: `gate${s}` }, () => b.box([x0, FOOT, -0.07], [x1, T - 0.1, 0.07]));
-        b.with({ color: PALETTE.trunk, pattern: PATTERN.none, ink: `gate-bars${s}` }, () => {
-          for (const y of [0.6, 1.05, 1.42]) for (const z of [0.07, -0.13]) b.box([x0, y, z], [x1, y + 0.1, z + 0.06]);
-        });
-        // The great beam it is swung by.
-        b.with({ color: PALETTE.white, pattern: PATTERN.none, ink: `gate-beam${s}` }, () => b.box([s > 0 ? -I : -0.85, T + 0.02, -0.07], [s > 0 ? 0.85 : I, T + 0.15, 0.07]));
-      });
+    if (gates) for (const s of [1, -1] as const) b.at(compose(translation(s * I, 0, L - 0.45), rotationY(s * -0.2)), () => gate(b, s));
   } else {
     // Piles driven across the mouth, to keep the sea out while the floor is laid.
     b.with({ color: TIMBER, pattern: PATTERN.planks, ink: 'piles' }, () => {
@@ -437,10 +375,10 @@ function fort(b: MeshBuilder, stage: number): void {
   });
 }
 
-const DRAW: Readonly<Record<GreatKind, (b: MeshBuilder, stage: number) => void>> = { greatmarket: market, drydock: dock, seafort: fort };
+const DRAW: Readonly<Record<GreatKind, (b: MeshBuilder, stage: number, gates?: boolean) => void>> = { greatmarket: port, drydock: dock, seafort: fort };
 
-/** Draws it with `stage` of its four stages up (4: finished). */
-export const drawGreat = (b: MeshBuilder, kind: GreatKind, stage: number): void => DRAW[kind](b, stage);
+/** Draws it with `stage` of its four stages up (4: finished). `gates` false: the dry dock's are left to the show, which swings them. */
+export const drawGreat = (b: MeshBuilder, kind: GreatKind, stage: number, gates = true): void => DRAW[kind](b, stage, gates);
 
 /** A great work as it stands with `stage` of its four stages built (1 to 4). */
 export function greatMesh(kind: GreatKind, stage: number): MeshData {

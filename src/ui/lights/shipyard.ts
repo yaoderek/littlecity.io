@@ -40,7 +40,7 @@ import { SEA_Y } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import routeLines from './works/route.lines';
 import { blockIcon } from './block-icon';
-import { isBoat } from '@/empire/lights/sea/boats';
+import { inDryDock, isBoat } from '@/empire/lights/sea/boats';
 import { buildStageOf, SHIPS, type BuildStage } from '@/empire/lights/tuning';
 import { herName } from '@/life/lights/ships/names';
 import { t } from '@/i18n';
@@ -149,7 +149,7 @@ export function shipPicture(kind: ShipKind): string {
 }
 
 /** (Home 37) Her portrait, drawn from her real hull (tools/ships/pictures.mjs), or its `lines` alone: the shop's tiles and the unlock. */
-function shipPortrait(kind: ShipKind, lines = false): HTMLElement {
+export function shipPortrait(kind: ShipKind, lines = false): HTMLElement {
   return el('img', { class: 'lc-ship-portrait', attrs: { src: `${import.meta.env.BASE_URL}ships/${kind}${lines ? '-lines' : ''}.webp`, alt: '', width: '640', height: '480', decoding: 'sync', draggable: 'false' } });
 }
 
@@ -214,7 +214,8 @@ export function yardCardOf(y: Pick<Yard, 'slip' | 'offers' | 'building'>, gold: 
 export type ShipOffer = { kind: 'helm' } | { kind: 'trading'; town: string } | { kind: 'towns'; towns: string[] } | { kind: 'none' };
 export function shipOffer(s: Pick<Ship, 'kind' | 'state' | 'route'>, towns: readonly Pick<TownState, 'id' | 'met' | 'stance'>[], ships: readonly Pick<Ship, 'state' | 'route'>[]): ShipOffer {
   // (Sea 22) A ship that does not trade (the skiff, the light boats): her helm.
-  if (!SHIPS[s.kind].trades) return { kind: 'helm' };
+  // (Home 46: nor a container ship here: her port is on her own card, ./works/routes-tab.ts.)
+  if (!SHIPS[s.kind].trades || inDryDock(s.kind)) return { kind: 'helm' };
   if (s.state === 'route' && s.route) return { kind: 'trading', town: s.route };
   const taken = new Set(ships.filter((x) => x.state === 'route' && x.route).map((x) => x.route!));
   const free = towns.filter((x) => x.stance !== 'wary' && x.met && !taken.has(x.id)).map((x) => x.id);

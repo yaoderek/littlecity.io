@@ -1,5 +1,5 @@
 // The Dry dock (Home 30; Empire only), as it stands finished: drawn in @/parts/lights/great-works.ts, straight out from its
-// shore side. How it goes up, its people and what moves are src/life/lights/home/great/great.show.ts's. Owner: Home.
+// shore side. How it goes up, its people, its gates (Home 46) and what moves are src/life/lights/home/great/great.show.ts's. Owner: Home.
 
 import { type Dir4 } from '@/core/grid';
 import { compose, rotationY, translation } from '@/core/mat4';
@@ -15,7 +15,7 @@ export default defineGenerator({
     const at = plan.world.blocks.get(s.cells[0]!);
     if (at) {
       const site = siteOf('drydock', wholeFirst('drydock', s.cells[0]!, at.color, at.rot as Dir4), at.rot as Dir4);
-      b.at(compose(translation(site.x, 0, site.z), rotationY(siteYaw(site))), () => drawGreat(b, 'drydock', 4));
+      b.at(compose(translation(site.x, 0, site.z), rotationY(siteYaw(site))), () => drawGreat(b, 'drydock', 4, false));
     }
     return { mesh: b.build(), anchors: {} };
   },

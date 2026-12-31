@@ -129,6 +129,8 @@ export const GUNS: Record<GunKind, GunSpec> = {
   greatgun: { reach: 37, reload: 4.6, hit: 0.64, hits: 2, balls: 2, weight: 4 },
   mortar: { reach: 50, reload: 11, hit: 1, hits: 3, balls: 1, weight: 2, shell: { least: 12, radius: 5.5, edge: 2 } },
   greatmortar: { reach: 62, reload: 10, hit: 1, hits: 5, balls: 1, weight: 4.5, shell: { least: 12, radius: 7, edge: 3 } },
+  // (Home 46) Three heavy balls at a time, farther than any cannon and twice as hard as a Great gun.
+  seafort: { reach: 48, reload: 4, hit: 0.7, hits: 2, balls: 3, weight: 6 },
   tower: { reach: 25, reload: 4.2, hit: 0.44, hits: 1, balls: 1, weight: 1 },
   keep: { reach: 26.25, reload: 4, hit: 0.5, hits: 1, balls: 1, weight: 1 },
 };

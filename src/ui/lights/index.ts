@@ -870,6 +870,8 @@ export function createLightsUi(o: {
           only(almanac);
           if (phone.on) almanac.close();
         },
+        shortGold: () => count.bump(false),
+        track,
       })
     : null;
   // (Fighting 48) Her runway: its card builds her planes and takes one up (./runway/runway-ui.ts).

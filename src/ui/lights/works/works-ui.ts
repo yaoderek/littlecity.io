@@ -16,7 +16,7 @@ import { CELL_H, keyX, keyY, keyZ, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import { isHarbour, type HarbourKind } from '@/core/whole';
 import { isWork, topLevel, type WorkKind } from '@/empire/lights/home/works';
-import { RATE, STEP } from '@/empire/lights/home/tuning';
+import { GREAT, RATE, STEP } from '@/empire/lights/home/tuning';
 import { say, t } from '@/i18n';
 import { MIST_REFUSAL } from '@/empire/light';
 import type { LifeStage } from '@/life/api';
@@ -77,7 +77,7 @@ export const noWorksLine = (no: NoWorks | null): string | null => (!no || no ===
 
 /** (Home 30) What one more of a building of her harbour does for her, with those that stand. */
 export function givesText(kind: HarbourKind, stand: number): string {
-  return greatLines.line(`great.${kind}`, { n: stand + 2 });
+  return greatLines.line(`great.${kind}`, { n: stand + 2, gold: Math.round((GREAT.greatmarket.pays / GREAT.greatmarket.trip) * 60).toLocaleString() });
 }
 
 /** A finger's screen: no hover, so what a piece makes is said once it is laid. */

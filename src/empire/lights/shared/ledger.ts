@@ -52,6 +52,8 @@ export function installLedger(ctx: Ctx): void {
     if (c.special) s.lost.specials[c.special] = (s.lost.specials[c.special] ?? 0) + 1;
   }
   function specialPrice(p: SpecialPiece): number {
+    const { price, step } = SPECIAL[p];
+    if (step) return Math.round(price * (1 + step * Math.max(0, (s.owned[p] ?? 0) - (s.lost.specials[p] ?? 0))));
     return Math.round(SPECIAL[p].price * SPECIAL[p].growth ** (s.bought.specials[p] ?? 0));
   }
   function blockPrice(n: number): number {

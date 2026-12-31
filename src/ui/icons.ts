@@ -227,13 +227,12 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M14.8 26 L15 18.4 Q15.8 11.2 22.5 11 Q29.4 11.2 30.2 18.2 L30.2 25.8 Z" fill="${C.ink}"/><circle cx="22.5" cy="7.2" r="2.6" fill="${C.yellow}" stroke-width="1.4"/>` +
     `<path d="M41.4 26 L41.4 7" stroke-width="2.2"/><path d="M41.2 7.4 L30.8 10 L31.2 13.6 L41.2 13.6 Z" fill="${C.white}" stroke-width="1.4"/><path d="M37.8 8.2 L34.6 9 L34.8 13.6 L37.8 13.6 Z" fill="${C.red}" stroke-width="1.2"/>`,
 
-  // The Great market: a pillared hall under a great tiled roof with its clock tower, on a stone quay in the water.
+  // (Home 46) The Container port: a gantry crane over the quay's edge with a box on its rope, coloured boxes stacked under it.
   greatmarket:
-    `<path d="M19.6 14 L19.6 6.4 L28.4 6.2 L28.4 14 Z" fill="${C.stone}"/><path d="M18 6.6 L24 0.8 L30 6.4 Z" fill="${C.redDark}"/><circle cx="24" cy="10" r="2.4" fill="${C.white}" stroke-width="1.3"/>` +
-    `<path d="M3.4 24.4 L10.4 13.8 L37.8 13.6 L44.6 24.2 Z" fill="${C.roof}"/><path ${thin} d="M8 20 L40 19.8 M16 14 L13.4 24 M32 14 L34.6 24"/>` +
-    `<path d="M6.4 24.4 L41.6 24.2 L41.6 35.6 L6.4 35.8 Z" fill="${C.ink}"/><g fill="${C.white}" stroke-width="1.5"><path d="M6.4 24.4 L10.4 24.4 L10.4 35.8 L6.4 35.8 Z M16.8 24.4 L20.4 24.4 L20.4 35.8 L16.8 35.8 Z M27.6 24.3 L31.2 24.3 L31.2 35.7 L27.6 35.7 Z M37.6 24.2 L41.6 24.2 L41.6 35.6 L37.6 35.6 Z"/></g>` +
-    `<g stroke-width="1.2"><path d="M11 30.8 L16.2 30.8 L16.2 35.8 L11 35.8 Z" fill="${C.red}"/><path d="M21 30.8 L27 30.8 L27 35.7 L21 35.7 Z" fill="${C.yellow}"/><path d="M31.8 30.7 L37 30.7 L37 35.6 L31.8 35.6 Z" fill="${C.leaf}"/></g>` +
-    `<path d="M2.6 35.8 L45.4 35.5 L45 42.4 L3 42.6 Z" fill="${C.stone}"/><path ${thin} d="M14 36 L14 42.4 M25 36 L25 42.4 M36 36 L36 42.4"/>`,
+    `<path d="M2.6 35.8 L45.4 35.5 L45 42.4 L3 42.6 Z" fill="${C.stone}"/><path ${thin} d="M14 36 L14 42.4 M25 36 L25 42.4 M36 36 L36 42.4"/>` +
+    `<path d="M13.6 35.6 L15.4 10 M29 35.6 L27.4 10 M14.6 24 L28.4 23.8" stroke="${C.red}" stroke-width="3.4"/><path d="M3.4 7.2 L45 6.8 L45 11 L3.4 11.2 Z" fill="${C.red}"/><path d="M15.6 7 L21.4 1.4 L27.4 6.9 Z" fill="${C.white}" stroke-width="1.5"/>` +
+    `<path ${thin} d="M37 11 L35 17 M37 11 L39.4 17"/><g stroke-width="1.5"><path d="M31.4 17 L43.4 16.9 L43.4 22.8 L31.4 23 Z" fill="${C.yellow}"/><path d="M32 29.6 L44 29.5 L44 35.5 L32 35.6 Z" fill="${C.leaf}"/>` +
+    `<path d="M3.6 29.700 L12 29.600 L12 35.700 L3.6 35.800 Z" fill="${C.leaf}"/><path d="M3.6 23.600 L12 23.500 L12 29.600 L3.6 29.700 Z" fill="${C.yellow}"/><path d="M16.4 29.600 L26.600 29.500 L26.600 35.600 L16.4 35.700 Z" fill="${C.white}"/></g>`,
 
   // The Dry dock: a hull on its blocks between two stone moles, timber shears over it.
   drydock:
