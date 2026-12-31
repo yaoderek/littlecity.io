@@ -414,6 +414,8 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
   const dr = drawingOf(kind);
   const a = st.show!.director.take(id);
   const body = (a?.body as ShipBody | null) ?? new ShipBody(st.stage, dr.hull, lookOf(id), HIDDEN, 0, { style: EMPIRE_STYLE.hers });
+  // (Home 46) A container ship is stacked with boxes wherever she lies; at her port the cranes see to them (../home/port).
+  if (dr.hull === 'freighter') body.stow(id * 31 + 4, 0.95);
   const d: Drawn = {
     id, kind, scale: dr.scale, body,
     x: a?.x ?? 0, z: a?.z ?? 0, yaw: a?.yaw ?? 0, lastX: a?.x ?? 0, lastZ: a?.z ?? 0, wake: 0, smoke: 0, puffs: 0, speed: 0,

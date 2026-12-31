@@ -56,6 +56,7 @@ function shipPieces(pieces: Piece[], kind: string): void {
   const d = drawingOf(kind as never) as { hull: never; scale: number };
   const body = new ShipBody(stageOf(pieces, allParts() as never), d.hull, 2, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 1, { style: EMPIRE_STYLE.hers });
   const hull = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  if (kind === 'freighter') body.stow(11, 0.95);
   for (let i = 0; i < 40; i++) body.trim(0.1, { lee: -0.35, along: 0.9, strength: 0.6 }, 1);
   // Her yards braced round, so that the square sails show their faces.
   body.brace = 0.8;
@@ -165,4 +166,4 @@ export function paint(pieces: readonly Piece[], o: { fit?: number; w?: number; h
   }
   return { w: W, h: H, colour, lines };
 }
-export const KINDS: readonly string[] = [...SHIP_LIST, ...PLANE_KINDS.map((k) => `plane-${k}`)];
+export const KINDS: readonly string[] = [...SHIP_LIST, 'freighter', ...PLANE_KINDS.map((k) => `plane-${k}`)];
