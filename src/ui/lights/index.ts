@@ -209,7 +209,6 @@ export interface LightsUi {
   readonly works: WorksUi | null;
   /** (Fighting 48) Her runway: F takes the plane on it up (null without a view). */
   readonly runway: RunwayUi | null;
-
   /** The game the player's hand edits through (the game's rules, then the Empire). */
   readonly handGame: Game;
   /** Chapter 3's finds: their names, map pins and cards (null without a view or a list). */
