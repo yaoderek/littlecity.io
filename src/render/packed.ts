@@ -59,5 +59,5 @@ void main(){
 `;
 
 /** What the renderer keeps about a material (three's own record of it). */
-export type Compiled = { currentProgram?: { isReady(): boolean; getUniforms(): unknown } };
+export type Compiled = { currentProgram?: { isReady(): boolean; program?: WebGLProgram; getUniforms(): unknown } };
 export type Properties = { get(m: THREE.Material): Compiled };

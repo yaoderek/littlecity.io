@@ -22,7 +22,7 @@ test('a far-along save opened and kept at once, before the rest is in, and opene
   expect(Object.keys(content).length).toBeGreaterThan(20);
   content['not-in-this-build'] = { won: 3, at: [1, 2] };
   rows.set('main', structuredClone(toRecord('main', far.world, far.plan.size, far.seen, far.state, 1)));
-  const open = async (now: number): Promise<{ state: Record<string, unknown>; blocks: number }> => {
+  const open = async (now: number): Promise<{ state: Record<string, unknown>; blocks: ReadonlyMap<number, { kind: string }> }> => {
     const b = (await bootLights(new URLSearchParams('empire=1'), now, async () => shelf))!;
     expect([b.fresh, b.keeps]).toEqual([false, true]);
     expect(allSystems().some((s) => s.id === 'lights.fighting.kraken')).toBe(false);   // (the drawings are not in)
@@ -30,11 +30,12 @@ test('a far-along save opened and kept at once, before the rest is in, and opene
     run.flush();
     await new Promise((r) => setTimeout(r, 30));
     const kept = rows.get('main') as { state: Record<string, unknown> };
-    return { state: structuredClone(kept.state.empire) as Record<string, unknown>, blocks: b.world.blocks.size };
+    return { state: structuredClone(kept.state.empire) as Record<string, unknown>, blocks: b.world.blocks };
   };
   const once = await open(2), twice = await open(3);
-  expect(once.blocks).toBe(far.world.blocks.size);
-  expect(twice.blocks).toBe(once.blocks);
+  const gone = [...far.world.blocks].filter(([c]) => !once.blocks.has(c)).map(([c, b]) => `${b.kind} ${b.color} ${b.rot} ${b.seq} at ${c}`);
+  expect(gone).toEqual([]);
+  expect([...twice.blocks.keys()]).toEqual([...once.blocks.keys()]);
   const bags = (s: Record<string, unknown>): Record<string, unknown> => s.content as Record<string, unknown>;
   expect(bags(once.state)['not-in-this-build']).toEqual({ won: 3, at: [1, 2] });
   for (const name of Object.keys(content)) expect(bags(once.state)[name], name).toEqual(content[name]);

@@ -32,7 +32,7 @@ if (like) await p.addInitScript(() => {
 });
 await p.addInitScript(() => {
   const G = window.WebGL2RenderingContext.prototype, now = () => Math.round(performance.now()), DONE = 0x91b1;
-  const all = (window.lcPrograms = []), held = (window.lcHeld = []), of = new WeakMap(), sources = new WeakMap(), parts = new WeakMap(), pages = [];
+  const all = (window.lcPrograms = []), held = (window.lcHeld = []), of = new WeakMap(), sources = new WeakMap(), parts = new WeakMap(), pages = [], asked = new Set();
   // (Every call, but the questions that wait for nothing.)
   for (const k of Object.getOwnPropertyNames(G)) {
     if (typeof Object.getOwnPropertyDescriptor(G, k).value !== 'function' || k === 'constructor' || k === 'isContextLost') continue;
@@ -41,7 +41,7 @@ await p.addInitScript(() => {
     G[k] = function (...a) {
       const t = performance.now(), out = was.apply(this, a), ms = performance.now() - t;
       if (k === 'useProgram') this.lcNow = a[0];
-      if (ms > 30) held.push({ call: k, at: Math.round(t), ms: Math.round(ms), of: of.get(k.startsWith('getP') || k.startsWith('getA') || k.startsWith('getU') || k === 'linkProgram' ? a[0] : this.lcNow)?.name });
+      if (ms > 30) held.push({ call: k === 'getExtension' ? `${k} ${a[0]}` : k, at: Math.round(t), ms: Math.round(ms), of: of.get(k.startsWith('getP') || k.startsWith('getA') || k.startsWith('getU') || k === 'linkProgram' ? a[0] : this.lcNow)?.name });
       return out;
     };
   }
@@ -57,7 +57,7 @@ await p.addInitScript(() => {
     of.set(q, row);
     all.push(row);
     const out = linkProgram.call(this, q);
-    this.getExtension('KHR_parallel_shader_compile');
+    if (!asked.has(this)) asked.add(this.getExtension('KHR_parallel_shader_compile') && this);
     const look = setInterval(() => { if (getProgramParameter.call(this, q, DONE) !== false) { row.built = now(); clearInterval(look); } }, 25);
     return out;
   };

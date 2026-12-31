@@ -357,6 +357,12 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // Where the browser draws through Direct3D the town goes into one packed target, split afterwards into
   // the two below (./packed.ts says why). `opts.packed` is for the tests.
   const packed = opts.packed ?? usesDirect3D(renderer.getContext());
+  // (Platform 44) An Empire's there: its shaders take seconds, and what is asked of the card meanwhile waits for all of them. So the extensions
+  // first wanted later (./poolmesh.ts) are asked for now, and a program is asked one thing as it is first met (`met`), not four.
+  if (packed && Math.max(SIZE_X, SIZE_Z) > MAP_DEFAULT) {
+    for (const name of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw']) renderer.getContext().getExtension(name);
+    renderer.debug.checkShaderErrors = false;
+  }
   // Asked once, now: a question to the graphics card waits for whatever shaders are being built.
   const gpuName = ((): string => {
     const gl = renderer.getContext();
@@ -1062,7 +1068,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     return persp;
   };
   let eyePose: EyePose | null = null;
-  let eyeReady: Promise<void> | null = null;
+  let eyeReady: Promise<void> | null = null, eyeMet = false;
   let ghostPrepared = false;
   let lens: EyeFrame | null = null;
   /** Which set of materials the meshes wear now. */
@@ -1188,7 +1194,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     renderer.setRenderTarget(heightRT);
     // (Platform 36: not in the first pictures. Asking the card whether it will do waits for all it was given before: every shader.
     // Platform 38: nor while any is still to be drawn once: that wait was 270 ms of the first picture's frame.)
-    if (heightsBare || !wideMap || !shownYet || (firsts && !firsts.done())) return;
+    // (Platform 44: nor, on Direct3D, while the eye's are still being built.)
+    if (heightsBare || !wideMap || !shownYet || (firsts && !firsts.done()) || (packed && buildsAhead && !eyeMet)) return;
     heightsBare = true;
     const gl = renderer.getContext();
     const colour = (renderer.properties.get(heightRT.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
@@ -3649,6 +3656,8 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     if (metOne) return false;
     metOne = true;
     program.getUniforms();
+    const gl = renderer.getContext(), p = program.program;
+    if (p && !renderer.debug.checkShaderErrors && !gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('a shader program was not built:', gl.getProgramInfoLog(p));
     metPrograms.add(program);
     return true;
   };
@@ -4079,7 +4088,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       }
       if (mistBlocks) compiling.push(mistBlocks.compile(true).then(() => scene));
       const eyes = [twins.surface, twins.movers, twins.cap, twins.overlay, twins.sky, twins.composite, ...(halfInk && twins.ink ? [twins.ink] : []), ...(mistBlocks?.eyed ?? [])];
-      eyeReady = Promise.allSettled(compiling).then(() => meet(eyes));
+      eyeReady = Promise.allSettled(compiling).then(() => meet(eyes)).then(() => void (eyeMet = true));
       renderer.setRenderTarget(was);
       wearing = 'orbit';
       dress();
