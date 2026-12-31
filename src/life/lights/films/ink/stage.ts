@@ -238,6 +238,8 @@ function askInk(): Asked {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) throw new Error('ink: no webgl2');
   gl.getExtension('KHR_parallel_shader_compile');
+  // (Platform 44) And the other it will want (firstCorner), before any shader: asked for the first time after them, the page stood till all were built.
+  gl.getExtension('WEBGL_provoking_vertex');
   const pending: Asked['pending'] = new Map();
   for (const name of Object.keys(SOURCES) as ProgName[]) {
     const [vs, fs] = SOURCES[name], p = gl.createProgram();
