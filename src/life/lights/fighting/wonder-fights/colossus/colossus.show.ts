@@ -6,7 +6,7 @@
 //                hand holds its lighthouse, which never moves.
 //                (Fighting 60) Bent to the water to take her, it carries its lighthouse with it; its west hand is a fist, an open
 //                hand or a cup (./hand.ts). Her ship in it is lifted as she is drawn (../swell.ts `heldBy`).
-//   its chains   iron, link by link (../chain.ts): wrist to ball, ankles to the posts in the harbour. Struck, one shivers and
+//   its chains   iron, link by link (../chain.ts): wrist to ball, ankles to the posts in the open water before its feet. Struck, one shivers and
 //                sparks; broken, it flies apart and its ends hang.
 //   its blows    drawn on the water first (../signs.ts): the sweep's curved lane with chevrons running the way the ball will come;
 //                the slam's round under the ball's shadow. The stamp's sign is its foot in the air; then the wave itself, tall
@@ -37,7 +37,7 @@ import { clamp01, toward, wrap } from '../fights';
 import { giantCells } from '../../../wonders/colossus';
 import { Chain, type P3 } from '../chain';
 import { ballMesh, linkMesh, postMesh } from '../iron.meshes';
-import { HIDDEN, Signs } from '../signs';
+import { HIDDEN, Pool, Signs } from '../signs';
 import { Cut } from '../stone';
 import { heldBy } from '../swell';
 import { plunge, spray, Waves } from '../water';
@@ -48,10 +48,10 @@ import { filmWater } from '../../../films/hold';
 import { stagedColossus } from './acting';
 import { ARM, BODY, HEAD, newFrames, stand, type Frames, type PartName, type Pose, type V3 } from './bones';
 import { layGiant, type Blast, type GiantBody } from './felled';
-import { bandMesh, eyeMesh, pupilMesh, dripMesh, rubbleMesh, sparkMesh, woundMesh } from './colossus.meshes';
+import { bandMesh, boulderMesh, eyeMesh, pupilMesh, dripMesh, rubbleMesh, sparkMesh, woundMesh } from './colossus.meshes';
 import colossus, { COLOSSUS, offEndOn, OWNER, type Colossus, type ColossusNow, type ColossusTold } from './colossus.rules';
 import { Giant, Hollow, nearBody } from './giant';
-import { handFor } from './hand';
+import { handFor, SCOOP } from './hand';
 import { CHAINS, PLACE, type ChainId } from './place';
 import { fistOver } from './pose';
 
@@ -102,7 +102,12 @@ interface State {
   bands: Record<ChainId, InstanceHandle> | null;
   posts: Record<'west' | 'east', InstanceHandle> | null;
   chains: Record<ChainId, Chain>;
+  /** Each ankle's chain from its ankle over its castle to the edge. */
+  over: Record<'west' | 'east', Chain>;
   eyes: Eye[];
+  /** Its stones, in its hand and in the air (one look each of three), and where they left it. */
+  stones: Pool[];
+  flung: V3;
   /** Its fist as drawn (the chart's place). */
   fist: V3;
   laid: boolean;
@@ -115,6 +120,8 @@ interface State {
   phase: string;
   /** Seconds since it roared: its rings run out over the water. */
   roar: number;
+  /** 0: it goes to tear up its stones; 1: it has. */
+  torn: number;
   boss: number;
   blink: number;
   api: Colossus | null;
@@ -159,8 +166,10 @@ function hideAll(st: State): void {
   for (const w of st.wounds) w.h.setMatrix(HIDDEN);
   heldBy(st.stage, null);
   for (const c of CHAINS) st.chains[c].hide();
+  st.over.west.hide(), st.over.east.hide();
   st.signs.begin();
   st.signs.end();
+  for (const p of st.stones) p.begin(), p.end();
   st.waves?.draw([]);
   st.laid = false;
 }
@@ -288,11 +297,13 @@ function drawChains(st: State, k: Readonly<ColossusNow>, t: number, dt: number):
     // (Its foot as it is drawn: lifted, or set down in the water.)
     const foot = st.frames[`foot-${side}`], rest = BODY.ankles[side], fx = f.x + foot[12]! - rest[0], up = foot[13]! - rest[1], fz = f.z + foot[14]! - rest[2];
     st.bands![side].setMatrix(place(fx, PLACE.ankle.y + up, fz, 0, 1, 1, 1, st.m));
-    st.posts![side].setMatrix(place(p.x, SEA_Y, p.z, side === 'west' ? 0.3 : -0.3, 1, 1, 1, st.m));
-    const lug: P3 = [fx + in1 * 0.4, PLACE.ankle.y + up - 0.3, fz + PLACE.ankle.r + 1.25], ring: P3 = [p.x, SEA_Y + 1.3, p.z - 0.55];
-    const c = st.chains[side];
-    if (!broken(k, side)) c.hang(lug, ring, t, since(k, side));
-    else c.hang(lug, [lug[0] + in1 * 0.3, lug[1] - c.long, lug[2] + 0.6 + 0.3 * Math.sin(t * 0.8)], t, 0, 3);
+    st.posts![side].setMatrix(place(p.x, SEA_Y, p.z, side === 'west' ? -0.3 : 0.3, 1, 1, 1, st.m));
+    const lug: P3 = [fx + in1 * 0.4, PLACE.ankle.y + up - 0.3, fz - PLACE.ankle.r - 0.62], ring: P3 = [p.x, SEA_Y + 1.3, p.z + 0.55];
+    // (Over the front edge of the castle it stands on; from there down to its post, or, broken, a few links down the wall.)
+    const c = st.chains[side], edge: P3 = [f.x + in1 * 0.55, PLACE.edge.y, f.z - PLACE.edge.z], d = Math.hypot(lug[0] - edge[0], lug[1] - edge[1], lug[2] - edge[2]), hit = broken(k, side) ? 0 : since(k, side);
+    st.over[side].hang(lug, edge, t, hit * 0.5, undefined, d * 1.02);
+    if (!broken(k, side)) c.hang(edge, ring, t, hit);
+    else c.hang(edge, [edge[0] + 0.12 * Math.sin(t * 0.8), edge[1] - c.long, edge[2] - 0.25], t, 0, 3);
   }
 }
 
@@ -319,6 +330,12 @@ function drawSigns(st: State, k: Readonly<ColossusNow>, her: { x: number; z: num
   } else if ((k.phase === 'tread-sign' || (k.phase === 'tread' && k.pt < COLOSSUS.tread.falls)) && k.tread) {
     const e = k.phase === 'tread' ? 1 : clamp01(k.pt / k.signs);
     g.round(k.tread.x, k.tread.z, COLOSSUS.tread.round, e, 1.4 + 1.4 * e);
+  } else if (k.phase === 'hurl-sign' || k.phase === 'hurl') {
+    // A round for every stone, each filling as its own time runs out; its shadow growing under it as it falls.
+    for (const q of k.stones) if (!q.down) {
+      const e = clamp01((k.pt + (k.phase === 'hurl' ? k.signs : 0)) / (k.signs + q.lands));
+      g.round(q.x, q.z, COLOSSUS.hurl.round, e, k.phase === 'hurl' ? 0.4 + 0.8 * e : 0);
+    }
   } else if (fighting(k) && !broken(k, 'wrist') && k.ball.y > 1.5) g.shade(k.ball.x, k.ball.z, 1.3, 0.3);
   // A wave comes: foam chevrons off the end of her nearer it, till she lies end on to it.
   const wave = k.waves[k.waves.length - 1];
@@ -375,6 +392,22 @@ function drawHeld(st: State, k: Readonly<ColossusNow>, t: number, dt: number): v
       place(x, Math.max(SEA_Y - 0.3, y0 - 9 * s * s), z, a, w, w * (2 + 5 * q), w, m);
     });
   }
+}
+
+/** The stones it tears up: heaped in its hand, then one after another through the air, turning over. */
+function drawStones(st: State, k: Readonly<ColossusNow>, t: number): void {
+  for (const p of st.stones) p.begin();
+  const sign = k.phase === 'hurl-sign', H = COLOSSUS.hurl;
+  if ((sign && k.pt > k.signs * 0.42) || k.phase === 'hurl') k.stones.forEach((q, i) => {
+    if (q.down) return;
+    const f = st.pose.fist, big = 1.5 + 0.25 * Math.sin(i * 2.3 + 1), u = sign ? -1 : (k.pt - q.lands + H.flies) / H.flies, a = i * 2.4;
+    const hx = f[0] + PLACE.middle.x + (i ? 1.5 * Math.cos(a) : 0), hy = f[1] + 1.5 + (i % 3) * 0.9, hz = f[2] + PLACE.middle.z + (i ? 1.5 * Math.sin(a) : 0), h = st.stones[i % 3]!.next();
+    if (sign || k.pt < 0.05) st.flung = [f[0] + PLACE.middle.x, f[1] + 1, f[2] + PLACE.middle.z];
+    if (u <= 0) return void h?.setMatrix(fly(hx, hy, hz, a, 0.4 * i, 0.3, big, st.m));
+    const [x0, y0, z0] = st.flung;
+    h?.setMatrix(fly(x0 + (q.x - x0) * u, y0 + (SEA_Y - y0) * u * u + 5 * Math.sin(u * Math.PI), z0 + (q.z - z0) * u, a + t * 3, t * 5 + a, t * 2, big, st.m));
+  });
+  for (const p of st.stones) p.end();
 }
 
 /** Dust and lumps of stone off a place on it. */
@@ -500,6 +533,10 @@ function sayTold(st: State, api: Colossus): void {
           soundAt(stage, 'crumble', tl, { rate: 0.55, gain: 1.4 });
           soundAt(stage, 'kraken-call', PLACE.middle, { rate: 0.5, gain: 0.9 });
           dust(st, PLACE.middle.x, 27, PLACE.middle.z - 3, 8, 5);
+        } else if (tl.attack === 'hurl') {
+          soundAt(stage, 'crumble', tl, { rate: 0.7, gain: 1.3, wait: 0.45 });
+          soundAt(stage, 'hit-stone', tl, { rate: 0.7, gain: 1.1, wait: 0.6 });
+          st.torn = 0;
         } else if (tl.attack === 'whirl') for (let i = 0; i < 4; i++) soundAt(stage, 'blast-great', { ...k.ball }, { rate: 2.2 + i * 0.25, gain: 0.35, wait: 0.35 + i * (0.62 - i * 0.07) });
         else soundAt(stage, 'creak', { ...k.ball }, { rate: 0.55, gain: 1.4 });
         break;
@@ -516,6 +553,13 @@ function sayTold(st: State, api: Colossus): void {
           jolt(st, tl, 1.4);
         } else jolt(st, tl, 0.6);
         break;
+      case 'stone':
+        plunge(st.fx, stage, tl.x, tl.z, 1);
+        for (let i = 0; i < 6; i++) spray(st.fx, tl.x + Math.sin(i * 1.047) * 1.1, tl.z + Math.cos(i * 1.047) * 1.1, 3, 5.5, 1.1, 1.2);
+        soundAt(stage, 'splash-big', tl, { gain: 1.1, rate: 1.05 });
+        soundAt(stage, 'thunder-far', tl, { rate: 1.5, gain: 0.7 });
+        jolt(st, tl, 0.6);
+        break;
       case 'trod':
         // (Its foot, or its hand on empty water.)
         plunge(st.fx, stage, tl.x, tl.z, 1.7);
@@ -531,9 +575,9 @@ function sayTold(st: State, api: Colossus): void {
         soundAt(stage, 'splash-big', tl, { gain: 1.5, rate: 0.6 });
         soundAt(stage, 'creak', tl, { rate: 0.6, gain: 1.6, wait: 0.35 });
         soundAt(stage, 'creak', PLACE.middle, { rate: 0.5, gain: 1.6, wait: 1.5 });
-        soundAt(stage, 'kraken-call', PLACE.middle, { rate: 0.42, gain: 1.2, wait: COLOSSUS.grab.lifts + 0.2 });
+        soundAt(stage, 'kraken-call', PLACE.middle, { rate: 0.42, gain: 1.2, wait: k.hauled ? 0.6 : COLOSSUS.grab.lifts + 0.2 });
         jolt(st, tl, 1.8);
-        caption(st, lines.line('colossus.caught'), true);
+        if (!k.hauled) caption(st, lines.line('colossus.caught'), true);
         break;
       case 'thrown':
         soundAt(stage, 'blast-great', tl, { rate: 1.9, gain: 0.5 });
@@ -621,15 +665,15 @@ export default defineSystem<State>({
   order: 46,
   create: (ctx) => {
     const stage = ctx.stage;
-    const span = Math.hypot(PLACE.posts.west.x - PLACE.feet.west.x, PLACE.ankle.y - 1.7, PLACE.posts.west.z - PLACE.feet.west.z - 4);
+    const span = Math.hypot(PLACE.posts.west.x - PLACE.feet.west.x, PLACE.edge.y - SEA_Y - 1.3, PLACE.feet.west.z - PLACE.posts.west.z - PLACE.edge.z - 0.55), over = (): Chain => new Chain(stage, 16);
     const frames = newFrames();
     const st: State = {
       stage, shape: null, fx: new Fx(stage), signs: new Signs(stage), waves: null,
       giant: new Giant(stage, PLACE.middle), hollow: new Hollow(stage, giantCells().map(([x, y, z]): CellKey => key(X0 + x, y, Z0 + z))), pose: atRest(), frames, body: layGiant(stage, frames), wounds: [], still: '', cannons: null, light: null,
       ball: null, bands: null, posts: null,
-      chains: { west: new Chain(stage, span * 1.12), east: new Chain(stage, span * 1.12), wrist: new Chain(stage, PLACE.ball.chain) },
-      eyes: [], fist: [0, 0, 0], laid: false, out: PLACE.ball.chain, shake: 0,
-      shown: false, seen: new WeakSet(), ballSaid: false, phase: '', roar: 99, boss: -1, blink: 3, api: null, unbar: null,
+      chains: { west: new Chain(stage, span * 1.12), east: new Chain(stage, span * 1.12), wrist: new Chain(stage, PLACE.ball.chain) }, over: { west: over(), east: over() },
+      eyes: [], stones: [0, 1, 2].map((i) => new Pool(stage, () => boulderMesh(i), 4)), flung: [0, 40, 0], fist: [0, 0, 0], laid: false, out: PLACE.ball.chain, shake: 0,
+      shown: false, seen: new WeakSet(), ballSaid: false, phase: '', roar: 99, torn: 1, boss: -1, blink: 3, api: null, unbar: null,
       m: new Array<number>(16).fill(0), m2: new Array<number>(16).fill(0), m3: new Array<number>(16).fill(0),
     };
     st.unbar = addFoeBar(stage, () => barOfColossus(st.api, lines.line('colossus.name')));
@@ -690,6 +734,15 @@ export default defineSystem<State>({
     for (const b of st.body.hurt.splice(0)) wound(st, b);
     drawWounds(st, dt);
     drawHeld(st, k, t, dt);
+    drawStones(st, k, t);
+    // (The headland bursts where its hand closes on it.)
+    if (st.torn === 0 && (k.phase !== 'hurl-sign' || k.pt > k.signs * 0.36)) {
+      st.torn = 1;
+      if (k.phase === 'hurl-sign') {
+        dust(st, PLACE.middle.x + SCOOP[0], SCOOP[1] - 0.6, PLACE.middle.z + SCOOP[2], 12, 2.4);
+        st.shake = Math.max(st.shake, 0.4);
+      }
+    }
     drawChains(st, k, t, dt);
     // Its roar runs out over the water, ring after ring.
     if (st.roar < COLOSSUS.roars) {
@@ -714,7 +767,9 @@ export default defineSystem<State>({
     st.hollow.release();
     for (const h of loose(st)) h.release();
     for (const w of st.wounds) w.h.release();
+    for (const p of st.stones) p.release();
     for (const c of CHAINS) st.chains[c].release();
+    st.over.west.release(), st.over.east.release();
     st.signs.release();
     st.waves?.release();
     st.fx.release();
@@ -736,7 +791,7 @@ function targets(st: State): { x: number; y: number; z: number; r: number; at: {
     const p = PLACE.posts[side], f = PLACE.feet[side];
     out.push({ x: p.x, y: SEA_Y + 1.1, z: p.z, r: 1.35, at: p });
     // (Its chain, up to its ankle, is the same shot.)
-    for (const u of [0.3, 0.6]) out.push({ x: p.x + (f.x - p.x) * u, y: SEA_Y + 1.5 + (PLACE.ankle.y - 1.5) * u * 0.9, z: p.z + (f.z + 3 - p.z) * u, r: 0.9, at: p });
+    for (const u of [0.35, 0.75, 1]) out.push({ x: p.x + (f.x - p.x) * u, y: SEA_Y + 1.5 + (PLACE.edge.y - SEA_Y - 1.5) * u * 0.8, z: p.z + (f.z - PLACE.edge.z - p.z) * u, r: 0.9, at: p });
   }
   return out;
 }

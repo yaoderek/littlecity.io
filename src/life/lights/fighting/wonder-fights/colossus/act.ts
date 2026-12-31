@@ -148,10 +148,18 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.yaw = within(-side * 0.035, 0.32) * b.u;
       w.roll *= 1 - b.u;
       w.hipRoll *= 1 - b.u;
+      if (b.z > 0) {
+        // Back between its legs: sat right down over the water, its head hung to look through them, its hand after her.
+        w.py = -13.6 * b.u;
+        w.pz = (3 + 4 * clamp01(b.z / 12)) * b.u;
+        w.px = within(b.x * 0.3, 2) * b.u;
+        w.pitch = 1.72 * b.u;
+        w.yaw = 0;
+      }
       w.wrath = 1;
       w.lids = 0.85;
       quick = k.phase === 'held' ? 3 : 1.9;
-      if (k.phase === 'held') {
+      if (k.phase === 'held' && !k.hauled) {
         // It looks at what it has, its head on one side, then on the other; then draws back to throw.
         const u = clamp01((k.pt - COLOSSUS.grab.lifts) / COLOSSUS.grab.looks), back = clamp01((k.pt - COLOSSUS.grab.lifts - COLOSSUS.grab.looks + COLOSSUS.grab.winds) / COLOSSUS.grab.winds);
         w.tilt = 0.24 * Math.cos(u * Math.PI * 1.4);
@@ -162,7 +170,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       break;
     }
     case 'thrown':
-      w.pitch = 0.42 * Math.exp(-Math.max(0, k.pt - 0.35) * 1.6);
+      w.pitch = (k.hauled ? 1.15 : 0.42) * Math.exp(-Math.max(0, k.pt - 0.35) * 1.6);
       w.yaw = -0.35 * Math.exp(-k.pt);
       w.py = -0.9;
       w.wrath = 1;
@@ -192,6 +200,31 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       w.wrath = 1;
       w.lids = 0.75;
       quick = k.phase === 'tread' ? 7 : 2;
+      break;
+    }
+    case 'hurl-sign': {
+      // Down to its west foot, a handful of the headland torn up; then up, turned back behind it, to throw. (After a ship behind it: round over its shoulder.)
+      const hid = (k.stones[0]?.z ?? 0) > PLACE.middle.z, down = easeInOut(clamp01(left / 0.34)) * (1 - easeInOut(clamp01((left - 0.44) / 0.3))), back = easeInOut(clamp01((left - 0.6) / 0.35));
+      w.py = -12.5 * down - 0.5 * back;
+      w.px = -3 * down;
+      w.pitch = 1.2 * down - (hid ? 0.05 : 0.24) * back;
+      w.roll = REST.roll * (1 - down) - 0.1 * down;
+      w.yaw = 0.3 * down + (hid ? 0.95 : 0.55) * back;
+      w.hipYaw = REST.hipYaw + (hid ? 0.45 : 0.1) * back;
+      w.wrath = 1;
+      w.lids = 0.7;
+      quick = 2.6;
+      break;
+    }
+    case 'hurl': {
+      const hid = (k.stones[0]?.z ?? 0) > PLACE.middle.z, gone = Math.exp(-Math.max(0, k.pt - 0.4) * 1.5);
+      w.pitch = (hid ? -0.3 : 0.45) * gone;
+      w.yaw = (hid ? 1.25 : -0.4) * gone;
+      w.hipYaw = REST.hipYaw + (hid ? 0.5 : -0.1) * gone;
+      w.py = -0.9 * gone;
+      w.wrath = 1;
+      w.lids = 1;
+      quick = 5;
       break;
     }
     case 'roar': {
@@ -254,7 +287,7 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       let to = wrap(bearing(her.x, her.z) - p.yaw - p.hipYaw);
       if (dz > -2) to *= 0.45;
       w.turn = within(to, 0.85);
-      if (k.phase === 'grab-sign' || k.phase === 'grab' || k.phase === 'held') w.nod = Math.max(-0.95, 0.35 - p.pitch);
+      if (k.phase === 'grab-sign' || k.phase === 'grab' || k.phase === 'held') w.nod = (k.grab?.z ?? 0) > PLACE.middle.z && k.phase !== 'held' ? 0.35 * clamp01(p.pitch) : Math.max(-0.95, 0.35 - p.pitch);
       else if (k.phase !== 'wake' && k.phase !== 'reel' && k.phase !== 'roar' && k.phase !== 'dropped' && k.phase !== 'tread-sign' && k.phase !== 'tread') w.nod = Math.min(0.42, Math.atan2(38, d) * 0.42) - p.pitch * 0.6;
     }
   }

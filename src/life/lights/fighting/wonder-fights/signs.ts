@@ -101,7 +101,7 @@ export class Signs {
     this.strokes = new Pool(stage, strokeMesh, 340);
     this.washes = new Pool(stage, washMesh, 60);
     this.discs = new Pool(stage, discMesh, 18);
-    this.shades = new Pool(stage, shadeMesh, 6);
+    this.shades = new Pool(stage, shadeMesh, 9);
     this.hands = new Pool(stage, handMesh, 1);
     this.chevrons = new Pool(stage, chevronMesh, 14);
   }

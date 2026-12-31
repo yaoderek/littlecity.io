@@ -20,10 +20,12 @@ export const PLACE = {
   feet: { west: at(22.5, 23.5), east: at(42.5, 23.5) },
   /** An ankle's band (world height) and its leg's radius there. */
   ankle: { y: 8.4 * CELL_H, r: 1.75 },
+  /** Where a chain goes over the front edge of the castle its foot stands on: how far before the foot's middle, how high. */
+  edge: { z: 4.85, y: 6.0 },
   /** Its harbour's middle and its water's radius. */
   basin: { ...at(32.5, 41.5), r: 12 },
-  /** Where the ankles' chains go down into the harbour behind it: an iron post in the water each. */
-  posts: { west: at(25.2, 33.2), east: at(39.8, 33.2) },
+  /** Where the ankles' chains go down into the open sea before it (Fighting 60: they were in its harbour): an iron post in the water each. */
+  posts: { west: at(23.5, 11.5), east: at(41.5, 11.5) },
   /** What its ball is swung round (its lanes, how far it reaches): a point over the water west of its feet. Its real shoulder is ./bones.ts's. */
   shoulder: at(18.4, 23.5),
   /** The great ball: its radius; its chain's length (its arm is a man's for its height: the chain reaches the rest). */
