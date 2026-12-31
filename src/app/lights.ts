@@ -36,7 +36,8 @@ import { t } from '@/i18n';
 import { loadContentLines } from '@/i18n/content';
 import { standingLights } from '@/empire/lights/lighthouses/goals';
 import { contentOf, loadContentRules } from '@/empire/lights/shared/content';
-import { loadContentShows } from '@/life/discover';
+import { loadFirstShows, loadLaterShows } from '@/life/discover';
+import type { System } from '@/life/api';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 import { createEmpire, type Empire } from '@/ui/lights/api';
 // Towns (Stage 3, marked): the world's survivor towns are grown by the town maker, handed over here.
@@ -172,7 +173,8 @@ export function startLights(params: URLSearchParams, now: number): void {
     b.looked = openShelf()
       .then((s) => s?.has?.(ID) ?? false)
       .then((kept) => {
-        if (kept) return;
+        // (Platform 44) An Empire already begun waits for all the drawings: sent for as soon as it is known to be there.
+        if (kept) return void loadLaterShows().catch(() => undefined);
         b.seed = seedAt(params);
         if (bakedComes() && isBaked(b.seed, LANDING)) return;
         b.near = nearUnlessKept(keep, b.seed, LANDING);
@@ -193,7 +195,32 @@ export const cutCity = (): void =>
 export async function bootLights(params: URLSearchParams, now: number, open: () => Promise<Shelf | null> = () => openShelf(), save: string = ID): Promise<LightsBoot | null> {
   cutCity();
   const boot = await bootOf(params, now, open, save);
+  // (Platform 44) An Empire already begun, or a prepared scene, may meet anything at once: all its drawings are there before it opens.
+  if (boot && (!boot.fresh || preparedScene(params))) await loadLaterShows();
   return boot && readied(boot);
+}
+const preparedScene = (params: URLSearchParams): boolean => (params.get('empire') === 'new' && params.has('ready')) || params.get('empire') === 'scenes';
+
+/** (Platform 44) Once a page is up: seconds between asks for a file that did not come. */
+const ASK_AGAIN = 5;
+/**
+ * (Platform 44) The drawings a new Empire's first island does not need (src/life/content-later.ts), given to the life already made
+ * (`add`): their files are sent for once the game is up, and run once its opening film is over (nothing may hold a frame of it up),
+ * before she can do anything; each is then made in a frame of its own (LifeRuntime.add). Asked again until they come.
+ */
+export function showsBehind(add: (more: readonly System[]) => void): void {
+  const page = globalThis as { lcParts?: { later?: string[] } };
+  let sent = false;
+  const look = (): void => {
+    if (document.querySelector('.lc-loading:not([data-state="done"])')) return void setTimeout(look, 200);
+    if (!sent) {
+      sent = true;
+      for (const href of page.lcParts?.later ?? []) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', crossOrigin: '', href }));
+    }
+    if (document.querySelector('[data-ui="opening-veil"]')) return void setTimeout(look, 200);
+    loadLaterShows().then(add, () => setTimeout(look, ASK_AGAIN * 1000));
+  };
+  look();
 }
 
 /** (Platform 44) How near the fire (columns, to its box) a district is worked out for a new Empire's first picture; the worker does the others. */
@@ -237,7 +264,7 @@ async function bootOf(params: URLSearchParams, now: number, open: () => Promise<
   const early = was ? was.near : newSeedNow !== null && !baked ? nearUnlessKept(keep, newSeedNow, LANDING) : null;
   // Content found by file name (docs/studio/HOW-TO-WORK.md, "Adding one piece of content"): its rules,
   // drawing and lines, fetched here only (each kind one module, ./content-all.ts), before any empire is made or drawn.
-  await Promise.all([loadContentRules(), loadContentShows(), loadContentLines()]);
+  await Promise.all([loadContentRules(), loadFirstShows(), loadContentLines()]);
   const say: string[] = [];
   const made = async (seed: number, landing: Shape): ReturnType<typeof generateEmpireWorldSoon> =>
     (isBaked(seed, landing) ? await bakedWorld(seed, landing) : null) ?? generateEmpireWorldSoon(seed, { landing }, landing >= 4 ? geographySoon(landOf(landing)) : Promise.resolve(), keep ?? undefined, landing === LANDING && seed === newSeedNow && early ? early : landing === LANDING && was?.near && seed === was.seed ? was.near : () => nearSoon(seed, { landing }));

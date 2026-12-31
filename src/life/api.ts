@@ -274,6 +274,8 @@ export interface LifeRuntime {
   syncSteps(town: Town, standing?: boolean): Generator<number, void>;
   /** (Platform 41) What stands takes its pose again, where the renderer has just put it back at rest (the first step of a sync does it too, unless told by `standing` that it is done). */
   posed(): void;
+  /** (Platform 44) Systems that came after it was made: each is made and told of the town in a frame of its own, in its place among the others. */
+  add(more: readonly System[]): void;
   /** Advance every system and behaviour. Call once per frame after signals.advance(). */
   update(dt: number): void;
   dispose(): void;

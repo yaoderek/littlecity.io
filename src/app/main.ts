@@ -400,6 +400,8 @@ if (lightsBoot) {
   if (!params.has('season') && !params.has('time')) signals.setYear(sky.year);
 }
 let life: LifeRuntime = createLife(view.stage, signals);
+// (Platform 44) What a new Empire's first island does not need comes behind it.
+if (lightsBoot?.fresh) L!.showsBehind((more) => life.add(more));
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
 const statsWatch = createStatsWatch({ shape: () => game.shape });

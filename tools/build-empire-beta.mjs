@@ -71,7 +71,9 @@ put('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="robot
 const env = fs.readFileSync(path.join(root, '.env.production'), 'utf8'), setting = (k) => process.env[k] ?? new RegExp(`^${k}=(.*)$`, 'm').exec(env)?.[1]?.trim() ?? '';
 const tell = { key: setting('VITE_POSTHOG_KEY'), host: setting('VITE_POSTHOG_HOST') || 'https://us.i.posthog.com', build: `empire-${sha}` };
 const more = needs(...first).filter((f) => f !== main && !preload.includes(f) && !html.includes(f));
-put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, langs, world: `/empire/assets/${world}`, tell })};\n${js('start.js')}</script>\n  </body>`);
+// What src/app/lights.ts showsBehind sends for once a new Empire is up.
+const later = needs('src/life/content-later.ts').filter((f) => /\.js$/.test(f) && f !== main && !preload.includes(f) && !more.includes(f) && !html.includes(f));
+put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, later, langs, world: `/empire/assets/${world}`, tell })};\n${js('start.js')}</script>\n  </body>`);
 html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
 // What a link to it shows (Derek, 2026-12-30): the card's ten seconds, silent, and its picture where no film plays; the card's words.
 const line = 'A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands.';
