@@ -11,10 +11,27 @@ import { parseArgs, ROOT, startServer } from './lib/vite.mjs';
 
 const { flags } = parseArgs(process.argv.slice(2)), OUT = path.join(ROOT, '.context/tmp/colossus-look', String(flags.label ?? 'a'));
 fs.mkdirSync(OUT, { recursive: true });
+/** The page's frames stop at the very moment asked for (`window.__stop`: a script, seconds more), so a picture is of that moment however long it takes. */
+const stopper = () => {
+  const raf = window.requestAnimationFrame.bind(window);
+  const waiting = [];
+  window.__go = () => { window.__held = false; for (const f of waiting.splice(0)) window.requestAnimationFrame(f); };
+  window.requestAnimationFrame = (f) => {
+    if (window.__held) return waiting.push(f);
+    return raf((t) => {
+      if (window.__held) return void waiting.push(f);
+      f(t);
+      const s = window.__stop;
+      if (!s) return;
+      if (s.from === undefined && (!s.when || window.__run(s.when))) s.from = t;
+      if (s.from !== undefined && t - s.from >= s.more * 1000) [window.__held, window.__stop] = [true, null];
+    });
+  };
+};
 const plan = JSON.parse(fs.readFileSync(String(flags.plan), 'utf8')), [width, height] = String(flags.size ?? '1440x900').split('x').map(Number);
 const server = await startServer(), browser = await launchBrowser();
 try {
-  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'colossus-fight'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: openCtx });
+  const { page, errors } = await openPage(browser, `${server.url}/?empire=new&seed=7&ready=${flags.ready ?? 'colossus-fight'}${flags.q ? `&${flags.q}` : ''}`, { width, height, before: async (p) => { await openCtx(p); await p.addInitScript(stopper); } });
   await page.waitForFunction(() => window.__lc?.jobs?.frame?.active === 'helm' && !window.__lc.jobs.frame.gliding && window.__lc.colossus && document.querySelector('.lc-loading')?.dataset.state !== 'loading', null, { timeout: 170000 });
   await page.evaluate(() => {
     const lc = window.__lc, view = lc.view, was = view.setEyeCamera.bind(view);
@@ -32,8 +49,10 @@ try {
     if (s.do) await page.evaluate((c) => void window.__run(c), s.do);
     if (s.eye !== undefined) await page.evaluate((e) => window.__eye(e), s.eye);
     for (const q of (s.keys ?? '').split(',').filter(Boolean)) await (q[0] === '-' ? page.keyboard.up(q.slice(1)) : page.keyboard.down(q));
-    if (s.wait) await page.waitForFunction((c) => window.__run(c), s.wait, { timeout: (s.most ?? 40) * 1000 }).catch(() => console.log('never:', s.wait));
-    if (s.for) await page.waitForTimeout(s.for * 1000);
+    if (s.wait || s.for) {
+      await page.evaluate(([when, more]) => { window.__stop = { when, more }; window.__go(); }, [s.wait ?? '', s.for ?? 0]);
+      await page.waitForFunction(() => window.__held, null, { timeout: (s.most ?? 40) * 1000, polling: 30 }).catch(() => console.log('never:', s.wait));
+    }
     if (s.shot) {
       await page.screenshot({ path: path.join(OUT, `${s.shot}.jpg`), type: 'jpeg', quality: 88 });
       console.log(s.shot, ((Date.now() - t0) / 1000).toFixed(1), await page.evaluate(() => { const { phase, pt, signs } = window.__lc.colossus.now; return `${phase} ${pt.toFixed(2)}/${signs.toFixed(2)}`; }));

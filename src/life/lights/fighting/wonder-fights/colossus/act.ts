@@ -5,21 +5,24 @@
 
 import { easeInOut, easeOut } from '@/life/motion/ease';
 import { clamp01, wrap } from '../fights';
-import { REST, type Pose } from './bones';
+import { BODY, REST, type Pose } from './bones';
 import { COLOSSUS, type ColossusNow } from './colossus.rules';
+import { bent } from './hand';
 import { PLACE } from './place';
 
 /** How high a foot lifts (world units). */
 export const LIFT = 2.7;
+/** Its ankle's height with that foot down in the water. */
+const DEEP = 2.3;
 
-type Turn = Exclude<keyof Pose, 'fist' | 'liftWest' | 'liftEast'>;
+type Turn = Exclude<keyof Pose, 'fist' | 'liftWest' | 'liftEast' | 'stepWest' | 'stepEast' | 'hand' | 'wrist'>;
 /** How fast each goes after what is wanted (a second): the hips slowest, the lids at once. */
 const RATE: Record<Turn, number> = { px: 2.2, py: 3.2, pz: 2.2, hipRoll: 2.2, hipYaw: 2.2, pitch: 2.8, roll: 2.6, yaw: 3, nod: 3, turn: 2.6, tilt: 2.4, lids: 12, wrath: 5 };
 const TURNS = Object.keys(RATE) as Turn[];
 const want: Pose = { ...REST, fist: [0, 0, 0] };
 
 export const awakeIn = (k: Readonly<ColossusNow>): boolean => k.phase !== 'asleep' && k.phase !== 'won' && k.phase !== 'free';
-export const atRest = (): Pose => ({ ...REST, ...ASLEEP, fist: [...REST.fist] });
+export const atRest = (): Pose => ({ ...REST, ...ASLEEP, fist: [...REST.fist], stepWest: [0, 0], stepEast: [0, 0] });
 const ASLEEP: Partial<Pose> = { nod: 0.4, turn: 0.1, tilt: 0.05, pitch: 0.06, lids: 0, wrath: -0.9 };
 
 /** The way to (x, z) from its middle, to its west (radians; 0: straight out to sea). */
@@ -43,6 +46,15 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
     w.pitch = 0.02 + 0.015 * Math.sin(t * 1.1);
     w.lids = awake ? 0.76 : 0.74;
     w.wrath = awake ? 0.8 : 0;
+    // Every chain it has broken it is wilder: it heaves for breath, hunched, its eyes wide.
+    if (awake) {
+      const rage = (k.chains.west >= 1 ? 1 : 0) + (k.chains.east >= 1 ? 1 : 0) + (k.chains.wrist >= 1 ? 1 : 0), breath = Math.sin(t * (1.5 + 0.7 * rage));
+      w.pitch += rage * (0.05 + 0.03 * breath);
+      w.py += rage * (0.18 * breath - 0.25);
+      w.lids += 0.1 * rage;
+      w.wrath = Math.min(1, 0.8 + 0.1 * rage);
+      quick = 1 + 0.3 * rage;
+    }
   }
   const left = k.signs > 0 ? clamp01(k.pt / k.signs) : 0;
   switch (k.phase) {
@@ -122,6 +134,87 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
       quick = 3;
       break;
     }
+    case 'grab-sign':
+    case 'grab':
+    case 'held': {
+      const b = bent(k);
+      if (!b) break;
+      // Down on its haunches between its feet, its face over the water, its hand out before it.
+      const out = clamp01((-b.z - 8) / 15), side = b.x + 5;
+      w.py = -14 * b.u;
+      w.pz = (3 - 4.5 * out) * b.u;
+      w.px = within(side * 0.42, 5) * b.u + w.px * (1 - b.u);
+      w.pitch = 1.32 * b.u;
+      w.yaw = within(-side * 0.035, 0.32) * b.u;
+      w.roll *= 1 - b.u;
+      w.hipRoll *= 1 - b.u;
+      w.wrath = 1;
+      w.lids = 0.85;
+      quick = k.phase === 'held' ? 3 : 1.9;
+      if (k.phase === 'held') {
+        // It looks at what it has, its head on one side, then on the other; then draws back to throw.
+        const u = clamp01((k.pt - COLOSSUS.grab.lifts) / COLOSSUS.grab.looks), back = clamp01((k.pt - COLOSSUS.grab.lifts - COLOSSUS.grab.looks + COLOSSUS.grab.winds) / COLOSSUS.grab.winds);
+        w.tilt = 0.24 * Math.cos(u * Math.PI * 1.4);
+        w.lids = 0.74 - 0.24 * clamp01((u - 0.45) * 4);
+        w.pitch += 0.1 * (1 - b.u) - 0.28 * back;
+        w.yaw += 0.5 * back;
+      }
+      break;
+    }
+    case 'thrown':
+      w.pitch = 0.42 * Math.exp(-Math.max(0, k.pt - 0.35) * 1.6);
+      w.yaw = -0.35 * Math.exp(-k.pt);
+      w.py = -0.9;
+      w.wrath = 1;
+      w.lids = 1;
+      quick = 5;
+      break;
+    case 'dropped':
+      // Stung: its hand snatched back.
+      w.pitch = -0.24;
+      w.yaw = 0.35;
+      w.nod = -0.2;
+      w.lids = 0.15;
+      quick = 5;
+      break;
+    case 'tread-sign':
+    case 'tread': {
+      // It looks down between its feet, its weight goes over, and a foot comes off its stone after her.
+      const s = k.foot === 'west' ? 1 : -1, on = k.phase === 'tread' ? 1 - easeInOut(clamp01((k.pt - COLOSSUS.tread.falls - COLOSSUS.tread.stands) / COLOSSUS.tread.back)) : 0;
+      const q = k.tread, f = q ? BODY.ankles[k.foot] : null, near = clamp01(k.pt / (k.signs * 0.5));
+      w.px = (k.phase === 'tread' ? on * 0.5 : near * 1.4) * s;
+      w.py = -6.2 * on - 0.6 * near;
+      if (q && f) w.pz = within((q.z - PLACE.middle.z - f[2]) * 0.3, 3) * on;
+      w.hipRoll = REST.hipRoll - 0.12 * s;
+      w.pitch = 0.5;
+      w.nod = 0.42;
+      w.wrath = 1;
+      w.lids = 0.75;
+      quick = k.phase === 'tread' ? 7 : 2;
+      break;
+    }
+    case 'roar': {
+      const up = easeOut(clamp01(k.pt / 0.45)) * (1 - easeInOut(clamp01((k.pt - COLOSSUS.roars + 0.45) / 0.45)));
+      w.pitch = -0.3 * up + 0.02 * Math.sin(t * 40) * up;
+      w.nod = -0.55 * up;
+      w.py = 0.5 * up;
+      w.lids = 1;
+      w.wrath = 1;
+      quick = 3;
+      break;
+    }
+    case 'whirl': {
+      // Its whole body goes round under its arm.
+      const a = bearing(k.ball.x, k.ball.z), much = 0.5 + 0.5 * left;
+      w.pitch = -0.05 + 0.15 * Math.cos(a) * much;
+      w.roll = REST.roll + 0.17 * Math.sin(a) * much;
+      w.px = -1.2 * Math.sin(a) * much;
+      w.py = -0.6 * much;
+      w.lids = 1;
+      w.wrath = 1;
+      quick = 4;
+      break;
+    }
     case 'reel': {
       // Struck to the heart of it: thrown back, and caught.
       const gone = Math.exp(-k.pt * 1.1);
@@ -156,8 +249,9 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
     if (awake || d < 70) {
       let to = wrap(bearing(her.x, her.z) - p.yaw - p.hipYaw);
       if (dz > -2) to *= 0.45;
-      w.turn = within(to, 0.75);
-      if (k.phase !== 'wake' && k.phase !== 'reel') w.nod = Math.min(0.42, Math.atan2(38, d) * 0.42) - p.pitch * 0.6;
+      w.turn = within(to, 0.85);
+      if (k.phase === 'grab-sign' || k.phase === 'grab' || k.phase === 'held') w.nod = Math.max(-0.95, 0.35 - p.pitch);
+      else if (k.phase !== 'wake' && k.phase !== 'reel' && k.phase !== 'roar' && k.phase !== 'dropped' && k.phase !== 'tread-sign' && k.phase !== 'tread') w.nod = Math.min(0.42, Math.atan2(38, d) * 0.42) - p.pitch * 0.6;
     }
   }
   if (blink) w.lids = 0;
@@ -165,6 +259,17 @@ export function act(p: Pose, k: Readonly<ColossusNow>, her: Readonly<{ x: number
   for (const side of ['west', 'east'] as const) {
     let up = 0;
     if (k.phase === 'stamp-sign' && k.foot === side) up = LIFT * easeOut(clamp01(k.pt / (k.signs * 0.7))) * (1 - clamp01((k.pt - k.signs + 0.13) / 0.13) ** 2);
+    const step = side === 'west' ? p.stepWest : p.stepEast;
+    step[0] = step[1] = 0;
+    if (k.tread && k.foot === side) {
+      // Up off its stone and out over her; down through the water; back.
+      const T = COLOSSUS.tread, a = BODY.ankles[side], sign = k.phase === 'tread-sign';
+      const on = sign ? easeInOut(clamp01(k.pt / (k.signs * 0.6))) : 1 - easeInOut(clamp01((k.pt - T.falls - T.stands) / T.back));
+      const fell = sign ? 0 : clamp01(k.pt / T.falls) ** 2 * on, high = sign ? 3.4 * easeOut(clamp01(k.pt / (k.signs * 0.35))) : Math.max(3.4 * (1 - fell) * on, 3 * Math.sin(on * Math.PI));
+      step[0] = (k.tread.x - PLACE.middle.x - a[0]) * on;
+      step[1] = (k.tread.z - PLACE.middle.z - a[2]) * on;
+      up = high + (DEEP - a[1]) * fell;
+    }
     if (side === 'west') p.liftWest = up;
     else p.liftEast = up;
   }

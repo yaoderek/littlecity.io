@@ -9,3 +9,6 @@ The giant is shaped in code and packed into `src/life/lights/fighting/wonder-fig
 - `bake.mjs`: writes `giant.bin`: `node tools/colossus/bake.mjs`.
 
 Where its joints are, and how it stands for a pose, is `bones.ts` beside `giant.bin`: these tools and the game read the same file.
+
+Its west hand is three parts, one drawn at a time: `fist-west`, `open-west` (palm down, to take her) and `cup-west` (palm up, with her in it).
+Its fight in the game's own page, headless, frozen at the moments you ask for: `tools/turn.sh gpu node tools/colossus-look.mjs --plan plan.json --ready colossus-grab`.

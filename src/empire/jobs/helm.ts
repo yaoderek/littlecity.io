@@ -96,6 +96,8 @@ export interface HelmTarget {
   roof?(ex: number, ez: number, x: number, z: number): { y: number; k: number; near: number } | null;
   /** (Sea 55) Something tall stands near her: how many degrees lower the eye stands for it, looking so much higher (its `TALL` ease is the helm's); 0: nothing. */
   tall?(x: number, z: number): number;
+  /** (Fighting 60) She is up in the air (a giant has her in its hand): how high over the water, and the share of its way off her the eye at (ex, ez) may stand and be clear of it; null: she is afloat. The view goes up and down with her and never turns for it. */
+  aloft?(ex: number, ez: number, x: number, z: number): { y: number; near: number } | null;
   /** (Fighting 27b) A blow felt in the view: degrees off its rest now (yaw, pitch), over in half a second; null: at rest. */
   shake?(dt: number): readonly [number, number] | null;
   /**
@@ -246,6 +248,8 @@ export const FRAME = { elev: 52, rise: 2, far: 1.35, low: 0.5, clear: 2 } as con
  * starts nor stops at once. Only the rest moves: the mouse's tilt is laid over it and reaches just as far up and down as ever.
  */
 export const TALL = { ease: 1.3 } as const;
+/** (Fighting 60) How fast the view goes up and down with a ship lifted out of the water (a second). */
+const ALOFT = 7;
 
 /** (Sea 27) Seconds the view takes to carry across to another ship of hers when the helm passes to her (more for a turn). */
 export const CARRY_SECONDS = 1.0;
@@ -337,7 +341,7 @@ export function helmJob(): HelmJob {
   let race = 0, quick = 0, raced = false;
   let lift = 0;
   /** (Sea 44) How far the eye keeps down under an arch (0 to 1), how low, and how near her (a share of its way off). */
-  let duck = 0, under = 0, nigh = 1;
+  let duck = 0, under = 0, nigh = 1, aloft = 0;
   let near = 0;
   /** How far the eye is out at a wonder's look round (0: her own view; 1: round the wonder). */
   let wonderK = 0;
@@ -586,11 +590,13 @@ export function helmJob(): HelmJob {
       // (Sea 44) Under an arch with her, never over it.
       const roof = racing ? target.roof?.(ex, ez, boat.x, boat.z) ?? null : null;
       if (roof) under = roof.y;
-      nigh += (Math.min(1, roof?.near ?? 1) - nigh) * Math.min(1, dt * ((roof?.near ?? 1) < nigh ? 12 : 2));
+      const air = target.aloft?.(ex, ez, boat.x, boat.z) ?? null, room = Math.min(1, roof?.near ?? 1, air?.near ?? 1);
+      aloft += ((air?.y ?? 0) - aloft) * Math.min(1, dt * ALOFT);
+      nigh += (room - nigh) * Math.min(1, dt * (room < nigh ? (air ? 4 : 12) : 2));
       ex = boat.x + (ex - boat.x) * nigh;
       ez = boat.z + (ez - boat.z) * nigh;
       duck += ((roof?.k ?? 0) - duck) * Math.min(1, dt * 7);
-      const open = base + lift + bob, ey = open + Math.min(0, under - open) * duck;
+      const open = base + lift + bob + aloft, ey = open + Math.min(0, under - open) * duck;
       // It looks at the water ahead of her bow (or between her and the lamp); while the player looks, at her. (With a
       // mouse: at the water ahead of her along the view's way, the chase eye turned round her whole.)
       const ax = ml ? lx : fx, az = ml ? lz : fz;
@@ -601,7 +607,7 @@ export function helmJob(): HelmJob {
       const below = Math.atan2(high, hd) - Math.atan(FRAME.low * Math.tan((fov * Math.PI) / 360));
       const plain = half + CHASE.ahead * size;
       const ahead = mouse ? Math.max(half + FRAME.clear, below > 0.02 ? high / Math.tan(below) - hd : 0) * (1 - race) + (plain + RACE_EYE.ahead) * race : plain + RACE_EYE.ahead * race;
-      let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y;
+      let tx = boat.x + ax * ahead, tz = boat.z + az * ahead, ty = SEA_Y + aloft;
       if (lamp) {
         tx += (((boat.x + lamp.x) / 2) - tx) * nearA;
         tz += (((boat.z + lamp.z) / 2) - tz) * nearA;
@@ -610,7 +616,7 @@ export function helmJob(): HelmJob {
       tx += (boat.x - tx) * (1 - auto);
       tz += (boat.z - tz) * (1 - auto);
       // (Over her masthead, not at her hull: the horizon and what stands above the mist stay in the picture.)
-      ty += (SEA_Y + 2.6 * size - ty) * (1 - auto);
+      ty += (SEA_Y + aloft + 2.6 * size - ty) * (1 - auto);
       // A wonder's look round: the eye out at it, eased from her own view and back (the same eye, so never a snap).
       wonderK += ((look ? 1 : 0) - wonderK) * Math.min(1, dt * (lastLight ? LIGHT_EYE.ease : WONDER.ease));
       if (look) [lastWonder, lastLight] = [look.w, look.light ?? null];

@@ -16,7 +16,7 @@ import { lying } from '@/life/lights/sea/life/sealife.meshes';
 import { place } from '@/life/motion/pose';
 import { cached } from '@/parts/lights/art';
 import { strokeMesh } from '../kraken/kraken.meshes';
-import { chevronMesh, discMesh, HUE, shadowMesh, washMesh } from '../serpent/serpent.meshes';
+import { chevronMesh, discMesh, HUE, washMesh } from '../serpent/serpent.meshes';
 import { clamp01 } from './fights';
 
 export const HIDDEN: Mat4Like = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -60, 0, 1];
@@ -59,6 +59,30 @@ const pieceMesh = (k: number): MeshData =>
     return b.build();
   });
 
+/** (Fighting 60) A round shadow on the water, 1 across its half, its edge paler: of what hangs over it. (It was the serpent's own coil.) */
+const shadeMesh = (): MeshData =>
+  cached('fight-shade', () => {
+    const b = new MeshBuilder({ ink: 'fight-shade' }), n = 28;
+    b.setColor(HUE.shade).setPattern(MIST).setInk('shade');
+    for (const [r, y] of [[1, 0], [0.8, 0.004]] as const) lying(b, Array.from({ length: n }, (_, i): readonly [number, number] => [Math.sin((i / n) * TAU) * r, Math.cos((i / n) * TAU) * r]), y);
+    return b.build();
+  });
+/** A great open hand's shadow, its palm's middle at the origin, its fingers out along −Z, about its size in columns. */
+const handMesh = (): MeshData =>
+  cached('fight-hand-shade', () => {
+    const b = new MeshBuilder({ ink: 'fight-hand' });
+    b.setColor(HUE.shade).setPattern(MIST).setInk('shade');
+    /** A length from a to b, round at both ends, `w` wide at the one and `v` at the other. */
+    const bar = (ax: number, az: number, bx: number, bz: number, w: number, v: number): void => {
+      const to = Math.atan2(bx - ax, bz - az), at = (x: number, z: number, r: number, a: number): readonly [number, number] => [x + Math.sin(to + a) * r, z + Math.cos(to + a) * r], half = Math.PI / 2;
+      lying(b, [...Array.from({ length: 9 }, (_, i) => at(bx, bz, v, half - (i / 8) * Math.PI)), ...Array.from({ length: 9 }, (_, i) => at(ax, az, w, -half - (i / 8) * Math.PI))].reverse());
+    };
+    bar(0, 1.6, 0, -0.5, 1.7, 2.1);
+    for (const [x, a, l] of [[-1.5, 0.32, 3.2], [-0.55, 0.1, 3.8], [0.55, -0.1, 3.7], [1.5, -0.36, 3]] as const) bar(x, -1.3, x - Math.sin(a) * l, -1.3 - Math.cos(a) * l, 0.55, 0.42);
+    bar(-1.5, 0.6, -3.6, -0.9, 0.7, 0.45);
+    return b.build();
+  });
+
 /** How strong the wash is at `u` (0 to 1) of what it covers, `e` of the sign gone. */
 const fill = (u: number, e: number): number => 0.4 * clamp01(e * 6) + 0.45 * clamp01((e - u) * 7 + 0.5);
 
@@ -69,6 +93,7 @@ export class Signs {
   private readonly pieces = new Map<number, Pool>();
   private readonly discs: Pool;
   private readonly shades: Pool;
+  private readonly hands: Pool;
   private readonly chevrons: Pool;
   private readonly m = new Array<number>(16).fill(0);
 
@@ -76,11 +101,12 @@ export class Signs {
     this.strokes = new Pool(stage, strokeMesh, 340);
     this.washes = new Pool(stage, washMesh, 60);
     this.discs = new Pool(stage, discMesh, 18);
-    this.shades = new Pool(stage, shadowMesh, 6);
+    this.shades = new Pool(stage, shadeMesh, 6);
+    this.hands = new Pool(stage, handMesh, 1);
     this.chevrons = new Pool(stage, chevronMesh, 14);
   }
   private all(): Pool[] {
-    return [this.strokes, this.washes, this.discs, this.shades, this.chevrons, ...this.pieces.values()];
+    return [this.strokes, this.washes, this.discs, this.shades, this.hands, this.chevrons, ...this.pieces.values()];
   }
   begin(): void {
     for (const p of this.all()) p.begin();
@@ -109,8 +135,8 @@ export class Signs {
     h?.setParams(a);
   }
 
-  /** A curved lane about (x, z), `half` to either side of `r`, filling from `from` to `to`; `gone`: the share the blow has passed. */
-  lane(x: number, z: number, r: number, from: number, to: number, half: number, e: number, gone = 0): void {
+  /** A curved lane about (x, z), `half` to either side of `r`, filling from `from` to `to`; `gone`: the share the blow has passed; `both`: it comes back the same way after. */
+  lane(x: number, z: number, r: number, from: number, to: number, half: number, e: number, gone = 0, both = false): void {
     const n = Math.max(1, Math.round(Math.abs(to - from) / LANE_PIECE)), drawn = easeOut(clamp01(e * 2.6)), at = (u: number): number => from + (to - from) * u;
     const out = r + half, k = Math.round(((half * 2) / out) * 50) / 50;
     let pool = this.pieces.get(k);
@@ -135,6 +161,9 @@ export class Signs {
       const u = ((e * 1.6 + j / 3) % 1) * drawn, a = at(u);
       if (u < gone) continue;
       this.chevron(x + Math.sin(a) * r, z + Math.cos(a) * r, a + (way * Math.PI) / 2, 0.95 * Math.sin(u * Math.PI) ** 0.5);
+      if (!both) continue;
+      const b = at(drawn - u);
+      this.chevron(x + Math.sin(b) * (r - half * 0.55), z + Math.cos(b) * (r - half * 0.55), b - (way * Math.PI) / 2, 0.75 * Math.sin(u * Math.PI) ** 0.5);
     }
   }
 
@@ -162,6 +191,12 @@ export class Signs {
   shade(x: number, z: number, r: number, a: number): void {
     const h = this.shades.next();
     h?.setMatrix(place(x, SEA_Y + LIFT.shade, z, 0, r, 1, r, this.m));
+    h?.setParams(a);
+  }
+  /** The shadow of a great open hand, `yaw` the way it points (radians, from −Z to the west). */
+  hand(x: number, z: number, yaw: number, big: number, a: number): void {
+    const h = this.hands.next();
+    h?.setMatrix(place(x, SEA_Y + LIFT.wash + 0.008, z, yaw, big, 1, big, this.m));
     h?.setParams(a);
   }
   /** A foam chevron on the water, pointing along `yaw`. */

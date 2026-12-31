@@ -72,6 +72,7 @@ export function fightSea<A>(rules: ContentRules<never, A> | object, o: FightSeaO
       const p = wf.push, half = drawnHullOf(kind)[0] / 2, [fx, fz] = directionOf(boat.heading);
       const nx = boat.x + p.x * DT, nz = boat.z + p.z * DT;
       if ([-half, 0, half].every((q) => water(nx + fx * q, nz + fz * q))) [boat.x, boat.z] = [nx, nz];
+      if (wf.held) Object.assign(boat, { x: wf.held.x, z: wf.held.z, speed: 0 });
       trail.push({ x: boat.x, z: boat.z, heading: boat.heading });
       fleet.forEach((f, j) => {
         const t = trail[Math.max(0, trail.length - 1 - Math.round((1.9 * (j + 1)) / DT))]!;

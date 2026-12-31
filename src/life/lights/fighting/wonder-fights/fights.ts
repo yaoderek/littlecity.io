@@ -38,6 +38,12 @@ export interface WonderFight {
   stay?(): Readonly<{ x: number; z: number; r: number }>;
   /** Columns a second its water carries her ship at the helm now; left out: it never does. */
   push?(): Readonly<{ x: number; z: number }>;
+  /** (Fighting 60) Its hand has her ship at the helm: where she is, `y` over the water; null: she sails. */
+  holds?(): Readonly<{ x: number; y: number; z: number }> | null;
+  /** (Fighting 60) How many degrees lower the helm's eye stands for it now, so that it is in the picture (src/empire/jobs/helm.ts `tall`). */
+  tall?(): number;
+  /** While it holds her: the share of its way from her (x, z) the eye at (ex, ez) may stand, clear of its body. */
+  room?(ex: number, ez: number, x: number, z: number): number;
   /** What to shoot now (../under-fire lists them). `y`: over its top. */
   targets?(): readonly Mark[];
   /** (Wonders 02) What still stands to be beaten, marked while she is in its waters, asleep or awake (../wonder-task); left out: `targets`. */

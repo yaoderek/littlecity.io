@@ -187,7 +187,7 @@ const kneeOf = (side) => {
     add(`fore-${side}`, 'bracer', cuff, 'bronze', [-2.6, -F, -2.6], [2.6, -1.4, 2.6], 0.13, 1300);
     add(`fore-${side}`, 'rims', join(0, ring([0, -1.95, 0], [0, 1, 0], 2.0, 0.24), ring([0, -F + 0.65, 0], [0, 1, 0], 1.38, 0.22)), 'gold', [-2.6, -F - 0.2, -2.6], [2.6, -1.4, 2.6], 0.1, 900);
   }
-  // The west hand, a fist round its chain (which runs through it, down −Y).
+  // The west hand, three ways, each a part of its own. A fist round its chain (which runs through it, down −Y), in the forearm's frame.
   const G = -F - 1.75;
   const fist = [join(0.45, cap([0, -F + 0.2, 0], [0, -F - 0.9, 0], 1.0, 1.15), box(0, G + 0.15, 0.55, 1.5, 1.35, 0.95, 0.6))];
   for (let i = 0; i < 4; i++) {
@@ -195,7 +195,26 @@ const kneeOf = (side) => {
     fist.push(rope([[x, G + 1.1, 0.7, 0.44], [x, G + 1.15, -0.75 * l, 0.47], [x, G + 0.2, -1.5 * l, 0.46], [x, G - 0.75, -1.05 * l, 0.44], [x, G - 0.75, -0.1, 0.4]], 3));
   }
   fist.push(rope([[-1.3, G + 1.2, 0.3, 0.5], [-1.85, G + 0.5, -0.8, 0.5], [-1.0, G - 0.15, -1.95, 0.46], [0.1, G - 0.2, -2.05, 0.4]], 4));
-  add('fore-west', 'fist', join(0.16, ...fist), 'skin', [-2.8, G - 2, -3], [2.8, -F + 1.4, 2.4], 0.095, 3200);
+  add('fist-west', 'fist', join(0.16, ...fist), 'skin', [-2.8, G - 2, -3], [2.8, -F + 1.4, 2.4], 0.095, 3200);
+}
+
+// (Fighting 60) Open to take what is under it: palm down, its frame at the wrist, fingers out before it (−Z) and hooked down.
+{
+  const [up, out] = ARM.open, P = [0, -up + 0.55, -out];
+  const claw = [join(0.7, cap([0, 0.5, 0.35], [0, -0.35, -0.9], 1.15, 1.4), put(ell(0, 0, 0, 2.35, 0.95, 2.2), [P[0], P[1] + 0.35, P[2] + 0.35], [0.12, 0, 0]), ell(-1.35, P[1] + 0.05, P[2] + 1.0, 1.05, 0.9, 1.35))];
+  for (const [x, a, l, k] of [[-1.75, 0.3, 0.92, 0.55], [-0.6, 0.1, 1.06, 0.6], [0.6, -0.1, 1.03, 0.58], [1.7, -0.36, 0.84, 0.5]]) {
+    const at = (d, y, r) => [x - Math.sin(a) * d * l, P[1] + y, P[2] - 0.7 - Math.cos(a) * d * l, r];
+    claw.push(rope([at(0, 0.3, k * 1.12), at(1.5, 0.62, k * 1.1), at(3.0, 0.2, k), at(4.0, -0.95, k * 0.9), at(4.25, -2.1, k * 0.68)], 4));
+  }
+  claw.push(rope([[-1.5, P[1] + 0.1, P[2] + 1.5, 0.8], [-3.0, P[1] + 0.25, P[2] + 0.7, 0.72], [-3.9, P[1] - 0.5, P[2] - 0.5, 0.62], [-3.85, P[1] - 1.7, P[2] - 1.35, 0.44]], 4));
+  add('open-west', 'hand', join(0.26, ...claw), 'skin', [-5.2, -4.6, -9], [4.2, 2.2, 2.4], 0.1, 4200);
+}
+// A cup, palm up (its frame: as the east hand's): her hull lies along its Z, fingers up one side of it and the thumb up the other.
+{
+  const cup = [join(0.6, ell(0, -0.45, 0, 2.2, 0.95, 2.3), cap([0, -ARM.cup, 0], [0, -1.0, 0], 1.05, 1.5))];
+  for (const [z, top, k] of [[-1.85, 1.35, 0.5], [-0.62, 1.75, 0.55], [0.62, 1.7, 0.55], [1.8, 1.2, 0.48]]) cup.push(rope([[0.9, -0.6, z * 0.8, k * 1.15], [2.15, -0.35, z, k * 1.08], [2.65, 0.7, z * 1.03, k], [2.3, top, z, k * 0.86], [1.75, top + 0.3, z * 0.97, k * 0.66]], 4));
+  cup.push(rope([[-1.0, -0.6, 0.6, 0.8], [-2.3, -0.25, 0.2, 0.68], [-2.7, 0.75, -0.3, 0.6], [-2.2, 1.5, -0.7, 0.42]], 4));
+  add('cup-west', 'hand', join(0.24, ...cup), 'skin', [-3.8, -4.2, -3.2], [3.8, 3, 3.2], 0.1, 3400);
 }
 
 // ── the east hand: open, palm up (its frame: +Y out of the palm, fingers curling up round what it holds) ──

@@ -42,6 +42,12 @@ export function carryHer(empire: Empire, voyage: Voyage, dt: number, clock: numb
   const b = voyage.boat as Boat;
   const out: SeaAtHer = { rough: 0, pull: 0 };
   if (!voyage.helm || voyage.course || voyage.sailingIn || !(dt > 0)) return out;
+  // (Fighting 60) In a giant's hand: she is where it has her, her bow as it was.
+  const held = contentOf(empire, wonderFights)?.held;
+  if (held) {
+    Object.assign(b, { x: held.x, z: held.z, speed: 0 });
+    return out;
+  }
   // (Lighthouses 10) With the Upside-Down City's light lit, both take her with a share of their strength.
   // (Sea 43) So does a paddle steamer, whoever's light is lit.
   const calm = (empire.lightPower('calm') ?? 1) * (boatOf(voyage.craft.kind)?.steady ?? 1) * keel * (heldByKite(empire, voyage.craft) ? 0 : 1);

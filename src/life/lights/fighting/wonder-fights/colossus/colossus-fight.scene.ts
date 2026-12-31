@@ -37,7 +37,7 @@ export function atWonder(kit: SceneKit, id: string, M: Readonly<{ x: number; z: 
 export default defineScene({
   id: 'colossus-fight',
   name: 'The Colossus',
-  sees: 'At the helm of her cog off the harbour the Colossus stands over, two cogs astern: the view swings round the whole of it, asleep in its chains, then back to her. Sail in. "The Colossus wakes!": it lifts its head, its eyes burn, and it swings a great iron ball on its chain. A lane or a round is drawn on the water before each blow: sail out of it, then fire at the ball while it lies in the sea. It stamps: turn her bow to the wave. Sail in between its feet and fire at the two posts its ankles are chained to. Three chains broken, it is free.',
+  sees: 'At the helm of her cog off the harbour the Colossus stands over, two cogs astern: the view swings round the whole of it, asleep in its chains, then back to her. Sail in. "The Colossus wakes!": it lifts its head, its eyes burn, and it swings a great iron ball on its chain. A lane or a round is drawn on the water before each blow: sail out of it, then fire at the ball while it lies in the sea. It stamps: turn her bow to the wave. Sail in between its feet and fire at the two posts its ankles are chained to: a foot comes down after her there. Each chain broken it is worse: slams in threes, its hand reaching down for her ship, and at the last a roar and the ball whirled over its head. Three chains broken, it is free.',
   from: 'voyage',
   make(kit) {
     const look = atColossus(kit, { x: 2, z: -44 });

@@ -12,6 +12,8 @@ What is only half done is whole again once she has been out of the fight a minut
 2. Every attack: a phase `x-sign` (1.6 s or more, drawn on the water and heard), then `x`. Ask `waysOut` (`../serpent/dodge.ts`)
    before you begin it, and try a longer sign before you give up: a ship lying still is slow to gather way.
 3. Hits: `healthFor` (more guns, more hits). Blows: `strike` (never over a quarter of a sound hull, but the Colossus's `takes`; never sinks a consort).
+   A fight may take her ship at the helm out of the water (`holds`: the Colossus's hand): she is where it says, drawn as high
+   (`swell.ts` `heldBy`), and the helm's view goes up with her and never turns. `tall` lowers the view for a giant, `room` keeps it out of its body.
 4. `<slot>.show.ts` (`defineSystem`): `Signs` (lanes, rounds, chevrons), `Waves`, `plunge`/`spray`, `Chain`, `Cut` and
    `stoneMesh` (a standing part of the wonder lifted out and moved), `addFoeBar`, `bossAt`, `addTodos`.
 5. `<slot>.lines.ts`: nine languages, a handful of words, each said once.

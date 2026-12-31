@@ -138,6 +138,7 @@ import { nextShip } from '@/life/lights/fighting/command/next/next';
 import nextLines from '@/life/lights/fighting/command/next/next.lines';
 import { nameOf } from '@/life/lights/ships/launch-plate';
 import type { ShipKind } from '@/empire/lights-api';
+import wonderFights from '@/life/lights/fighting/wonder-fights/wonder-fights.rules';
 import sirensRules from '@/life/lights/sea/sirens/sirens.rules';
 import duelLines from '@/life/lights/fighting/duel/duel.lines';
 import anglerRules, { BAIT } from '@/life/lights/fighting/angler/angler.rules';
@@ -899,7 +900,9 @@ export function startSea(host: SeaHost): Sea {
     wonder: (x: number, z: number) => wonderInSight(plan.wonders ?? [], x, z, (id) => lighthouseName(empire, id), (id) => id !== helm.showing() && wondersSeen(host.state.seaWondersSeen).includes(id)),
     drawn: () => !onPage('lc-loading'),
     // (Sea 55) The Sirens on their rocks: heads and wings and all in the picture.
-    tall: (x: number, z: number) => contentOf(empire, sirensRules)?.tall(x, z) ?? 0,
+    // (Fighting 60) A wonder that fights her, and her ship in its hand.
+    tall: (x: number, z: number) => Math.max(contentOf(empire, sirensRules)?.tall(x, z) ?? 0, contentOf(empire, wonderFights)?.tall ?? 0),
+    aloft: (ex: number, ez: number, x: number, z: number) => contentOf(empire, wonderFights)?.aloft(ex, ez, x, z) ?? null,
     // (Kept in the record's state, `seaWondersSeen`: the wonders whose look round has shown. An older save has none.)
     firstVisit: (id: string) => {
       const seen = wondersSeen(host.state.seaWondersSeen);
