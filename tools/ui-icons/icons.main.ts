@@ -6,7 +6,7 @@ import { PALETTE, RAMPS } from '@/style/palette';
 import { paint } from '../ships/pictures.main';
 
 const SIZE = 96;
-const GOLD = '#f2c14e', PAPER = '#fbf3df', LEATHER = '#cf5f50', RED = RAMPS.roof[0]!, BLUE = RAMPS.roof[1]!, WALL = RAMPS.wall[0]!, WOOD = RAMPS.wood[0]!, DARK = RAMPS.wood[3]!;
+const GOLD = '#f2c14e', PAPER = '#fbf3df', LEATHER = '#cf5f50', RED = RAMPS.roof[0]!, BLUE = RAMPS.roof[1]!, WOOD = RAMPS.wood[0]!, DARK = RAMPS.wood[3]!;
 
 const icon = (art: (b: MeshBuilder) => void, o: { turn?: number; rise?: number; fit?: number; ink?: number } = {}) => {
   const b = new MeshBuilder({ ink: 'icon' });

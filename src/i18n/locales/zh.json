@@ -329,9 +329,6 @@
   "Bakery": "面包房",
   "Home island": "回到家园",
   "Not enough gold": "金币不够",
-  "{n} blocks": {
-    "other": "{n} 个方块"
-  },
   "{gold} gold": "{gold} 金币",
   "Build": "建造",
   "Skiff": "小艇",

@@ -329,9 +329,6 @@
   "Bakery": "빵집",
   "Home island": "고향으로",
   "Not enough gold": "골드가 부족해요",
-  "{n} blocks": {
-    "other": "블록 {n}개"
-  },
   "{gold} gold": "{gold} 골드",
   "Build": "건물",
   "Skiff": "작은 배",

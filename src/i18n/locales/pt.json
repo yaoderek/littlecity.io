@@ -336,10 +336,6 @@
   "Bakery": "Padaria",
   "Home island": "Voltar ao Lar",
   "Not enough gold": "Ouro insuficiente",
-  "{n} blocks": {
-    "one": "{n} bloco",
-    "other": "{n} blocos"
-  },
   "{gold} gold": "{gold} de ouro",
   "Build": "Construir",
   "Skiff": "Esquife",

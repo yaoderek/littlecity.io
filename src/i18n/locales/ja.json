@@ -329,9 +329,6 @@
   "Bakery": "パン屋",
   "Home island": "ふるさとへ",
   "Not enough gold": "ゴールドが足りません",
-  "{n} blocks": {
-    "other": "{n}ブロック"
-  },
   "{gold} gold": "{gold}ゴールド",
   "Build": "建物",
   "Skiff": "小舟",

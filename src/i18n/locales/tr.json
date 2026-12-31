@@ -335,10 +335,6 @@
   "Bakery": "Fırın",
   "Home island": "Yurda dön",
   "Not enough gold": "Yeterli altın yok",
-  "{n} blocks": {
-    "one": "{n} blok",
-    "other": "{n} blok"
-  },
   "{gold} gold": "{gold} altın",
   "Build": "Yapı",
   "Skiff": "Sandal",
