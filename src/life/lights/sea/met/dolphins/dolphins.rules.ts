@@ -14,7 +14,7 @@
 import { rand } from '@/core/rand';
 import { waterWarmth } from '@/core/warmth';
 import { defineRules } from '@/empire/lights/shared/content';
-import { joinDeck, type Her } from '../deck/deck.rules';
+import { joinDeck, soughtInDeck, type Her } from '../deck/deck.rules';
 import { bagOf, fightNear, num, smooth, Way, wet } from '../kit/beast';
 
 export const DOLPHINS = {
@@ -40,6 +40,8 @@ export const DOLPHINS = {
   again: [100, 200] as readonly [number, number],
   warm: 0.35,
   warmShare: 0.6,
+  /** (Home 44) And this much of it while she hunts for them. */
+  sought: 0.4,
   /** Dolphins in a pod (between). */
   n: [2, 3] as readonly [number, number],
 } as const;
@@ -83,7 +85,7 @@ export default defineRules<{ last: number | null }, Dolphins>({
     const riding = (): boolean => !!pod && pod.going === null && pod.t >= DOLPHINS.come;
     const rest = (x: number, z: number): number => {
       const [a, b] = DOLPHINS.again;
-      return (a + (b - a) * rand(seed, 'dolphins', Math.floor(bag.last ?? 0), 'again')) * (waterWarmth(x, z) > DOLPHINS.warm ? DOLPHINS.warmShare : 1);
+      return (a + (b - a) * rand(seed, 'dolphins', Math.floor(bag.last ?? 0), 'again')) * (waterWarmth(x, z) > DOLPHINS.warm ? DOLPHINS.warmShare : 1) * (soughtInDeck(ctx, 'dolphins') ? DOLPHINS.sought : 1);
     };
     const good = (x: number, z: number): boolean => waterWarmth(x, z) >= DOLPHINS.cold && wet(ctx, x, z, 2);
 

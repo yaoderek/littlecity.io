@@ -52,9 +52,9 @@ function everyone(): Person[] {
   return out;
 }
 
-/** The dock's Mission: once a quick boat of hers is afloat, till she has come upon the dock. */
-export function raceTodos(seen: boolean, ships: readonly { kind: string; state: string }[]): TodoLine[] {
-  if (seen || !ships.some((s) => s.state !== 'building' && s.kind !== 'skiff' && s.kind !== 'pathfinder' && mayEnter(s.kind))) return [];
+/** The dock's Mission: once a quick boat of hers is afloat, till she has won there (Home 44: it was over as she found the dock, and paid nothing then). */
+export function raceTodos(won: boolean, ships: readonly { kind: string; state: string }[]): TodoLine[] {
+  if (won || !ships.some((s) => s.state !== 'building' && s.kind !== 'skiff' && s.kind !== 'pathfinder' && mayEnter(s.kind))) return [];
   return [{ id: 'race-dock', text: lines.line('race.todo'), picture: 'dock', at: { x: DOCK.x, z: DOCK.z }, hint: lines.line('race.todo-hint') }];
 }
 
@@ -73,7 +73,7 @@ export default defineSystem<State>({
     st.off ??= addTodos(st.stage, () => {
       const e = empireOf(st.stage) as (Partial<Empire> & object) | null;
       const r = e && contentOf(e, rules);
-      return r ? raceTodos(r.seen, e.ships?.() ?? []) : [];
+      return r ? raceTodos(r.of('stacks').won > 0 || r.golds > 0, e.ships?.() ?? []) : [];
     });
     const r = raceOf(st.stage), from = lookingFrom(st.stage);
     if (!r || !from || (!r.run && Math.hypot(DOCK.x - from.x, DOCK.z - from.z) > NEAR)) {

@@ -634,7 +634,7 @@ export function createGuide(o: {
   const townFact = (): Facts['town'] => {
     const st = townStep();
     if (!st) return null;
-    return { name: st.town.name, act: st.act, ...(st.gold !== undefined ? { gold: st.gold } : {}) };
+    return { name: st.town.name, act: st.act, gold: st.gold };
   };
   /** (Slice 04d) Where her hull was when she took the helm (null: not at a helm). */
   let sailFrom: { x: number; z: number } | null = null;

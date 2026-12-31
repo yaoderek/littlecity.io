@@ -30,9 +30,9 @@ import { empireOf } from '@/life/lights/empire';
 import { Fx } from '@/life/lights/sea/acts/gun.show';
 import births from '@/life/lights/births/births.rules';
 import deck from '@/life/lights/sea/met/deck/deck.rules';
+import hunts from '@/life/lights/sea/hunts/hunts.rules';
 import dolphinRules, { DOLPHINS, type PodNow } from '@/life/lights/sea/met/dolphins/dolphins.rules';
 import { sayAtSea, seaOf } from '@/life/lights/sea/show';
-import { addTodos } from '@/life/lights/todo';
 import { capFor, rough } from '@/life/lights/view';
 import { angleDelta, clamp01, easeIn, easeInOut, easeOut, glide, lerp } from '@/life/motion/ease';
 import { fly, place } from '@/life/motion/pose';
@@ -103,9 +103,10 @@ type ArcKind = keyof typeof ARCS;
 /**
  * The whale: how often in the deep, how far off, its size (the drawing is 4.4 long). A sight, not company: the first
  * after a good minute of deep water each time the town is opened (it was 3 s), and `clear` columns or more off the line
- * she is sailing, so she never runs over it.
+ * she is sailing, so she never runs over it. (Home 44) `hunted`: she hunts whales: it comes within `wait` seconds of deep water and
+ * stays up, blowing, till she is `near` columns off or it has blown `blows` times.
  */
-export const WHALE = { first: [50, 110], again: [200, 380], near: 11, far: 16, clear: 6, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9 } as const;
+export const WHALE = { first: [50, 110], again: [200, 380], near: 11, far: 16, clear: 6, show: 10.5, breach: 0.35, size: 1.6, pace: 0.9, hunted: { wait: 45, blows: 9, near: 7 } } as const;
 /** Flying fish: how often under way, how many. */
 export const FLYERS = { first: 6, again: [28, 64], n: [2, 3], way: 1.2 } as const;
 /** (Sea 31) A pod is this many dolphins (Life 01: three to five), its pool of drawings the most of them. */
@@ -154,8 +155,6 @@ interface Pod {
   from: { a: number; l: number };
   /** Seconds from when it began to go (null: not yet). */
   going: number | null;
-  /** The first pod ever: greeted, and a Missions row while it stays. */
-  greet: boolean;
   /** 0 riding her bow to 1 ringing a ship that lies still. */
   still: number;
 }
@@ -188,6 +187,8 @@ interface Whale {
   /** The way from her to it: it turns away from her as it sounds, so its flukes rise square to her. */
   away: number;
   yaw0: number;
+  /** (Home 44) Times it has blown again for her. */
+  blows?: number;
 }
 
 // ── flying fish ──
@@ -225,7 +226,6 @@ interface State {
   flyDue: number;
   flights: number;
   settled: Settled;
-  untodo: (() => void) | null;
   unsay: (() => void) | null;
 }
 
@@ -242,6 +242,13 @@ export function sealifeNow(stage: LifeStage): { pod: number; riding: boolean; wh
     flyers: st.flyers.filter((f) => f.t < f.life).length,
     settled: settledCounts(st.settled),
   };
+}
+
+/** (Home 44) Columns from her to the whale at the top of the water, and to the nearest seals ashore (null: none about). */
+export function sealifeBy(stage: LifeStage, x: number, z: number): { whale: number | null; seals: number | null } {
+  const st = states.get(stage), wh = st?.whale, off = (p: { x: number; z: number }): number => Math.hypot(p.x - x, p.z - z);
+  const near = st ? settledWhere(st.settled).filter((q) => q.kind === 'seals').map(off) : [];
+  return { whale: wh && wh.t > 1 && wh.t < SOUND + 1.5 ? off(wh) : null, seals: near.length ? Math.min(...near) : null };
 }
 
 /** Asked for by a prepared scene: the next pod, whale or flight comes at once where the water suits it. */
@@ -419,7 +426,7 @@ function startPod(st: State, p: Readonly<PodNow>, b: { x: number; z: number; yaw
     from = { a, l };
     break;
   }
-  st.pod = { from, t: 0, n, side: p.side, met: p.n, going: null, greet: false, still: 0 };
+  st.pod = { from, t: 0, n, side: p.side, met: p.n, going: null, still: 0 };
   for (let i = 0; i < st.dolphins.length; i++) {
     const d = st.dolphins[i]!;
     d.arc = null;
@@ -431,7 +438,6 @@ function startPod(st: State, p: Readonly<PodNow>, b: { x: number; z: number; yaw
   const empire = empireOf(st.stage);
   const rules = empire ? contentOf(empire, sealife) : null;
   if (rules?.meet('dolphins')) {
-    st.pod.greet = true;
     st.unsay?.();
     st.unsay = sayAtSea({ ui: 'sealife-dolphins', text: lines.line('sealife.dolphins'), x: b.x, y: SEA_Y, z: b.z, life: 6 }, st.stage);
   }
@@ -439,7 +445,7 @@ function startPod(st: State, p: Readonly<PodNow>, b: { x: number; z: number; yaw
 
 // ── the whale ──
 
-function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number; speed: number }, breach = false): boolean {
+function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number; speed: number }, breach = false, hunted = false): boolean {
   const [fx, fz] = forward(b.yaw);
   for (let i = 0; i < 12; i++) {
     const side = rand(st.seed, 'sealife', 'whale-side', st.whales, i) < 0.5 ? -1 : 1;
@@ -456,7 +462,7 @@ function startWhale(st: State, w: Waters, b: { x: number; z: number; yaw: number
     const ahead = { x: b.x + fx * Math.max(0, b.speed) * 6, z: b.z + fz * Math.max(0, b.speed) * 6 };
     const end = (y: number): number => Math.hypot(x + Math.sin(y) * 7 - ahead.x, z + Math.cos(y) * 7 - ahead.z);
     const yaw = end(away + Math.PI / 2) >= end(away - Math.PI / 2) ? away + Math.PI / 2 : away - Math.PI / 2;
-    st.whale = { t: 0, x, z, yaw, yaw0: yaw, y: -2 * WHALE.size, pitch: 0, roll: 0, breach: breach || (st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), did: 0, away };
+    st.whale = { t: 0, x, z, yaw, yaw0: yaw, y: -2 * WHALE.size, pitch: 0, roll: 0, breach: breach || (!hunted && st.whales > 0 && rand(st.seed, 'sealife', 'breach', st.whales) < WHALE.breach), did: 0, away };
     st.whales++;
     const empire = empireOf(st.stage);
     const rules = empire ? contentOf(empire, sealife) : null;
@@ -592,6 +598,17 @@ function drawWhale(st: State, signals: Signals, dt: number): void {
   if (t > WHALE.show) st.whale = null;
 }
 
+/** (Home 44) She hunts for it and is not near yet: it swims on at the top (its height and its lie are the same at both blows). */
+function whaleStays(st: State, w: Waters, b: { x: number; z: number }): void {
+  const wh = st.whale;
+  if (!wh || wh.breach || wh.t < 4.4 || wh.t >= SOUND || (wh.blows ?? 0) >= WHALE.hunted.blows) return;
+  const [fx, fz] = forward(wh.yaw0);
+  if (Math.hypot(wh.x - b.x, wh.z - b.z) <= WHALE.hunted.near || !w.open(wh.x + fx * 4, wh.z + fz * 4, 3)) return;
+  wh.blows = (wh.blows ?? 0) + 1;
+  wh.t -= 2.9;
+  wh.did = 1;
+}
+
 // ── flying fish ──
 
 function startFlight(st: State, w: Waters, b: { x: number; z: number; yaw: number; bow: number; speed: number }): void {
@@ -687,7 +704,6 @@ export default defineSystem<State>({
       flyDue: FLYERS.first,
       flights: 0,
       settled: makeSettled(ctx.seed),
-      untodo: null,
       unsay: null,
     };
     states.set(ctx.stage, st);
@@ -727,7 +743,6 @@ export default defineSystem<State>({
       }
       st.whaleH = { body: st.stage.spawnMesh(whaleMesh(), HIDDEN), tail: st.stage.spawnMesh(whaleTailMesh(), HIDDEN), under: st.stage.spawnMesh(whaleUnderMesh(), HIDDEN) };
       for (let i = 0; i < capFor(FLYERS.n[1], 4, 0); i++) st.flyers.push({ h: st.stage.spawnMesh(flyingFishMesh(), HIDDEN), x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, high: 0, delay: 0, y: 0, ph: 0 });
-      st.untodo = addTodos(st.stage, () => (st.pod?.greet && st.pod.going === null ? [{ id: 'sealife-dolphins', text: lines.line('sealife.dolphins-row'), picture: 'heart', hint: lines.line('sealife.dolphins-hint') }] : []));
     }
     // (Nothing comes up to play beside a kraken, the sea serpent or any fight the deck dealt.)
     // (Nor beside a great beast that is a sight of its own.)
@@ -742,8 +757,11 @@ export default defineSystem<State>({
     }
     drawPod(st, w, b, t, dt, pods?.rush ?? 0);
     // The whale.
+    const hunted = contentOf(empire, hunts)?.wants('whale') === true;
+    if (hunted) whaleStays(st, w, b);
     if (!st.whale) {
       if (st.whaleDue < 0) st.whaleDue = between(st.seed, WHALE.first, 'whale-first', 0);
+      if (hunted) st.whaleDue = Math.min(st.whaleDue, WHALE.hunted.wait);
       if (w.band(b.x, b.z) === 'deep') st.whaleWait += dt;
       if (soon.has('whale') || soon.has('breach')) st.whaleWait = st.whaleDue = 1;
       else if (!quiet || seaOf(st.stage)?.fighting) st.whaleWait = Math.min(st.whaleWait, st.whaleDue - 10); // none comes up in a fight, nor the moment it ends
@@ -751,7 +769,7 @@ export default defineSystem<State>({
         st.whaleWait = 0;
         const breach = soon.delete('breach');
         soon.delete('whale');
-        st.whaleDue = startWhale(st, w, b, breach) ? between(st.seed, WHALE.again, 'whale', st.whales) : 4;
+        st.whaleDue = startWhale(st, w, b, breach, hunted) ? between(st.seed, WHALE.again, 'whale', st.whales) : 4;
       }
     }
     drawWhale(st, signals, dt);
@@ -776,7 +794,6 @@ export default defineSystem<State>({
     st.fx.release();
     for (const f of st.flyers) f.h.release();
     dropSettled(st.settled);
-    st.untodo?.();
     st.unsay?.();
     states.delete(st.stage);
   },

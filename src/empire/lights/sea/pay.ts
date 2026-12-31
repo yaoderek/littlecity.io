@@ -199,6 +199,13 @@ export const PAY = {
     bounty: [0, 450, 850, 2000, 4100] as ByStage,
   },
 
+  /**
+   * (Home 44) A hunt (src/life/lights/sea/hunts), by her stage as it is offered, beside what the thing itself pays: about what
+   * her town earns in a minute, one done in five to seven minutes at sea. A missile's own price on top.
+   */
+  hunts: [70, 180, 450, 1000, 2000] as ByStage,
+  huntMissile: 1000,
+
   // ── Races (once each; a race won again pays only its entry back) ──
   races: {
     /** The one long race on the board now (Sea 44): it pays what the two short ones before it did. */
