@@ -66,7 +66,7 @@ export function waysFrom(w: Water, from: Pt, to: readonly Pt[]): { cost(p: Pt): 
       near[i] = 1;
       price[i]! += LANE.cost;
     }
-  const cost = new Float32Array(N).fill(Infinity), back = new Int32Array(N).fill(-1), start = at(from);
+  const cost = new Float64Array(N).fill(Infinity), back = new Int32Array(N).fill(-1), start = at(from);
   const heap: [number, number][] = [];
   const push = (c: number, i: number): void => {
     let k = heap.push([c, i]) - 1;
