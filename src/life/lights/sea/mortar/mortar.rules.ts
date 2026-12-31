@@ -18,7 +18,7 @@
 // Its bag (`state.content.mortar`): when each ship's mortar is loaded again (seconds of play), and shells fired.
 
 import { CELL_H, key, SEA_Y, SIZE_Y } from '@/core/grid';
-import { atHelmOf, blowFoe, foesOf, goneOf, shipsSeen, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
+import { atHelmOf, blowFoe, foesOf, goneOf, shipsSeen, struckWith, type Foe, type FoeCraft } from '@/empire/lights/fighting/foes';
 import { shotLanded } from '@/empire/lights/neighbours/memory';
 import { fitted } from '@/empire/lights/sea/gear';
 import { craftUpKey } from '@/empire/lights/sea/upgrades';
@@ -174,7 +174,7 @@ export function shellBursts(ctx: Ctx, sh: Pick<Shell, 'n' | 'x' | 'z' | 'lands'>
       once.add(f.owner);
     }
     const n = f.owner === 'wonder-guns' ? MORTAR.gun : shellHurts(f.hits, d / c.r, bossy(f));
-    blowFoe(ctx, f.id, n);
+    struckWith(ctx, sh.bomb ? 'plane' : 'mortar', () => blowFoe(ctx, f.id, n));
     hurt.push(f.id);
   }
   const own: string[] = [];

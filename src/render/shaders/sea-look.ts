@@ -88,9 +88,12 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
     float reach = 0.6 + s * 0.6;
     // (Marked ground, open water with it, has next to no alpha and no colour of its own: it is not a thing standing there, and
     // most of what is looked at is that. Only for the rest is it asked how far off it is.)
-    if (hit.a <= 0.0 && (c.a > 3.5 / 255.0 || c.r + c.g + c.b > 0.0)) {
+    if (hit.a < 0.95 && (c.a > 3.5 / 255.0 || c.r + c.g + c.b > 0.0)) {
       float behind = z - farOff(px);
-      if (behind > 0.0 && behind < reach) hit = vec4(c.rgb, 1.0 - smoothstep(3.0, 11.0, s));
+      // (Laid by how squarely the look meets it, the next step's over it: all or nothing, each block flickered between a hit and
+      // a miss as she sailed. Derek, 2026-12-30: "water shadow recalculation flickers while sailing".)
+      float by = smoothstep(0.0, 0.3 * reach, behind) * (1.0 - smoothstep(0.55 * reach, 1.15 * reach, behind)) * (1.0 - smoothstep(3.0, 11.0, s)) * (1.0 - hit.a);
+      hit += vec4(c.rgb * by, by);
     }
     // A light is drawn out down the water toward her, in broken bars: near its place in the mirror is near enough. Looked for to
     // one side as well, the left and the right by turns: a lamp is a few pixels wide, and its light a dash, not a dot.
@@ -103,7 +106,7 @@ vec4 mirrored(vec3 P, vec3 R, out float lamps){
     }
     s *= dark ? 2.05 : 1.8;
   }
-  return hit;
+  return vec4(hit.rgb / max(hit.a, 1e-3), hit.a);
 }
 
 /**
@@ -236,12 +239,12 @@ void seaFields(vec3 ray, out vec4 form, out vec4 laid){
 #endif
   if (close_ <= 0.0) return;
   if (!waterBy()) return;
-  vec3 n = normalize(vec3(-wave.x * 0.06 - chop.x * 0.03, 1.0, -wave.y * 0.06 - chop.y * 0.03));
+  vec3 n = normalize(vec3(-wave.x * 0.045 - chop.x * 0.012, 1.0, -wave.y * 0.045 - chop.y * 0.012));
   vec3 r = reflect(normalize(ray), n);
   r.y = max(r.y, 0.05);
   float lamps;
   vec4 m = mirrored(vW, r, lamps);
-  m.a *= 0.42 * close_;
+  m.a *= 0.32 * close_;
   // (Seen in the water a thing is darker than it is, and its colour half the water's.)
   vec3 its = mix(m.rgb, vec3(dot(m.rgb, vec3(0.3, 0.6, 0.1))), 0.5);
   its *= mix(mix(vec3(0.42, 0.62, 0.80), vec3(0.16, 0.34, 0.44), dusk), vec3(0.14, 0.22, 0.40), night);

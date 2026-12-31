@@ -4,7 +4,7 @@ import type { Lighthouse } from '@/empire/lights-api';
 import { addLines } from '@/i18n';
 import { stepOf } from '@/empire/lights/lighthouses/goals';
 import lines from './chain.lines';
-import { CHART, lampSvg, lightMarks, ringPath, ringSvg } from './chart';
+import { CHART, lampSvg, lightMarks } from './chart';
 
 addLines(lines.byLang);
 
@@ -43,7 +43,5 @@ describe('the ink', () => {
     expect(great.match(/rotate\(/g)).toHaveLength(6);
     expect(great.match(/fill="#ffcf4a"/g)).toHaveLength(2);
     expect(CHART.great).toBeGreaterThan(1.4);
-    expect(ringPath(19)).toMatch(/^M-?\d/);
-    expect(ringSvg()).toContain('lc-chain-ring');
   });
 });

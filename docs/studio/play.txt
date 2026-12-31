@@ -3,7 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
-moor-six | FIXED: Moor shows only at a real port | Haverstock's bridges and little jetties no longer offer it. Your own docks and piers you won do.
+haverstock | FIXED: Moor shows only at a real port | Sail through the strait: bridges and little jetties no longer offer it. Your own docks and piers you won do.
 rescue-talk | CHANGED: the sailors always come aboard, and you always get their cannon | Press E to go on. There is no way out of the talk any more.
 opening-film | NEW: the intro, with new music and a faster cut | 28 seconds. For sound, click while it is still loading (a click later skips it).
 plane-blimp | CHANGED: the blimp and the planes go down much sooner | The blimp falls to about a third of the hits it stood. Dodge the rings.
@@ -104,7 +104,6 @@ set-sail | NEW: a pin that knows the way | Take the helm and follow the pin: it 
 dock-guide | NEW: your first dock | Click anywhere on a pale square.
 first-launch | NEW: your first ship | Her card first, then the hand.
 place-reef | NEW: the reef, clear water | Teal water over dark rock.
-haverstock | NEW: Haverstock, rebuilt | A harbour town with a church, a bridge and its own islands.
 penmarsh | NEW: Penmarsh, rebuilt | A white town with blue roofs, wheat and windmills.
 small-lights | NEW: the small lighthouses | Each has its own little place. Tilt up with the mouse.
 small-lights-dusk | NEW: the small lighthouses at dusk | Dark till you light them.

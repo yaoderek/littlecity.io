@@ -159,11 +159,13 @@ interface Table {
   bound: ((e: MetEntry) => void) | null;
   /** Set by the deck's install: begins this entry now, if nothing is dealt. */
   deal: ((name: string, at: { x: number; z: number }, her: Readonly<Her>, quiet: number) => boolean) | null;
+  /** (Home 44) What her hunts look for, by name. */
+  sought: (() => readonly string[]) | null;
 }
 const tables = new WeakMap<object, Table>();
 const tableOf = (ctx: Ctx): Table => {
   let t = tables.get(ctx);
-  if (!t) tables.set(ctx, (t = { entries: new Map(), bound: null, deal: null }));
+  if (!t) tables.set(ctx, (t = { entries: new Map(), bound: null, deal: null, sought: null }));
   return t;
 };
 
@@ -179,6 +181,11 @@ export function joinDeck(ctx: Ctx, entry: MetEntry): void {
  * `always`: false while anything is dealt, or within `quiet` seconds of the last thing.
  */
 export const dealNow = (ctx: Ctx, name: string, at: { x: number; z: number }, her: Readonly<Her>, quiet = 0): boolean => tableOf(ctx).deal?.(name, at, her, quiet) ?? false;
+
+/** (Home 44) What her hunts look for (a manta, a swordfish) is tried first when its turn comes, at the deck's own pace and never twice running. */
+export const seekInDeck = (ctx: Ctx, names: () => readonly string[]): void => void (tableOf(ctx).sought = names);
+/** Her hunts look for this one. */
+export const soughtInDeck = (ctx: Ctx, name: string): boolean => tableOf(ctx).sought?.().includes(name) ?? false;
 
 const NONE: MetEffect = Object.freeze({ patches: [], set: { x: 0, z: 0 }, sight: null }) as MetEffect;
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -276,8 +283,8 @@ export default defineRules<DeckBag, Deck>({
       if (pool.length === 0) return false;
       const k = Math.floor(rand(seed, 'deck', bag.voyages, bag.dealt, 'which') * pool.length);
       // The one chosen first; if it has nowhere to be here, the others in turn.
-      for (let j = 0; j < pool.length; j++) {
-        const e = pool[(k + j) % pool.length]!;
+      const sought = table.sought?.() ?? [], turned = pool.map((_e, j) => pool[(k + j) % pool.length]!);
+      for (const e of sought.length ? [...turned.filter((q) => sought.includes(q.name)), ...turned.filter((q) => !sought.includes(q.name))] : turned) {
         const at = spotFor(e, her);
         if (!at) continue;
         begin(e, at, her);

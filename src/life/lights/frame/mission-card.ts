@@ -20,6 +20,8 @@ export interface MissionView {
   where?: string;
   far?: string;
   step?: readonly [at: number, of: number];
+  /** (Home 44) No one place: no pin beside what to do. */
+  anywhere?: true;
 }
 export interface MissionWords {
   title: string;
@@ -162,7 +164,8 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     }
     const go = make('button', 'lc-mission-go') as HTMLButtonElement;
     go.type = 'button';
-    go.innerHTML = PIN;
+    go.innerHTML = m.anywhere ? '' : PIN;
+    go.classList.toggle('lc-mission-any', !!m.anywhere);
     const words = make('span', 'lc-mission-words'), line = make('span', 'lc-mission-where');
     line.append(make('span', 'lc-mission-at'), make('i', '', m.step ? w.step(m.step[0], m.step[1]) : ''));
     words.append(make('b', 'lc-mission-do'), line);
@@ -192,7 +195,7 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
       const at = (r: MissionView): number => (held!.indexOf(r.id) + 1 || 99);
       rest.sort((p, q) => at(p) - at(q));
     }
-    const few = one ? 0 : now.few, folded = !put && rest.length > few + (one ? 0 : 1);
+    const few = one ? 0 : now.few, folded = !put && rest.length > few;
     if (!folded && !put) unfold(false);
     const seen = put ? [] : [...(one ? [one] : []), ...(hers ? [hers] : []), ...(folded && !unfolded ? rest.slice(0, few) : rest)], next: string[] = [];
     if (now.first !== null) for (const [i, r] of seen.entries()) if (now.first + i <= 9) next[now.first + i] = r.id;
@@ -206,7 +209,7 @@ export function createMissionCard(w: MissionWords, o: { pick(id: string | null):
     const aside = put ? '' : one ? (now.aside ?? '') : now.first !== null && slots.length ? w.chooseKeys(now.first, slots.length - 1) : w.choose;
     if (choose.textContent !== aside) choose.textContent = aside;
     el.classList.toggle('lc-mission-none', !one);
-    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo] : r.name]), now.big, now.picked, now.danger, unfolded, put, slots]);
+    const key = JSON.stringify([rows.map((r) => [r.id, r.picture, r.reward, r.step, r === one ? [!!r.now, r.solo, r.anywhere, r.now && !r.solo ? r.name : ''] : r.name]), now.big, now.picked, now.danger, unfolded, put, slots]);
     if (key === drawn) return void (one && said(list.querySelector<HTMLElement>('.lc-mission-now')!, one));
     drawn = key;
     const parts: HTMLElement[] = [];

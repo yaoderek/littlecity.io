@@ -28,7 +28,7 @@ import type { LifeStage } from '@/life/api';
 import { findBubbles, findDrawn, findTop, tapBubble } from '@/life/lights/finds/finds.system';
 import { heldWords, lighthouseName } from '@/life/lights/lighthouses/chain';
 import chainLines from '@/life/lights/lighthouses/chain.lines';
-import { CHART, lampSvg, lightMarks, ringSvg, type LightMark, watchedFoes } from '@/life/lights/lighthouses/chart';
+import { CHART, lampSvg, lightMarks, type LightMark, watchedFoes } from '@/life/lights/lighthouses/chart';
 import { powerOfLight } from '@/empire/lights/lighthouses/powers';
 import { powerSvg } from '@/life/lights/lighthouses/powers.art';
 import powerLines from '@/life/lights/lighthouses/powers.lines';
@@ -462,7 +462,7 @@ export function createFindsUi(o: {
     for (const m of lights) {
       const node = el('div', { class: 'lc-chain-mark', attrs: { 'data-ui': 'chain-mark', 'data-find': m.id, 'data-lit': m.lit ? '1' : '0', ...(m.goal ? { 'data-goal': '1' } : {}) } });
       const k = m.great ? CHART.great : 1;
-      node.innerHTML = `${m.goal ? boxOf(ringSvg(), CHART.ring.up, CHART.ring.r + 5) : ''}${boxOf(lampSvg(m, n), CHART.foot * (k - 1) + CHART.glow.up * k, CHART.glow.r * k)}`;
+      node.innerHTML = boxOf(lampSvg(m, n), CHART.foot * (k - 1) + CHART.glow.up * k, CHART.glow.r * k);
       const lab = el('span', { class: 'lc-chain-label' }, [
         ...(m.goal && pinned ? [] : [el('span', { text: m.name })]),
         ...(m.great && !m.lit ? [el('span', { class: 'lc-chain-count', attrs: { 'data-ui': 'chain-count' }, text: chainLines.line('chain.count', { lit: Math.min(n.lit, n.need), need: n.need }) })] : []),
@@ -480,9 +480,9 @@ export function createFindsUi(o: {
     for (const m of lights) {
       const [x, y] = at(m);
       lightNodes.get(m.id)!.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      const { up, r } = CHART.ring, k = m.great ? CHART.great : 1;
+      const k = m.great ? CHART.great : 1;
       const tall = (CHART.glow.up + 9) * k + CHART.foot, wide = m.great ? 36 : 8;
-      const box: Box = m.goal && !m.great ? { x: x - r, y: y - up - r, w: r * 2, h: r * 2 } : { x: x - wide, y: y + CHART.foot - tall, w: wide * 2, h: tall };
+      const box: Box = { x: x - wide, y: y + CHART.foot - tall, w: wide * 2, h: tall };
       boxes.push(box);
       const lab = lightNames.get(m.id)!;
       if (lab.el.hidden) continue;

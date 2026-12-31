@@ -2683,7 +2683,7 @@ export function startSea(host: SeaHost): Sea {
       // round her is her lamp's warning; left, what she explored is the light lane of explored sea, render/mist.ts
       // SEEN_SEA, and a boat lying out of the helm is not drawn.)
       const there = filmWater(); // (Slice 06) a film seen again: the water where it plays, and the ship in it
-      setLampReach(there ? FILM_LAMP : voyage.repaired && voyage.helm ? voyage.lamp * (huntNow()?.sees ?? 1) * (empire.lightPower('lamp') ?? 1) : null);
+      setLampReach(there ? FILM_LAMP : voyage.repaired && voyage.helm ? LAMP_FULL : null);
       // (Fighting 36) What it did, once, small, as the light comes back; the water it flies over is clear and lit to it.
       if (flownNow?.phase === 'blast' && !counted && flownNow.t > 1.5) {
         counted = true;
