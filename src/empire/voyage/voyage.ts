@@ -1114,9 +1114,6 @@ export function createVoyage(host: VoyageHost): Voyage {
       return first;
     },
     darkAt: dark,
-    feel(x, z, kind = craft.kind) {
-      return feelAt(x, z, kind);
-    },
     castOff(on = true) {
       if (on === false) return null;
       if (on === true) {

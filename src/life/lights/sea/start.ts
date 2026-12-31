@@ -2714,7 +2714,7 @@ export function startSea(host: SeaHost): Sea {
       setSeaLook({ lights: lights.slice(0, SEA_LIGHTS), heavy: 0 });
       // What glows above the mist, through the helm's eye.
       const sw = W(), sh = H();
-      sight += (empire.farSight() - sight) * Math.min(1, dt * 2.5);
+      sight += (Math.min(met?.effect.sight ?? Infinity, empire.farSight()) - sight) * Math.min(1, dt * 2.5);
       if (eye && host.jobs.frame.active === 'helm') horizon.draw({ w: sw, h: sh, dt, project: (p) => projectEye(eye, p, sw, sh), from: b, dark: darkOn(view.stage), sight, things: standing() });
       else horizon.clear();
     },

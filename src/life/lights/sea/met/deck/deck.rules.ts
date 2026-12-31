@@ -89,6 +89,8 @@ export interface MetEffect {
   set: { x: number; z: number };
   /** (Fighting 27) Her bow drawn round by it (degrees a second, + to port). Left out: not. */
   turn?: number;
+  /** The far lights fade past this many columns while it is by (the ghost ship's fog), or null. */
+  sight: number | null;
 }
 
 /** An entry of the deck: the rules of one thing met at sea. */
@@ -182,7 +184,7 @@ export const seekInDeck = (ctx: Ctx, names: () => readonly string[]): void => vo
 /** Her hunts look for this one. */
 export const soughtInDeck = (ctx: Ctx, name: string): boolean => tableOf(ctx).sought?.().includes(name) ?? false;
 
-const NONE: MetEffect = Object.freeze({ set: { x: 0, z: 0 } }) as MetEffect;
+const NONE: MetEffect = Object.freeze({ set: { x: 0, z: 0 }, sight: null }) as MetEffect;
 const num = (x: unknown, d: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : d);
 function readPrepared(p: unknown): Pick<DeckBag, 'prepared'> {
   const o = p && typeof p === 'object' ? (p as Record<string, unknown>) : null;
@@ -344,7 +346,7 @@ export default defineRules<DeckBag, Deck>({
             if (!current.step(dt, her)) end(fought);
             else {
               const f = current.effect?.(her) ?? {};
-              effect = { set: f.set ?? { x: 0, z: 0 }, ...(f.turn ? { turn: f.turn } : {}) };
+              effect = { set: f.set ?? { x: 0, z: 0 }, sight: f.sight ?? null, ...(f.turn ? { turn: f.turn } : {}) };
             }
             return;
           }
