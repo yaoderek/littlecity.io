@@ -24,7 +24,7 @@
 import { COLUMNS as N } from '@/core/grid';
 import { phrase } from '@/core/phrase';
 import { columnIndex, edgeCells, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, SIZE_X, SIZE_Y, type CellKey, type EdgeKey } from '@/core/grid';
-import { KINDS, placedInfo, type EdgeKind, type FloorKind } from '@/core/kinds';
+import { KINDS, placedInfo, type EdgeKind } from '@/core/kinds';
 import { isWhole } from '@/core/whole';
 import type { Block, Edit, Terrain, World } from '@/core/world';
 import { baseOf, editsWith, islandOf, LAND_MAX, landEditable } from '@/terrain/land';

@@ -115,7 +115,7 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false)
   const last = !whole && lastDerived?.base === base ? lastDerived : null;
   // (Both are the base with edits laid over: only where either has one can they differ.)
   const among = last?.edits && edits.size + last.edits.size <= NEAR_MAX ? [...new Set([...edits.keys(), ...last.edits.keys()])].sort((a, b) => a - b) : null;
-  let made = last && deriveNear(base, h, last, among);
+  let made: { material: Uint8Array; sea: Uint8Array; near: number[] | null } | null = last && deriveNear(base, h, last, among);
   if (made) deriveWays.near++;
   else {
     deriveWays.whole++;

@@ -533,14 +533,18 @@ export function bridgeColumns(world: World, shape: ShapePlan): readonly [number,
   const base = baseOf(t);
   let over = bridgesOver.get(base);
   if (!over) {
-    const o = { t, ask: keptWhile((w) => bridgesIn(w, o.t), (w, c) => w.blocks.get(c)?.kind === 'arch' || isLaid(w.floors.get(c)), true) };
+    const o: BridgesOver = { t, ask: keptWhile((w): readonly [number, number][] => bridgesIn(w, o.t), (w, c) => w.blocks.get(c)?.kind === 'arch' || isLaid(w.floors.get(c)), true) };
     bridgesOver.set(base, (over = o));
   }
   over.t = t;
   return over.ask(world);
 }
 /** (Platform 33) By the chart they stand on: kept along the edits that touch no Arch, Path or Plaza and make or fill no water. */
-const bridgesOver = new WeakMap<Terrain, { t: Terrain; ask: (w: World) => readonly [number, number][] }>();
+interface BridgesOver {
+  t: Terrain;
+  ask: (w: World) => readonly [number, number][];
+}
+const bridgesOver = new WeakMap<Terrain, BridgesOver>();
 const isLaid = (f: string | undefined): boolean => f === 'path' || f === 'plaza';
 function bridgesIn(world: World, t: Terrain): readonly [number, number][] {
   const water = (x: number, z: number): boolean => inColumnBounds(x, z) && t.height[columnIndex(x, z)] === 0;
