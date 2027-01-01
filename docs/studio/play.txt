@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+last-inside | NEW: your fleet follows you through the walled city | Sail the canals: they come after you in a line, and a big ship no longer wedges.
 container-port | NEW: the container port is easy to place | Pick it and hold it anywhere near the shore: it jumps to a spot that works and turns itself.
 plane-glider | NEW: pull back to climb | S or the mouse back climbs, W dives. Planes, missiles and rockets.
 town | NEW: digging no longer lags | Dig a trench: the ground keeps up. Chop a tree, then build on its spot. Stalls cost 1, 2, 3 Blocks.
@@ -33,7 +34,6 @@ saint-maren-guarded | NEW: Saint Maren, a harder fight | More cannons, and ships
 longwatch-guarded | NEW: Longwatch, the hardest small town | A brig, cogs and guns all along the shore.
 drumhill | NEW: one spot for everything at a town | Sail near the pier and press E. One reload for the whole ship too: click to fire everything, then it fills from empty.
 last-outside | NEW: the final battle, from the start | Break any part of the wall and sail in. Then fight on to the light.
-last-inside | NEW: the final battle, inside the city | Outposts strike at you: blow them to rubble.
 last-stand&shield | NEW: the shield generator | Bring down the greatest dome.
 last-stand | NEW: the last stand | Sink the flagship.
 last-light | NEW: the ending | Sound on. Press E. 52 seconds.
