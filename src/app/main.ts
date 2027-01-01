@@ -53,6 +53,7 @@ import { keepSize } from './canvas-size';
 import { createLeeway, type Leeway } from '@/render/leeway';
 import { createAuto, detailOf, firstPage, keepFound, mostPage, readFound, towards, type Auto, type Machine } from '@/render/auto';
 import { detail, detailFor, GRAPHICS, levelOfSharpness, setDetail, sharpnessOf, LEVELS, type Detail, type Graphics, type GraphicsChoice } from '@/render/levels';
+import { watchGraphics } from './graphics-lost';
 import { createPacer, roomFor, type Pacer } from '@/render/pacer';
 import { createGovernor, deviceLevel, keenLevel, phoneLevel, softLevel, startLevel, type Governor } from '@/render/quality';
 import { createPace } from './pace';
@@ -245,6 +246,7 @@ const empireSoon = scenarioName || shared?.ok || !L ? null : L.bootLights(params
 // (Waited for below; a failure is told there.)
 empireSoon?.catch(() => undefined);
 const canvas = document.getElementById('town') as HTMLCanvasElement;
+watchGraphics(canvas);
 // (Platform 33) Empire: what stands on the screen asks for its size all day; the page is not laid out each time.
 if (empireSoon) keepSize(canvas);
 // ?draw=packed or ?draw=plain: how the town's target is laid out (src/render/packed.ts), for the tests.

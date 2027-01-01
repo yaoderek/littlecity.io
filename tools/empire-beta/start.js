@@ -93,6 +93,15 @@
       if (document.hidden) hiddenAt = performance.now();
       else if (hiddenAt !== null) { hiddenFor += performance.now() - hiddenAt; hiddenAt = null; }
     });
+    // The files are kept here for her next visit (./keep.js), once the game is up. `kept`: this visit had them from there.
+    var keeper = navigator.serviceWorker, kept = !!(keeper && keeper.controller);
+    var keep = function () {
+      if (!keeper) return;
+      if (!parts.keep) return void keeper.getRegistration('/empire/').then(function (r) { if (r) r.unregister(); }).catch(function () { /* none */ });
+      keeper.register('/empire/sw.js', { scope: '/empire/' }).then(function () { return keeper.ready; }).then(function (r) {
+        r.active.postMessage({ keep: performance.getEntriesByType('resource').map(function (e) { return e.name; }) });
+      }).catch(function () { /* fetched next time, as ever */ });
+    };
     var TRIES = 'lc:empire-beta.tries', tries = 0;
     try { tries = Number(sessionStorage.getItem(TRIES)) || 0; } catch (e) { /* the first, then */ }
     var mark = function (name) { var m = performance.getEntriesByName('lc:' + name)[0]; return m ? m.startTime : null; };
@@ -114,7 +123,7 @@
       try { went = spent(); } catch (e) { /* the rest is told all the same */ }
       navigator.sendBeacon(parts.tell.host + '/i/v0/e/', JSON.stringify({
         api_key: parts.tell.key, event: 'empire_loaded', distinct_id: who || 'loading-' + since.toString(36) + '-' + Math.random().toString(36).slice(2),
-        properties: { seconds: Math.round(((up || Date.now()) - since) / 1000), up: up > 0, broke: broke, page: went.page, fetched: went.fetched, ran: went.ran, framed: went.framed, drawn: went.drawn, hidden: went.hidden, tries: tries, files: went.files, kb: went.kb, known: !!who, mode: 'empire', build: parts.tell.build, lang: document.documentElement.lang, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0, $host: location.host, $pathname: location.pathname, $raw_user_agent: navigator.userAgent },
+        properties: { seconds: Math.round(((up || Date.now()) - since) / 1000), up: up > 0, broke: broke, page: went.page, fetched: went.fetched, ran: went.ran, framed: went.framed, drawn: went.drawn, hidden: went.hidden, tries: tries, kept: kept, files: went.files, kb: went.kb, known: !!who, mode: 'empire', build: parts.tell.build, lang: document.documentElement.lang, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0, $host: location.host, $pathname: location.pathname, $raw_user_agent: navigator.userAgent },
       }));
     };
     window.addEventListener('pagehide', tell);
@@ -216,7 +225,8 @@
         var one = function () {
           var f = left.shift();
           if (!f) return;
-          return surely(f, 5, 'default').then(function () {
+          // (Begun again and still not whole: what is kept of it may be spoilt, so it is fetched past that.)
+          return surely(f, 5, tries ? 'reload' : 'default').then(function () {
             bar.style.transform = 'scaleX(' + (++done / first.length) * 0.7 + ')';
             return one();
           });
@@ -245,6 +255,7 @@
       if (up && drawn !== null) {
         clearInterval(tidy);
         tell();
+        setTimeout(keep, 15000);
       }
       if (up || !document.querySelector('[data-ui="menu-button"]') || (l && l.getAttribute('data-state') !== 'done')) return;
       up = Date.now();

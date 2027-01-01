@@ -51,19 +51,28 @@
 //   empire_loaded       {seconds, up, broke, page, fetched, ran, framed, drawn, hidden, tries, files, kb}: the beta's page was up after so long, or
 //                       (up: false) left before it was, and where the time went (tools/empire-beta/start.js, once a visit)
 //   empire_error        {message, at}: something in the page threw, or the graphics were lost; each once, three a page at most
+//   empire_graphics     {back, after, last, idle, hidden, back_from}: after the graphics were lost: whether they came back within a minute,
+//                       after how many seconds, and how things stood as they went (as in empire_crashed)
 //   empire_crashed      {seconds, and how far she had come}: the page died while an empire was played (out of memory, mostly) and was
-//                       opened again in the same tab. Who shuts the tab instead is not counted: there are more than these.
+//                       opened again in the same tab. last: the eight steps before; heap: MB of the page's memory (Chrome, Edge); idle: seconds
+//                       with no hand on it; hidden: it lay behind another tab (the browser may have put it away, no crash); back_from: seconds
+//                       since it came back from that, -1 never. Who shuts the tab instead is not counted: there are more than these.
+//   empire_journal      {part, from, to, steps, more, at, mission, area, idle, leaving, and how far she has come}: what she did, step by
+//                       step with the time of each (./journal.ts): at 1 and 3 minutes, with each playtime, and as she leaves (then
+//                       at: town | helm | map | film, mission and idle (s) say where she stopped). more: steps left out
+//   (building_earned is not sent there: a new empire's world has most kinds already, and each was told at the first house)
 //   playtime            every 5 minutes there, with how far she has come (minutes, gold, blocks, lights, won, ships, best,
 //                       sunk), and what is frequent counted into it: n_<event> for every other empire_* event the code tells
 //                       (n_bought, n_refused, n_gear_fitted, n_dock_card …). No $autocapture clicks.
 // While an empire is played every event also carries mode: empire (playMode); Free build's events are as they were.
 // Every event carries build, lang (the language the game is shown in, src/i18n), touch, and (for telling slow devices apart) gpu, cores and memory.
 // PostHog adds its own: $pageview, $pageleave, $web_vitals, clicks on the interface (autocapture), and session
-// replays (desktops only, and not slow ones, with the town in them).
+// replays (desktops only, and not slow ones, with the town in them; in an empire none, but ?replay=1 records its first ten minutes).
 //
 // A share link carries the whole town in the URL fragment (#t=...): it is cut from every URL sent.
 
 import { currentLang } from '@/i18n';
+import { justNow, sendJournal, startJournal, step } from './journal';
 import type { CaptureResult, PostHog } from 'posthog-js';
 import type { ShapePlan } from '@/resolve/plan';
 
@@ -79,7 +88,9 @@ const PING = 30;
 /** (2026-12-29) The same in an empire, which is played for hours: five minutes. */
 const EMPIRE_PING = 300;
 /** Of an empire's own events, those worth one each; every other is counted into the next playtime event (`n_<event>`). */
-const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up', 'empire_error', 'empire_crashed']);
+const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up', 'empire_error', 'empire_graphics', 'empire_crashed']);
+/** Seconds of an empire that ?replay=1 records. */
+const REPLAY = 600;
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
 const IDLE = 180;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000];
@@ -115,6 +126,7 @@ function remember(key: string, value: string): void {
 /** Sends an event (or queues it until PostHog has loaded). Does nothing when analytics is off. */
 export function track(event: string, props?: Props): void {
   if (!on) return;
+  if (mode === 'empire' && event !== 'first_build') step([event.replace(/^empire_/, ''), ...Object.values(props ?? {}).slice(0, 3)].join(' ').slice(0, 80));
   if (event.startsWith('empire_') && !EMPIRE_OWN.has(event)) return tally(`n_${event.slice(7)}`);
   if (ph) ph.capture(event, props);
   else queue.push([event, props]);
@@ -134,7 +146,9 @@ export function trackOnce(event: string, props?: Props): void {
 
 /** Counts something frequent into the next playtime event instead of sending it on its own. */
 export function tally(name: string, n = 1): void {
-  if (on) tallies.set(name, (tallies.get(name) ?? 0) + n);
+  if (!on) return;
+  tallies.set(name, (tallies.get(name) ?? 0) + n);
+  if (mode === 'empire' && !/^(n_|uses$)/.test(name)) step(name.replace(/^use_/, ''));
 }
 
 /** The way of playing, carried on every event from now on (called by the interface in Empire, and when it is left). */
@@ -214,7 +228,16 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
   if (asked !== 'on' && (automated || !import.meta.env.PROD)) return;
   on = true;
   opened = performance.now();
-  if (mode === 'empire') watchEmpire();
+  // (Off unless the address asks for it: what it costs a game is measured before anyone is given it.)
+  const replayed = new URLSearchParams(location.search).get('replay') === '1';
+  if (mode === 'empire') {
+    startJournal((p, leaving) => {
+      const props = { ...p, ...standsNow() };
+      if (ph) ph.capture('empire_journal', props, leaving ? { transport: 'sendBeacon' } : undefined);
+      else queue.push(['empire_journal', props]);
+    });
+    watchEmpire();
+  }
   startClock();
   const load = (): void => {
     import('posthog-js')
@@ -240,7 +263,7 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
           // PostHog drops browsers that look automated; a test that asked for analytics wants its events.
           opt_out_useragent_filter: asked === 'on',
           // (Nor in an empire: two pictures of its canvas a second, for hours, is memory it has not got.)
-          disable_session_recording: !desktop || slow || mode === 'empire',
+          disable_session_recording: !desktop || slow || (mode === 'empire' && !replayed),
           session_recording: {
             maskAllInputs: true,
             captureCanvas: { recordCanvas: true, canvasFps: 2, canvasQuality: '0.4' },
@@ -249,6 +272,7 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
         const nav = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
         posthog.register({ build: BUILD, lang: currentLang(), touch: !desktop, gpu: gpuName, cores: nav.hardwareConcurrency ?? 0, memory: nav.deviceMemory ?? 0 });
         ph = posthog;
+        if (mode === 'empire' && replayed) setTimeout(() => posthog.stopSessionRecording(), REPLAY * 1000);
         for (const [event, props] of queue.splice(0)) posthog.capture(event, props);
       })
       .catch(() => {
@@ -306,13 +330,23 @@ function watchEmpire(): void {
   const died = diedPlaying(store);
   if (died) track('empire_crashed', died);
   const since = performance.now();
-  setInterval(() => {
+  const standing = (): Props => {
+    const { back, ...now } = justNow();
+    return { ...now, back_from: back };
+  };
+  const alive = (): void => {
     try {
-      if (document.visibilityState === 'visible') store.setItem(ALIVE_KEY, JSON.stringify({ seconds: Math.round((performance.now() - since) / 1000), ...standsNow() }));
+      const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+      store.setItem(ALIVE_KEY, JSON.stringify({ seconds: Math.round((performance.now() - since) / 1000), ...standsNow(), ...standing(), ...(heap ? { heap: Math.round(heap / 1e6) } : {}) }));
     } catch {
       // Storage refused, or the empire is not up yet: a crash now goes untold.
     }
+  };
+  setInterval(() => {
+    if (document.visibilityState === 'visible') alive();
   }, 5000);
+  // (As it is hidden, too: the record says so then.)
+  document.addEventListener('visibilitychange', alive);
   window.addEventListener('pagehide', () => {
     try {
       store.removeItem(ALIVE_KEY);
@@ -336,7 +370,21 @@ function watchEmpire(): void {
     const why = e.reason as Error | null, at = why?.stack ?? '';
     if (ours(at)) tell(String(why?.message), at);
   });
-  window.addEventListener('webglcontextlost', () => tell('graphics lost', ''), true);
+  let lost: { at: number; how: Props; wait: number } | null = null;
+  const settled = (back: boolean): void => {
+    if (!lost) return;
+    window.clearTimeout(lost.wait);
+    track('empire_graphics', { back, after: Math.round((performance.now() - lost.at) / 1000), ...lost.how });
+    lost = null;
+  };
+  // (The town's own canvas; once a page, as the error is.)
+  let graphicsTold = false;
+  window.addEventListener('webglcontextlost', () => {
+    if (!graphicsTold) lost = { at: performance.now(), how: standing(), wait: window.setTimeout(() => settled(false), 60_000) };
+    graphicsTold = true;
+    tell('graphics lost', '');
+  }, true);
+  window.addEventListener('webglcontextrestored', () => settled(true), true);
 }
 
 // ── playtime ─────────────────────────────────────────────────────────────
@@ -409,6 +457,7 @@ function ping(leaving: boolean): void {
   const props: Props = { seconds, ...running(), ...Object.fromEntries(tallies), ...(mode === 'empire' ? standing?.() : {}) };
   played = 0;
   tallies.clear();
+  if (mode === 'empire' && !leaving) sendJournal(false);
   // Leaving: a beacon, which the browser still sends after the page has gone.
   if (ph) ph.capture('playtime', props, leaving ? { transport: 'sendBeacon' } : undefined);
   else queue.push(['playtime', props]);
@@ -435,7 +484,7 @@ export function townShown(shape: ShapePlan, edited: boolean): void {
     if (seenRoles.has(role)) continue;
     seenRoles.add(role);
     newRoles = true;
-    if (edited) track('building_earned', { role, grown });
+    if (edited && mode !== 'empire') track('building_earned', { role, grown });
   }
   if (newRoles) remember(ROLES_KEY, [...seenRoles].join(','));
   const blocks = shape.world.blocks.size;

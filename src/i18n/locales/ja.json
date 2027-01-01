@@ -1000,5 +1000,8 @@
   "River town": "川の町",
   "Farming village": "農村",
   "Hill town": "丘の町",
-  "Garden town": "庭の町"
+  "Garden town": "庭の町",
+  "The picture is gone": "画面が消えてしまいました",
+  "Your computer stopped drawing the game. Reload to go on where you were.": "パソコンがゲームの描画を止めました。再読み込みすると続きから遊べます。",
+  "Reload": "再読み込み"
 }
