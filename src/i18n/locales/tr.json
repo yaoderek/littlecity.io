@@ -1012,5 +1012,8 @@
   "River town": "Nehir kasabası",
   "Farming village": "Çiftçi köyü",
   "Hill town": "Tepe kasabası",
-  "Garden town": "Bahçe kasabası"
+  "Garden town": "Bahçe kasabası",
+  "The picture is gone": "Görüntü kayboldu",
+  "Your computer stopped drawing the game. Reload to go on where you were.": "Bilgisayarın oyunu çizmeyi bıraktı. Kaldığın yerden devam etmek için yeniden yükle.",
+  "Reload": "Yeniden yükle"
 }

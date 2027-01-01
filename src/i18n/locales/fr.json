@@ -1015,5 +1015,8 @@
   "River town": "Ville fluviale",
   "Farming village": "Village agricole",
   "Hill town": "Ville perchée",
-  "Garden town": "Ville-jardin"
+  "Garden town": "Ville-jardin",
+  "The picture is gone": "L’image a disparu",
+  "Your computer stopped drawing the game. Reload to go on where you were.": "Ton ordinateur a cessé de dessiner le jeu. Recharge pour reprendre où tu en étais.",
+  "Reload": "Recharger"
 }

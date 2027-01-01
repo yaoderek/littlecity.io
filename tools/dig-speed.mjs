@@ -139,6 +139,7 @@ try {
     await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
     await cdp.send('Profiler.start');
   }
+  if (flags.cpu) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(flags.cpu) });
   const mark = () => page.evaluate(() => performance.now());
   const clickFrom = await mark();
   for (let i = 0; i < clicks; i++) {

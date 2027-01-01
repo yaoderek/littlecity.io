@@ -287,13 +287,31 @@ describe('an even beat on a fast screen', () => {
     expect(levels[p.level]!.halfInk).toBe(false);
   });
 
-  it('from forty a second back to sixty once frames come even, whatever the clock says', () => {
-    const { p } = at(2, 1512, 862);
-    // (Two frames in five late at sixty a second, at any level: it goes to forty.)
-    told(p, { seconds: 12, from: 0, off: () => 0, card: 40, late: (n) => p.every < 3 && n % 2 === 0 });
-    expect(p.every).toBeGreaterThan(2);
-    told(p, { seconds: 45, from: 12_000, off: () => 0, card: 17 });
-    expect(p.every).toBeLessThanOrEqual(2);
+  it('one fight too much for the card does not keep a 144 Hz screen slow after it: a card that turned its clock down has time to turn it up', () => {
+    const { p, levels } = at(1, 2560, 1279, 1), refresh = 1000 / 144;
+    let t = 0, free = 0, clock = 1, last = 0, n = 0, from = 0, slowest = 0;
+    const fps: number[] = [];
+    while (t < 300_000) {
+      t = Math.max(t + refresh, Math.ceil(free / refresh - 1e-6) * refresh);
+      if (!p.beat(t)) continue;
+      const gap = t - last, real = ((11 * drawCost(levels[p.level]!, 2560, 1279)) / drawCost(levels[1]!, 2560, 1279)) * (t > 60_000 && t < 90_000 ? 2.5 : 1);
+      last = t;
+      p.drawn(8, false, t > 3000);
+      p.card(real * clock);
+      free = t + real * clock;
+      // (It aims to be at work six tenths of the time.)
+      const want = Math.min(4, Math.max(1, (0.6 * gap) / real));
+      clock += (want - clock) * Math.min(1, gap / 1500);
+      slowest = Math.max(slowest, p.every * refresh);
+      n++;
+      if (t - from >= 60_000) {
+        fps.push((1000 * n) / (t - from));
+        n = 0;
+        from = t;
+      }
+    }
+    expect(slowest).toBeLessThan(22.5);
+    expect(fps[3]).toBeGreaterThan(70);
   });
 
   it('a faster pace that plainly fails is left again within a second, and not tried again for a minute', () => {

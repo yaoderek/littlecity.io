@@ -1015,5 +1015,8 @@
   "River town": "Pueblo de río",
   "Farming village": "Aldea de granjas",
   "Hill town": "Pueblo de colina",
-  "Garden town": "Pueblo de jardines"
+  "Garden town": "Pueblo de jardines",
+  "The picture is gone": "La imagen ha desaparecido",
+  "Your computer stopped drawing the game. Reload to go on where you were.": "Tu ordenador dejó de dibujar el juego. Recarga para seguir donde estabas.",
+  "Reload": "Recargar"
 }
