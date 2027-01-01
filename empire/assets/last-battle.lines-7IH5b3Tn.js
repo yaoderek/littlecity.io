@@ -1,0 +1,1 @@
+import{t as e}from"./rolldown-runtime-DK3Fl9T5.js";import{s as t}from"./floating-isles.lines-B0rkYy_V.js";var n=e({default:()=>r}),r=t(`last-battle`,{en:{},zh:{},es:{},fr:{},pt:{},ja:{},ko:{},de:{},tr:{}});export{n,r as t};

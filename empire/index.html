@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <script>
+// First thing on the page of the Empire beta, littlecity.io/empire/ (tools/build-empire-beta.mjs puts it there). It runs before
+// anything of the game is fetched. Plain old JavaScript: any browser must be able to read it and be told.
+//
+// 1. Whether this may play: any computer (Derek, 2026-12-30); a phone or a tablet has not the memory, and gets a line and none
+//    of the game. ?pass=1 lets anything in, and is remembered.
+// 2. The address: always the player's own empire. Of the rest only the language and a few switches are kept: no prepared scene,
+//    playtest panel or town link opens here.
+// 3. A wall round the live game's storage, which is the same browser storage. The beta's code is older than the live game's and
+//    may not read its newest towns, so it never sees them: every key and database it asks for is its own (`empire:…`), but
+//    the empire itself, under its real name so that it carries over when Empire comes to the live game, and a few choices
+//    that belong to the player (language, loudness, PostHog's id).
+(function () {
+  var own = 'empire:', S = Storage.prototype, F = IDBFactory.prototype;
+  var shared = /^(lc:graphics\.|lc:quality\.empire$|lc:empire-beta\.|little-city\.(lang|sound|sound-volume|music-volume)$|ph_|__ph)/;
+  var key = function (k) { k = String(k); return shared.test(k) ? k : own + k; };
+  var base = function (n) { n = String(n); return /^little-city-lights(-made)?$/.test(n) ? n : own + n; };
+  var get = S.getItem, set = S.setItem, remove = S.removeItem, open = F.open, drop = F.deleteDatabase;
+  S.getItem = function (k) { return get.call(this, key(k)); };
+  S.setItem = function (k, v) { return set.call(this, key(k), v); };
+  S.removeItem = function (k) { return remove.call(this, key(k)); };
+  S.clear = function () {};
+  F.open = function (n, v) { return v === undefined ? open.call(this, base(n)) : open.call(this, base(n), v); };
+  F.deleteDatabase = function (n) { return drop.call(this, base(n)); };
+
+  var asked = new URLSearchParams(location.search), kept = new URLSearchParams();
+  var pass = asked.get('pass') === '1';
+  try {
+    if (pass) localStorage.setItem('lc:empire-beta.pass', '1');
+    else pass = localStorage.getItem('lc:empire-beta.pass') === '1';
+  } catch (e) { /* no storage: asked again next time */ }
+  ['lang', 'opening', 'analytics', 'graphics', 'quality', 'replay'].forEach(function (k) { if (asked.get(k) !== null) kept.set(k, asked.get(k)); });
+  kept.set('empire', '1');
+  history.replaceState(null, '', location.pathname + '?' + kept);
+
+  // (An iPad says it is a Mac, but no Mac has a touch screen.)
+  var ua = navigator.userAgent, handheld = /Android|iPhone|iPad|iPod|Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  window.lcMayPlay = pass || !handheld;
+
+  // 4. What is typed into the feedback form (src/ui/beta/form.ts) is no key of the game's: a W there must not sail the ship.
+  //    Heard here, before any of the game's own listeners is made.
+  var typed = function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('.lc-beta-form')) return;
+    e.stopImmediatePropagation();
+    if (e.type === 'keydown' && e.key === 'Escape') t.closest('.lc-beta-form').querySelector('[data-ui="beta-close"]').click();
+  };
+  window.addEventListener('keydown', typed, true);
+  window.addEventListener('keyup', typed, true);
+})();
+</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f2ede3" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Little City: Empire (beta)</title>
+    <meta name="description" content="A hand-drawn town diorama builder, free in your browser. Place a few blocks, watch them turn into a town, then watch it come to life." />
+    <meta name="application-name" content="Little City" />
+    <meta name="author" content="Derek Yao" />
+    <meta name="apple-mobile-web-app-title" content="Little City" />
+    <!-- Link previews (iMessage, Discord, Slack, X). Crawlers need absolute URLs and do not run scripts,
+         so every link shows this one picture, whichever town the link carries. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Little City" />
+    <meta property="og:title" content="Little City: Empire (beta)" />
+    <meta property="og:description" content="A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands." />
+    <meta property="og:url" content="https://littlecity.io/empire/" />
+    <meta property="og:image" content="https://littlecity.io/empire/preview.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A little ship in a storm before the eye of a giant kraken." />
+    <!-- The preview is the promo video: apps that play link videos (Discord, Slack, iMessage, Telegram) show it; X shows the still. -->
+    <meta property="og:video" content="https://littlecity.io/empire/preview.mp4" />
+    <meta property="og:video:secure_url" content="https://littlecity.io/empire/preview.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1280" />
+    <meta property="og:video:height" content="800" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Little City: Empire (beta)" />
+    <meta name="twitter:description" content="A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands." />
+    <meta name="twitter:image" content="https://littlecity.io/empire/preview.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/empire/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/empire/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/empire/favicon.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/empire/favicon-96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/empire/icon-192.png" />
+    <link rel="shortcut icon" href="/empire/favicon.ico" />
+    <link rel="apple-touch-icon" href="/empire/apple-touch-icon.png" />
+    <link rel="manifest" href="/empire/manifest.webmanifest" />
+    <!-- seo:data (the game and the site as structured data: tools/seo/site.ts writes them in on deploy) -->
+    <style>html,body{overscroll-behavior:none;color:#3a2f2a;background:#f2ede3;height:100%;margin:0;overflow:hidden}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:fixed;inset:0}.lc-about{clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;width:1px;height:1px;margin:-1px;padding:0;position:absolute;overflow:hidden}#town{touch-action:none;outline:none;width:100%;height:100%;display:block;position:absolute;inset:0}.lc-loading{pointer-events:none;opacity:1;flex-direction:column;justify-content:center;align-items:center;gap:14px;transition:opacity .4s;display:flex;position:fixed;inset:0}.lc-loading[data-state=done]{opacity:0}.lc-loading svg{fill:none;stroke:#3a2f2a;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;width:min(200px,60vw);height:auto;overflow:visible}.lc-loading path{stroke-dasharray:1 2;stroke-dashoffset:0;animation:.45s ease-out backwards lc-draw;animation-delay:calc(var(--i) * .2s)}.lc-loading-line{letter-spacing:.02em;opacity:.75;text-align:center;margin:0;padding:0 16px;font:600 14px/1.2 ui-rounded,SF Pro Rounded,Hiragino Maru Gothic ProN,Nunito,Varela Round,system-ui,-apple-system,Segoe UI,sans-serif}:lang(zh) .lc-loading-line{font-family:ui-rounded,SF Pro Rounded,PingFang SC,Hiragino Sans GB,Microsoft YaHei,system-ui,sans-serif}:lang(ko) .lc-loading-line{word-break:keep-all;font-family:ui-rounded,SF Pro Rounded,Apple SD Gothic Neo,Malgun Gothic,Noto Sans KR,system-ui,sans-serif}@keyframes lc-draw{0%{stroke-dashoffset:1px}to{stroke-dashoffset:0}}.lc-loading[data-state=failed] path{animation:none}@media (prefers-reduced-motion:reduce){.lc-loading path{animation:none}.lc-loading{transition:none}}</style>
+    <link rel="stylesheet" crossorigin href="/empire/assets/pointer-WIxOzpq-.css">
+    <link rel="stylesheet" crossorigin href="/empire/assets/forum-button-Bz6WVGAi.css">
+    <link rel="stylesheet" crossorigin href="/empire/assets/nav-x9A-BONk.css">
+    <link rel="stylesheet" crossorigin href="/empire/assets/app-CDeBY2jL.css">
+  </head>
+  <body>
+    <canvas id="town" aria-label="Little City: your town, drawn in ink and pencil"></canvas>
+    <!-- What the page is, for search engines and screen readers: the game itself is the canvas above.
+         Kept true to the game (tools/seo/site.ts has the long version, published at /about/). -->
+    <main class="lc-about">
+      <h1>Little City: a hand-drawn city builder in your browser</h1>
+      <p>A hand-drawn town diorama builder, free in your browser. Place a few blocks, watch them turn into a town, then watch it come to life.</p>
+      <p>A house beside a tall tower becomes a chapel. Four blocks stacked by the sea become a lighthouse. Then people move in: the miller carries flour to the bakery, boats go out for fish, and some days there's a market or a wedding on the square. The seasons turn and the lamps come on at dusk.</p>
+      <p>Or grow a whole town on a new island, a harbour town, a castle town or a farming village, and just watch it.</p>
+      <p>Works on computers, iPhone, iPad and Android. Made by Derek Yao.</p>
+      <nav><a href="/about/" tabindex="-1">About Little City</a> · <a href="/guide/" tabindex="-1">The almanac: every special building and how to get it</a></nav>
+    </main>
+    <div class="lc-loading" role="status" data-state="loading">
+      <svg viewBox="0 0 200 120" aria-hidden="true">
+        <path pathLength="1" style="--i:0" d="M6 98 C26 94 38 101 58 97 S92 92 112 98 S158 102 176 96 S190 97 195 99" />
+        <path pathLength="1" style="--i:1" d="M20 94 L21 62 L53 61 L52 93" />
+        <path pathLength="1" style="--i:2" d="M14 65 L37 38 L60 64" />
+        <path pathLength="1" style="--i:3" d="M32 94 L33 79 L42 78 L42 93" />
+        <path pathLength="1" style="--i:4" d="M122 95 L130 36 L152 37 L159 93" />
+        <path pathLength="1" style="--i:5" d="M127 50 L156 51 M125 72 L155 73" />
+        <path pathLength="1" style="--i:6" d="M127 36 L130 24 L152 24 L152 36 M131 24 L141 12 L151 24" />
+        <path pathLength="1" style="--i:7" d="M168 22 L180 15 M172 30 L186 29 M170 38 L181 44" />
+        <path pathLength="1" style="--i:8" d="M70 108 C80 105 88 110 99 107 M104 112 C112 109 118 113 128 110" />
+      </svg>
+      <p class="lc-loading-line">Drawing your town…</p>
+    </div>
+    <script>
+      // The loading line in the player's language, before the game's code arrives. Picks the language the
+      // way src/i18n pickLang() does (?lang=, the menu's choice, the browser's languages); keep the two in step.
+      var lcWords = (function () {
+        var words = {
+          zh: ['正在画你的小镇…', '这个浏览器画不出小镇。请刷新页面，或者换个浏览器试试。', 'zh-Hans'],
+          es: ['Dibujando tu pueblo…', 'Este navegador no pudo dibujar el pueblo. Prueba a recargar, o usa otro navegador.', 'es'],
+          fr: ['On dessine ta ville…', 'Ce navigateur n’a pas pu dessiner la ville. Recharge la page, ou essaie un autre navigateur.', 'fr'],
+          pt: ['Desenhando sua cidade…', 'Este navegador não conseguiu desenhar a cidade. Tente recarregar ou use outro navegador.', 'pt'],
+          ja: ['町をかいています…', 'このブラウザでは町をかけませんでした。再読み込みするか、別のブラウザで試してください。', 'ja'],
+          ko: ['마을을 그리는 중…', '이 브라우저에서는 마을을 그릴 수 없어요. 새로고침하거나 다른 브라우저로 열어 보세요.', 'ko'],
+          de: ['Deine Stadt wird gezeichnet…', 'Dieser Browser konnte die Stadt nicht zeichnen. Lade die Seite neu oder versuch einen anderen Browser.', 'de'],
+          tr: ['Kasaban çiziliyor…', 'Bu tarayıcı kasabayı çizemedi. Sayfayı yenile ya da başka bir tarayıcı dene.', 'tr'],
+        };
+        var tags = [];
+        try { tags.push(new URLSearchParams(location.search).get('lang') || '', localStorage.getItem('little-city.lang') || ''); } catch (e) {}
+        tags = tags.concat(navigator.languages || [navigator.language || ''], location.pathname.split('/')[1] || '');
+        for (var i = 0; i < tags.length; i++) {
+          var base = String(tags[i]).toLowerCase().split(/[-_]/)[0];
+          if (base === 'en') return null;
+          if (words[base]) return words[base];
+        }
+        return null;
+      })();
+      if (lcWords) {
+        document.querySelector('.lc-loading-line').textContent = lcWords[0];
+        document.documentElement.lang = lcWords[2];
+      }
+    </script>
+    <script>
+      // A start that fails says so. Only while the loader is still waiting; a later error leaves the town alone.
+      function lcFailed(e) {
+        // A script that never arrived fires on its element; a runtime error fires on window and must be ours.
+        var t = e.target;
+        if (t !== window && !(t && t.tagName === 'SCRIPT')) return;
+        if (t === window && (!e.filename || e.filename.indexOf(location.origin + '/') !== 0)) return;
+        var l = document.querySelector('.lc-loading');
+        if (!l || l.getAttribute('data-state') !== 'loading') return;
+        l.setAttribute('data-state', 'failed');
+        l.querySelector('.lc-loading-line').textContent = window.lcWords ? lcWords[1] : "This browser couldn't draw the town. Try reloading, or another browser.";
+      }
+      window.addEventListener('error', lcFailed, true);
+    </script>
+  <script>
+var lcParts = {"main":"/empire/assets/app-BgoTsYnn.js","preload":["/empire/assets/modulepreload-polyfill-P2Xu9kJm.js","/empire/assets/houses-BYKg73yU.js","/empire/assets/rolldown-runtime-DK3Fl9T5.js","/empire/assets/land-rgal0m6i.js","/empire/assets/phrase-0s9NxMfq.js","/empire/assets/terrain-ChqinEtU.js","/empire/assets/builder-DzzhBE0Z.js","/empire/assets/town-life-xOFy-Sqp.js","/empire/assets/walks-DN3jR1FJ.js","/empire/assets/air-E20fbiEY.js","/empire/assets/warmth-CWpN6Mdb.js","/empire/assets/worldmap-DvxTVzwZ.js","/empire/assets/steep-DJ4038P7.js","/empire/assets/L75.shipyard.scenario-DjiEE0fh.js","/empire/assets/terrain.gen-MSKpZ3D_.js","/empire/assets/discover-BAt_sGAr.js","/empire/assets/longship-CYdW6hAE.js","/empire/assets/eyecam-CdbCbz4l.js","/empire/assets/preload-helper-B-YqkRmX.js","/empire/assets/townmaker-dJSYPN8q.js","/empire/assets/chart-CK_ECk2Q.js","/empire/assets/mist-DjU-pOA0.js","/empire/assets/sea-wild-Dn9DPHB4.js","/empire/assets/plan-CnhWbywm.js","/empire/assets/input-DeXZqX_Y.js","/empire/assets/maplabels-CQQXSZil.js","/empire/assets/mapmarks-6EtBRy3b.js","/empire/assets/first-corner-BC54bhyt.js","/empire/assets/stream-Btab7_vX.js","/empire/assets/cloud-AOHdqtaH.js","/empire/assets/pointer-B-R9rQAo.js","/empire/assets/i18n-BSPv6yMl.js","/empire/assets/dom-CeFDeyWe.js","/empire/assets/thumbs-_-NKS0-A.js","/empire/assets/save-zzmFOQWq.js","/empire/assets/forum-button-BBRX850j.js","/empire/assets/analytics-DvdVt5Ip.js","/empire/assets/collection-DMgCjvc7.js","/empire/assets/nav-BgBdWDkl.js","/empire/assets/towns-BLNtIWUt.js"],"more":["/empire/assets/debug-address-W0LJ5EZY.js","/empire/assets/treasures-DNlMK1yo.js","/empire/assets/fleet.rules-v7LLbhHP.js","/empire/assets/iron-city.rules-CvYZxgbo.js","/empire/assets/beats-D4NiqFFL.js","/empire/assets/town-ships.rules-CGcR1HCn.js","/empire/assets/sound-CIIDhcuw.js","/empire/assets/helm-CAYNG-gd.js","/empire/assets/floating-isles.lines-B0rkYy_V.js","/empire/assets/town-attack.lines-C_L7ryLk.js","/empire/assets/colossus.rules-8p_8LCP6.js","/empire/assets/rough-sea.lines-B0NPrz69.js","/empire/assets/fogbank-DoBHOE0g.js","/empire/assets/fogbank-CVOxodra.css","/empire/assets/films.rules-DTAWsLB7.js","/empire/assets/great.show-Cvx1HINC.js","/empire/assets/great-Cf0wQTMy.css","/empire/assets/first-sale.lines-k7S1W6DV.js","/empire/assets/bread-plan-CjPBpbhb.js","/empire/assets/bread-plan-DGf_qol3.css","/empire/assets/last-battle.lines-7IH5b3Tn.js","/empire/assets/mood.rules-CE_osIT3.js","/empire/assets/mending.rules-CSNKeyVU.js","/empire/assets/command.lines-KIAPNanV.js","/empire/assets/wonder-task.lines-BWKzjUr3.js","/empire/assets/blast.show-CrmjHfbg.js","/empire/assets/blast-CNuxQ498.css","/empire/assets/town-guns.show-Bp2HRT7q.js","/empire/assets/town-guns-CZ-EqpbR.css","/empire/assets/town-guns.lines-BD7I-dS_.js","/empire/assets/where.lines-PjoLYPCQ.js","/empire/assets/where-0rVvZ6Fb.js","/empire/assets/town-guns.rules-DZtd6E1Q.js","/empire/assets/firepool.system-DCt0lyDX.js","/empire/assets/her-harpoon.rules-BmL0BqYa.js","/empire/assets/block-kinds.rules-RwiCHobP.js","/empire/assets/lights-main-DjwPCxD7.js","/empire/assets/lights-main-7HD0Xf_s.css","/empire/assets/ashore.rules-BbDKkEPF.js","/empire/assets/fishing.rules-BQpBWp9d.js","/empire/assets/floating-isles.rules-BOTs1Kmx.js","/empire/assets/red-fort.rules-CpfpYl2K.js","/empire/assets/swordfish.rules-Dwu6MWmr.js","/empire/assets/manta.rules-h4gCMzPt.js","/empire/assets/content-all-DyUvW8E6.js","/empire/assets/sea-art-1TUBe6bz.js","/empire/assets/crew-PRrryrbW.js","/empire/assets/storm.system-CRzvLv16.js","/empire/assets/leaf.draw-nnOpNgPh.js","/empire/assets/hunts.lines-U7H_PeMB.js","/empire/assets/longship.lines-DwPdIpbL.js","/empire/assets/spots-C3OmR0CI.js","/empire/assets/content-all-Yb4YfXq4.js","/empire/assets/content-all-DFL_om78.css","/empire/assets/sirens.lines-Cjk16yiB.js","/empire/assets/sound-room.lines-p-kWUeOU.js","/empire/assets/content-all-CfyU_Y1S.js","/empire/assets/score-C5rFK7Xc.js","/empire/assets/film-ekIioctE.js"],"later":["/empire/assets/sirens.draw-BA0_88SX.js","/empire/assets/content-later-XroE0NlV.js"],"langs":{"en":["/empire/assets/en-GKAwM7z0.js"],"de":["/empire/assets/de-DUvFb2vE.js","/empire/assets/de-6geStc9Z.js"],"es":["/empire/assets/es-CMLpNyq1.js","/empire/assets/es-E-lc7vzI.js"],"fr":["/empire/assets/fr-zP5GF06Z.js","/empire/assets/fr-un1uqbMd.js"],"ja":["/empire/assets/ja-DgK6ACVS.js","/empire/assets/ja-whpz9iXd.js"],"ko":["/empire/assets/ko-CtWm74yt.js","/empire/assets/ko-BGpmiT7M.js"],"pt":["/empire/assets/pt-Cqiaobdo.js","/empire/assets/pt-CS86pd5n.js"],"tr":["/empire/assets/tr-CoT9WVQw.js","/empire/assets/tr-D5eJdUUs.js"],"zh":["/empire/assets/zh-C0hHSpK_.js","/empire/assets/zh-hBqsKplG.js"]},"world":"/empire/assets/world-ns0hZ0m6.bin","worldSize":6262700,"sizes":{"/empire/assets/app-BgoTsYnn.js":67073,"/empire/assets/modulepreload-polyfill-P2Xu9kJm.js":392,"/empire/assets/houses-BYKg73yU.js":6499,"/empire/assets/rolldown-runtime-DK3Fl9T5.js":154,"/empire/assets/land-rgal0m6i.js":10928,"/empire/assets/phrase-0s9NxMfq.js":174,"/empire/assets/terrain-ChqinEtU.js":67796,"/empire/assets/builder-DzzhBE0Z.js":43087,"/empire/assets/town-life-xOFy-Sqp.js":32461,"/empire/assets/walks-DN3jR1FJ.js":1307,"/empire/assets/air-E20fbiEY.js":61551,"/empire/assets/warmth-CWpN6Mdb.js":247,"/empire/assets/worldmap-DvxTVzwZ.js":35042,"/empire/assets/steep-DJ4038P7.js":1048,"/empire/assets/L75.shipyard.scenario-DjiEE0fh.js":150213,"/empire/assets/terrain.gen-MSKpZ3D_.js":20290,"/empire/assets/discover-BAt_sGAr.js":183595,"/empire/assets/longship-CYdW6hAE.js":6016,"/empire/assets/eyecam-CdbCbz4l.js":24713,"/empire/assets/preload-helper-B-YqkRmX.js":836,"/empire/assets/townmaker-dJSYPN8q.js":29205,"/empire/assets/chart-CK_ECk2Q.js":984,"/empire/assets/mist-DjU-pOA0.js":18894,"/empire/assets/sea-wild-Dn9DPHB4.js":25954,"/empire/assets/plan-CnhWbywm.js":187271,"/empire/assets/input-DeXZqX_Y.js":717,"/empire/assets/maplabels-CQQXSZil.js":49568,"/empire/assets/mapmarks-6EtBRy3b.js":6802,"/empire/assets/first-corner-BC54bhyt.js":146,"/empire/assets/stream-Btab7_vX.js":3775,"/empire/assets/cloud-AOHdqtaH.js":1209,"/empire/assets/pointer-B-R9rQAo.js":260897,"/empire/assets/i18n-BSPv6yMl.js":1515,"/empire/assets/dom-CeFDeyWe.js":18905,"/empire/assets/thumbs-_-NKS0-A.js":12858,"/empire/assets/save-zzmFOQWq.js":9415,"/empire/assets/forum-button-BBRX850j.js":4495,"/empire/assets/analytics-DvdVt5Ip.js":4508,"/empire/assets/collection-DMgCjvc7.js":14745,"/empire/assets/nav-BgBdWDkl.js":9997,"/empire/assets/towns-BLNtIWUt.js":2131,"/empire/assets/debug-address-W0LJ5EZY.js":152,"/empire/assets/treasures-DNlMK1yo.js":151,"/empire/assets/fleet.rules-v7LLbhHP.js":140351,"/empire/assets/iron-city.rules-CvYZxgbo.js":59399,"/empire/assets/beats-D4NiqFFL.js":38865,"/empire/assets/town-ships.rules-CGcR1HCn.js":7516,"/empire/assets/sound-CIIDhcuw.js":36625,"/empire/assets/helm-CAYNG-gd.js":4994,"/empire/assets/floating-isles.lines-B0rkYy_V.js":1332,"/empire/assets/town-attack.lines-C_L7ryLk.js":308,"/empire/assets/colossus.rules-8p_8LCP6.js":149728,"/empire/assets/rough-sea.lines-B0NPrz69.js":453,"/empire/assets/fogbank-DoBHOE0g.js":171478,"/empire/assets/fogbank-CVOxodra.css":2258,"/empire/assets/films.rules-DTAWsLB7.js":14613,"/empire/assets/great.show-Cvx1HINC.js":87897,"/empire/assets/great-Cf0wQTMy.css":274,"/empire/assets/first-sale.lines-k7S1W6DV.js":379,"/empire/assets/bread-plan-CjPBpbhb.js":69345,"/empire/assets/bread-plan-DGf_qol3.css":1367,"/empire/assets/last-battle.lines-7IH5b3Tn.js":185,"/empire/assets/mood.rules-CE_osIT3.js":7676,"/empire/assets/mending.rules-CSNKeyVU.js":11077,"/empire/assets/command.lines-KIAPNanV.js":481,"/empire/assets/wonder-task.lines-BWKzjUr3.js":438,"/empire/assets/blast.show-CrmjHfbg.js":10745,"/empire/assets/blast-CNuxQ498.css":1180,"/empire/assets/town-guns.show-Bp2HRT7q.js":110682,"/empire/assets/town-guns-CZ-EqpbR.css":4396,"/empire/assets/town-guns.lines-BD7I-dS_.js":1104,"/empire/assets/where.lines-PjoLYPCQ.js":229,"/empire/assets/where-0rVvZ6Fb.js":3199,"/empire/assets/town-guns.rules-DZtd6E1Q.js":4168,"/empire/assets/firepool.system-DCt0lyDX.js":7228,"/empire/assets/her-harpoon.rules-BmL0BqYa.js":4142,"/empire/assets/block-kinds.rules-RwiCHobP.js":687,"/empire/assets/lights-main-DjwPCxD7.js":167825,"/empire/assets/lights-main-7HD0Xf_s.css":20258,"/empire/assets/ashore.rules-BbDKkEPF.js":4361,"/empire/assets/fishing.rules-BQpBWp9d.js":956,"/empire/assets/floating-isles.rules-BOTs1Kmx.js":8236,"/empire/assets/red-fort.rules-CpfpYl2K.js":1618,"/empire/assets/swordfish.rules-Dwu6MWmr.js":7532,"/empire/assets/manta.rules-h4gCMzPt.js":1929,"/empire/assets/content-all-DyUvW8E6.js":2738,"/empire/assets/sea-art-1TUBe6bz.js":836,"/empire/assets/crew-PRrryrbW.js":1604,"/empire/assets/storm.system-CRzvLv16.js":8776,"/empire/assets/leaf.draw-nnOpNgPh.js":21381,"/empire/assets/hunts.lines-U7H_PeMB.js":313,"/empire/assets/longship.lines-DwPdIpbL.js":211,"/empire/assets/spots-C3OmR0CI.js":592,"/empire/assets/content-all-Yb4YfXq4.js":129046,"/empire/assets/content-all-DFL_om78.css":854,"/empire/assets/sirens.lines-Cjk16yiB.js":478,"/empire/assets/sound-room.lines-p-kWUeOU.js":185,"/empire/assets/content-all-CfyU_Y1S.js":2847,"/empire/assets/score-C5rFK7Xc.js":16483,"/empire/assets/film-ekIioctE.js":53018,"/empire/assets/en-GKAwM7z0.js":27063,"/empire/assets/de-DUvFb2vE.js":33924,"/empire/assets/de-6geStc9Z.js":30295,"/empire/assets/es-CMLpNyq1.js":33041,"/empire/assets/es-E-lc7vzI.js":29895,"/empire/assets/fr-zP5GF06Z.js":33822,"/empire/assets/fr-un1uqbMd.js":30509,"/empire/assets/ja-DgK6ACVS.js":35354,"/empire/assets/ja-whpz9iXd.js":30918,"/empire/assets/ko-CtWm74yt.js":34591,"/empire/assets/ko-BGpmiT7M.js":30588,"/empire/assets/pt-Cqiaobdo.js":33105,"/empire/assets/pt-CS86pd5n.js":29774,"/empire/assets/tr-CoT9WVQw.js":34192,"/empire/assets/tr-D5eJdUUs.js":29804,"/empire/assets/zh-C0hHSpK_.js":34541,"/empire/assets/zh-hBqsKplG.js":30337,"/empire/assets/world-ns0hZ0m6.bin":848127},"keep":true,"tell":{"key":"phc_wH3EVT5HfTHYA6wyxfBgjdroPpmFmhWcVMsZa4jrsBjP","host":"https://us.i.posthog.com","build":"empire-787bc1841"}};
+// Last thing on the page of the Empire beta (./head.js): fetches the game, or says why not. `lcParts` is written by the build.
+(function (parts) {
+  if (window.lcMayPlay) {
+    var ask = function (href) {
+      var l = document.createElement('link'), css = /\.css$/.test(href);
+      l.rel = css ? 'preload' : 'modulepreload'; l.crossOrigin = ''; l.href = href;
+      if (css) l.as = 'style';
+      document.head.appendChild(l);
+    };
+    parts.preload.forEach(ask);
+    var s = document.createElement('script');
+    s.type = 'module'; s.crossOrigin = ''; s.src = parts.main;
+    document.body.appendChild(s);
+    // And all that it will ask for in its turn, at once: the Empire's code, its words in her language (as src/i18n pickLang finds it:
+    // a wrong guess costs a file), and the world every new Empire opens in (tools/bake-world.main.ts; src/app/baked-world.ts takes it).
+    var lang = 'en', said = [new URLSearchParams(location.search).get('lang')];
+    try { said.push(localStorage.getItem('little-city.lang')); } catch (e) { /* not known */ }
+    said = said.concat(navigator.languages || [navigator.language]);
+    for (var i = 0; i < said.length; i++) {
+      var tag = said[i] && String(said[i]).toLowerCase().split(/[-_]/)[0];
+      if (tag && parts.langs[tag]) { lang = tag; break; }
+    }
+    parts.more.concat(parts.langs[lang]).forEach(ask);
+    var first = parts.preload.concat(parts.main, parts.more, parts.langs[lang], parts.world);
+    first = first.filter(function (f, i) { return first.indexOf(f) === i; });
+    try { performance.setResourceTimingBufferSize(1000); } catch (e) { /* 250 of them, then */ }
+    var worldHas = 0, worldGone = false;
+    /** One file, read to its end. No byte of it for 25 s is a failure: a line that died says nothing by itself. */
+    var fetched = function (href, how, heard) {
+      return new Promise(function (ok, no) {
+        var stop = window.AbortController ? new AbortController() : null, quiet = 0;
+        var end = function (then, x) { clearTimeout(quiet); then(x); };
+        var alive = function () { clearTimeout(quiet); quiet = setTimeout(function () { if (stop) stop.abort(); no(new Error('no answer')); }, 25000); };
+        alive();
+        fetch(href, { cache: how, signal: stop ? stop.signal : undefined }).then(function (r) {
+          if (!r.ok) throw Object.assign(new Error('answer ' + r.status), { status: r.status });
+          if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b) { end(ok, b); });
+          var from = r.body.getReader(), got = [], size = 0;
+          var next = function () {
+            return from.read().then(function (part) {
+              if (part.done) {
+                var all = new Uint8Array(size), at = 0;
+                got.forEach(function (g) { all.set(g, at); at += g.length; });
+                return end(ok, all.buffer);
+              }
+              alive();
+              got.push(part.value);
+              size += part.value.length;
+              if (heard) heard(size);
+              return next();
+            });
+          };
+          return next();
+        }).catch(function (e) { end(no, e); });
+      });
+    };
+    /** The same, asked for again when it fails (a second later, then two, four …). A file that is not there is not asked for again. */
+    var surely = function (href, times, how, heard) {
+      return fetched(href, how, heard).catch(function (e) {
+        if (times < 2 || e.status === 404) throw e;
+        return new Promise(function (go) { setTimeout(go, 1000 * Math.pow(2, 5 - Math.min(5, times))); }).then(function () { return surely(href, times - 1, how, heard); });
+      });
+    };
+    // The world is only a help: without it (null) the game makes its own, in seconds. So nobody waits for it once the code is here: not
+    // when nothing of it came for 4 s, nor when the rest would take over 10 s. (2026-12-31: on lines that stall, in China, it was waited
+    // for 80 to 100 s.)
+    if (parts.world && window.fetch) parts.worldSoon = new Promise(function (ok) {
+      var asked = performance.now(), had = 0, quiet = 0, watch = setInterval(function () {
+        quiet = worldHas > had ? 0 : quiet + 1;
+        had = worldHas;
+        if (here < first.length - 1) return;
+        var left = had ? (parts.worldSize - had) * (performance.now() - asked) / had : Infinity;
+        if (quiet >= 4 || (quiet > 0 && left > 10000)) give(null);
+      }, 1000);
+      var give = function (b) {
+        if (!b) worldGone = true;
+        clearInterval(watch);
+        ok(b);
+      };
+      surely(parts.world, 2, 'default', function (n) { worldHas = n; }).then(give, function () { give(null); });
+    });
+    // How long it took to be up, or that the player left before it was: one event a visit, `empire_loaded` {seconds, up, broke, and `spent`}.
+    var since = Date.now(), told = false, broke = '', up = 0, drawn = null;
+    // Where the time went: whole seconds since the page was asked for, null for what had not come yet. `page`: this script ran. `fetched`:
+    // the last of the game's files (code, styles, its world) that came before it `ran`: all its code had, and the first frame was asked
+    // for. `framed`: that frame was worked through. `drawn`: the loading drawing had given way to the first picture (a new Empire's film
+    // may play before the game under it is up: `up` and `seconds` are the game's). `files`, `kb`: those
+    // files, and what of them came over the line (0: kept from a visit before).
+    // `hidden`: seconds the page lay behind another (nothing is drawn there). `tries`: how often it had begun again by itself (`rescue`).
+    var whole = function (ms) { return ms === null ? null : Math.round(ms / 1000); };
+    var began = performance.now(), hiddenFor = 0, hiddenAt = document.hidden ? 0 : null;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) hiddenAt = performance.now();
+      else if (hiddenAt !== null) { hiddenFor += performance.now() - hiddenAt; hiddenAt = null; }
+    });
+    // The files are kept here for her next visit (./keep.js), once the game is up. `kept`: this visit had them from there.
+    var keeper = navigator.serviceWorker, kept = !!(keeper && keeper.controller);
+    var keep = function () {
+      if (!keeper) return;
+      if (!parts.keep) return void keeper.getRegistration('/empire/').then(function (r) { if (r) r.unregister(); }).catch(function () { /* none */ });
+      var had = function (worker) { worker.postMessage({ keep: performance.getEntriesByType('resource').map(function (e) { return e.name; }) }); };
+      // (And once more as it takes the page over: what was asked for between the two went past it.)
+      if (!keeper.controller) keeper.addEventListener('controllerchange', function () { if (keeper.controller) had(keeper.controller); });
+      keeper.register('/empire/sw.js', { scope: '/empire/' }).then(function () { return keeper.ready; }).then(function (r) {
+        had(r.active);
+        // (And what was still on its way then: on a slow computer the map's worker was.)
+        setTimeout(function () { if (r.active) had(r.active); }, 30000);
+      }).catch(function () { /* fetched next time, as ever */ });
+    };
+    var TRIES = 'lc:empire-beta.tries', tries = 0;
+    try { tries = Number(sessionStorage.getItem(TRIES)) || 0; } catch (e) { /* the first, then */ }
+    var mark = function (name) { var m = performance.getEntriesByName('lc:' + name)[0]; return m ? m.startTime : null; };
+    var spent = parts.spent = function () {
+      var ran = mark('asked'), last = null, files = 0, bytes = 0;
+      performance.getEntriesByType('resource').forEach(function (r) {
+        if (!/\/empire\/assets\/[^?]*\.(js|css)$|\/world-[^/]*\.bin$/.test(r.name) || !r.responseEnd || (ran !== null && r.responseEnd > ran)) return;
+        files++;
+        bytes += r.transferSize || 0;
+        last = Math.max(last || 0, r.responseEnd);
+      });
+      return { page: whole(began), fetched: whole(last), ran: whole(ran), framed: whole(mark('first-frame')), drawn: whole(drawn), hidden: whole(hiddenFor + (hiddenAt === null ? 0 : performance.now() - hiddenAt)), files: files, kb: Math.round(bytes / 1024) };
+    };
+    var tell = function () {
+      if (told || !parts.tell.key || navigator.webdriver || navigator.doNotTrack === '1' || /[?&]analytics=off/.test(location.search)) return;
+      told = true;
+      var who = null, went = {};
+      try { who = JSON.parse(localStorage.getItem('ph_' + parts.tell.key + '_posthog')).distinct_id; } catch (e) { /* not known here yet */ }
+      try { went = spent(); } catch (e) { /* the rest is told all the same */ }
+      navigator.sendBeacon(parts.tell.host + '/i/v0/e/', JSON.stringify({
+        api_key: parts.tell.key, event: 'empire_loaded', distinct_id: who || 'loading-' + since.toString(36) + '-' + Math.random().toString(36).slice(2),
+        properties: { seconds: Math.round(((up || Date.now()) - since) / 1000), up: up > 0, broke: broke, page: went.page, fetched: went.fetched, ran: went.ran, framed: went.framed, drawn: went.drawn, hidden: went.hidden, tries: tries, kept: kept, files: went.files, kb: went.kb, known: !!who, mode: 'empire', build: parts.tell.build, lang: document.documentElement.lang, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0, $host: location.host, $pathname: location.pathname, $raw_user_agent: navigator.userAgent },
+      }));
+    };
+    window.addEventListener('pagehide', tell);
+    window.addEventListener('error', function (e) { if (!told && e.message) broke = String(e.message).slice(0, 200); });
+
+    // What the player sees meanwhile: how much of the game has come, then a bar that goes on while it is made ready (it is moved by the
+    // graphics card: the page itself is busy then). (2026-12-31: people left in front of a drawing that stood still.)
+    var say = {
+      en: ['Downloading the game… {n}%', 'Slow connection, still downloading… {n}%', 'The connection dropped. Trying again…', 'The game could not be downloaded. Check your connection and try again.', 'Try again'],
+      zh: ['正在下载游戏… {n}%', '网络较慢，仍在下载… {n}%', '连接中断，正在重试…', '游戏下载失败。请检查网络后重试。', '重试'],
+      es: ['Descargando el juego… {n}%', 'Conexión lenta, sigue descargando… {n}%', 'Se cortó la conexión. Reintentando…', 'No se pudo descargar el juego. Revisa tu conexión e inténtalo de nuevo.', 'Reintentar'],
+      fr: ['Téléchargement du jeu… {n} %', 'Connexion lente, le téléchargement continue… {n} %', 'La connexion a été coupée. Nouvel essai…', 'Le jeu n’a pas pu être téléchargé. Vérifie ta connexion et réessaie.', 'Réessayer'],
+      pt: ['Baixando o jogo… {n}%', 'Conexão lenta, ainda baixando… {n}%', 'A conexão caiu. Tentando de novo…', 'Não foi possível baixar o jogo. Verifique sua conexão e tente de novo.', 'Tentar de novo'],
+      ja: ['ゲームをダウンロード中… {n}%', '接続が遅いですが、ダウンロードは続いています… {n}%', '接続が切れました。もう一度試しています…', 'ゲームをダウンロードできませんでした。接続を確認して、もう一度お試しください。', 'もう一度試す'],
+      ko: ['게임을 내려받는 중… {n}%', '연결이 느리지만 계속 내려받고 있어요… {n}%', '연결이 끊겼어요. 다시 시도하는 중…', '게임을 내려받지 못했어요. 연결을 확인하고 다시 시도해 주세요.', '다시 시도'],
+      de: ['Das Spiel wird heruntergeladen… {n} %', 'Langsame Verbindung, lädt noch… {n} %', 'Die Verbindung ist abgebrochen. Neuer Versuch…', 'Das Spiel konnte nicht heruntergeladen werden. Prüf deine Verbindung und versuch es noch einmal.', 'Noch einmal versuchen'],
+      tr: ['Oyun indiriliyor… %{n}', 'Bağlantı yavaş, indirme sürüyor… %{n}', 'Bağlantı koptu. Yeniden deneniyor…', 'Oyun indirilemedi. Bağlantını kontrol edip yeniden dene.', 'Yeniden dene'],
+    }[(document.documentElement.lang || 'en').slice(0, 2)];
+    var loading = document.querySelector('.lc-loading'), text = loading.querySelector('.lc-loading-line'), drawing = text.textContent;
+    var track = document.createElement('div'), bar = document.createElement('div'), retry = null;
+    track.style.cssText = 'width:min(200px,60vw);height:4px;border-radius:2px;overflow:hidden;background:rgba(58,47,42,.14)';
+    bar.style.cssText = 'height:100%;border-radius:2px;background:#3a2f2a;transform:scaleX(0);transform-origin:0 50%;transition:transform .5s ease-out;will-change:transform';
+    track.appendChild(bar);
+    loading.appendChild(track);
+    var button = function (press) {
+      if (retry) retry.remove();
+      retry = document.createElement('button');
+      retry.textContent = say[4];
+      retry.className = 'lc-loading-line';
+      retry.style.cssText = 'pointer-events:auto;cursor:pointer;opacity:1;color:#f2ede3;background:#3a2f2a;border:0;border-radius:999px;padding:10px 18px';
+      retry.onclick = press;
+      loading.appendChild(retry);
+    };
+    var again = function (n) {
+      told = true;
+      try { sessionStorage.setItem(TRIES, String(n)); } catch (e) { return void location.reload(); }
+      location.reload();
+    };
+    // What of `first` is here, and its share of the whole. (Asked of the browser, not listened for: the page may be too busy to hear.)
+    var here = 0, came = 0, still = 0, ready = false;
+    var look = function () {
+      var have = {}, n = 0, got = 0, all = 0;
+      performance.getEntriesByType('resource').forEach(function (r) {
+        if (r.responseEnd && !(r.responseStatus && r.responseStatus >= 400) && (r.responseStatus || r.decodedBodySize)) have[r.name.slice(location.origin.length)] = true;
+      });
+      first.forEach(function (f) {
+        var size = parts.sizes[f] || 1;
+        all += size;
+        if (have[f] || (f === parts.world && worldGone)) { n++; got += size; } else if (f === parts.world) got += size * Math.min(1, worldHas / parts.worldSize);
+      });
+      still = got > came ? 0 : still + 1;
+      here = n;
+      came = got;
+      return got / all;
+    };
+    var show = function () {
+      if (loading.getAttribute('data-state') !== 'loading' || rescuing || ready) return;
+      var share = look();
+      if (here === first.length || mark('asked') !== null) {
+        ready = true;
+        if (retry) retry.remove();
+        text.textContent = drawing;
+        bar.style.transition = 'transform 20s cubic-bezier(.1,.6,.3,1)';
+        bar.style.transform = 'scaleX(.97)';
+        return;
+      }
+      bar.style.transform = 'scaleX(' + share * 0.7 + ')';
+      text.textContent = say[performance.now() - began > 15000 ? 1 : 0].replace('{n}', Math.floor(share * 100));
+      // Nothing for 6 s: something small is asked for. A browser finds out that a line is dead only when it uses it, and then opens another.
+      if (still > 0 && still % 12 === 0 && window.fetch) fetch('/empire/first.json?' + still, { cache: 'no-store' }).catch(function () { /* so it is */ });
+      // For 15 s: the player may begin again (what has come is kept). For half a minute: what is missing is asked for anew.
+      if (still === 30) button(function () { again(tries); });
+      if (still === 0 && retry) { retry.remove(); retry = null; }
+      if (still >= 60) rescue('nothing came for half a minute', true);
+    };
+    // A file did not come. A page cannot ask for the same piece of code twice, so all of it is fetched here, each file as often as it takes,
+    // into the browser's own store, and the page begins again with everything there. The page itself first: a newer beta may have
+    // been published since, and the old one's files are gone.
+    var rescuing = false, failed = false;
+    var lost = function () {
+      loading.setAttribute('data-state', 'failed');
+      text.textContent = say[3];
+      track.style.display = 'none';
+      button(function () { again(0); });
+      window.addEventListener('online', function () { again(0); });
+    };
+    var rescue = function (why, slow) {
+      if (!slow) failed = true;
+      if (rescuing || mark('asked') !== null) return;
+      rescuing = true;
+      broke = why;
+      if (tries >= 3 || !window.fetch) return lost();
+      loading.setAttribute('data-state', 'loading');
+      text.textContent = say[2];
+      if (retry) retry.remove();
+      surely(location.pathname, 5, 'reload').then(function (page) {
+        if (new TextDecoder().decode(page).indexOf(parts.main) < 0) return;
+        var left = first.slice(), done = 0;
+        var one = function () {
+          var f = left.shift();
+          if (!f) return;
+          // (Begun again and still not whole: what is kept of it may be spoilt, so it is fetched past that.)
+          return surely(f, 5, tries ? 'reload' : 'default').then(function () {
+            bar.style.transform = 'scaleX(' + (++done / first.length) * 0.7 + ')';
+            return one();
+          });
+        };
+        return Promise.all([one(), one(), one(), one(), one(), one()]);
+      }).then(function () {
+        // (Only slow, and it has all come meanwhile: the page goes on as it is.)
+        look();
+        if (!failed && (mark('asked') !== null || here === first.length)) rescuing = false;
+        else again(tries + 1);
+      }, function () {
+        if (mark('asked') === null) lost();
+      });
+    };
+    s.onerror = function () { rescue('the game could not be fetched'); };
+    var unfetched = function (e) {
+      var said = String((e.payload || e.reason || e.error || e).message || e.message || '');
+      if (/dynamically imported module|importing a module script|unable to preload|module script failed/i.test(said)) rescue(said.slice(0, 200));
+    };
+    ['vite:preloadError', 'unhandledrejection', 'error'].forEach(function (k) { window.addEventListener(k, unfetched); });
+    // Once the game is up nothing reads `empire=1` again, and it goes out of the address (./head.js puts it back on a reload).
+    var tidy = setInterval(function () {
+      var l = document.querySelector('.lc-loading');
+      if (l && !up) show();
+      if (drawn === null && (!l || l.style.opacity === '0')) drawn = performance.now();
+      if (up && drawn !== null) {
+        clearInterval(tidy);
+        tell();
+        setTimeout(keep, 15000);
+      }
+      if (up || !document.querySelector('[data-ui="menu-button"]') || (l && l.getAttribute('data-state') !== 'done')) return;
+      up = Date.now();
+      try { sessionStorage.removeItem(TRIES); } catch (e) { /* none was kept */ }
+      var q = new URLSearchParams(location.search);
+      q.delete('empire');
+      history.replaceState(history.state, '', location.pathname + (String(q) ? '?' + q : '') + location.hash);
+    }, 500);
+    return;
+  }
+  var words = {
+    en: ['The Empire beta only runs on computers for now, not phones or tablets.', 'Back to Little City'],
+    zh: ['帝国测试版目前只能在电脑上运行，不支持手机和平板。', '返回 Little City'],
+    es: ['Por ahora, la beta de Imperio solo funciona en ordenadores, no en móviles ni tabletas.', 'Volver a Little City'],
+    fr: ['Pour l’instant, la bêta d’Empire ne fonctionne que sur ordinateur, pas sur téléphone ni tablette.', 'Retour à Little City'],
+    pt: ['Por enquanto, o beta do Império só funciona em computadores, não em celulares ou tablets.', 'Voltar a Little City'],
+    ja: ['帝国ベータ版は、今のところパソコンでのみ遊べます。スマートフォンとタブレットには対応していません。', 'Little City に戻る'],
+    ko: ['제국 베타는 아직 컴퓨터에서만 할 수 있어요. 휴대폰과 태블릿은 지원하지 않아요.', 'Little City로 돌아가기'],
+    de: ['Die Imperium-Beta läuft vorerst nur auf Computern, nicht auf Handys oder Tablets.', 'Zurück zu Little City'],
+    tr: ['İmparatorluk betası şimdilik yalnızca bilgisayarlarda çalışıyor, telefon ve tabletlerde değil.', 'Little City’ye dön'],
+  }[(document.documentElement.lang || 'en').slice(0, 2)];
+  var line = document.querySelector('.lc-loading-line'), a = document.createElement('a');
+  line.textContent = words[0];
+  a.textContent = words[1]; a.href = '/'; a.className = 'lc-loading-line';
+  a.style.cssText = 'pointer-events:auto;color:inherit;opacity:1';
+  line.parentNode.appendChild(a);
+  document.querySelector('.lc-loading').setAttribute('data-state', 'shut');
+})(lcParts);
+</script>
+  </body>
+</html>

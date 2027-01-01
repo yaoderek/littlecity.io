@@ -1,0 +1,1 @@
+function e(e,t,n=String){return t?e.replace(/\{(\w+)\}/g,(e,r)=>{let i=t[r];return i===void 0?e:typeof i==`number`?n(i):i}):e}var t=new Set;function n(n,r){return t.add(n),e(n,r)}function r(){return t}export{n,r,e as t};

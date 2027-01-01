@@ -1,0 +1,1 @@
+function e(e,t){let n=new URLSearchParams(e);return n.set(`opening`,t?`0`:`1`),`?${n.toString()}`}function t(e){return new URLSearchParams(e).get(`opening`)===`0`}export{t as n,e as t};

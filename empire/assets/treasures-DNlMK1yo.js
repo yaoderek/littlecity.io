@@ -1,0 +1,1 @@
+var e={colours:{map:`colours`},fireflies:{map:`fireflies`},stripes:{map:`stripes`,pace:1.15},parrot:{map:`parrot`},goldgun:{map:`goldgun`},ghost:{map:`ghost`},goldhead:{map:`goldhead`},fishbowl:{map:`fishbowl`},kite:{map:`kite`}};export{e as t};

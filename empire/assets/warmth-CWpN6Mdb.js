@@ -1,0 +1,1 @@
+var e=[[0,0,-1,-1],[1,0,0,-.8],[1,.3,1,-.6],[-.2,.6,.5,-.5]],t=256;function n(n,r){let i=e.length,a=Math.min(i-1,Math.max(0,n/t-.5)),o=Math.min(i-1,Math.max(0,r/t-.5)),s=Math.min(i-2,Math.floor(a)),c=Math.min(i-2,Math.floor(o)),l=a-s,u=o-c,d=e=>e*e*(3-2*e),f=e[c][s],p=e[c][s+1],m=e[c+1][s],h=e[c+1][s+1],g=d(l),_=d(u);return f+(p-f)*g+(m-f)*_+(f-p-m+h)*g*_}export{n as t};

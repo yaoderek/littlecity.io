@@ -1,0 +1,1 @@
+function e(e){let t=e.getExtension(`WEBGL_provoking_vertex`);return t?.provokingVertexWEBGL(t.FIRST_VERTEX_CONVENTION_WEBGL),t!==null}export{e as t};
