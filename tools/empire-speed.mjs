@@ -264,14 +264,14 @@ try {
       summarize(profile);
     }
     if (flags.busy) {
-      // (Fighting 57) --busy rate,from: from `from` seconds on, no profiler (it doubles the work), the processor slowed `rate` times (1: not):
+      // (Fighting 57) --busy rate,from,settle: from `from` seconds on (and `settle` more, slowed, for the graphics level to find itself: --quality auto), no profiler (it doubles the work), the processor slowed `rate` times (1: not):
       // the main thread's own work in --seconds of play, and the frames that came of it.
-      const [rate, from] = String(flags.busy).split(',').map(Number);
+      const [rate, from, settle] = String(flags.busy).split(',').map(Number);
       const c = await ctx.newCDPSession(page);
       await c.send('Performance.enable');
       await page.waitForTimeout((from || 0) * 1000);
       if (rate > 1) await c.send('Emulation.setCPUThrottlingRate', { rate });
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout((settle || 1) * 1000);
       const read = async () => {
         const m = Object.fromEntries((await c.send('Performance.getMetrics')).metrics.map((q) => [q.name, q.value]));
         return { t: m.Timestamp, task: m.TaskDuration, js: m.ScriptDuration, n: await page.evaluate(() => window.__speed.gaps.length) };
@@ -291,7 +291,7 @@ try {
         fs.writeFileSync(path.join(path.resolve(ROOT, String(flags['save-profile'])), `${label}-${name}-busy.cpuprofile`), JSON.stringify(profile));
       }
       if (rate > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-      console.log(`  [${label}] ${name} busy x${rate}: ${(((b.task - a.task) / T) * 1000).toFixed(0)} ms/s, ${(((b.task - a.task) / n) * 1000).toFixed(2)} ms a frame (script ${(((b.js - a.js) / n) * 1000).toFixed(2)}), ${(n / T).toFixed(1)} frames a second, p95 ${pct(gaps, 0.95).toFixed(0)}, over 50: ${gaps.filter((x) => x > 50).length}, over 100: ${gaps.filter((x) => x > 100).length}`);
+      console.log(`  [${label}] ${name} busy x${rate}: ${(((b.task - a.task) / T) * 1000).toFixed(0)} ms/s, ${(((b.task - a.task) / n) * 1000).toFixed(2)} ms a frame (script ${(((b.js - a.js) / n) * 1000).toFixed(2)}), ${(n / T).toFixed(1)} frames a second, p95 ${pct(gaps, 0.95).toFixed(0)}, over 50: ${gaps.filter((x) => x > 50).length}, over 100: ${gaps.filter((x) => x > 100).length}, graphics ${await page.evaluate(() => window.__lc?.graphics?.now?.() ?? '?')}`);
     }
     let sailFrom = 0;
     let sailProf = null;
