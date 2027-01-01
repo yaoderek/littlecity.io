@@ -238,6 +238,11 @@ interface Registry {
   hidden?: Map<string, (key: string) => boolean>;
   /** (Platform 25) Each owner's list as it last gave it: the same list given again is one whose foes may be kept. (Platform 33) And what was made of each claim, by its place. */
   lists: Map<string, { list: readonly FoeClaim[]; made: (Made | undefined)[] }>;
+  /** (Fighting 57) Every foe as first listed since the rules' tick ended (`restFoes`), and by id, the first of an id; null: to be listed anew. */
+  kept: Foe[] | null;
+  byId: Map<string, Foe> | null;
+  /** (Fighting 57) Whose each foe was when it was last asked for by its id. */
+  whose: Map<string, string>;
   /** (Sea 29) Foes whose sails chain shot tore: their share of pace, and until when. */
   slow?: Map<string, { share: number; until: number }>;
   /** (Fighting 31) Foes a bell dazed: until when. */
@@ -256,9 +261,34 @@ export type Arm = 'mortar' | 'missile' | 'plane';
 const registries = new WeakMap<object, Registry>();
 const registryOf = (ctx: Ctx): Registry => {
   let r = registries.get(ctx);
-  if (!r) registries.set(ctx, (r = { claims: new Map(), owners: null, her: null, gone: null, ships: new Map(), lists: new Map() }));
+  if (!r) registries.set(ctx, (r = { claims: new Map(), owners: null, her: null, gone: null, ships: new Map(), lists: new Map(), kept: null, byId: null, whose: new Map() }));
   return r;
 };
+
+/**
+ * (Fighting 57) The rules' tick is over and the frame is being drawn: nothing sails till the next. What is drawn asked for every foe
+ * afresh a hundred times a frame (40 ms a second of the last battle); from now to the end of this frame they are listed once, and again
+ * after whatever tells an owner something (a hit, a move, a prize). Never while the rules tick: a list there is always the owner's own.
+ */
+let resting = 0;
+let rests = 0;
+export function restFoes(on: boolean): void {
+  resting = on ? ++rests : 0;
+  // (The frame's own end, whatever is left of it: a click between two frames asks the owners.)
+  const mine = resting;
+  if (on) queueMicrotask(() => void (resting === mine && (resting = 0)));
+}
+const keptAt = new WeakMap<Registry, number>();
+/** What was listed for this frame, if it still holds. */
+function atRest(reg: Registry): boolean {
+  if (!resting) return false;
+  if (keptAt.get(reg) !== resting) {
+    keptAt.set(reg, resting);
+    forget(reg);
+  }
+  return true;
+}
+const forget = (reg: Registry): void => void (reg.kept = reg.byId = null);
 
 const finite = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const MOVES: readonly FoeMoves[] = ['drift', 'hold', 'hunt'];
@@ -404,8 +434,13 @@ function foeKept(owner: string, f: FoeClaim, made: (Made | undefined)[] | null, 
  * (Platform 43) `may`: a claim it says no to is left out before a foe is made of it (asked of the claim as it was given, so it says no only to what is wrong for sure).
  */
 export function foesOf(ctx: Ctx, may?: (f: FoeClaim) => boolean): Foe[] {
-  const out: Foe[] = [];
   const reg = registryOf(ctx);
+  // (A list of its own for each who asks: some sort it, some add to it.)
+  if (atRest(reg)) return may ? (reg.kept ??= listAll(reg)).filter(may) : (reg.kept ??= listAll(reg)).slice();
+  return listAll(reg, may);
+}
+function listAll(reg: Registry, may?: (f: FoeClaim) => boolean): Foe[] {
+  const out: Foe[] = [];
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
     const made = sameList(reg, owner, list);
@@ -436,6 +471,23 @@ export function foeBy(ctx: Ctx, owner: string, id: string | null): Foe | undefin
  */
 export function foeById(ctx: Ctx, id: string, afloat = false): Foe | undefined {
   const reg = registryOf(ctx);
+  if (atRest(reg)) {
+    if (!reg.byId) {
+      reg.byId = new Map();
+      for (const f of (reg.kept ??= listAll(reg))) if (!reg.byId.has(f.id)) reg.byId.set(f.id, f);
+    }
+    const f = reg.byId.get(id);
+    return f && afloat && !f.afloat ? reg.kept!.find((g) => g.id === id && g.afloat) : f;
+  }
+  // (Fighting 57) Whoever had it last is asked first (an id is its owner's own: `hulk-3`), and then nobody else need be.
+  const last = reg.whose.get(id), claim = last === undefined ? undefined : reg.claims.get(last);
+  if (claim) {
+    const list = listOf(claim), kept = sameList(reg, last!, list);
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i]!;
+      if (soundClaim(f) && f.id === id && (!afloat || f.afloat !== false)) return foeKept(last!, heldOr(reg, last!, f), kept, i);
+    }
+  }
   let fo: string | null = null, ff: FoeClaim | null = null, made: (Made | undefined)[] | null = null, at = 0;
   for (const owner of ownersOf(reg)) {
     const list = listOf(reg.claims.get(owner)!);
@@ -450,6 +502,8 @@ export function foeById(ctx: Ctx, id: string, afloat = false): Foe | undefined {
     }
   }
   if (!ff || fo === null) return undefined;
+  if (reg.whose.size > 400) reg.whose.clear();
+  reg.whose.set(id, fo);
   return foeKept(fo, heldOr(reg, fo, ff), made, at);
 }
 
@@ -485,6 +539,7 @@ export function takePrize(ctx: Ctx, id: string): boolean {
   const p = prizesOf(ctx).find((x) => x.id === id);
   if (!p) return false;
   registryOf(ctx).claims.get(p.owner)!.hands.taken?.(id);
+  forget(registryOf(ctx));
   return true;
 }
 
@@ -495,6 +550,7 @@ export function moveFoe(ctx: Ctx, id: string, x: number, z: number, heading: num
   const moved = foe && registryOf(ctx).claims.get(foe.owner)!.hands.moved;
   if (!moved) return false;
   moved(id, x, z, heading);
+  forget(registryOf(ctx));
   return true;
 }
 
@@ -504,6 +560,7 @@ export function wholeFoe(ctx: Ctx, id: string): boolean {
   const whole = foe && registryOf(ctx).claims.get(foe.owner)!.hands.whole;
   if (!whole) return false;
   whole(id);
+  forget(registryOf(ctx));
   return true;
 }
 
@@ -524,6 +581,7 @@ export function strikeFoe(ctx: Ctx, id: string): boolean {
   if (!foe) return false;
   const last = foe.taken < foe.hits && foe.taken + 1 >= foe.hits;
   registryOf(ctx).claims.get(foe.owner)!.struck(foe.id);
+  forget(registryOf(ctx));
   if (last) fallen(ctx, foe);
   return true;
 }
@@ -555,6 +613,7 @@ export function blowFoe(ctx: Ctx, id: string, hits: number): boolean {
   if (hands.blow) {
     const last = n > 0 && foe.taken + n >= foe.hits;
     hands.blow(foe.id, n);
+    forget(registryOf(ctx));
     if (last) fallen(ctx, foe);
   }
   else for (let i = 0; i < n; i++) if (!strikeFoe(ctx, id)) break;
@@ -754,6 +813,7 @@ export function hideShips(ctx: Ctx, name: string, hid: (key: string) => boolean)
 /** (Fighting 46) A rules (the sieges) says which foes hold their fire and lie where they are now: listed as if they had no gun. */
 export function holdFoes(ctx: Ctx, held: (owner: string, f: FoeClaim) => boolean): void {
   registryOf(ctx).holds = held;
+  forget(registryOf(ctx));
 }
 const heldOr = (reg: Registry, owner: string, f: FoeClaim): FoeClaim => (reg.holds && f.armed && reg.holds(owner, f) ? { ...f, armed: undefined, moves: undefined, boards: undefined } : f);
 
@@ -763,6 +823,8 @@ export function installFoes(ctx: Ctx): void {
   ctx.claimFoes = (name, list, struck, hands) => {
     reg.claims.set(name, { list, struck, hands: hands ?? {} });
     reg.owners = null;
+    reg.whose.clear();
+    forget(reg);
   };
 }
 

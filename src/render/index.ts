@@ -1224,7 +1224,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         heightRT.scissor.set(...texelsOf(r, x0, z0, size, groundSize, 0));
         aimMap(r);
         sidesOf(viewProjection.multiplyMatrices(mapCamera.projectionMatrix, mapCamera.matrixWorldInverse).elements, sides);
-        for (const p of inUse) p.see(sides, slots.data);
+        for (const p of inUse) p.see(sides, slots.data, 0, slots.moves);
         toHeights();
         renderer.clear(true, true, false);
         renderer.render(scene, mapCamera);
@@ -1769,6 +1769,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     for (const [id, it] of items) {
       removeItem(id, it);
       slots.release(it.slot);
+      it.slot = 0;
     }
     items.clear();
     unseen.clear();
@@ -3175,8 +3176,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // An item's handle. Made out here and not inside syncDressing: a function made in there keeps what
   // syncDressing could see alive for as long as the item lives, which is that edit's dressing and its
   // layout (and through the layout the whole plan): about a megabyte a block placed, never given back.
+  // (Fighting 57: an item let go has slot 0. Each call looked its item up by name, and a thousand hidden things are hidden anew at every frame.)
   const noRelease = (): void => {};
-  const itemHandle = (id: string, entry: DrawnItem): InstanceHandle => makeHandle(() => (items.get(id) === entry ? entry.slot : 0), () => entry.base, noRelease);
+  const itemHandle = (entry: DrawnItem): InstanceHandle => makeHandle(() => entry.slot, () => entry.base, noRelease);
 
   const drawItem = (it: DrawnItem, item: Prop | Actor, span: number): void => {
     const category = it.mover ? 'actor' : 'prop', mesh = itemMesh(item, category, span);
@@ -3297,7 +3299,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const mover = category === 'actor';
         const slot = slots.alloc(mover);
         const entry: DrawnItem = { hash: NaN, drawn: false, mover, slot, base, handle: null as unknown as InstanceHandle, out: '', span };
-        entry.handle = itemHandle(item.id, entry);
+        entry.handle = itemHandle(entry);
         items.set(item.id, (it = entry));
       }
       // (Platform 33: a district dressed anew has a thousand things that are as they were: their keys are not written out again.)
@@ -3331,6 +3333,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (seen.has(id)) continue;
       removeItem(id, it);
       slots.release(it.slot);
+      it.slot = 0;
       items.delete(id);
       unseen.delete(id);
       farThings?.delete(id);
@@ -3362,6 +3365,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         if (!it || added.has(item.id)) continue;
         removeItem(item.id, it);
         slots.release(it.slot);
+        it.slot = 0;
         items.delete(item.id);
         unseen.delete(item.id);
         farThings?.delete(item.id);
@@ -3501,6 +3505,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       const at = slots.matrixOf(it.slot);
       removeItem(item.id, it);
       slots.release(it.slot);
+      it.slot = 0;
       items.delete(item.id);
       unseen.delete(item.id);
       farThings?.delete(item.id);
@@ -4956,7 +4961,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
           offCard.frame(sides, slots.data);
           if (movers.pool.hasDirty()) movers.sync();
         }
-        for (const p of inUse) p.see(sides, slots.data, lifted);
+        for (const p of inUse) p.see(sides, slots.data, lifted, slots.moves);
       }
       moverCaps.forEach((c, i) => (c.visible = moverPools[i]!.mesh.visible && capSlots.size > 0 && (!culling || moverPools[i]!.cutSeen > 0)));
       const depthBuffer = renderer.state.buffers.depth;

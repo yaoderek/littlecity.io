@@ -110,7 +110,7 @@ describe('what an eye sees of a pool', () => {
       else if (what < 0.96) slots.setParams(all[Math.floor(rnd() * 40)]!, 1, 0, 0, rnd() < 0.5 ? -2 : 0);
       else if (what < 0.98) pool.fit(0);
       const eye = eyes[k % 2]![1], sides = sidesOf(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).elements), out = seenRuns(), was = seenRuns();
-      cullPool(pool, sides, slots.data, 1, out);
+      cullPool(pool, sides, slots.data, 1, out, slots.moves);
       for (const x of [...pool.entries.values()].sort((a, b) => a.offset - b.offset)) {
         if (x.count === 0 || !ballAt(x, slots.data, ball)) continue;
         if ([0, 4, 8, 12].some((i) => sides[i]! * ball[0]! + sides[i + 1]! * ball[1]! + sides[i + 2]! * ball[2]! + sides[i + 3]! < -ball[3]! - 1)) continue;

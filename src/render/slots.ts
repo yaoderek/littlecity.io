@@ -34,6 +34,8 @@ export const DEFAULT_PARAMS: readonly [number, number, number, number] = [1, 0, 
 export class SlotTable {
   rows = 4;
   data = new Float32Array(this.rows * SLOT_WIDTH * 4);
+  /** (Fighting 57) How often what is drawn of each slot was moved, shown or hidden (./cull.ts keeps where a slot's things lie until it says so). */
+  moves = new Uint32Array(this.rows * SLOT_COLS);
   /** Goes up when `data` is replaced by a larger array (the texture must be recreated). */
   generation = 0;
   /** Set whenever `data` changes; the view clears it after uploading. */
@@ -125,6 +127,7 @@ export class SlotTable {
     else {
       // A zero matrix collapses every vertex of the slot to one point: nothing is drawn.
       this.data.fill(0, slot * FLOATS, slot * FLOATS + 12);
+      this.moves[slot]!++;
       this.mark(slot);
       this.touch(slot);
     }
@@ -146,6 +149,7 @@ export class SlotTable {
     // By hand: some hundreds a frame, and a subarray is an object each time.
     const from = this.matrix, to = this.data;
     for (let i = 0, a = slot * 12, b = slot * FLOATS; i < 12; i++) to[b + i] = from[a + i]!;
+    this.moves[slot]!++;
     this.mark(slot);
     this.touch(slot);
   }
@@ -209,6 +213,9 @@ export class SlotTable {
     const hidden = new Uint8Array(this.capacity);
     hidden.set(this.hidden);
     this.hidden = hidden;
+    const moves = new Uint32Array(this.capacity);
+    moves.set(this.moves);
+    this.moves = moves;
     const aloof = new Uint8Array(this.capacity);
     aloof.set(this.aloof);
     this.aloof = aloof;

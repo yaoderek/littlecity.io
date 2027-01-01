@@ -40,6 +40,8 @@ export class Lanes {
   private wayAt = -Infinity;
   private her: Spot | null = null;
   known = false;
+  /** The square the ways were last laid from; -1: none. */
+  private from = -1;
 
   /** One tick, `t` seconds of play, she at `her`. `all`: the whole of it now. */
   step(sea: Sea | null, her: Spot, t: number, all = false): void {
@@ -54,14 +56,21 @@ export class Lanes {
         this.measure();
         this.known = true;
         this.wayAt = -Infinity;
+        this.from = -1;
       }
     }
     if (!this.known || (t - this.wayAt < LOOK.ways && t >= this.wayAt)) return;
     [this.wayAt, this.her] = [t, { x: her.x, z: her.z }];
+    // (Fighting 57) From the same square over the same water the ways are as they were.
+    const from = this.cellAt(her);
+    if (from === this.from && from >= 0) return;
+    this.from = from;
     for (const s of ['small', 'great'] as const) this.flood(s, her);
   }
 
   private measure(): void {
+    this.wide.fill(-1);
+    this.between.fill(-1);
     const { wet, room } = this, D = Math.SQRT2;
     for (let i = 0; i < room.length; i++) room[i] = wet[i] ? 99 : 0;
     const near = (i: number, j: number, d: number): void => {
@@ -84,21 +93,29 @@ export class Lanes {
     const cx = Math.floor(x) - X0, cz = Math.floor(z) - Z0;
     return cx < 1 || cz < 1 || cx >= N - 1 || cz >= N - 1 ? 99 : this.room[cx + cz * N]!;
   }
+  /** (Fighting 57) Each square's water and, toward each of its eight neighbours, the least between them: asked tens of thousands of times a flood, worked out once after `measure` (below 0: not yet). */
+  private wide = new Float32Array(G * G).fill(-1);
+  private between = new Float32Array(G * G * 9).fill(-1);
   private roomOf(c: number): number {
+    const had = this.wide[c]!;
+    if (had >= 0) return had;
     const x = (c % G) * CELL, z = Math.floor(c / G) * CELL, r = this.room;
-    return Math.max(r[x + z * N]!, r[x + 1 + z * N]!, r[x + (z + 1) * N]!, r[x + 1 + (z + 1) * N]!);
+    return (this.wide[c] = Math.max(r[x + z * N]!, r[x + 1 + z * N]!, r[x + (z + 1) * N]!, r[x + 1 + (z + 1) * N]!));
   }
-  /** Whether there is so much water all the way between two squares' widest columns. */
-  private open(a: number, b: number, least: number): boolean {
-    const [p, q] = [a, b].map((c) => {
+  /** The least water on the way between the widest columns of a square and of its neighbour (i, j) off. */
+  private leastTo(a: number, i: number, j: number): number {
+    const key = a * 9 + (j + 1) * 3 + i + 1, had = this.between[key]!;
+    if (had >= 0) return had;
+    const [p, q] = [a, a + i + j * G].map((c) => {
       let best = 0;
       const at = [0, 1, N, N + 1].map((k) => (c % G) * CELL + Math.floor(c / G) * CELL * N + k);
-      at.forEach((i, k) => (best = this.room[i]! > this.room[at[best]!]! ? k : best));
+      at.forEach((v, k) => (best = this.room[v]! > this.room[at[best]!]! ? k : best));
       return { x: at[best]! % N, z: Math.floor(at[best]! / N) };
     }) as [Spot, Spot];
     const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 3);
-    for (let i = 0; i <= n; i++) if (this.room[Math.round(p.x + ((q.x - p.x) * i) / (n || 1)) + Math.round(p.z + ((q.z - p.z) * i) / (n || 1)) * N]! < least) return false;
-    return true;
+    let least = Infinity;
+    for (let k = 0; k <= n; k++) least = Math.min(least, this.room[Math.round(p.x + ((q.x - p.x) * k) / (n || 1)) + Math.round(p.z + ((q.z - p.z) * k) / (n || 1)) * N]!);
+    return (this.between[key] = least);
   }
   private cellAt(p: Spot): number {
     const x = Math.floor((p.x - X0) / CELL), z = Math.floor((p.z - Z0) / CELL);
@@ -125,7 +142,7 @@ export class Lanes {
           // (Her own ship, and his at a pier, may lie closer than they would sail.)
           if (room < need && !(d < 6 && room >= 1 && here < need && room >= here)) continue;
           // (But only out from where she lies, never into a slit or over a wall she is close under: it is two columns thick, and would read as a way in.)
-          if (Math.min(here, room) < need + 1.3 && !this.open(c, n, here < need ? 0.5 : SLIT)) continue;
+          if (Math.min(here, room) < need + 1.3 && this.leastTo(c, i, j) < (here < need ? 0.5 : SLIT)) continue;
           const v = d + (i && j ? 3 : 2) + (room < need + 1 ? 4 : room < need + 2 ? 1 : 0);
           if (v < way[n]!) {
             way[n] = v;
