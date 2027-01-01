@@ -101,7 +101,11 @@
       var had = function (worker) { worker.postMessage({ keep: performance.getEntriesByType('resource').map(function (e) { return e.name; }) }); };
       // (And once more as it takes the page over: what was asked for between the two went past it.)
       if (!keeper.controller) keeper.addEventListener('controllerchange', function () { if (keeper.controller) had(keeper.controller); });
-      keeper.register('/empire/sw.js', { scope: '/empire/' }).then(function () { return keeper.ready; }).then(function (r) { had(r.active); }).catch(function () { /* fetched next time, as ever */ });
+      keeper.register('/empire/sw.js', { scope: '/empire/' }).then(function () { return keeper.ready; }).then(function (r) {
+        had(r.active);
+        // (And what was still on its way then: on a slow computer the map's worker was.)
+        setTimeout(function () { if (r.active) had(r.active); }, 30000);
+      }).catch(function () { /* fetched next time, as ever */ });
     };
     var TRIES = 'lc:empire-beta.tries', tries = 0;
     try { tries = Number(sessionStorage.getItem(TRIES)) || 0; } catch (e) { /* the first, then */ }
