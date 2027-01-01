@@ -446,7 +446,6 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       coming.push(...more.filter((s) => !here.has(s.id)));
     },
     update(frame) {
-      const dt = frame;
       newReading();
       lifeFrame();
       // (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, each system's

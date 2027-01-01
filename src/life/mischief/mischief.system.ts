@@ -686,7 +686,6 @@ function addDust(st: State, stage: LifeStage, x: number, y: number, z: number, n
       age: -rand(seed, 'delay', i) * 0.12,
       life: 3.2 + rand(seed, 'life', i) * 1.8,
       misted: false,
-      owed: 0,
     });
   }
 }
