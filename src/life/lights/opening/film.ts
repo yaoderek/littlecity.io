@@ -42,6 +42,8 @@ export interface OpeningHandle {
   t: number;
   /** The hand-over has been reached. */
   over: boolean;
+  /** She tapped it away. */
+  readonly skipped: boolean;
   /** The film's own slowest frame of work after its first second, ms (the storm is the game's frame: `__lc.costs()`). */
   worst: number;
   /** Where the two people are (for tests and pictures). */
@@ -98,6 +100,9 @@ export function playOpening(o: { view: TownView; parent: HTMLElement; hud?: { hi
   const handle: OpeningHandle = {
     t: 0,
     over: false,
+    get skipped() {
+      return !!skip;
+    },
     worst: 0,
     who: () => landfallOn(stage)?.settlers ?? null,
     boat: () => stormFilm(stage)?.boat ?? null,

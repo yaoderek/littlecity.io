@@ -81,7 +81,11 @@ const sizes = Object.fromEntries([...new Set([main, ...preload, ...more, ...Obje
 fs.writeFileSync(path.join(out, 'first.json'), JSON.stringify({ files: [...preload, main, ...more, worldAt], langs }));
 // And every file of this build: the next one published leaves them there, for who has this page open (tools/publish-empire-beta.sh).
 fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(path.join(out, 'assets')).sort().join('\n') + '\n');
-put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, later, langs, world: worldAt, worldSize: fs.statSync(onDisk(worldAt)).size, sizes, tell })};\n${js('start.js')}</script>\n  </body>`);
+// Kept in the browser from visit to visit (tools/empire-beta/keep.js). EMPIRE_KEEP=0 switches it off for everyone by publishing: the
+// worker written then empties what was kept and goes, and the page takes it down too.
+const keep = process.env.EMPIRE_KEEP !== '0';
+fs.writeFileSync(path.join(out, 'sw.js'), `var BUILD = ${JSON.stringify(sha)}, KEEP = ${keep}, FILES = ${JSON.stringify(fs.readdirSync(path.join(out, 'assets')).sort())};\n${js('keep.js')}`);
+put('</body>', `<script>\nvar lcParts = ${JSON.stringify({ main, preload, more, later, langs, world: worldAt, worldSize: fs.statSync(onDisk(worldAt)).size, sizes, keep, tell })};\n${js('start.js')}</script>\n  </body>`);
 html = html.replaceAll('Little City: A hand-drawn city builder in your browser', 'Little City: Empire (beta)').replace('"https://littlecity.io/" />', '"https://littlecity.io/empire/" />');
 // What a link to it shows (Derek, 2026-12-30): the card's ten seconds, silent, and its picture where no film plays; the card's words.
 const line = 'A whole new campaign is in the works, and you can play it early: storms, sea battles, far islands.';
