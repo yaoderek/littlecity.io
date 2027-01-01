@@ -23,9 +23,20 @@ import { evenGaps, GOVERNOR, keenLevel, type Quality } from './quality';
 export const PACER = {
   /** A refresh shorter than this (ms) is a fast screen's (over 83 a second). */
   fast: 12,
-  /** No frame is given more refreshes than fit in this (ms): 60 a second, or 58; and where the ink at half resolution is still too much for that, in this: 30. */
+  /**
+   * No frame is given more refreshes than fit in this (ms): 60 a second, or 58; and where the ink at half resolution is still too much for that, in this:
+   * 45 and more. (It was 34 ms, 30 a second:
+   * players with good cards on 144 Hz screens were kept at 36 by it for an hour. Softer and faster is what they want.)
+   */
   slowest: 17.5,
-  crawl: 34,
+  crawl: 22.5,
+  /**
+   * From a pace slower than the usual the usual one is tried again this often (ms), for ever, whatever the clocks say, and judged only after `warm`: a card
+   * given little to do turns its clock down and takes a second or two to turn it up, and was found too slow in the first half of one.
+   * (One fight of half a minute, and the rest of the visit was at 36 or 48.)
+   */
+  again: 30_000,
+  warm: 2000,
   /** Milliseconds judged together, on this many frames at the fewest. */
   window: 1000,
   frames: 20,
@@ -383,8 +394,9 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
           }
           // Back to what was even before it, as sharp as that was.
           daring = false;
-          dareAt = clock + dareAfter;
-          dareAfter *= 4;
+          const slow = was.every > most(PACER.slowest);
+          dareAt = clock + (slow ? PACER.again : dareAfter);
+          if (!slow) dareAfter *= 4;
           if (held <= PACER.busy) lean = 0;
           return change({ level: Math.max(sharpest, was.level), every: was.every }, by);
         }
@@ -416,7 +428,7 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
         if (!less(to)) return null;
         // (The slower pace at once. The sharper level it has time for is taken as any other, below: not now, with frames late already.)
         if (to.level < level) to = { level, every: to.every };
-        holdTill = clock + hold;
+        holdTill = clock + (to.every > most(PACER.slowest) ? PACER.hold : hold);
         hold = Math.min(PACER.longest, hold * 2);
         return change(to, took);
       }
@@ -435,15 +447,16 @@ export function createPacer({ levels, level: first, sharpest = 0, width, height 
       evenFor++;
       const least = Math.max(1, Math.ceil(w / (PACER.work * refresh)));
       const took = by / eased, quick = best(took, PACER.room, Math.min(every, least));
-      const may = every > least && clock >= Math.max(dareAt, holdTill);
+      const slow = every > most(PACER.slowest), may = (slow || every > least) && clock >= Math.max(dareAt, holdTill);
       // (A pace faster in one step, once it has been quiet for long.)
       if (may && !daring && evenFor >= (dared ? PACER.lull : PACER.first)) {
         was = { level, every };
         daring = dared = true;
         kept = 0;
         // (A stall that passed: back in one step.)
-        if (low && fell) return change({ level: Math.max(sharpest, fell.from.level), every: fell.from.every }, took);
-        return change({ level: every > most(PACER.slowest) ? level : Math.max(level, lean, quick.every < every ? quick.level : 0), every: every - 1 }, took);
+        const next = low && fell ? change({ level: Math.max(sharpest, fell.from.level), every: fell.from.every }, took) : change({ level: slow ? level : Math.max(level, lean, quick.every < every ? quick.level : 0), every: slow ? most(PACER.slowest) : every - 1 }, took);
+        if (slow) quietTill = clock + PACER.warm;
+        return next;
       }
       // (And a sharper level, one at a time: not on the way to a faster pace that would only take it back.)
       const to = best(took, keenLevel(levels[level]) && every >= most(PACER.slowest) ? PACER.spare : PACER.room, every);
