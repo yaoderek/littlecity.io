@@ -60,6 +60,9 @@ export interface Laid {
   ball: Float64Array;
   /** First vertex, vertex count, slot, and 1 for solid + 2 for beams. */
   what: Int32Array;
+  /** (Fighting 57) Of an entry with a slot: its ball where the slot has it (r below 0: hidden), and the slot's count of moves it was worked out at (0: not yet). Kept by ./cull.ts. */
+  lies: Float64Array;
+  as: Uint32Array;
 }
 
 /** A dirty span of vertices: [start, end). */
@@ -116,7 +119,7 @@ export class VertexPool {
   /** (Platform 33) The entries in the order they lie in the arrays, as `inOrder` last gave them; null: to be made again. */
   protected order: PoolEntry[] | null = null;
   /** (Platform 33) What `laid` last gave, and that it is so still (no entry come, gone, moved in the arrays or pointed at another slot). */
-  private flat: Laid = { n: 0, ball: new Float64Array(0), what: new Int32Array(0) };
+  private flat: Laid = { n: 0, ball: new Float64Array(0), what: new Int32Array(0), lies: new Float64Array(0), as: new Uint32Array(0) };
   protected flatIs = false;
 
   protected dirty: Span[] = [];
@@ -284,7 +287,10 @@ export class VertexPool {
       const room = Math.ceil(list.length * 1.25) * 4;
       f.ball = new Float64Array(room);
       f.what = new Int32Array(room);
+      f.lies = new Float64Array(room);
+      f.as = new Uint32Array(room / 4);
     }
+    f.as.fill(0);
     let n = 0;
     for (const e of list) {
       if (e.count === 0) continue;

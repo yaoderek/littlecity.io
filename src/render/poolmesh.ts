@@ -215,12 +215,12 @@ export class PoolMesh {
    * (Platform 33) The passes from here to `whole` draw only what the view with these sides sees of the pool (after `sync`).
    * `slots`: the slot table's numbers; `margin`: columns more than the usual every entry is let out by.
    */
-  see(sides: Sides, slots: Float32Array, margin = 0): void {
+  see(sides: Sides, slots: Float32Array, margin = 0, moves?: Uint32Array): void {
     if (!this.mesh.visible && !this.overlay.visible) return;
     const s = this.geometry.boundingSphere;
     // (All of a chunk in view, as most of those three draws are: drawn whole, its entries not looked at.)
     if (this.cull && s && this.pool.beamEntries === 0 && this.pool.garbage === 0 && wholly(sides, s.center.x, s.center.y, s.center.z, s.radius)) return;
-    cullPool(this.pool, sides, slots, CULL_MARGIN + margin, this.seen);
+    cullPool(this.pool, sides, slots, CULL_MARGIN + margin, this.seen, moves);
     this.culled = true;
     this.shown = this.mesh.visible;
     this.shownOver = this.overlay.visible;
