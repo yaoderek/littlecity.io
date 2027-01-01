@@ -10,6 +10,7 @@ import { isWhole } from '@/core/whole';
 import type { World } from '@/core/world';
 import { newParts } from '@/resolve/parts';
 import { FLOOR_ID_BASE, type ShapePlan, type Structure, type StructureId } from '@/resolve/plan';
+import { movedColumns } from '@/terrain/moved';
 import { deltaBetween } from '@/world/delta';
 
 export interface EditDiff {
@@ -139,7 +140,12 @@ function turnedIn(a: World, b: World, d: EditDiff): void {
  */
 function carriedByGround(prev: ShapePlan, next: ShapePlan, d: EditDiff): void {
   const ha = prev.terrain.height, hb = next.terrain.height;
-  for (let i = 0; i < ha.length; i++) if (ha[i] !== hb[i]) d.ground.set(i, hb[i]! > ha[i]! ? 1 : -1);
+  const set = (i: number): void => {
+    if (ha[i] !== hb[i]) d.ground.set(i, hb[i]! > ha[i]! ? 1 : -1);
+  };
+  const moved = movedColumns(prev.terrain, next.terrain);
+  if (moved) moved.forEach(set);
+  else for (let i = 0; i < ha.length; i++) set(i);
   if (d.ground.size === 0) return;
   const dyOf = (c: CellKey): number => d.ground.get(keyX(c) + keyZ(c) * SIZE_X) ?? 0;
   const step = 1 << 12;

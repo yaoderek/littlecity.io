@@ -463,8 +463,8 @@ const unface = (f: number): [lo: number, hi: number, look: number, out: 1 | -1] 
   return [lo < 0 ? DROWNED : lo * CELL_H, ((f >> 3) & 31) * CELL_H, (f >> 1) & 3, f & 1 ? 1 : -1];
 };
 
-/** Whether any rock is near enough a chunk for the levels round it to matter to its drawing, and those levels, hashed. */
-export function cragHash(t: Terrain, c: Chunk): number {
+/** Whether any rock is near enough a chunk (or a strip of one) for the levels round it to matter to its drawing, and those levels, hashed. */
+export function cragHash(t: Terrain, c: Pick<Chunk, 'x0' | 'z0' | 'x1' | 'z1'>): number {
   if (!cragMap()) return 0;
   let any = false;
   for (let z = c.z0 - 1; z <= c.z1 + 1 && !any; z++) for (let x = c.x0 - 1; x <= c.x1 + 1 && !any; x++) any = steepRock(t, x, z);

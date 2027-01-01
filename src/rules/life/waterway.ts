@@ -15,6 +15,7 @@
 import { columnIndex, SIZE_X, SIZE_Z, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1 } from '@/core/grid';
 import { markColumns } from '@/resolve/layers';
 import { OwnLand } from '@/resolve/own-land';
+import { movedColumns } from '@/terrain/moved';
 import type { DockBase } from '../roles/dock-shape';
 
 export type Pt = readonly [number, number];
@@ -66,6 +67,18 @@ function seaOf(t: DockBase['terrain']): Uint8Array {
   const box = `${SIZE_X},${SCAN_X0},${SCAN_Z0},${SCAN_X1},${SCAN_Z1}`;
   const kept = seas.get(t);
   if (kept && kept.box === box) return kept.m;
+  // (A dab of Dig or Raise: the last land's, with the few columns it moved put right.)
+  const before = lastSea?.deref(), had = before && !(t instanceof OwnLand) ? seas.get(before) : undefined, moved = had?.box === box ? movedColumns(before!, t) : null;
+  if (moved) {
+    const m = had!.m.slice();
+    for (const i of moved) {
+      const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+      if (x >= SCAN_X0 && x < SCAN_X1 && z >= SCAN_Z0 && z < SCAN_Z1) m[i] = t.height[i] === 0 ? 1 : 0;
+    }
+    seas.set(t, { box, m });
+    lastSea = new WeakRef(t);
+    return m;
+  }
   const m = new Uint8Array(SIZE_X * SIZE_Z);
   // (Platform 41) A district's: all sea but its own columns, and not kept (a megabyte for each of a big chart's towns, asked for once a mask).
   if (t instanceof OwnLand) {
@@ -75,8 +88,10 @@ function seaOf(t: DockBase['terrain']): Uint8Array {
   }
   for (let z = SCAN_Z0; z < SCAN_Z1; z++) for (let x = SCAN_X0; x < SCAN_X1; x++) if (t.height[columnIndex(x, z)] === 0) m[columnIndex(x, z)] = 1;
   seas.set(t, { box, m });
+  lastSea = new WeakRef(t);
   return m;
 }
+let lastSea: WeakRef<DockBase['terrain']> | null = null;
 /** The masks made, by the facts they were made from (read only, but for shutWater above). */
 const masks = new WeakMap<DockBase, { m: Uint8Array; kinds: number; terrain: DockBase['terrain'] }>();
 

@@ -39,6 +39,7 @@ import { hashCombine } from '@/core/rand';
 import type { Block, Terrain, World } from '@/core/world';
 import type { EdgeKind, FloorKind } from '@/core/kinds';
 import { islandOf, warmIslandSteps } from '@/terrain/land';
+import { movedColumns } from '@/terrain/moved';
 import type { ResolveOptions } from './engine/api';
 import { createFacts, type Fact } from './facts/api';
 import { dressingRules, dressingRuleSteps, resolveShape, resolveShapeSteps } from './index';
@@ -457,6 +458,8 @@ interface PiecesMoved {
   again?: boolean;
   /** A block put back in the middle by an undo (a tree a house stood on): the blocks too. */
   blocksAgain?: boolean;
+  /** The ground itself moved in the district. */
+  land?: boolean;
 }
 
 /**
@@ -479,6 +482,8 @@ function piecesMoved(was: World, now: World, d: WorldDelta): PiecesMoved {
   fresh.sort((a, b) => now.blocks.get(a)!.seq - now.blocks.get(b)!.seq);
   const floors = d.cells.filter((c) => was.floors.get(c) !== now.floors.get(c));
   const edges = d.edges.filter((e) => was.edges.get(e) !== now.edges.get(e));
+  // (What its ground carried keeps its place among the others, under another key: read again from the world.)
+  if (d.rode) blocksAgain = true;
   const again = !one && (floors.some((c) => now.floors.has(c)) || edges.some((e) => now.edges.has(e)));
   return { blocks: [...blocks, ...fresh], floors, edges, again: again || blocksAgain, blocksAgain };
 }
@@ -604,27 +609,36 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
    * is gone through then.
    */
   const fewParts = (world: World, island: Terrain, keep: Map<string, Part>, extra: readonly Part[], wait?: Wait, later?: Part[]): { parts: Part[]; list: DistrictSpec[]; owner: () => Int32Array; solid: () => Uint8Array } | null => {
-    if (!divided || divided.island !== island) return null;
+    if (!divided) return null;
+    // (A dab of Dig or Raise: the districts whose columns it moved are looked at too.)
+    const land = movedColumns(divided.island, island);
+    if (!land) return null;
     const { world: was, list, owner, solid } = divided;
     const d = deltaBetween(was, world);
     const pieces = d && piecesMoved(was, world, d);
     if (!pieces) return null;
     /** The districts touched, each with the pieces it is given or loses. */
     const touched = new Map<number, PiecesMoved>();
-    const touchedCols = new Set([...pieces.blocks, ...pieces.floors, ...pieces.edges.map((e) => e >> 1)].map((c) => columnIndex(keyX(c), keyZ(c))));
+    const touchedCols = new Set([...pieces.blocks, ...pieces.floors, ...pieces.edges.map((e) => e >> 1)].map((c) => columnIndex(keyX(c), keyZ(c))).concat(land));
     // (Only a column touched may be another now: the rest of the water round it is known, not looked through level by level.)
     const turned = [...touchedCols].filter((col) => (solid[col] === 1) !== (island.height[col]! > 0 || builtOn(world, col % SIZE_X, Math.floor(col / SIZE_X))));
     if (turned.length > MOST_TURNED) return null;
     const shift = turned.length && !turned.some(inCuts) ? shiftDistricts(list, owner, turned, (col) => (solid[col] === 1) !== turned.includes(col), DISTRICT_JOIN, DISTRICT_REACH, !!later) : null;
     if (turned.length && !shift) return null;
     /** The district a piece is given to, or taken from (`there`: it stands in the world now). */
-    const of = (c: CellKey, there: boolean): PiecesMoved | null => {
-      const col = columnIndex(keyX(c), keyZ(c)), p = (there ? shift?.owner.get(col) : undefined) ?? owner[col]!;
+    const of = (c: CellKey, there: boolean): PiecesMoved | null => on(columnIndex(keyX(c), keyZ(c)), there);
+    const on = (col: number, there: boolean): PiecesMoved | null => {
+      const p = (there ? shift?.owner.get(col) : undefined) ?? owner[col]!;
       if (p < 0) return null;
       let t = touched.get(p);
       if (!t) touched.set(p, (t = { blocks: [], floors: [], edges: [] }));
       return t;
     };
+    // (Water no district owns is nobody's. Ground that came to another district, or left one, moved its bounds: known below by its spec.)
+    for (const col of land) {
+      const t = on(col, true);
+      if (t) t.land = true;
+    }
     for (const c of pieces.blocks) {
       const t = of(c, world.blocks.has(c));
       if (!t) return null;
@@ -679,7 +693,7 @@ export function createDistrictResolver(base: Terrain, opts: ResolveOptions = {},
           shown.rank = p;
           shown.from = island;
           out.push(shown);
-        } else out.push(workedOut(key, spec, sub, spec === old ? prior.terrain : ownLand(island, spec.own), island, p, later));
+        } else out.push(workedOut(key, spec, sub, spec === old && !t.land ? prior.terrain : ownLand(island, spec.own), island, p, later));
         continue;
       }
       const had = wait?.had.get(key);

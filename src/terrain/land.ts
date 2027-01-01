@@ -25,6 +25,7 @@
 import { columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
 import { MAT, type Terrain, type World } from '@/core/world';
 import { ISLAND2 } from '@/style/island2';
+import { noteMoved } from './moved';
 import { componentsSteps, D4, fbm, N } from './noise';
 import { MAT_RIVER } from './terrain2';
 
@@ -112,17 +113,20 @@ export function deriveTerrain(base: Terrain, edits: TerrainEdits, whole = false)
   // (Platform 19) Worked out from the last island made on this base: the same materials as the whole island's working
   // out, round the moved columns only.
   const last = !whole && lastDerived?.base === base ? lastDerived : null;
-  let made = last && deriveNear(base, h, last);
+  // (Both are the base with edits laid over: only where either has one can they differ.)
+  const among = last?.edits && edits.size + last.edits.size <= NEAR_MAX ? [...new Set([...edits.keys(), ...last.edits.keys()])].sort((a, b) => a - b) : null;
+  let made = last && deriveNear(base, h, last, among);
   if (made) deriveWays.near++;
   else {
     deriveWays.whole++;
     const changed = new Uint8Array(N);
     for (const i of edits.keys()) if (h[i] !== bh[i]) changed[i] = 1;
-    made = deriveMaterials(base, h, changed);
+    made = { ...deriveMaterials(base, h, changed), near: null };
   }
   const { material, sea } = made;
   const terrain: Terrain = { seed: base.seed, height: h, material, ...(base.shelf ? { shelf: base.shelf } : {}) };
-  if (!whole) lastDerived = { base, terrain, sea };
+  if (made.near) noteMoved(last!.terrain, terrain, made.near);
+  if (!whole) lastDerived = { base, terrain, sea, edits };
   return terrain;
 }
 
@@ -155,7 +159,7 @@ export function* warmIslandSteps(w: Pick<World, 'terrainEdits'>, t: Terrain): Ge
     const r = steps.next();
     if (r.done) {
       // (Derived meanwhile by a dab: that one is newer.)
-      if (lastDerived?.base !== base) lastDerived = { base, terrain: { seed: base.seed, height: h, material: r.value.material }, sea: r.value.sea };
+      if (lastDerived?.base !== base) lastDerived = { base, terrain: { seed: base.seed, height: h, material: r.value.material, ...(base.shelf ? { shelf: base.shelf } : {}) }, sea: r.value.sea, edits: new Map() };
       return;
     }
     yield;
@@ -171,6 +175,8 @@ interface Derived {
   base: Terrain;
   terrain: Terrain;
   sea: Uint8Array;
+  /** The edits that made it. */
+  edits: TerrainEdits;
 }
 /** (Platform 19) More moved columns than this since the last island: the whole island is worked out again. */
 const NEAR_MAX = 4096;
@@ -182,7 +188,7 @@ const NEAR_MAX = 4096;
  * can differ. (Platform 19b) When water came or went, the water's materials are first worked out again where they can
  * have changed (rewater). Null when too much moved, or the waters changed in a way not worked out here.
  */
-function deriveNear(base: Terrain, h: Uint8Array, last: Derived): { material: Uint8Array; sea: Uint8Array } | null {
+function deriveNear(base: Terrain, h: Uint8Array, last: Derived, among: readonly number[] | null): { material: Uint8Array; sea: Uint8Array; near: number[] } | null {
   const lh = last.terrain.height, lm = last.terrain.material;
   if (lh.length !== h.length) return null;
   const moved: number[] = [];
@@ -195,7 +201,10 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Derived): { material: Ui
     return true;
   };
   // Four columns at a time where the tables allow (a million columns on the big chart).
-  const words = h.byteOffset % 4 === 0 && lh.byteOffset % 4 === 0 ? N >> 2 : 0;
+  const words = !among && h.byteOffset % 4 === 0 && lh.byteOffset % 4 === 0 ? N >> 2 : 0;
+  if (among) {
+    for (const i of among) if (i >= 0 && i < N && !at(i)) return null;
+  }
   if (words) {
     const h4 = new Uint32Array(h.buffer, h.byteOffset, words), l4 = new Uint32Array(lh.buffer, lh.byteOffset, words);
     for (let w = 0; w < words; w++) {
@@ -203,9 +212,9 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Derived): { material: Ui
       for (let i = w * 4; i < w * 4 + 4; i++) if (!at(i)) return null;
     }
   }
-  for (let i = words * 4; i < N; i++) if (!at(i)) return null;
+  if (!among) for (let i = words * 4; i < N; i++) if (!at(i)) return null;
   const out = lm.slice();
-  if (moved.length === 0) return { material: out, sea: last.sea };
+  if (moved.length === 0) return { material: out, sea: last.sea, near: [] };
   const bh = base.height, bm = base.material;
   // The water's materials, where water came or went; then every water column whose material changed.
   const sea = wet.length ? last.sea.slice() : last.sea;
@@ -248,7 +257,7 @@ function deriveNear(base: Terrain, h: Uint8Array, last: Derived): { material: Ui
   // Every column's material before the softening first (preAt reads `out` only on water), then written.
   const next = land.map((i) => (h[i]! >= 3 && dirtyAt(i) ? rules.soft(i, preAt) : preAt(i)));
   land.forEach((i, k) => (out[i] = next[k]!));
-  return { material: out, sea };
+  return { material: out, sea, near: [...moved, ...rewatered, ...land] };
 }
 
 /** (Platform 19b) More water columns than this looked at to work out where the sea reaches: the whole island instead. */

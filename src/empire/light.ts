@@ -21,6 +21,7 @@ import { phrase } from '@/core/phrase';
 import type { Edit, EditResult, Terrain, World } from '@/core/world';
 import type { ShapePlan, StructureId } from '@/resolve/plan';
 import { ruinStage } from '@/world/damage';
+import { baseOf } from '@/terrain/land';
 import { SLOTS, slotBox } from '@/world/big/chart';
 import { cellsOfKind, keptWhile, laidCells, ruinedCells } from '@/world/standing';
 import { keptBy, shapeParts } from '@/resolve/parts';
@@ -529,12 +530,17 @@ export function lightsOf(world: World, shape: ShapePlan, great: readonly Light[]
 export function bridgeColumns(world: World, shape: ShapePlan): readonly [number, number][] {
   const t = shape.terrain;
   if (!t) return [];
-  let ask = bridgesOver.get(t);
-  if (!ask) bridgesOver.set(t, (ask = keptWhile((w) => bridgesIn(w, t), (w, c) => w.blocks.get(c)?.kind === 'arch' || isLaid(w.floors.get(c)))));
-  return ask(world);
+  const base = baseOf(t);
+  let over = bridgesOver.get(base);
+  if (!over) {
+    const o = { t, ask: keptWhile((w) => bridgesIn(w, o.t), (w, c) => w.blocks.get(c)?.kind === 'arch' || isLaid(w.floors.get(c)), true) };
+    bridgesOver.set(base, (over = o));
+  }
+  over.t = t;
+  return over.ask(world);
 }
-/** (Platform 33) By the land they cross: kept along the edits that touch no Arch, Path or Plaza. */
-const bridgesOver = new WeakMap<Terrain, (w: World) => readonly [number, number][]>();
+/** (Platform 33) By the chart they stand on: kept along the edits that touch no Arch, Path or Plaza and make or fill no water. */
+const bridgesOver = new WeakMap<Terrain, { t: Terrain; ask: (w: World) => readonly [number, number][] }>();
 const isLaid = (f: string | undefined): boolean => f === 'path' || f === 'plaza';
 function bridgesIn(world: World, t: Terrain): readonly [number, number][] {
   const water = (x: number, z: number): boolean => inColumnBounds(x, z) && t.height[columnIndex(x, z)] === 0;

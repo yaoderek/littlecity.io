@@ -28,6 +28,8 @@ import { KINDS, placedInfo, type EdgeKind, type FloorKind } from '@/core/kinds';
 import { isWhole } from '@/core/whole';
 import type { Block, Edit, Terrain, World } from '@/core/world';
 import { baseOf, editsWith, islandOf, LAND_MAX, landEditable } from '@/terrain/land';
+import { noteEdit } from './delta';
+import { OverMap } from './over';
 
 type LandEdit = Extract<Edit, { type: 'land' }>;
 
@@ -130,7 +132,33 @@ const standable = (w: World, t: Terrain, c: CellKey): boolean => {
   return b === undefined || !placedInfo(b.kind).solid;
 };
 
-/** Moves the given columns together; returns the new world and, for anything that would end up out of place, the column to blame. */
+/** These keys of a map, in the order the map holds them. */
+function inOrder<K>(m: ReadonlyMap<K, unknown>, keys: readonly K[]): readonly K[] {
+  if (keys.length < 2) return keys;
+  const some = new Set(keys), out: K[] = [];
+  for (const k of m.keys()) if (some.has(k) && out.push(k) === some.size) break;
+  return out;
+}
+
+/** The map with these entries under other keys, each in its old place. */
+function ridden<V>(m: ReadonlyMap<number, V>, to: ReadonlyMap<number, number>): Map<number, V> {
+  const over = OverMap.of(m);
+  if (to.size === 0) return over;
+  const clear = [...to.values()].every((k) => to.has(k) || !m.has(k));
+  if (clear && over instanceof OverMap) {
+    over.rename(to);
+    return over;
+  }
+  const out = new Map<number, V>();
+  for (const [k, v] of m) out.set(to.get(k) ?? k, v);
+  return out;
+}
+
+/**
+ * Moves the given columns together; returns the new world and, for anything that would end up out of place, the column to
+ * blame. Only the cells of these columns and the edges on their sides are looked at (a dab went through every piece of the
+ * world): whatever can move or come to stand wrong is among those.
+ */
 function simulate(w: World, t: Terrain, cols: ReadonlyMap<number, Column>): { world: World; terrain: Terrain; blame: Map<number, string> } {
   const blame = new Map<number, string>();
   const carried = (c: CellKey): Column | undefined => {
@@ -139,35 +167,28 @@ function simulate(w: World, t: Terrain, cols: ReadonlyMap<number, Column>): { wo
     const y = keyY(c);
     return y >= col.h && y <= col.top ? col : undefined;
   };
-  const blocks = new Map<CellKey, Block>();
-  const movedBlocks: CellKey[] = [];
-  for (const [c, b] of w.blocks) {
-    const col = carried(c);
-    if (!col) blocks.set(c, b);
-    else {
-      blocks.set(c + col.dy * STEP, b);
-      movedBlocks.push(c + col.dy * STEP);
+  const blocksTo = new Map<CellKey, CellKey>(), floorsTo = new Map<CellKey, CellKey>(), beside = new Set<EdgeKey>();
+  for (const col of cols.values()) {
+    for (let y = col.h; y <= Math.min(SIZE_Y - 1, col.top); y++) {
+      const c = key(col.x, y, col.z);
+      if (w.blocks.has(c)) blocksTo.set(c, c + col.dy * STEP);
+      if (w.floors.has(c)) floorsTo.set(c, c + col.dy * STEP);
+      for (const e of edgesAt(w, col.x, y, col.z)) beside.add(e);
     }
   }
-  const floors = new Map<CellKey, FloorKind>();
-  for (const [c, f] of w.floors) {
-    const col = carried(c);
-    floors.set(col ? c + col.dy * STEP : c, f);
-  }
-  const edges = new Map<EdgeKey, EdgeKind>();
+  const blocks = ridden(w.blocks, blocksTo), floors = ridden(w.floors, floorsTo), edges = OverMap.of(w.edges);
   const shifts: [EdgeKey, number, EdgeKind][] = [];
-  for (const [e, k] of w.edges) {
+  for (const e of inOrder(w.edges, [...beside])) {
     const [a, b] = edgeCells(e);
     const ca = carried(a), cb = b === NO_CELL ? undefined : carried(b);
     let dy = 0;
     if (ca && cb) dy = ca.dy === cb.dy || standable(w, t, a) ? ca.dy : cb.dy;
     else if (ca) dy = b !== NO_CELL && standable(w, t, b) ? 0 : ca.dy;
     else if (cb) dy = standable(w, t, a) ? 0 : cb.dy;
-    shifts.push([e, dy, k]);
+    if (dy !== 0) shifts.push([e, dy, w.edges.get(e)!]);
   }
-  for (const [e, dy, k] of shifts) if (dy === 0) edges.set(e, k);
+  for (const [e] of shifts) edges.delete(e);
   for (const [e, dy, k] of shifts) {
-    if (dy === 0) continue;
     const to = e + dy * STEP * 2;
     if (edges.has(to)) {
       // Two pieces would meet in one place: the move is refused, so where this one lands does not matter.
@@ -192,18 +213,22 @@ function simulate(w: World, t: Terrain, cols: ReadonlyMap<number, Column>): { wo
     const col = cols.get(columnIndex(keyX(c), keyZ(c)));
     if (col && !blame.has(col.col)) blame.set(col.col, why);
   };
-  for (const c of movedBlocks) {
-    const b = blocks.get(c)!;
+  const wrong: [CellKey, string][] = [];
+  for (const [was, c] of blocksTo) {
+    const b = w.blocks.get(was)!;
     const info = placedInfo(b.kind);
     if (info.waterOnly) {
-      if (!(keyY(c) === 0 && nt.height[columnIndex(keyX(c), keyZ(c))] === 0)) blameCell(c, isWhole(b.kind) ? phrase('a building stands on this ground') : phrase('a dock stays on the water'));
+      if (!(keyY(c) === 0 && nt.height[columnIndex(keyX(c), keyZ(c))] === 0)) wrong.push([c, isWhole(b.kind) ? phrase('a building stands on this ground') : phrase('a dock stays on the water')]);
       continue;
     }
     if (!info.needsWalkableTop) continue;
     const under = blocks.get(c - STEP);
     if (b.kind === 'windmill' && under?.kind === 'windmill') continue;
-    if (!onTop(next, nt, c)) blameCell(c, `the ${b.kind} there needs dry ground`);
+    if (!onTop(next, nt, c)) wrong.push([c, `the ${b.kind} there needs dry ground`]);
   }
+  // (The first the world holds is the one told of.)
+  const whyAt = new Map(wrong);
+  for (const c of inOrder(blocks, [...whyAt.keys()])) blameCell(c, whyAt.get(c)!);
   for (const col of cols.values()) {
     // Floors in the column (moved or not) need a walkable top, and a block in their cell that keeps them.
     for (let y = Math.max(0, col.h + col.dy); y <= Math.min(SIZE_Y - 1, col.top + 1); y++) {
@@ -215,15 +240,42 @@ function simulate(w: World, t: Terrain, cols: ReadonlyMap<number, Column>): { wo
       else if (b && !(b.kind === 'arch' ? isSolidIn(next, nt, c - STEP) : b.kind !== 'auto' && KINDS[b.kind].keepsFloor)) blameCell(c, phrase('something above is in the way'));
     }
   }
-  for (const [e, k] of edges) {
-    const [a, b] = edgeCells(e);
-    const ca = cols.get(columnIndex(keyX(a), keyZ(a)));
-    const cb = b === NO_CELL ? undefined : cols.get(columnIndex(keyX(b), keyZ(b)));
-    if (!ca && !cb) continue;
-    if (standable(next, nt, a) || (b !== NO_CELL && standable(next, nt, b))) continue;
-    blameCell(ca ? a : b, `the ${k} there needs dry ground`);
+  const loose = new Set<EdgeKey>();
+  if (edges.size > 0) {
+    for (const col of cols.values()) {
+      for (let y = 0; y < SIZE_Y; y++) {
+        for (const e of edgesAt(next, col.x, y, col.z)) {
+          const [a, b] = edgeCells(e);
+          if (!standable(next, nt, a) && (b === NO_CELL || !standable(next, nt, b))) loose.add(e);
+        }
+      }
+    }
   }
+  for (const e of inOrder(edges, [...loose])) {
+    const [a, b] = edgeCells(e);
+    blameCell(cols.has(columnIndex(keyX(a), keyZ(a))) ? a : b, `the ${edges.get(e)!} there needs dry ground`);
+  }
+  if (blame.size === 0) noteLand(w, next, t, nt, cols, blocksTo.size + floorsTo.size + shifts.length > 0);
   return { world: next, terrain: nt, blame };
+}
+
+/** What the dab touched, for who follows the world edit by edit (./delta.ts). */
+function noteLand(w: World, next: World, t: Terrain, nt: Terrain, cols: ReadonlyMap<number, Column>, rode: boolean): void {
+  const cells: CellKey[] = [], edges: EdgeKey[] = [];
+  let wet = false;
+  for (const { col, x, z, h, top } of cols.values()) {
+    if ((t.height[col] === 0) !== (nt.height[col] === 0)) wet = true;
+    if (!rode) continue;
+    // (Where each piece was and is, and the cell over that.)
+    for (let y = Math.max(0, h - 1); y <= Math.min(SIZE_Y - 1, top + 2); y++) {
+      const c = key(x, y, z);
+      cells.push(c);
+      edges.push(c * 2, c * 2 + 1);
+      if (x > 0) edges.push(key(x - 1, y, z) * 2);
+      if (z > 0) edges.push(key(x, y, z - 1) * 2 + 1);
+    }
+  }
+  noteEdit(w, next, cells, edges, { rode, wet });
 }
 
 let memo: { w: World; t: Terrain; e: LandEdit; r: LandResult | string } | null = null;

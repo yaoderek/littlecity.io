@@ -2,15 +2,20 @@
 // the districts' (./layers.ts): the same districts, pieces (in the same order) and maps as when the whole world is
 // gone through and every map poured into one.
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
-import { key, keyX, keyZ, setMapSize } from '@/core/grid';
+import { DIR4, key, keyX, keyY, keyZ, setMapSize } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
+import { planningMask } from '@/rules/life/berths.fact';
 import { obstacleColumns } from '@/rules/life/ship-routes';
 import { waterMask } from '@/rules/life/waterway';
 import { randomEdit } from '@/scenario/edits';
+import { movedColumns } from '@/terrain/moved';
 import { generateOneWorld, type OneWorld } from '@/townmaker/oneworld';
 import { packRuin } from '@/world/damage';
+import { bridgeColumns } from '@/empire/light';
+import { diffTowns, type EditDiff } from '@/life/feedback/diff';
 import { deltaBetween } from '@/world/delta';
 import { layerEdits } from '@/world/over';
+import { cellsOfKind, groundCells, laidCells } from '@/world/standing';
 import { applyEdit, applyEdits, canApply } from '@/world/world';
 import { createDistrictResolver, districtsShaped, worldsWalked } from './districts';
 import { shapeParts } from './parts';
@@ -92,6 +97,65 @@ test.each([false, true])('edit by edit, undone, in runs and damaged: as when the
   // (Nothing is noted while edits are not laid over: src/world/delta.ts.)
   if (over) expect(known).toBeGreaterThan(60);
   else expect(known).toBe(0);
+});
+
+/** The columns with something at sea level or one storey up. */
+const builtLow = (s: ShapePlan): Set<number> => new Set([...s.kinds.keys()].filter((c) => keyY(c) < 2).map((c) => keyX(c) + keyZ(c) * 128));
+
+test('a run of random digs and raises, under pieces and beside them, in strokes and undone: what is told from the few columns moved is what a walk through the whole world tells', () => {
+  layerEdits(true, 0);
+  const quick = createDistrictResolver(ow.terrain), slow = createDistrictResolver(ow.terrain);
+  // (Plain maps, and a copy made by no edit: everything about it is walked for.)
+  const plain = (w: World): World => ({ ...w, blocks: new Map(w.blocks), floors: new Map(w.floors), edges: new Map(w.edges) });
+  const lists = (w: World, s: ShapePlan): unknown => [cellsOfKind(w, 'tree'), cellsOfKind(w, 'house'), groundCells(w), laidCells(w), bridgeColumns(w, s)];
+  let w: World = ow.world, a = quick.update(w), b = slow.update(plain(w)), moved = 0, rode = 0, wet = 0, seed = 5;
+  const r = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32, past: World[] = [], walked = worldsWalked();
+  for (let i = 0; i < 160; i++) {
+    let next = w;
+    if (i % 10 === 9) next = past[past.length - 1 - (i % 2)]!;
+    else {
+      const on = [...w.blocks.keys()], c = on[Math.floor(r() * on.length)]!, x = keyX(c) + Math.floor(r() * 5) - 2, z = keyZ(c) + Math.floor(r() * 5) - 2;
+      for (let k = 0; k < 1 + (i % 3); k++) {
+        const cols = [x + k + z * 128, x + k + (z + 1) * 128], e = { type: 'land' as const, up: i % 4 === 0 ? cols : [], down: i % 4 === 0 ? [] : cols };
+        if (!canApply(next, ow.terrain, e).ok) continue;
+        layerEdits(false);
+        const whole = applyEdit(plain(next), ow.terrain, { ...e });
+        layerEdits(true, 0);
+        next = applyEdit(next, ow.terrain, e);
+        for (const m of ['blocks', 'floors', 'edges', 'terrainEdits'] as const) expect(JSON.stringify([...(next[m] ?? [])]) === JSON.stringify([...(whole[m] ?? [])]), `${i}: ${m}`).toBe(true);
+      }
+    }
+    if (next === w) continue;
+    const d = deltaBetween(w, next)!;
+    moved++;
+    if (d.rode) rode++;
+    if (d.wet) wet++;
+    past.push(w);
+    const wa = a, wb = b;
+    w = next;
+    a = quick.update(w);
+    b = slow.update(plain(w));
+    expect(a.hash, `${i}`).toBe(b.hash);
+    const pa = shapeParts(a), pb = shapeParts(b);
+    expect(pa.map((s) => s.hash)).toEqual(pb.map((s) => s.hash));
+    pa.forEach((s, k) => {
+      for (const m of ['blocks', 'floors', 'edges'] as const) expect(JSON.stringify([...s.world[m]]) === JSON.stringify([...pb[k]!.world[m]]), `${i}: district ${k}'s ${m}`).toBe(true);
+    });
+    expect(lists(w, a), `${i}`).toEqual(lists(b.world, b));
+    // The columns moved, the sea and the shore put right from the last land's, against every column of the chart.
+    const t = a.terrain, cols = [...t.height.keys()], stands = builtLow(a);
+    expect(movedColumns(wa.terrain, t), `${i}`).toEqual(cols.filter((c) => wa.terrain.height[c] !== t.height[c] || wa.terrain.material[c] !== t.material[c]));
+    expect([...waterMask(a.facts)].join('') === cols.map((c) => (t.height[c] === 0 && !stands.has(c) ? 1 : 0)).join(''), `${i}: sea`).toBe(true);
+    const shore = obstacleColumns(t, a.kinds);
+    for (const q of a.sockets) if (q.type === 'mooring' && q.dir !== undefined) shore[keyX(q.cell) + DIR4[q.dir]![0] + (keyZ(q.cell) + DIR4[q.dir]![1]) * 128] = 1;
+    expect(Buffer.compare(planningMask(a.facts, null), shore), `${i}: shore`).toBe(0);
+    const told = diffTowns(wa, a), all = diffTowns(wb, b);
+    const sorted = ({ centre, ...lists }: EditDiff): unknown => [centre?.map((v) => v.toFixed(6)), Object.entries(lists).map(([k, v]) => [k, Array.isArray(v) ? [...(v as unknown[])].sort() : v])];
+    expect(sorted(told), `${i}`).toEqual(sorted(all));
+  }
+  expect([moved > 100, rode > 30, wet > 5]).toEqual([true, true, true]);
+  // (`slow` walks every time; the quick one only when a district is cut in two or joined, or a great stroke.)
+  expect(worldsWalked() - walked - moved).toBeLessThan(moved / 3);
 });
 
 test('(Home 43) a long row laid as one step, taken back, and laid otherwise: known by its two ends, and the same districts', () => {

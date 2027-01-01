@@ -6,6 +6,7 @@
 import { SIZE_X } from '@/core/grid';
 import { styleVersion } from '@/core/style';
 import type { Terrain } from '@/core/world';
+import { movedColumns } from '@/terrain/moved';
 import { styleSnapshot, type TileJob, type TileResult, type ToWorker } from './tile-build';
 
 /** Workers the page runs already, besides these: near generation, the chart's painter, geography. */
@@ -103,7 +104,8 @@ export class TileWorkers {
       }
       return;
     }
-    const dirty = changedRect(old.height, terrain.height, changedRect(old.material, terrain.material, null));
+    const moved = movedColumns(old, terrain);
+    const dirty = moved ? rectOf(moved) : changedRect(old.height, terrain.height, changedRect(old.material, terrain.material, null));
     if (!dirty) return;
     const [x0, z0, x1, z1] = dirty, w = x1 - x0, d = z1 - z0;
     const height = new Uint8Array(w * d), material = new Uint8Array(w * d);
@@ -158,6 +160,13 @@ export class TileWorkers {
     this.load.length = 0;
     this.done.length = 0;
   }
+}
+
+/** The rectangle these columns lie in, [x0, z0, x1, z1) as changedRect gives it; null for none. */
+function rectOf(cols: readonly number[]): [number, number, number, number] | null {
+  if (cols.length === 0) return null;
+  const xs = cols.map((c) => c % SIZE_X), zs = cols.map((c) => (c / SIZE_X) | 0);
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs) + 1, Math.max(...zs) + 1];
 }
 
 /**
