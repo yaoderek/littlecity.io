@@ -10,7 +10,7 @@
 //   builtColumns which columns hold a block
 //
 // The answers are the ones a walk gives, to the last bit and in its order. Where the touched cells do not settle it
-// (land shaped, a world loaded, an undo that puts a piece back among the others) the world is walked as before; and
+// (a piece that rode its ground up or down, a world loaded, an undo that puts a piece back among the others) the world is walked as before; and
 // always while a world is being made (`layered`), when its maps are written to in place.
 
 import { columnIndex, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey } from '@/core/grid';
@@ -83,6 +83,8 @@ export function keptCells(test: (b: Block, c: CellKey, w: World) => boolean): (w
       // another one in its cell comes last.
       const same = a !== undefined && a.seq === b?.seq;
       if (same && before === now) continue;
+      // (One carried by its ground keeps its place under another key: walked for.)
+      if (since.rode && (before || now)) return null;
       if (same && now) {
         among.push({ c, seq: b!.seq });
         continue;
@@ -125,9 +127,10 @@ export function keptCells(test: (b: Block, c: CellKey, w: World) => boolean): (w
  * What `read` makes of a world: the very same thing for as long as no cell an edit touches is one it minds, asked of
  * the world before and of the world after (`w`'s block, floor or the cell under). Edges are not looked at. `had`: what
  * the asker read of this very world before anything was kept (behind the loader): it is the one kept from here on, not
- * another like it, which its readers would take for a change at the first edit.
+ * another like it, which its readers would take for a change at the first edit. `wet`: it asks where the water is, and is read
+ * again once land became water or water land.
  */
-export function keptWhile<T>(read: (w: World) => T, minds: (w: World, c: CellKey) => boolean): (w: World, had?: T) => T {
+export function keptWhile<T>(read: (w: World) => T, minds: (w: World, c: CellKey) => boolean, wet = false): (w: World, had?: T) => T {
   const known = new WeakMap<World, { v: T }>();
   return (w, had) => {
     if (!layered()) return had ?? read(w);
@@ -138,7 +141,7 @@ export function keptWhile<T>(read: (w: World) => T, minds: (w: World, c: CellKey
       return had;
     }
     const since = sinceKnown(w, known);
-    k = since && !since.cells.some((c) => minds(since.was, c) || minds(w, c)) ? since.v : { v: read(w) };
+    k = since && !(wet && since.wet) && !since.cells.some((c) => minds(since.was, c) || minds(w, c)) ? since.v : { v: read(w) };
     known.set(w, k);
     return k.v;
   };

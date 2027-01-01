@@ -9,7 +9,9 @@ import { filmSees, filmShown } from '@/life/lights/films/hold';
 import { eyeAway } from '@/life/lights/sea/missile/eye-away';
 import { seaOf } from '@/life/lights/sea/show';
 import { keepSeen, setAir, type AirTold } from '@/render/air';
+import type { Terrain } from '@/core/world';
 import type { ShapePlan } from '@/resolve/plan';
+import { movedColumns } from '@/terrain/moved';
 import { SLOTS } from '@/world/big/chart';
 
 /** The wonders tall enough, the height of the wisps about them (world units) and how far round (columns). */
@@ -34,15 +36,20 @@ function headsOf(shape: ShapePlan): AirTold['heads'] {
   return [...out, ...tops.sort((a, b) => b.y - a.y).slice(0, PEAK.most)];
 }
 
-export default defineSystem<{ stage: LifeStage; land: ArrayLike<number> | null }>({
+/** No column moved that is, or was, as high as a mountain's top: the same heads. */
+const sameHeads = (was: Terrain | null, now: Terrain): boolean => !!was && !!movedColumns(was, now)?.every((i) => Math.max(was.height[i]!, now.height[i]!) * CELL_H < PEAK.high);
+
+export default defineSystem<{ stage: LifeStage; land: Terrain | null; heads: AirTold['heads'] }>({
   id: 'lights.air.clouds',
   order: 60,
-  create: (ctx) => ({ stage: ctx.stage, land: null }),
+  create: (ctx) => ({ stage: ctx.stage, land: null, heads: [] }),
   sync(st, next) {
     // (The land is the same all through a play: looked over once.)
-    if (st.land === next.shape.terrain.height) return;
-    st.land = next.shape.terrain.height;
-    setAir({ heads: headsOf(next.shape), calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, few: fewer() });
+    const was = st.land, { terrain } = next.shape;
+    if (was?.height === terrain.height) return;
+    st.land = terrain;
+    if (!sameHeads(was, terrain)) st.heads = headsOf(next.shape);
+    setAir({ heads: st.heads, calm: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches, few: fewer() });
   },
   update(st) {
     // (Fighting 53: a great ship's eye hangs as high as they do, and one lay over her whole. In a film the eye goes its own way, and they are as they were, but for what it names.)

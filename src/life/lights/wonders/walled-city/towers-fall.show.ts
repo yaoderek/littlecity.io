@@ -10,6 +10,7 @@ import { defineSystem, type LifeStage } from '@/life/api';
 import { mischiefOf } from '@/life/mischief/director';
 import { ruinStage } from '@/world/damage';
 import { CHART_SIZE } from '@/world/big/chart';
+import { deltaBetween } from '@/world/delta';
 import { ORIGIN } from '../great-lighthouse.plan';
 import { WALLED } from './plan';
 import { ALL_TOWERS, RINGS, type RingId, rowColumns, STANDS_ON, STUB, wallColumns } from './whole';
@@ -69,6 +70,8 @@ export default defineSystem<State>({
   sync(st, next) {
     const w = next.shape.world;
     if (!WALLED || SIZE_X !== CHART_SIZE || w === st.world) return;
+    const since = st.world && deltaBetween(st.world, w), marble = (c: CellKey): boolean => [st.world!, w].some((v) => v.blocks.get(c)?.kind === 'marble');
+    if (since && !since.cells.some(marble)) return void (st.world = w);
     st.world = w;
     const was = new Map(st.going.map((g) => [g.left[0]!, g.in]));
     st.going = [...ALL_TOWERS.map((t) => givesWay(w, t)), ...(columns ??= wallColumns()).map((c) => stubOf(w, c)), ...(rows ??= rowColumns()).map((r) => rowOf(w, r))].flatMap((left) => (left ? [{ left, in: was.get(left[0]!) ?? CRACK }] : []));

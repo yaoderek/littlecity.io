@@ -16,18 +16,23 @@ interface State {
   stage: LifeStage;
   shape: ShapePlan | null;
   dressing: DressingPlan | null;
-  /** The growers' footprints, worked out for this shape (at a tap, at most once per shape). */
+  /** The ripe growers' footprints, worked out for this shape and these ripe ones (at a tap, at most once for both). */
   feet: Map<string, readonly CellKey[]> | null;
   feetFor: ShapePlan | null;
+  feetRipe: string;
   untap: () => void;
 }
 
-function footprints(st: State): Map<string, readonly CellKey[]> {
-  if (st.feet && st.feetFor === st.shape) return st.feet;
+function footprints(st: State, ripe: readonly { key: string }[]): Map<string, readonly CellKey[]> {
+  const asked = ripe.map((r) => r.key).join();
+  if (st.feet && st.feetFor === st.shape && st.feetRipe === asked) return st.feet;
   const m = new Map<string, readonly CellKey[]>();
-  if (st.shape) for (const f of findProducers(st.shape, st.dressing, null)) m.set(f.key, f.cells);
+  // (A key ends in a cell of its own: only those standing on one are worked out, not every producer of the world.)
+  const at = new Set<CellKey>(ripe.map((r) => Number(r.key.slice(r.key.indexOf('@') + 1)) as CellKey));
+  if (st.shape) for (const f of findProducers(st.shape, st.dressing, null, undefined, (cells) => cells.some((c) => at.has(c)))) m.set(f.key, f.cells);
   st.feet = m;
   st.feetFor = st.shape;
+  st.feetRipe = asked;
   return m;
 }
 
@@ -40,7 +45,7 @@ function targets(st: State): TapTarget[] {
   return [
     {
       hit(o, d) {
-        const feet = footprints(st);
+        const feet = footprints(st, ripe);
         hit = ripeGroundAt(o, d, ripe, (k) => feet.get(k) ?? null);
         // A hair further than the ground itself: a bubble at the same depth wins.
         return hit ? hit.t + 0.01 : null;
@@ -56,7 +61,7 @@ export default defineSystem<State>({
   id: 'lights.shore.ground',
   order: 41,
   create(ctx) {
-    const st: State = { stage: ctx.stage, shape: null, dressing: null, feet: null, feetFor: null, untap: () => {} };
+    const st: State = { stage: ctx.stage, shape: null, dressing: null, feet: null, feetFor: null, feetRipe: '', untap: () => {} };
     st.untap = addTapTargets(ctx.stage, () => targets(st));
     return st;
   },

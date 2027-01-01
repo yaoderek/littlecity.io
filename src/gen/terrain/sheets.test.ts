@@ -162,6 +162,30 @@ test('a strip is drawn again only when what stands on a step it asks about chang
   expect(moved).toBeGreaterThan(8);
 });
 
+test('ground dug and raised, by the shore and inland: every strip drawn otherwise has another hash, and few others have', () => {
+  let t = islands(5), drawn = 0, asked = 0;
+  const world = { blocks: new Set<number>(), floors: new Set<number>() }, strips = chunks().flatMap((c) => [0, 1, 2, 3].map((n) => ({ c, z0: c.z0 + n * 4, z1: c.z0 + n * 4 + 3 })));
+  const all = (): { hash: number; mesh: MeshData }[] => strips.map(({ c, z0, z1 }) => ({ hash: terrainRowsHash(c, { terrain: t, world } as unknown as ShapePlan, z0, z1), mesh: terrainRows(c, { terrain: t, world } as unknown as ShapePlan, z0, z1, 'all') }));
+  const same = (a: MeshData, b: MeshData): boolean => (['position', 'normal', 'color', 'pattern', 'edge'] as const).every((k) => a[k].length === b[k].length && a[k].every((v, i) => v === b[k][i]));
+  let was = all();
+  for (let k = 0; k < 40; k++) {
+    const x = 8 + Math.floor(rand(3, k) * 56), z = 8 + Math.floor(rand(4, k) * 56), i = columnIndex(x, z), height = t.height.slice(), material = t.material.slice();
+    height[i] = k % 3 ? Math.max(0, height[i]! - 1) : height[i]! + 1;
+    material[i] = height[i] === 0 ? MAT.water : [MAT.grass, MAT.rock, MAT.sand][k % 3]!;
+    t = { ...t, height, material };
+    const now = all();
+    now.forEach((s, n) => {
+      if (s.hash !== was[n]!.hash) asked++;
+      if (same(s.mesh, was[n]!.mesh)) return;
+      drawn++;
+      expect(s.hash, `dab ${k}, strip ${n}`).not.toBe(was[n]!.hash);
+    });
+    was = now;
+  }
+  expect(drawn).toBeGreaterThan(40);
+  expect(asked).toBeLessThan(40 * 6);
+});
+
 test('rectangles: each cell in exactly one, none beside them', () => {
   for (let n = 0; n < 40; n++) {
     const w = 24, d = 12, at = Uint8Array.from({ length: w * d }, (_, i) => (rand(n, i) < 0.75 ? 1 : 0)), want = at.slice(), got = new Uint8Array(w * d);

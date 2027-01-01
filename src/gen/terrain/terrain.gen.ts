@@ -41,6 +41,7 @@ import { terraceGrass, TERRAIN } from '@/style/terrain';
 import { steepRock } from '@/terrain/steep';
 import { MAT_RIVER } from '@/terrain/terrain2';
 import { defineLayer } from '../api';
+import { movedColumns } from '@/terrain/moved';
 import { Crag, cragHash, standsIn, TOWN_REACH } from './crag';
 import { Sheets } from './sheets';
 import { EDGE_FAR, mergeMeshes, MeshBuilder, parseColor, PATTERN, type MeshData } from '../mesh';
@@ -709,6 +710,8 @@ const riverCount = (t: Terrain): number => {
  * all the field reads. Four columns at a time where the tables allow. Null when more than RIVER_NEAR_MAX.
  */
 function riverChanges(a: Terrain, b: Terrain): number[] | null {
+  const moved = movedColumns(a, b);
+  if (moved) return moved.filter((i) => (a.height[i] === 0) !== (b.height[i] === 0) || (a.material[i] === MAT_RIVER) !== (b.material[i] === MAT_RIVER));
   const ah = a.height, bh = b.height, am = a.material, bm = b.material;
   const out: number[] = [];
   const at = (i: number): boolean => {
@@ -740,12 +743,23 @@ function riverField(t: Terrain, box?: readonly [number, number, number, number])
   if (f) fillRivers(f, box);
   return f;
 }
+/** The columns where the rivers of two islands flow another way, as the land's hash reads them (landHash). */
+export function riverMoves(a: Terrain, b: Terrain): number[] {
+  const fa = riverFieldOf(a), fb = riverFieldOf(b), out: number[] = [];
+  if (fa === fb) return out;
+  // (Seldom: water dug or filled beside a river.)
+  if (fa) fillRivers(fa);
+  if (fb) fillRivers(fb);
+  for (let i = 0; i < a.height.length; i++) {
+    const r = fa ? fa.riv[i]! : 0, s = fb ? fb.riv[i]! : 0;
+    if (r !== s || (r !== 0 && (fa!.fx[i] !== fb!.fx[i] || fa!.fz[i] !== fb!.fz[i]))) out.push(i);
+  }
+  return out;
+}
 function riverFieldOf(t: Terrain): RiverField | null {
   if (riverFields.has(t)) return riverFields.get(t)!;
   const last = lastRivers;
   if (last && last.t !== t && last.t.height.length === t.height.length) {
-    // (Platform 22) A change is worked out from the last field whole.
-    if (last.f) fillRivers(last.f);
     const changes = riverChanges(last.t, t);
     const near = changes && riverFieldNear(last, t, changes);
     if (near) {
@@ -796,6 +810,8 @@ function riverFieldNear(last: { t: Terrain; f: RiverField | null; rivers: number
     }
     if (!near) return { f: f0, rivers };
   }
+  // (Platform 22) Any other change is worked out from the last field whole.
+  fillRivers(f0);
   // The rivers the change touches, whole.
   const inRiver = new Set<number>();
   const riverBox = [SIZE_X, SIZE_Z, -1, -1];
@@ -1505,6 +1521,8 @@ interface LandHash {
   terrain: Terrain;
   land: number;
   steps: Int16Array;
+  /** A strip's own part of it, by its first row and its last (rowsHash). */
+  rows: Map<number, number>;
 }
 /** Worked out once for an island, not on every edit (one of each chunk: the island on screen). */
 const landHashes = new Map<string, LandHash>();
@@ -1554,7 +1572,7 @@ function landHash(chunk: Chunk, t: Terrain): LandHash {
       steps.push(x, z, here, top);
     }
   }
-  const out = { terrain: t, land: hsh, steps: Int16Array.from(steps) };
+  const out = { terrain: t, land: hsh, steps: Int16Array.from(steps), rows: new Map<number, number>() };
   landHashes.set(id, out);
   return out;
 }
@@ -1571,9 +1589,40 @@ function steppedOn(hsh: number, steps: Int16Array, w: World, z0 = -Infinity, z1 
   return hsh;
 }
 
-/** (Platform 33) The content hash of `terrainRows` of rows z0 to z1: the chunk's land, and what stands on the steps they ask about. */
+/**
+ * The island's own part of a strip's hash: what its rows read of the land, and no more, so a dab of Dig draws the strip or
+ * two beside it and not its whole chunk. A terrace reads two columns round; where there is water to lay, its distance from
+ * the shore reads four; rock reads CRAG_REACH; the river's flow as in landHash, a little further.
+ */
+function rowsHash(chunk: Chunk, t: Terrain, z0: number, z1: number, rows: Map<number, number>): number {
+  const id = z0 * 64 + (z1 - z0), had = rows.get(id);
+  if (had !== undefined) return had;
+  const { x0, x1 } = chunk, { height, material } = t;
+  let hsh = hashCombine(t.seed, x0, z0, z1), wet = false;
+  const land = (r: number): void => {
+    for (let z = Math.max(0, z0 - r); z <= Math.min(SIZE_Z - 1, z1 + r); z++) for (let x = Math.max(0, x0 - r); x <= Math.min(SIZE_X - 1, x1 + r); x++) {
+      const i = x + z * SIZE_X;
+      hsh = hashCombine(hsh, height[i]!, material[i]!);
+      if (height[i] === 0) wet = true;
+    }
+  };
+  land(2);
+  if (wet) land(4);
+  const rf = riverField(t, riverBox(chunk));
+  if (rf) {
+    for (let z = Math.max(0, z0 - 3); z <= Math.min(SIZE_Z - 1, z1 + 3); z++) for (let x = Math.max(0, x0 - 3); x <= Math.min(SIZE_X - 1, x1 + 3); x++) {
+      const i = x + z * SIZE_X;
+      if (rf.riv[i] !== 0) hsh = hashCombine(hsh, i, Math.round(rf.riv[i]! * 64), Math.round(rf.fx[i]! * 64), Math.round(rf.fz[i]! * 64));
+    }
+  }
+  hsh = hashCombine(hsh, cragHash(t, { x0, z0, x1, z1 }));
+  rows.set(id, hsh);
+  return hsh;
+}
+
+/** (Platform 33) The content hash of `terrainRows` of rows z0 to z1: the land they read, and what stands on the steps they ask about. */
 export function terrainRowsHash(chunk: Chunk, plan: ShapePlan, z0: number, z1: number): number {
-  const { land, steps } = landHash(chunk, plan.terrain);
+  const { rows, steps } = landHash(chunk, plan.terrain), land = rowsHash(chunk, plan.terrain, z0, z1, rows);
   return steppedOn(land, steps, plan.world, z0 - TOWN_REACH, z1 + TOWN_REACH);
 }
 

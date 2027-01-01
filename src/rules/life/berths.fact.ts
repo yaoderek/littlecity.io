@@ -22,7 +22,7 @@
 // Dressing stage only (it reads the quay walls' roles from the finished
 // shape). Pure; computed once per resolve.
 
-import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan } from '@/core/grid';
+import { columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SIZE_X, SIZE_Y, SIZE_Z, type Dir4, SCAN_X0, SCAN_Z0, SCAN_X1, SCAN_Z1, inScan } from '@/core/grid';
 import { hash } from '@/core/rand';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
@@ -31,6 +31,7 @@ import { joinable } from '@/resolve/joined';
 import { markColumns, partsOfMap } from '@/resolve/layers';
 import { keptBy, shapeParts } from '@/resolve/parts';
 import type { ShapePlan, Socket } from '@/resolve/plan';
+import { movedColumns } from '@/terrain/moved';
 import { portColumn, portPlanOfStructure } from '../roles/port-shape';
 import { hullClear as hullClearAt, mooringAt, obstacleColumns, planArrival, planDeparture, seaField, type HullSize, type Mooring, type Pt, type SeaField } from './ship-routes';
 
@@ -375,10 +376,13 @@ function shoreOf(f: Facts): Uint8Array {
  * share a column). All of the world's pieces were gone through for one house.
  */
 const LAST = new WeakMap<object, { mask: Uint8Array; parts: ReadonlySet<Facts['kinds']> }>();
+/** The land last asked about: a dab of Dig or Raise makes another, the same but for a few columns. */
+let lastLand: WeakRef<Facts['terrain']> | null = null;
 function joinedShore(f: Facts): Uint8Array | null {
   const parts = partsOfMap(f.kinds);
   if (parts.length < 2) return null;
-  const now = new Set(parts), had = LAST.get(f.terrain), { height } = f.terrain;
+  const before = LAST.has(f.terrain) ? f.terrain : lastLand?.deref(), moved = before ? movedColumns(before, f.terrain) : null;
+  const now = new Set(parts), had = before && moved ? LAST.get(before) : undefined, { height } = f.terrain;
   let mask: Uint8Array;
   if (had && had.mask.length === SIZE_X * SIZE_Z) {
     mask = had.mask.slice();
@@ -387,9 +391,15 @@ function joinedShore(f: Facts): Uint8Array | null {
         const i = columnIndex(keyX(c), keyZ(c));
         mask[i] = height[i]! > 0 ? 1 : 0;
       }
+    for (const i of moved!) {
+      let held = height[i]! > 0;
+      for (let y = 0; y < SIZE_Y && !held; y++) held = f.kinds.has(key(i % SIZE_X, y, (i / SIZE_X) | 0));
+      mask[i] = held ? 1 : 0;
+    }
     for (const p of now) if (!had.parts.has(p)) markColumns(p, mask, 1);
   } else mask = obstacleColumns(f.terrain, f.kinds);
   LAST.set(f.terrain, { mask, parts: now });
+  lastLand = new WeakRef(f.terrain);
   return mask;
 }
 /** (Platform 33) A district's moorings: of the whole world's every socket was sorted by its type, for these. */

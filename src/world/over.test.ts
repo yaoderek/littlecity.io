@@ -23,7 +23,8 @@ describe('OverMap', () => {
     const r = rand(7), first = base(4000), kept = new Map(first), keys = [...first.keys()];
     let over: Map<number, { v: number }> = first, copy = new Map(first), poured = 0;
     for (let i = 0; i < 1500; i++) {
-      const next = OverMap.of(over), nextCopy = new Map(copy);
+      const next = OverMap.of(over);
+      let nextCopy = new Map(copy);
       if (!(next instanceof OverMap)) poured++;
       for (let j = 0; j < 1 + Math.floor(r() * 3); j++) {
         // Known keys, some of them again and again (taken away and put back), and new ones.
@@ -36,6 +37,14 @@ describe('OverMap', () => {
         }
         expect(next.get(k)).toBe(nextCopy.get(k));
         expect(next.has(k)).toBe(nextCopy.has(k));
+      }
+      // (A stack carried a level up, now and then: other keys, the same places.)
+      if (i % 3 === 0 && next instanceof OverMap) {
+        const at = [...nextCopy.keys()][Math.floor(r() * nextCopy.size)]!, to = new Map<number, number>();
+        for (let k = at; nextCopy.has(k); k += 4096) to.set(k, k + 4096);
+        next.rename(to);
+        nextCopy = new Map([...nextCopy].map(([k, v]) => [to.get(k) ?? k, v]));
+        for (const k of [...to.keys(), ...to.values()]) expect(next.get(k)).toBe(nextCopy.get(k));
       }
       if (i % 50 === 0) {
         same(next, nextCopy);

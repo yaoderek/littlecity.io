@@ -261,7 +261,7 @@ function seaOf(water: Sea, world: World | null): Sea {
   }
   // (Platform 33) And the same function while nothing standing in that water changes: a house on land is no new sea.
   let ask = asks.get(water);
-  if (!ask) asks.set(water, (ask = keptWhile((w) => seaOver(water, w), (w, c) => keyY(c) < OVERHEAD && w.blocks.has(c) && !fallen(w.blocks.get(c)) && water(keyX(c), keyZ(c)))));
+  if (!ask) asks.set(water, (ask = keptWhile((w) => seaOver(water, w), (w, c) => keyY(c) < OVERHEAD && w.blocks.has(c) && !fallen(w.blocks.get(c)) && water(keyX(c), keyZ(c)), true)));
   const sea = world ? ask(world) : seaOver(water, null);
   byWater.set(water, sea);
   return sea;

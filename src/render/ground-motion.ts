@@ -21,6 +21,7 @@
 import { CELL_H, columnIndex, inColumnBounds, SIZE_X, SIZE_Z } from '@/core/grid';
 import type { MeshData } from '@/gen/mesh';
 import type { ShapePlan } from '@/resolve/plan';
+import { movedColumns } from '@/terrain/moved';
 import type { VertexPool } from './pool';
 import type { SlotTable } from './slots';
 
@@ -111,7 +112,9 @@ export function createGroundMotion(pool: VertexPool, slots: SlotTable, build: (c
       if (now < lastNow) return;
       const a = prev.terrain.height, b = next.terrain.height;
       const up: number[] = [], down: number[] = [];
-      for (let i = 0; i < a.length; i++) {
+      const known = movedColumns(prev.terrain, next.terrain), n = known ? known.length : a.length;
+      for (let k = 0; k < n; k++) {
+        const i = known ? known[k]! : k;
         if (a[i] === b[i]) continue;
         (b[i]! > a[i]! ? up : down).push(i);
         if (up.length + down.length > MOST) {

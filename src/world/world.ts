@@ -431,7 +431,7 @@ export function withEditsInPlace<T>(fn: () => T): T {
 /** Applies a legal edit and returns a new World; the input is untouched. Throws if canApply says no. */
 export function applyEdit(w: World, t: Terrain, e: Edit): World {
   const next = applied(w, t, e);
-  // (Platform 33) What it touched, for who follows the world edit by edit (./delta.ts). A dab of land is not noted.
+  // (Platform 33) What it touched, for who follows the world edit by edit (./delta.ts). (A dab of land notes its own: ./land.ts.)
   if (!inPlace && e.type !== 'land') {
     const cell = 'cell' in e ? e.cell : -1;
     if (cell < 0) noteEdit(w, next, [], 'edge' in e ? [e.edge] : []);
