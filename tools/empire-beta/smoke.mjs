@@ -126,8 +126,8 @@ for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 li
  await p.goto(base+'/empire/?opening=0');await up();
  const all=JSON.parse(/var lcParts = (.*);\n/.exec(fs.readFileSync(path.join(D,'index.html'),'utf8'))[1]),need=[...all.preload,all.main,...all.more,...all.langs.en,all.world];
  // (All the page has asked for so far, its styles and workers too.)
- const kept=()=>p.evaluate(async(n)=>{const s=await caches.open('empire:files'),had=performance.getEntriesByType('resource').map((r)=>new URL(r.name).pathname).filter((f)=>f.startsWith('/empire/assets/'));return (await Promise.all([...n,...had].map((f)=>s.match(f)))).every(Boolean);},need);
- for(const till=Date.now()+SLOW;!(await kept());await p.waitForTimeout(1000))assert.ok(Date.now()<till,'the files were not kept');
+ const kept=()=>p.evaluate(async(n)=>{const s=await caches.open('empire:files'),had=performance.getEntriesByType('resource').map((r)=>new URL(r.name).pathname).filter((f)=>f.startsWith('/empire/assets/'));const all=[...new Set([...n,...had])],got=await Promise.all(all.map((f)=>s.match(f)));return all.filter((f,i)=>!got[i]);},need);
+ for(const till=Date.now()+SLOW;;await p.waitForTimeout(1000)){const not=await kept();if(!not.length)break;assert.ok(Date.now()<till,'not kept: '+not.join(' '));}
  const asked=[];broken=(f)=>/\/assets\//.test(f)&&asked.push(f)>0;
  await p.reload();await up();await p.waitForFunction(()=>lcParts.spent().drawn!==null,null,{timeout:SLOW});
  const late=asked.filter((f)=>need.some((n)=>n.endsWith(f)));

@@ -98,9 +98,10 @@
     var keep = function () {
       if (!keeper) return;
       if (!parts.keep) return void keeper.getRegistration('/empire/').then(function (r) { if (r) r.unregister(); }).catch(function () { /* none */ });
-      keeper.register('/empire/sw.js', { scope: '/empire/' }).then(function () { return keeper.ready; }).then(function (r) {
-        r.active.postMessage({ keep: performance.getEntriesByType('resource').map(function (e) { return e.name; }) });
-      }).catch(function () { /* fetched next time, as ever */ });
+      var had = function (worker) { worker.postMessage({ keep: performance.getEntriesByType('resource').map(function (e) { return e.name; }) }); };
+      // (And once more as it takes the page over: what was asked for between the two went past it.)
+      if (!keeper.controller) keeper.addEventListener('controllerchange', function () { if (keeper.controller) had(keeper.controller); });
+      keeper.register('/empire/sw.js', { scope: '/empire/' }).then(function () { return keeper.ready; }).then(function (r) { had(r.active); }).catch(function () { /* fetched next time, as ever */ });
     };
     var TRIES = 'lc:empire-beta.tries', tries = 0;
     try { tries = Number(sessionStorage.getItem(TRIES)) || 0; } catch (e) { /* the first, then */ }
