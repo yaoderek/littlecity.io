@@ -24,7 +24,7 @@
     var first = parts.preload.concat(parts.main, parts.more, parts.langs[lang], parts.world);
     first = first.filter(function (f, i) { return first.indexOf(f) === i; });
     try { performance.setResourceTimingBufferSize(1000); } catch (e) { /* 250 of them, then */ }
-    var worldHas = 0;
+    var worldHas = 0, worldGone = false;
     /** One file, read to its end. No byte of it for 25 s is a failure: a line that died says nothing by itself. */
     var fetched = function (href, how, heard) {
       return new Promise(function (ok, no) {
@@ -61,8 +61,24 @@
         return new Promise(function (go) { setTimeout(go, 1000 * Math.pow(2, 5 - Math.min(5, times))); }).then(function () { return surely(href, times - 1, how, heard); });
       });
     };
-    // (Not to be had: null, and the game makes its world itself.)
-    if (parts.world && window.fetch) parts.worldSoon = surely(parts.world, 3, 'default', function (n) { worldHas = n; }).catch(function () { return null; });
+    // The world is only a help: without it (null) the game makes its own, in seconds. So nobody waits for it once the code is here: not
+    // when nothing of it came for 4 s, nor when the rest would take over 10 s. (2026-12-31: on lines that stall, in China, it was waited
+    // for 80 to 100 s.)
+    if (parts.world && window.fetch) parts.worldSoon = new Promise(function (ok) {
+      var asked = performance.now(), had = 0, quiet = 0, watch = setInterval(function () {
+        quiet = worldHas > had ? 0 : quiet + 1;
+        had = worldHas;
+        if (here < first.length - 1) return;
+        var left = had ? (parts.worldSize - had) * (performance.now() - asked) / had : Infinity;
+        if (quiet >= 4 || (quiet > 0 && left > 10000)) give(null);
+      }, 1000);
+      var give = function (b) {
+        if (!b) worldGone = true;
+        clearInterval(watch);
+        ok(b);
+      };
+      surely(parts.world, 2, 'default', function (n) { worldHas = n; }).then(give, function () { give(null); });
+    });
     // How long it took to be up, or that the player left before it was: one event a visit, `empire_loaded` {seconds, up, broke, and `spent`}.
     var since = Date.now(), told = false, broke = '', up = 0, drawn = null;
     // Where the time went: whole seconds since the page was asked for, null for what had not come yet. `page`: this script ran. `fetched`:
@@ -147,7 +163,7 @@
       first.forEach(function (f) {
         var size = parts.sizes[f] || 1;
         all += size;
-        if (have[f]) { n++; got += size; } else if (f === parts.world) got += size * Math.min(1, worldHas / parts.worldSize);
+        if (have[f] || (f === parts.world && worldGone)) { n++; got += size; } else if (f === parts.world) got += size * Math.min(1, worldHas / parts.worldSize);
       });
       still = got > came ? 0 : still + 1;
       here = n;
@@ -167,15 +183,17 @@
       }
       bar.style.transform = 'scaleX(' + share * 0.7 + ')';
       text.textContent = say[performance.now() - began > 15000 ? 1 : 0].replace('{n}', Math.floor(share * 100));
-      // Nothing for half a minute: the player may begin again (what has come is kept). For three minutes: it begins again by itself.
-      if (still === 60) button(function () { again(tries); });
+      // Nothing for 6 s: something small is asked for. A browser finds out that a line is dead only when it uses it, and then opens another.
+      if (still > 0 && still % 12 === 0 && window.fetch) fetch('/empire/first.json?' + still, { cache: 'no-store' }).catch(function () { /* so it is */ });
+      // For 15 s: the player may begin again (what has come is kept). For half a minute: what is missing is asked for anew.
+      if (still === 30) button(function () { again(tries); });
       if (still === 0 && retry) { retry.remove(); retry = null; }
-      if (still > 360) rescue('nothing came for three minutes');
+      if (still >= 60) rescue('nothing came for half a minute', true);
     };
     // A file did not come. A page cannot ask for the same piece of code twice, so all of it is fetched here, each file as often as it takes,
     // into the browser's own store, and the page begins again with everything there. The page itself first: a newer beta may have
     // been published since, and the old one's files are gone.
-    var rescuing = false;
+    var rescuing = false, failed = false;
     var lost = function () {
       loading.setAttribute('data-state', 'failed');
       text.textContent = say[3];
@@ -183,7 +201,8 @@
       button(function () { again(0); });
       window.addEventListener('online', function () { again(0); });
     };
-    var rescue = function (why) {
+    var rescue = function (why, slow) {
+      if (!slow) failed = true;
       if (rescuing || mark('asked') !== null) return;
       rescuing = true;
       broke = why;
@@ -203,7 +222,14 @@
           });
         };
         return Promise.all([one(), one(), one(), one(), one(), one()]);
-      }).then(function () { again(tries + 1); }, lost);
+      }).then(function () {
+        // (Only slow, and it has all come meanwhile: the page goes on as it is.)
+        look();
+        if (!failed && (mark('asked') !== null || here === first.length)) rescuing = false;
+        else again(tries + 1);
+      }, function () {
+        if (mark('asked') === null) lost();
+      });
     };
     s.onerror = function () { rescue('the game could not be fetched'); };
     var unfetched = function (e) {
