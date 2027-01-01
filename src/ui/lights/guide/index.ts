@@ -1521,7 +1521,7 @@ export function createGuide(o: {
     if (words) sayOver(words, there!, r0.width);
     else hide(handSays);
     // (Nor before there is anything to point at: her boat still sliding down the beach.)
-    note.classList.toggle('lc-tutor-by-hand', !!words || (!!written.hand && !handOn && !past));
+    note.classList.toggle('lc-tutor-by-hand', !!words || (!!written.hand && (!handOn || !there) && !past));
     inTown = !!there && !ringOn;
     away.show(handOn ? null : past, r0.width, r0.height);
     // (Look 04: a tag over the squares she is to fill takes no tap from them: ../phone/phone.css.)
