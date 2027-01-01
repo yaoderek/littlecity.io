@@ -51,8 +51,12 @@
 //   empire_loaded       {seconds, up, broke, page, fetched, ran, framed, drawn, hidden, tries, files, kb}: the beta's page was up after so long, or
 //                       (up: false) left before it was, and where the time went (tools/empire-beta/start.js, once a visit)
 //   empire_error        {message, at}: something in the page threw, or the graphics were lost; each once, three a page at most
+//   empire_graphics     {back, after, last, idle, hidden, back_from}: after the graphics were lost: whether they came back within a minute,
+//                       after how many seconds, and how things stood as they went (as in empire_crashed)
 //   empire_crashed      {seconds, and how far she had come}: the page died while an empire was played (out of memory, mostly) and was
-//                       opened again in the same tab. Who shuts the tab instead is not counted: there are more than these.
+//                       opened again in the same tab. last: the eight steps before; heap: MB of the page's memory (Chrome, Edge); idle: seconds
+//                       with no hand on it; hidden: it lay behind another tab (the browser may have put it away, no crash); back_from: seconds
+//                       since it came back from that, -1 never. Who shuts the tab instead is not counted: there are more than these.
 //   empire_journal      {part, from, to, steps, more, at, mission, area, idle, leaving, and how far she has come}: what she did, step by
 //                       step with the time of each (./journal.ts): at 1 and 3 minutes, with each playtime, and as she leaves (then
 //                       at: town | helm | map | film, mission and idle (s) say where she stopped). more: steps left out
@@ -68,7 +72,7 @@
 // A share link carries the whole town in the URL fragment (#t=...): it is cut from every URL sent.
 
 import { currentLang } from '@/i18n';
-import { sendJournal, startJournal, step } from './journal';
+import { justNow, sendJournal, startJournal, step } from './journal';
 import type { CaptureResult, PostHog } from 'posthog-js';
 import type { ShapePlan } from '@/resolve/plan';
 
@@ -84,7 +88,7 @@ const PING = 30;
 /** (2026-12-29) The same in an empire, which is played for hours: five minutes. */
 const EMPIRE_PING = 300;
 /** Of an empire's own events, those worth one each; every other is counted into the next playtime event (`n_<event>`). */
-const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up', 'empire_error', 'empire_crashed']);
+const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up', 'empire_error', 'empire_graphics', 'empire_crashed']);
 /** Seconds of an empire that ?replay=1 records. */
 const REPLAY = 600;
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
@@ -122,7 +126,7 @@ function remember(key: string, value: string): void {
 /** Sends an event (or queues it until PostHog has loaded). Does nothing when analytics is off. */
 export function track(event: string, props?: Props): void {
   if (!on) return;
-  if (mode === 'empire') step([event.replace(/^empire_/, ''), ...Object.values(props ?? {}).slice(0, 3)].join(' ').slice(0, 80));
+  if (mode === 'empire' && event !== 'first_build') step([event.replace(/^empire_/, ''), ...Object.values(props ?? {}).slice(0, 3)].join(' ').slice(0, 80));
   if (event.startsWith('empire_') && !EMPIRE_OWN.has(event)) return tally(`n_${event.slice(7)}`);
   if (ph) ph.capture(event, props);
   else queue.push([event, props]);
@@ -326,13 +330,23 @@ function watchEmpire(): void {
   const died = diedPlaying(store);
   if (died) track('empire_crashed', died);
   const since = performance.now();
-  setInterval(() => {
+  const standing = (): Props => {
+    const { back, ...now } = justNow();
+    return { ...now, back_from: back };
+  };
+  const alive = (): void => {
     try {
-      if (document.visibilityState === 'visible') store.setItem(ALIVE_KEY, JSON.stringify({ seconds: Math.round((performance.now() - since) / 1000), ...standsNow() }));
+      const heap = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+      store.setItem(ALIVE_KEY, JSON.stringify({ seconds: Math.round((performance.now() - since) / 1000), ...standsNow(), ...standing(), ...(heap ? { heap: Math.round(heap / 1e6) } : {}) }));
     } catch {
       // Storage refused, or the empire is not up yet: a crash now goes untold.
     }
+  };
+  setInterval(() => {
+    if (document.visibilityState === 'visible') alive();
   }, 5000);
+  // (As it is hidden, too: the record says so then.)
+  document.addEventListener('visibilitychange', alive);
   window.addEventListener('pagehide', () => {
     try {
       store.removeItem(ALIVE_KEY);
@@ -356,7 +370,21 @@ function watchEmpire(): void {
     const why = e.reason as Error | null, at = why?.stack ?? '';
     if (ours(at)) tell(String(why?.message), at);
   });
-  window.addEventListener('webglcontextlost', () => tell('graphics lost', ''), true);
+  let lost: { at: number; how: Props; wait: number } | null = null;
+  const settled = (back: boolean): void => {
+    if (!lost) return;
+    window.clearTimeout(lost.wait);
+    track('empire_graphics', { back, after: Math.round((performance.now() - lost.at) / 1000), ...lost.how });
+    lost = null;
+  };
+  // (The town's own canvas; once a page, as the error is.)
+  let graphicsTold = false;
+  window.addEventListener('webglcontextlost', () => {
+    if (!graphicsTold) lost = { at: performance.now(), how: standing(), wait: window.setTimeout(() => settled(false), 60_000) };
+    graphicsTold = true;
+    tell('graphics lost', '');
+  }, true);
+  window.addEventListener('webglcontextrestored', () => settled(true), true);
 }
 
 // ── playtime ─────────────────────────────────────────────────────────────

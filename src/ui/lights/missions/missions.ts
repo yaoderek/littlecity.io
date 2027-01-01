@@ -426,7 +426,7 @@ export function createMissions(o: MissionsOptions): Missions {
       const { list, live, top, danger, ready } = read(p?.id ?? null);
       stand();
       const areas = contentOf(o.empire(), areaRules), b = helm() ? boat() : null;
-      sees({ helm: helm(), map: mapK() > 0.05, area: (b && areas?.map?.list[areas.map.at(b.x, b.z)]?.id) || null, mission: p?.id ?? null });
+      sees({ helm: helm(), map: mapK() > 0.05, area: (b && areas?.map?.list[areas.map.at(b.x, b.z)]?.id) || null, mission: p?.id ?? shownRows[0]?.s.id ?? null });
       const at = helm(), fight = !!(o.stage && seaOf(o.stage)?.fighting);
       if (ready) {
         for (const r of list) {
