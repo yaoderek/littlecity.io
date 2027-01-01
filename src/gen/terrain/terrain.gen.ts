@@ -760,8 +760,6 @@ function riverFieldOf(t: Terrain): RiverField | null {
   if (riverFields.has(t)) return riverFields.get(t)!;
   const last = lastRivers;
   if (last && last.t !== t && last.t.height.length === t.height.length) {
-    // (Platform 22) A change is worked out from the last field whole.
-    if (last.f) fillRivers(last.f);
     const changes = riverChanges(last.t, t);
     const near = changes && riverFieldNear(last, t, changes);
     if (near) {
@@ -812,6 +810,8 @@ function riverFieldNear(last: { t: Terrain; f: RiverField | null; rivers: number
     }
     if (!near) return { f: f0, rivers };
   }
+  // (Platform 22) Any other change is worked out from the last field whole.
+  fillRivers(f0);
   // The rivers the change touches, whole.
   const inRiver = new Set<number>();
   const riverBox = [SIZE_X, SIZE_Z, -1, -1];

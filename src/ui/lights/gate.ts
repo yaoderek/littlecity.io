@@ -100,7 +100,8 @@ export function lightsGame(game: Game, empire: () => Empire, refused: (r: Lights
   const clear = (edits: readonly Edit[]): readonly Edit[] => (edits.some(onFire) ? edits.filter((e) => !onFire(e)) : edits);
   /** Asks the Empire about edits the game would take (buying a special piece in them if need be); null if refused. */
   const ask = (edits: readonly Edit[]): readonly Edit[] | null => {
-    looked();
+    // (Land costs nothing, whatever was spent: a square dug does not have the last one looked at first.)
+    if (edits.some((e) => e.type !== 'land')) looked();
     const e = empire();
     let answer = e.allows(edits);
     if (!answer.ok && answer.why === 'special') {

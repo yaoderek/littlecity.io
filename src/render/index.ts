@@ -114,6 +114,7 @@ import { vectorTile } from './tiles/vector';
 import { seaUnder } from './tiles/gaps';
 import { Quadtree, tileKey, tileLevel, tileX, tileY, type TileSource, type TileView } from './tiles/quadtree';
 import { TILE, TileCache } from './tiles/tile-cache';
+import { movedColumns } from '@/terrain/moved';
 import { builtAt, packStructures, partViews, type PackedPart, type PackedStructures, stripRows } from './tiles/tile-build';
 import { poolSize, TileWorkers, type Arrived } from './tiles/workers';
 import { planDelta, refreshChunks, structureChunk, structuresByChunk } from './plan-delta';
@@ -1740,6 +1741,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   // ── building geometry ────────────────────────────────────────────────────
   const dropAll = (): void => {
     synced = null;
+    landLate.clear();
     groundMotion.clear();
     for (const p of chunkPools.values()) {
       p.pool.clear();
@@ -2018,7 +2020,9 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const spreadMs = spread === true && budget ? (streaming ? rebuildShare.budget() : REBUILD_BUDGET_MS) : 0;
     pending = new Set(spreadMs > 0 ? stepPieces(queue, (id) => changed.get(id), (id, until) => stepStructure(changed.get(id)!, next, until) !== null, spreadMs) : queue);
     if (few?.layers) {
+      dugNow = was && spread !== true ? movedColumns(was.terrain, next.terrain) : null;
       for (const i of few.layers) if (full.has(chunkKeyAt[i]!)) syncLayers(chunkList[i]!, next);
+      dugNow = null;
     } else for (const chunk of chunkList) if (!streaming || full.has(chunkKey(chunk))) syncLayers(chunk, next);
     // (Tiles 1) The start and an edit draw the chunks' silhouettes now, as before; a spread sync (a far district worked
     // out while she sails, Platform 23) and the coarse tiles mark what changed stale: each keeps drawing until its
@@ -2046,23 +2050,60 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const at = opts.stormAt;
     return at && Math.hypot((c.x0 + c.x1 + 1) / 2 - at.x, (c.z0 + c.z1 + 1) / 2 - at.z) > STORM_CUT ? 'all' : 'lawn';
   };
+  /**
+   * After a dab of the land tools only the strips the columns moved lie in or beside are drawn with the edit. The others
+   * differ by the sea's distance to the shore alone (and the rounding of a corner two columns off): they come in the frames after.
+   */
+  let dugNow: readonly number[] | null = null;
+  const landLate = new Set<string>();
+  let landLateAt = 0;
+  const LAND_LATE_MS = 250;
+  const besideStrip = (c: Chunk, z0: number, z1: number, i: number): boolean => {
+    const x = i % SIZE_X, z = (i / SIZE_X) | 0;
+    return x >= c.x0 - 1 && x <= c.x1 + 1 && z >= z0 - 1 && z <= z1 + 1;
+  };
   /** (Platform 33) A big world's chunk has its land in strips: those whose ground, or what stands on its steps, changed are drawn again. */
-  const syncLand = (chunk: Chunk, next: ShapePlan): void => {
+  const syncLand = (chunk: Chunk, next: ShapePlan, until = Infinity): void => {
     const k = chunkKey(chunk), wholeId = `l:terrain:${k}`, hash = terrainLayer.hash(chunk, next);
     if (layers.get(wholeId)?.hash === hash) return;
-    const t = performance.now(), pool = chunkPools.get(k)!.pool;
+    const t = performance.now(), pool = chunkPools.get(k)!.pool, dug = layers.has(wholeId) ? dugNow : null;
+    let waits = false;
     for (let n = 0; n < ROW_STRIPS; n++) {
       const [z0, z1] = stripRows(chunk, n), id = `l:terrain#${n}:${k}`;
       if (z0 > z1) continue;
       const now = terrainRowsHash(chunk, next, z0, z1);
       if (layers.get(id)?.hash === now) continue;
+      if (performance.now() > until || (dug && dug.length > 0 && layers.has(id) && !dug.some((i) => besideStrip(chunk, z0, z1, i)))) {
+        waits = true;
+        continue;
+      }
       const mesh = terrainRows(chunk, next, z0, z1, flatOf(chunk));
       spent.vertices += mesh.position.length / 3;
       pool.put(id, now, mesh, 0);
       layers.set(id, { hash: now, anchors: {} });
     }
-    layers.set(wholeId, { hash, anchors: {} });
+    if (waits) {
+      if (landLate.size === 0) landLateAt = t;
+      landLate.add(k);
+      // (Of no town whole: an undo before the rest is drawn finds the strips that were.)
+      layers.set(wholeId, { hash: NaN, anchors: {} });
+    } else {
+      layers.set(wholeId, { hash, anchors: {} });
+      landLate.delete(k);
+    }
     spent.layers += performance.now() - t;
+  };
+  /** A strip a frame (or as many as `slice(3)` ms hold) of those that wait, in a frame that set no town; a long stroke holds them so long and no longer. */
+  const stepLandLate = (next: ShapePlan, rebuilt: boolean): void => {
+    if (landLate.size === 0 || (rebuilt && performance.now() - landLateAt < LAND_LATE_MS)) return;
+    const until = performance.now() + slice(3);
+    for (const k of landLate) {
+      // (Gone back to its silhouette, or coming in anew: its land is drawn whole as it does.)
+      if (!full.has(k) || !layers.has(`l:terrain:${k}`)) landLate.delete(k);
+      else syncLand(chunkByKey.get(k)!, next, until);
+      if (performance.now() > until) break;
+    }
+    landLateAt = performance.now();
   };
 
   /** Draws whatever changed of one chunk's layers (the land and the sea, the supports). */
@@ -4410,6 +4451,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (streaming && shape) {
         const t = performance.now();
         heldRoom.left = slice(HELD_A_FRAME);
+        stepLandLate(shape, busy);
         streamStep(shape);
         pieces?.step();
         spreadMs += performance.now() - t;
