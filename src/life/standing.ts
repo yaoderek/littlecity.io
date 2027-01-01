@@ -3,6 +3,7 @@
 // is laid over a place on the screen is never here: it is moved in every frame, at every level. Owner: Platform.
 
 import { detail } from '@/render/levels';
+import { lifeFocus } from './focus';
 
 const STANDING: ReadonlySet<string> = new Set([
   'dusk.lamps', 'dusk.silhouettes',
@@ -22,4 +23,28 @@ export const TURN_MOST = 0.2;
  * at in this frame: `n` counts the frames of whoever asks. Every frame but at the lower levels.
  */
 export const myTurn = (n: number, most = Infinity): boolean => n % Math.min(most, detail()?.turns ?? 1) === 0;
+/** (Fighting 58) Columns from the middle of the view past which a thing is far (`far`, src/render/levels.ts). */
+const FAR_OFF_HER = 36;
+let frames = 0;
+/** A frame of life begins. */
+export const lifeFrame = (): void => void frames++;
+export function farOff(x: number, z: number): boolean {
+  const at = lifeFocus();
+  return at !== null && (x - at.x) ** 2 + (z - at.z) ** 2 > FAR_OFF_HER ** 2;
+}
+/** Whether what stands at (x, z) lets this frame go by: far off, and not its turn. `n` tells it from the others, so that they never all move in one frame. */
+export function waits(x: number, z: number, n: number): boolean {
+  const every = detail()?.far ?? 1;
+  return every > 1 && (frames + n) % every !== 0 && farOff(x, z);
+}
+/** The nearest her of those places (null: none). */
+export function nearestHer(list: Iterable<{ x: number; z: number }>): { x: number; z: number } | null {
+  const her = lifeFocus();
+  let best: { x: number; z: number } | null = null, d = Infinity;
+  if (her) for (const p of list) {
+    const e = (p.x - her.x) ** 2 + (p.z - her.z) ** 2;
+    if (e < d) [best, d] = [p, e];
+  }
+  return best;
+}
 export const standing = (id: string): boolean => STANDING.has(id);

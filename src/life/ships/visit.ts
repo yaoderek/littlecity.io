@@ -41,6 +41,7 @@
 // Pure of the clock: everything comes from `dt`, signals and seeded rand, so
 // the same town and clock give the same visits.
 
+import { inSpare } from '@/render/frame-work';
 import { CELL_H, columnIndex, key, keyY, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import type { Mat4, Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
@@ -185,6 +186,8 @@ export interface Harbour {
   readonly ships: readonly Ship[];
   readonly passers: readonly Passer[];
   readonly barges: readonly Barge[];
+  /** (Fighting 58) Where each is that is out on the water. */
+  places(): { x: number; z: number }[];
   /** Goods lying on each quay, by berth key. */
   readonly piles: ReadonlyMap<string, Pile>;
   /** Goods set down by somebody else (the port's dock workers: key 'port:<id>'), for the carters (L58); null removes it. */
@@ -1243,6 +1246,7 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
   const harbour: Harbour = {
     ships,
     passers,
+    places: () => [...ships.flatMap((s) => (s.body ? [s.pose] : [])), ...passers.flatMap((p) => (p.body ? [{ x: p.m[12]!, z: p.m[14]! }] : [])), ...barges.filter((b) => !b.gone)],
     barges,
     piles,
     setPile(k, pile) {
@@ -1485,11 +1489,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
           if (c.outfit.next().done) coming = null;
         } else {
           started++;
-          const s = planned(c.ship, () => {
+          const s = inSpare(() => planned(c.ship, () => {
             let at = c.steps.next();
             while (!at.done && planning.room()) at = c.steps.next();
             return at;
-          });
+          }));
           if (s.done) {
             const v = s.value, came = mayBegin(c.ship, v);
             c.outfit = came ? outfit(c.ship, v) : null;

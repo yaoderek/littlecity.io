@@ -18,6 +18,8 @@ import type { ShipKind } from '@/parts/actors/ships/rig';
 import { mapEdge, seaAhead } from '@/rules/life/ship-routes';
 import { SHIPS } from '@/style/ships';
 import { defineSystem, type Signals } from '../api';
+import { inSpare } from '@/render/frame-work';
+import { nearestHer } from '../standing';
 import { swellAt, type Swell } from '../boats/afloat';
 import { fly, yawOf } from '../motion/pose';
 import { onTwos } from '../motion/twos';
@@ -102,11 +104,14 @@ export default defineSystem<State>({
     // ── ships under way: the harbour master ──
     if (next.dressing) state.harbour.sync(next.shape, next.dressing, calls.filter((c) => c.at === null).map((c) => ({ id: c.id, kind: kindOf(c), call: c })));
   },
+  where(state) {
+    return nearestHer([...state.still.values(), ...state.harbour.places()]);
+  },
   update(state, dt, signals) {
     for (const s of state.still.values()) poseStill(s, signals);
     state.harbour.update(dt, signals);
     // (Platform 09) The sea a ship will plan its way out across, worked out a little each frame beforehand.
-    seaAhead(6);
+    inSpare(() => seaAhead(6));
   },
   dispose(state) {
     for (const s of state.still.values()) s.body.release();

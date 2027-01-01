@@ -21,6 +21,7 @@ import { defineSystem, type InstanceHandle, type LifeStage, type Signals } from 
 import { swellAt, type Swell } from '@/life/boats/afloat';
 import { shipWake } from '@/life/lights/sea/wake.show';
 import { lifeFocus } from '@/life/focus';
+import { waits } from '@/life/standing';
 import { easeInOut } from '@/life/motion/ease';
 import { fly, mulInto, place } from '@/life/motion/pose';
 /** A frame for where a vessel stands without her bob, heel or sway (bubbles and cards over her stand still: Derek, 2026-12-09). */
@@ -111,6 +112,8 @@ interface Drawn {
   battled?: boolean;
   /** (Home 46) At work from a container port: drawn where ../home/port/port.show.ts has her. */
   led?: boolean;
+  /** (Fighting 58) Seconds she has let go by, far from the view. */
+  owed: number;
   sink?: number;
   body: ShipBody;
   /** (Slice 05) Her upgrades as she shows them (./dress.ts): made the first time she is posed. */
@@ -423,7 +426,7 @@ function newDrawn(st: State, id: number, kind: ShipKind): Drawn {
     moor: null, at: 'yard', slot: 0, glide: a ? { from: { x: a.x, z: a.z, yaw: a.yaw }, t: 0 } : null, berth: null, way: null, out: null, inLane: false,
     ply: null, route: null, join: null, town: null, from: HOME, quay: null, retry: 0,
     deck: [], crew: [], plank: 0, plankH: null, top: { x: a?.x ?? 0, y: 3, z: a?.z ?? 0 },
-    m: new Array<number>(16).fill(0), keep: null, leg: null,
+    m: new Array<number>(16).fill(0), keep: null, leg: null, owed: 0,
   };
   return d;
 }
@@ -1297,7 +1300,13 @@ export default defineSystem<State>({
       seen.add(s.id);
       let d = st.ships.get(s.id);
       if (!d) st.ships.set(s.id, (d = newDrawn(st, s.id, s.kind)));
-      stepShip(st, d, s, sent.get(s.id)?.from ?? HOME, dt, signals, sea);
+      // (Fighting 58) On a slow machine one far from her and about her own business takes turns; never one that fights.
+      if (!battlePose(st.stage, d.id) && d.owed < 0.4 && waits(d.x, d.z, d.id)) {
+        d.owed += dt;
+        continue;
+      }
+      stepShip(st, d, s, sent.get(s.id)?.from ?? HOME, dt + d.owed, signals, sea);
+      d.owed = 0;
     }
     for (const [id, d] of st.ships) {
       if (seen.has(id)) continue;

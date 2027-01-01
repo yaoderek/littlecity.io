@@ -47,6 +47,13 @@ export interface Detail {
    */
   turns: number;
   /**
+   * (Fighting 58) Far from where she is looking, what only lives there (smoke, birds, people, garrisons, ships about their own business) moves
+   * in every so many frames, each in its turn. Near her, and whatever fights, in every one.
+   */
+  far: number;
+  /** (Fighting 58) Milliseconds a frame, while anything is being blown up or burns, for what may wait: dressing anew what was hit, the world streamed in. */
+  fight: number;
+  /**
    * Sparing with memory: nothing is made long before it is asked for or kept long after (the map's painting, the sounds),
    * and the ground's shade and the rain are laid in smaller pictures. A phone always is.
    */
@@ -58,10 +65,10 @@ export interface Detail {
 }
 
 export const LEVELS: Readonly<Record<Graphics, Detail>> = {
-  low: { sharp: 1, marks: 0, near: 44, coarse: 2.5, skyClouds: 0.35, airClouds: 2, cloudShade: false, shadeEvery: 12, rain: 0.35, people: 16, life: 0.25, tiny: 7, amount: 'least', more: 1, turns: 3, spare: true, keep: 16, sea: 0 },
-  medium: { sharp: 1.25, marks: 1, near: 56, coarse: 1.5, skyClouds: 0.5, airClouds: 2, cloudShade: true, shadeEvery: 6, rain: 0.6, people: 34, life: 0.6, tiny: 4, amount: 'fewer', more: 1, turns: 2, spare: false, keep: 32, sea: 1 },
-  high: { sharp: 1.5, marks: 1, near: 72, coarse: 1, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 4, rain: 1, people: 60, life: 1, tiny: 3, amount: 'many', more: 1, turns: 1, spare: false, keep: 48, sea: 1 },
-  ultra: { sharp: 2, marks: 1, near: 104, coarse: 0.6, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 2, rain: 1, people: 100, life: 1, tiny: 2, amount: 'many', more: 1.5, turns: 1, spare: false, keep: 96, sea: 1 },
+  low: { sharp: 1, marks: 0, near: 44, coarse: 2.5, skyClouds: 0.35, airClouds: 2, cloudShade: false, shadeEvery: 12, rain: 0.35, people: 16, life: 0.25, tiny: 7, amount: 'least', more: 1, turns: 3, far: 4, fight: 6, spare: true, keep: 16, sea: 0 },
+  medium: { sharp: 1.25, marks: 1, near: 56, coarse: 1.5, skyClouds: 0.5, airClouds: 2, cloudShade: true, shadeEvery: 6, rain: 0.6, people: 34, life: 0.6, tiny: 4, amount: 'fewer', more: 1, turns: 2, far: 2, fight: 10, spare: false, keep: 32, sea: 1 },
+  high: { sharp: 1.5, marks: 1, near: 72, coarse: 1, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 4, rain: 1, people: 60, life: 1, tiny: 3, amount: 'many', more: 1, turns: 1, far: 1, fight: Infinity, spare: false, keep: 48, sea: 1 },
+  ultra: { sharp: 2, marks: 1, near: 104, coarse: 0.6, skyClouds: 1, airClouds: 1, cloudShade: true, shadeEvery: 2, rain: 1, people: 100, life: 1, tiny: 2, amount: 'many', more: 1.5, turns: 1, far: 1, fight: Infinity, spare: false, keep: 96, sea: 1 },
 };
 
 /** On a phone no more is held than this, whatever the level: its browser ends a page that takes too much (Platform 35). */

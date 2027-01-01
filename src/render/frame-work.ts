@@ -13,6 +13,9 @@
 // have fitted. So main.ts says when each stage of the frame begins (`frameStage`) and when its work is done (`frameEnds`),
 // and the time from each stage to the end, in the quicker of the last frames (those with nothing extra in them), is kept
 // back for what is still to come.
+//
+// (Fighting 58) On a machine that cannot keep up, a fight always has more of it waiting than there is time for, and each frame was made
+// longer by all of it that would fit. There `capSpare` gives it a fixed time a frame, whatever the frame has left; who has waited longest goes first.
 
 import { slice } from '@/core/slices';
 
@@ -39,6 +42,23 @@ const from = new Float64Array(STAGES), past = Array.from({ length: STAGES }, () 
 const sorted = new Float64Array(PAST);
 let frames = 0;
 
+/** Milliseconds of this frame spent on what may wait, how deep in it we are, and the most it may have (Infinity: what the frame has left). */
+let extra = 0, deep = 0, cap = Infinity;
+/** All the work that may wait has so long a frame from now on. */
+export function capSpare(ms: number): void {
+  cap = ms;
+}
+/** Does a piece of the work that may wait: not what a frame ordinarily takes. */
+export function inSpare<T>(run: () => T): T {
+  const t = performance.now();
+  deep++;
+  try {
+    return run();
+  } finally {
+    if (--deep === 0) extra += performance.now() - t;
+  }
+}
+
 /** The frame has begun (main.ts, first thing in each animation frame). */
 export function frameBegins(now: number = performance.now()): void {
   began = now;
@@ -46,6 +66,7 @@ export function frameBegins(now: number = performance.now()): void {
   stage = 0;
   from.fill(NaN);
   from[0] = now;
+  extra = 0;
 }
 
 /** The frame's next stage begins. */
@@ -75,6 +96,7 @@ export function forgetFrames(): void {
 /** Milliseconds of this frame that its ordinary work leaves for what may wait, from `now` (Infinity: no frame has begun). */
 export function frameLeft(now: number = performance.now()): number {
   if (Number.isNaN(began)) return Infinity;
+  if (cap !== Infinity) return cap - extra;
   const rest = toCome[stage]!;
   if (Number.isNaN(rest)) return slice(FRAME_WORK_MS) - (now - began);
   // (A machine whose ordinary frame is longer than a refresh shows one at every second or third: up to that one, then.)
@@ -89,6 +111,7 @@ export function frameLeft(now: number = performance.now()): number {
  */
 export function workTill(who: string, ms: number, least: number, now = performance.now()): number {
   const left = frameLeft(now);
+  if (cap !== Infinity && left > 0) return now + Math.min(ms, left);
   if (left >= least) return now + Math.min(slice(ms), left);
   const mine = waits.get(who), n = mine && mine.frame >= begun - 1 ? mine.n : 0;
   if (served === begun || [...waits].some(([other, w]) => other !== who && w.frame >= begun - 1 && w.n > n)) {
@@ -125,6 +148,11 @@ export class FrameShare {
     const own = slice(this.ms);
     if (Number.isNaN(began)) return own;
     const left = frameLeft(now);
+    // (What it has is small, and one that asks late in the frame would find it spent every time.)
+    if (cap !== Infinity && left < this.need && this.waited < 3 * this.waitMax) {
+      this.waited++;
+      return 0;
+    }
     if (left >= this.need) {
       this.waited = 0;
       return Math.min(own, left);

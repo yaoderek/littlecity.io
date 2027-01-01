@@ -48,8 +48,11 @@ import type {
 import { allBehaviours, allSystems } from './discover';
 import { asleepAt, lifeReach } from './focus';
 import { newReading } from './seen';
-import { standing, TURN_MOST } from './standing';
+import { lifeFrame, standing, TURN_MOST, waits } from './standing';
 import { detail } from '@/render/levels';
+
+/** (Fighting 58) Seconds what is far from her waits for its turn at most. */
+const FAR_MOST = 0.4;
 
 export interface LifeOptions {
   /** Defaults to every discovered behaviour and system (tests pass their own). */
@@ -140,6 +143,8 @@ interface Running {
   /** Where its item stands (columns; NaN: nowhere in particular, always awake). */
   x: number;
   z: number;
+  /** (Fighting 58) Seconds it has let go by, far from her. */
+  owed: number;
 }
 
 /** Where an instance stands (columns), or NaN for none. */
@@ -308,7 +313,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
       };
       try {
         const [x, z] = placeOf(real);
-        running.set(k, { behaviour, state: behaviour.hooks.create(item, ctx), ctx, hash: item.hash, itemId: item.id, x, z, told: now });
+        running.set(k, { behaviour, state: behaviour.hooks.create(item, ctx), ctx, hash: item.hash, itemId: item.id, x, z, told: now, owed: 0 });
       } catch (error) {
         running.delete(k);
         failed.add(k);
@@ -443,12 +448,13 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     update(frame) {
       const dt = frame;
       newReading();
+      lifeFrame();
       // (Platform 31) The frame census (tools/frame-census.mjs): only when the page set `__lcCensus`, each system's
       // update is timed. Nothing is done otherwise.
       const census = (globalThis as { __lcCensus?: { sys(id: string, ms: number): void } }).__lcCensus;
       if (systemCtx) {
         if (coming.length > 0 && rests-- <= 0) join(coming.shift()!, systemCtx);
-        const turns = detail()?.turns ?? 1;
+        const turns = detail()?.turns ?? 1, slow = (detail()?.far ?? 1) > 1;
         round++;
         for (let i = 0; i < systems.length; i++) {
           const s = systems[i]!;
@@ -457,6 +463,16 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
           if (standing(s.id)) {
             owed = waited.get(s) ?? 0;
             if (turns > 1 && (round + i) % turns !== 0 && owed + frame < TURN_MOST && !synced.has(s)) {
+              waited.set(s, owed + frame);
+              continue;
+            }
+            if (owed > 0) waited.set(s, 0);
+          }
+          // (Fighting 58) And what has all it moves far from her.
+          if (s.where) {
+            owed = waited.get(s) ?? 0;
+            const at = slow && owed + frame < FAR_MOST && !synced.has(s) ? s.where(systemState.get(s)) : null;
+            if (at && waits(at.x, at.z, i)) {
               waited.set(s, owed + frame);
               continue;
             }
@@ -491,10 +507,16 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
         // (Sea 25) A free-roaming actor (a gull, a swift: its item stands nowhere, its instance at the world's origin)
         // sleeps by where its behaviour last put it: by its item's place every gull of a far town slept for good, frozen
         // in the air over it, while the windmills beside it turned.
-        if (r.ctx.item.at === null) {
-          const [px, pz] = (r.ctx.instance as Posed).posedAt();
-          if (asleepAt(px, pz)) continue;
-        } else if (asleepAt(r.x, r.z)) continue;
+        let px = r.x, pz = r.z;
+        if (r.ctx.item.at === null) [px, pz] = (r.ctx.instance as Posed).posedAt();
+        if (asleepAt(px, pz)) continue;
+        // (Fighting 58) Where the machine cannot keep up, what is far from her takes turns, with all the time since its last.
+        if (r.owed + frame < FAR_MOST && waits(px, pz, i)) {
+          r.owed += frame;
+          continue;
+        }
+        const dt = frame + r.owed;
+        r.owed = 0;
         try {
           if (census) {
             const t0 = performance.now();

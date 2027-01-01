@@ -19,7 +19,8 @@
 // carry on from there. The raid walks them back to those places first.
 
 import { asleepAt, lifeSleeps } from '../focus';
-import { workTill } from '@/render/frame-work';
+import { waits } from '../standing';
+import { inSpare, workTill } from '@/render/frame-work';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
 import { clothColors } from '@/parts/props/kit';
@@ -108,6 +109,9 @@ interface Garrison {
   rider: { look: Look; rig: Rig; fig: Figure | null; reins: InstanceHandle | null } | null;
   horseLook: number;
   out: GarrisonView['out'];
+  /** (Fighting 58) Seconds it has let go by far from the view, and whether it lets this frame go too. */
+  owed: number;
+  waits: boolean;
 }
 
 interface State {
@@ -246,7 +250,7 @@ function* build(shape: ShapePlan, dressing: DressingPlan, seed: number, time: Pa
     const colours = clothColors();
     const colour = colours[(((Number((a.params as { color?: number } | undefined)?.color ?? 0)) % colours.length) + colours.length) % colours.length]!;
     if (!g) {
-      g = { key: `castle${castle.id}`, castle, patrol: null, route: null, troop: null, ride: null, colour, soldiers: [], horse: null, rider: null, horseLook: 0, out: null };
+      g = { key: `castle${castle.id}`, castle, patrol: null, route: null, troop: null, ride: null, colour, soldiers: [], horse: null, rider: null, horseLook: 0, out: null, owed: 0, waits: false };
       out.push(g);
     }
     if (a.type === 'garrison') {
@@ -364,12 +368,14 @@ export default defineSystem<State>({
   update(state, dt, signals, ctx) {
     if (state.making) {
       const till = workTill('garrison', 3, 2);
-      while (state.making && performance.now() < till) {
-        const r = state.making.next();
-        if (!r.done) continue;
-        state.making = null;
-        settle(state, r.value);
-      }
+      inSpare(() => {
+        while (state.making && performance.now() < till) {
+          const r = state.making.next();
+          if (!r.done) continue;
+          state.making = null;
+          settle(state, r.value);
+        }
+      });
     }
     const crowd = crowdOf(ctx.stage);
     const crowded = (x: number, z: number, dx: number, dz: number): boolean => {
@@ -383,11 +389,15 @@ export default defineSystem<State>({
       return false;
     };
     state.obstacles.length = 0;
-    for (const g of state.list) {
+    for (const [i, g] of state.list.entries()) {
+      const at = g.troop?.soldiers[0] ?? g.ride;
+      g.waits = !g.out && at !== null && at !== undefined && waits(at.x, at.z, i);
       // Out (the raid's sally): their round waits for them where they left it.
-      if (!g.out) {
-        g.troop?.step(dt, signals.time);
-        g.ride?.step(dt, signals.time, crowded);
+      if (g.waits) g.owed += dt;
+      else if (!g.out) {
+        g.troop?.step(dt + g.owed, signals.time);
+        g.ride?.step(dt + g.owed, signals.time, crowded);
+        g.owed = 0;
       }
       for (const s of g.out?.soldiers ?? g.troop?.soldiers ?? []) state.obstacles.push({ x: s.x, z: s.z, y: s.y });
       if (g.out?.rider) state.obstacles.push({ x: g.out.rider.x, z: g.out.rider.z, y: g.out.rider.y });
@@ -408,6 +418,10 @@ export default defineSystem<State>({
       // (Fighting 52) Too far from the view to be awake: neither made nor posed till it comes near (never so in Free).
       const at = g.out ? null : (g.troop?.soldiers[0] ?? g.ride);
       if (at && asleepAt(at.x, at.z)) continue;
+      if (g.waits) {
+        state.fresh ||= g.soldiers.some((s) => !s.fig);
+        continue;
+      }
       if (g.troop) {
         g.troop.soldiers.forEach((s0, i) => {
           const d = g.soldiers[i]!;

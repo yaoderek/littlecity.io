@@ -39,7 +39,7 @@ export const AUTO = {
 } as const;
 
 /** The page's half of the table; the rest is the card's. */
-const PAGE_LINES = ['near', 'coarse', 'shadeEvery', 'people', 'life', 'tiny', 'amount', 'more', 'turns', 'spare', 'keep'] as const satisfies readonly (keyof Detail)[];
+const PAGE_LINES = ['near', 'coarse', 'shadeEvery', 'people', 'life', 'tiny', 'amount', 'more', 'turns', 'far', 'fight', 'spare', 'keep'] as const satisfies readonly (keyof Detail)[];
 
 /** What is given when the card has come to one level and the page to another. */
 export function detailOf(card: Graphics, page: Graphics, phone: boolean): Detail {

@@ -23,6 +23,7 @@ import { poseOf, rigMatrices, sitDrop } from '@/parts/people/pose';
 import { actorsOf, dressingsOf, keptBy } from '@/resolve/parts';
 import type { DressingPlan, NavDoor } from '@/resolve/plan';
 import { PEOPLE, PERSON } from '@/style/people';
+import { nearestHer } from '../standing';
 import { obstaclesOf, setCrowd, setDoorTable } from '../doors/table';
 import { deferLamp, lightLamp } from '../dusk/lamps.system';
 import { easeIn } from '../motion/ease';
@@ -743,6 +744,11 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   }
 }
 
+/** Those there are to be seen. */
+function* seenOf(people: Crowd['people']): Generator<Crowd['people'][number]> {
+  for (const p of people) if (p.visible) yield p;
+}
+
 export default defineSystem<State>({
   id: 'people',
   order: 20,
@@ -864,6 +870,9 @@ export default defineSystem<State>({
     const round = state.crowd.jobs.find((j) => j.job === 'lamplighter' && j.worker !== null);
     if (round) round.refs.forEach((lamp, k) => deferLamp(ctx.stage, lamp, PEOPLE.lampWait + k * PEOPLE.lampStep));
     markCensusReady(ctx.signals);
+  },
+  where(state) {
+    return nearestHer(seenOf(state.crowd.people));
   },
   update(state, dt, signals, ctx) {
     making.begin();

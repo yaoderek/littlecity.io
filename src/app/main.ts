@@ -102,7 +102,7 @@ import { browserLibrary } from './library';
 import { followsAnother, makeRoom } from './room';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
-import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage, workTill } from '@/render/frame-work';
+import { FrameShare, frameBegins, frameEnds, frameLeft, capSpare, frameStage, inSpare, workTill } from '@/render/frame-work';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
@@ -865,6 +865,7 @@ let mischiefCost = 0;
  * frame gives it twice the time, and later three times (what a missile struck, at once): at 80 ms a wonder's district, which takes 40 to 100, was always done in one frame at last.
  * (Platform 41) And at AHEAD_MOST no more all that is left at once: an eighth to a third of a second when a hit fell on a frame-starved
  * minute, and the building broke no sooner for it. AHEAD_LAST ms a frame until it is done, twice that from AHEAD_GREAT on; whole only after two seconds.
+ * (Fighting 58) On a machine that cannot keep up, no more than it has for all of it (`fight`, src/render/levels.ts).
  */
 const AHEAD_LAST = 20;
 let ahead: { key: number; world: World; steps: Generator<void, unknown> } | null = null;
@@ -891,8 +892,9 @@ function workedAhead(edits: readonly Edit[]): boolean {
   aheadLast = from;
   if (ahead?.key !== key || ahead.world !== game.world) ahead = { key, world: game.world, steps: townAhead(edits) };
   const waited = from - aheadSince, hurry = mischief.striking || waited > 3 * AHEAD_SOON ? 3 : waited > AHEAD_SOON ? 2 : 1, late = mischief.unhurried && waited > AHEAD_GREAT;
+  const last = Math.min(AHEAD_LAST, detail()?.fight ?? Infinity);
   // (Platform 38: no longer than the frame has left, or its turn; a great wave's never all in one, however long it has waited.)
-  const until = !mischief.unhurried && waited > AHEAD_MOST ? from + slice(waited > AHEAD_GREAT ? 2 * AHEAD_LAST : AHEAD_LAST) : late ? from + slice(3 * DRESS_SLICE_MS) : workTill('ahead', hurry * DRESS_SLICE_MS, 2 + hurry, from);
+  const until = !mischief.unhurried && waited > AHEAD_MOST ? from + slice(waited > AHEAD_GREAT ? 2 * last : last) : late ? from + slice(3 * DRESS_SLICE_MS) : workTill('ahead', hurry * DRESS_SLICE_MS, 2 + hurry, from);
   let done = !mischief.unhurried && waited > 2000;
   while (!done && performance.now() < until) done = ahead.steps.next().done === true;
   aheadMs += performance.now() - from;
@@ -924,7 +926,7 @@ mischief.connect({
   edit: (edits) => spreading(() => game.editAll(edits)),
   amend: (edits) => spreading(() => game.amend(edits)),
   // (Platform 37) In Empire what is done is done (design 6.6): no step of hers, and no undo takes it back.
-  ...(lightsBoot ? { ready: workedAhead, begin: () => undefined, end: () => undefined, abort: () => undefined, apply: lasts, edit: lasts } : {}),
+  ...(lightsBoot ? { ready: (edits: readonly Edit[]) => inSpare(() => workedAhead(edits)), begin: () => undefined, end: () => undefined, abort: () => undefined, apply: lasts, edit: lasts } : {}),
 });
 
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
@@ -1827,6 +1829,8 @@ function frame(now: number): void {
   const frameFrom = performance.now();
   // (Platform 33) An edit since the last frame is part of this one's work: what may wait, waits for the next.
   frameBegins(performance.now() - editWork);
+  // (Fighting 58) At the lower graphics levels all that may wait has a fixed time a frame while anything is being broken.
+  capSpare(mischief.busy ? detail()?.fight ?? Infinity : Infinity);
   const pageWork = frameWork + editWork;
   editWork = 0;
   inFrame = true;
@@ -1897,7 +1901,7 @@ function frame(now: number): void {
     // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
     // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
     dressMs = lightsBoot && loaderGoneAt > 0 ? dressShare.budget(dressFrom) : slice(DRESS_SLICE_MS);
-    ready = dressMs > 0 ? game.poll() : null;
+    ready = dressMs > 0 ? inSpare(() => game.poll()) : null;
     census('dress-poll');
     const took = performance.now() - dressFrom;
     // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
@@ -1973,8 +1977,7 @@ function frame(now: number): void {
         h.life = null;
         untold = 0;
       };
-      if (h.settled) asSettled(step);
-      else step();
+      inSpare(() => (h.settled ? asSettled(step) : step()));
       if (h.life === null && !h.tell) afterHand = null;
       census('dress-life');
     } else {
@@ -2010,7 +2013,7 @@ function frame(now: number): void {
     if (lookMade < 0) looks = true;
     else {
       const from = performance.now(), ms = aheadShare.budget(from);
-      lookMade = ms > 0 && lightsRun.ahead(ms) ? -1 : lookMade + 1;
+      lookMade = ms > 0 && inSpare(() => lightsRun!.ahead(ms)) ? -1 : lookMade + 1;
       // (With what it asks for there, the look itself is 2 or 3 ms: in this frame if so much is left of its share, else the next.)
       looks = lookMade >= LOOK_AHEAD || (lookMade < 0 && performance.now() - from < ms - 2);
     }
@@ -2102,14 +2105,15 @@ function frame(now: number): void {
     // were told in no time, all in one frame, and then read it all in that one (20 to 25 ms after a house).
     const from = performance.now(), ms = lifeShare.budget(from);
     let owed = 0;
-    while (editLife && performance.now() - from + owed < ms) {
-      const step = editLife.next();
-      if (step.done) {
-        editLife = null;
-        untold = 0;
+    inSpare(() => {
+      while (editLife && performance.now() - from + owed < ms) {
+        const step = editLife.next();
+        if (step.done) {
+          editLife = null;
+          untold = 0;
+        } else owed += step.value;
       }
-      else owed += step.value;
-    }
+    });
   }
   census('focus');
   const lifeAt = performance.now();

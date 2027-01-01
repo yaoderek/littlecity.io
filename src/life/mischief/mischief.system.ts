@@ -13,7 +13,7 @@ import { fewer, fewerThanDesk } from '../quality';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
-import { workTill } from '@/render/frame-work';
+import { inSpare, workTill } from '@/render/frame-work';
 import { blastChunks, blastSteps, heapsOf, heapSteps, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
 import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
@@ -28,6 +28,7 @@ import { fellTo, footingCounts } from '@/world/stands';
 import { isLifted, ruinCause, ruinMending, ruinSettling, ruinStage, ruinUninhabitable } from '@/world/damage';
 import { shaftFall, SHAFT_KINDS } from '@/world/rubble';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SpawnSpec } from '../api';
+import { waits } from '../standing';
 import { scaresOf } from '../birds/scare';
 import { fxOf } from '../fx/fx';
 import { ownStage, type Owned } from './owned';
@@ -102,6 +103,8 @@ interface Puff {
   life: number;
   size: number;
   misted: boolean;
+  /** (Fighting 58) Seconds it has let go by, far from her. */
+  owed: number;
 }
 interface Spark {
   h: InstanceHandle;
@@ -683,6 +686,7 @@ function addDust(st: State, stage: LifeStage, x: number, y: number, z: number, n
       age: -rand(seed, 'delay', i) * 0.12,
       life: 3.2 + rand(seed, 'life', i) * 1.8,
       misted: false,
+      owed: 0,
     });
   }
 }
@@ -945,9 +949,12 @@ export default defineSystem<State>({
         scaresOf(stage).add(key(Math.floor(src.x), Math.max(0, Math.floor(src.y / CELL_H)), Math.floor(src.z)), 6, false, signals.time.seconds);
       }
     }
+    let n = 0;
     for (const f of st.flames.values()) {
-      const frame = Math.floor(st.time * FPS + f.phase * 2);
-      if (frame === f.frame) continue;
+      n++;
+      const frame = Math.floor(st.time * FPS + f.phase * 2), at = f.spots[0];
+      // (Fighting 58) Far from her, in its turn on a slow machine.
+      if (frame === f.frame || (f.frame >= 0 && at && waits(at.x, at.z, n))) continue;
       f.frame = frame;
       f.spots.forEach((sp, i) => {
         const w = signals.wind(sp.x, sp.z);
@@ -1001,6 +1008,7 @@ export default defineSystem<State>({
           life: 6 + rand(sid, 'pl', st.time * 83) * 2.5,
           size: 0.4 + 0.25 * Math.min(1, src.i),
           misted: false,
+          owed: 0,
         };
         st.puffs.push(p);
       }
@@ -1023,8 +1031,16 @@ export default defineSystem<State>({
       st.lights.delete(sid);
     }
     let kept = 0;
+    let nth = 0;
     for (const p of st.puffs) {
-      p.age += dt;
+      if (waits(p.x, p.z, nth++)) {
+        p.owed += dt;
+        st.puffs[kept++] = p;
+        continue;
+      }
+      const fresh = p.age === 0, step = dt + p.owed;
+      p.owed = 0;
+      p.age += step;
       const t = p.age / p.life;
       if (t >= 1) {
         smokeInk[p.look]![p.shade]!.give(p.ink);
@@ -1033,9 +1049,9 @@ export default defineSystem<State>({
       }
       st.puffs[kept++] = p;
       const w = signals.wind(p.x, p.z);
-      p.y += dt * (0.75 - 0.35 * t);
-      p.x += dt * w.dirX * (0.25 + 0.9 * w.strength) * Math.min(1, t * 3);
-      p.z += dt * w.dirZ * (0.25 + 0.9 * w.strength) * Math.min(1, t * 3);
+      p.y += step * (0.75 - 0.35 * t);
+      p.x += step * w.dirX * (0.25 + 0.9 * w.strength) * Math.min(1, t * 3);
+      p.z += step * w.dirZ * (0.25 + 0.9 * w.strength) * Math.min(1, t * 3);
       const s = p.size * (1 + 2.6 * t);
       // Drawn puffs low down; past a third of the way up, a soft wash that thins to nothing.
       const misted = t > 0.4;
@@ -1055,7 +1071,7 @@ export default defineSystem<State>({
       } else if (!misted) p.ink.setVisible(true);
       const h = misted ? p.mist : p.ink;
       // Drawn on twos.
-      if (swapped || Math.floor(st.time * FPS) !== Math.floor((st.time - dt) * FPS) || p.age === dt) {
+      if (swapped || Math.floor(st.time * FPS) !== Math.floor((st.time - step) * FPS) || fresh) {
         h.setMatrix([s, 0, 0, 0, 0, s * 0.9, 0, 0, 0, 0, s, 0, p.x, p.y, p.z, 1]);
         if (misted) h.setParams(0.75 * (1 - (t - 0.4) / 0.6) ** 1.3);
       }
@@ -1209,7 +1225,7 @@ export default defineSystem<State>({
     }
 
     // ── chunks in the air ───────────────────────────────────────────────
-    stepSoon(st, dt);
+    inSpare(() => stepSoon(st, dt));
     for (const [id, f] of st.flights) {
       if (f.ending >= 0) {
         f.ending += dt;

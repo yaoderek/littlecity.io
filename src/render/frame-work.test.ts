@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, WAIT_MAX, workTill } from './frame-work';
+import { capSpare, FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, inSpare, WAIT_MAX, workTill } from './frame-work';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -85,4 +85,25 @@ test('(Platform 38) with nothing left of the frame one worker goes on in each, a
   // With room they all go on, each no longer than its own.
   frameBegins(1000);
   expect(['fall', 'soon'].map((who) => workTill(who, 4, 3, 1000) - 1000)).toEqual([4, 4]);
+});
+
+test('(Fighting 58) capped, what may wait has so long a frame between all who ask, and the one who found it spent still gets its turn', () => {
+  forgetFrames();
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  capSpare(4);
+  const late = new FrameShare(5);
+  let first = 0, last = 0;
+  for (let f = 0; f < 60; f++) {
+    frameBegins((now = f * 60));
+    now += 30;
+    const till = workTill('ahead', 20, 3);
+    inSpare(() => (now = till));
+    first += till - (f * 60 + 30);
+    last += late.budget(now);
+  }
+  expect(first).toBe(60 * 4);
+  expect(last).toBeGreaterThan(20);
+  capSpare(Infinity);
+  forgetFrames();
 });

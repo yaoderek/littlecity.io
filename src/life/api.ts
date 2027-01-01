@@ -247,6 +247,8 @@ export interface SystemDef<S> {
    */
   sync?(state: S, next: Town, prev: Town | null, ctx: SystemContext): void;
   update(state: S, dt: number, signals: Signals, ctx: SystemContext): void;
+  /** (Fighting 58) The place nearest her of all it moves; null: nothing, or something that may never wait. Far from her it is updated less often on a slow machine. */
+  where?(state: S): { x: number; z: number } | null;
   dispose?(state: S, ctx: SystemContext): void;
 }
 export interface System extends SystemDef<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
