@@ -20,7 +20,7 @@ const START: [string | null, Partial<Facts>][] = [
   ['house-near', { orchards: 1, blocks: 1, stall: { ...stall, built: 1, earning: 1 }, helps: { sells: false, gain: 0.02, works: null } }],
   // (Home 47: her first block works alone asks nothing by itself.)
   [null, { helps: { sells: true, gain: 0, works: { name: 'Sawpit', gain: 0.1 } } }],
-  [null, { chapter: 3, gold: 500 }],
+  ['boat-mend', { chapter: 3, gold: 30 }],
   ['set-sail', { boat: { repaired: true, cost: 20 } }],
   [null, { seen: new Set(['felled', 'sailed', 'brought', 'helm']), sailTo: 'wreck' }],
   [null, { yards: 1, ships: 1 }],
@@ -29,7 +29,7 @@ const START: [string | null, Partial<Facts>][] = [
 ];
 
 describe('the guide', () => {
-  test('two houses, a tree, new ground, a stall, an orchard, a house near it; then not a word by itself, only the hand on her mended boat', () => {
+  test('two houses, a tree, new ground, a stall, an orchard, a house near it, her boat to mend; then not a word by itself, only the hand on her mended boat', () => {
     const p: Progress = { taught: new Set(), showing: null, shownFor: 0 };
     let f = factsAt();
     const lines = new Set<string>();
@@ -44,6 +44,13 @@ describe('the guide', () => {
     }
     expect(lines.size).toBeLessThanOrEqual(9);
     for (const l of lines) expect(l.split(/\s+/).length, l).toBeLessThan(12);
+  });
+
+  test('gold to spare and the start left undone: her boat is asked for, and nothing else till she has sailed', () => {
+    const rich = { chapter: 2, houses: 2, gold: 840, claimed: true, seen: new Set<never>(['felled' as never]), stall: { ...stall, built: 1 } };
+    const says = (f: Facts): string | null => advance(STEPS, f, { taught: new Set(['roof', 'house-2', 'fell', 'claim', 'stall']), showing: null, shownFor: 0 }, 1, { speaks: speaksOf }).step?.id ?? null;
+    expect(says(factsAt(rich))).toBe('boat-mend');
+    expect(says(factsAt({ ...rich, gold: 0, boat: { repaired: true, cost: 25 } }))).toBe('set-sail');
   });
 
   test('a danger still speaks', () => {

@@ -175,7 +175,7 @@ export const STOPS: readonly TodoStop[] = [
   {
     id: 'mend',
     steps: ['boat-mend'],
-    want: (f) => f.chapter >= 3 || f.orchards > 0,
+    want: (f) => f.chapter >= 3 || (f.stall?.built ?? 0) > 0,
     done: (f) => f.boat.repaired,
     text: () => start.line('start.log-mend'),
     picture: () => ({ icon: 'mend' }),

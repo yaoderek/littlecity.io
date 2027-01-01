@@ -3,6 +3,7 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+first-ship | NEW: the first ship right after the stall | It says Mend your boat. Click the hammer, then the big Sail.
 last-inside | NEW: your fleet follows you through the walled city | Sail the canals: they come after you in a line, and a big ship no longer wedges.
 container-port | NEW: the container port is easy to place | Pick it and hold it anywhere near the shore: it jumps to a spot that works and turns itself.
 plane-glider | NEW: pull back to climb | S or the mouse back climbs, W dives. Planes, missiles and rockets.

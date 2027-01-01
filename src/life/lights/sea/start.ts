@@ -286,6 +286,7 @@ const RING = { clear: 0.12, aim: 0.7, points: 64, hull: 0.75, sail: 1.7, least: 
 
 // (Sea 16) A small pier, drawn as the hammer is: its deck out over two piles, the water under it.
 
+const SAIL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13"/><path d="M12 4c4 2 6 6 6 10h-6z"/><path d="M10 7c-2 2-3.5 4.5-4 7h4"/><path d="M3.5 17h17l-2.5 4H6z"/></svg>';
 const HAMMER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l8.5-8.5"/><path d="M11.5 4.5l3-1.5 6 6-1.5 3-2-2-2 2-3.5-3.5 2-2z"/></svg>';
 const FLAME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.2 3.4C11.4 8.8 11 6 12 3z"/><path d="M8 21h8"/></svg>';
 
@@ -1563,6 +1564,9 @@ export function startSea(host: SeaHost): Sea {
   });
   repairB.el.classList.add('lc-sea-tag', 'lc-sea-mend');
   repairB.el.style.setProperty('--lift', '16px');
+  // (2027-01-01) Mended and never sailed: one big "Sail" over her, and nothing else is needed first.
+  const sailB = bubble('sea-sail', SAIL_SVG, () => void (voyage.repaired && host.jobs.frame.active === null && takeHelm()));
+  sailB.el.classList.add('lc-sea-first-sail');
   // A click on her as she lies (or E while she glows under the pointer): the helm. (Sea 27: she glows and is picked
   // by her drawing, ../fighting/fleet/pier-helm.ts; no "Take the helm" pill.)
   setWheelAct(view.stage, () => {
@@ -2513,6 +2517,8 @@ export function startSea(host: SeaHost): Sea {
       const top = drawnBoat(view.stage);
       const lying = voyage.repaired && !voyage.helm && !voyage.launching && repairing(view.stage) === null;
       const relight = voyage.offersRelight();
+      fill(sailB, firstBoat.line('firstboat.go'));
+      place(sailB, top ? { ...top, y: top.y + 0.6 } : null, !away && lying && asked === 'cast-off' && !relight, 100);
       fill(relightB, chainLines.line('chain.light'));
       // (Sea 16h) Over the light it relights, at its lamp: it stays there as the view moves (as the battle's own).
       // With the light off the screen it stands over her, as before (never lost).

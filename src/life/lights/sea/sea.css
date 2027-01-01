@@ -295,6 +295,15 @@
 .lc-sea-bubble.lc-sea-mend {
   padding: 3px 9px 3px 5px;
 }
+.lc-sea-bubble.lc-act-tag.lc-sea-first-sail {
+  gap: 8px;
+  padding: 9px 18px 10px 14px;
+  font-size: 20px;
+  font-weight: 700;
+  background: #ffe9a3;
+}
+.lc-sea-first-sail svg { width: 26px; height: 26px; }
+.lc-sea-first-sail .lc-act-how { display: none; }
 .lc-sea-bubble.lc-sea-asked {
   opacity: 1;
   background: var(--lc-accent-soft, #fff3c8);

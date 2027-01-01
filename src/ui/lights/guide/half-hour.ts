@@ -14,11 +14,10 @@
 //   stall        A market stall earns gold: anywhere (the Stall ringed)
 //   stall-empty  It needs something to sell: four trees on the pale squares, an orchard
 //   house-near   (Home 47) A house near the stall: it earns more. Then silence
+//   boat-mend    (2027-01-01) Said by itself too: her stall up and the gold there, the hand on the hammer over her; then "Sail" over her
 //   ── on a click ──
-//   boat-mend's line first; the rest below it as they come
 //   bread-field  (Slice 04e; Home 36: "just windmill and wheat field is enough, make that mission later too") Home from her
 //   bread-mill   first voyage: a field (four Garden squares for one Block), a Windmill beside it (./bread-plan.ts)
-//   boat-mend    Mend your boat: the hammer over her on the sand, its price; short, the gold count is ringed
 //   set-sail     (Home 32) The mended boat is her ship: take the helm, sail (Derek, 2026-12-24: "out and about sailing"
 //                within five minutes, one purchase before the sea). No dock, shipyard, tree or Almanac page is asked for first
 //   bring-home   (Home 32) Out there: the nearest wreck or dead lighthouse, till she has brought something back
@@ -60,6 +59,11 @@ export const almanacSeen = (f: Facts): boolean => f.seen.has('almanac') || f.tau
 export const claimed = (f: Facts): boolean => f.claimed !== false || f.taught.has('claim');
 /** (Home 36) The guided part is not over: no orchard yet, and nothing of the later game done (an older save's town). */
 const starting = (f: Facts): boolean => f.chapter >= 2 && f.chapter <= 3 && !f.boat.repaired && f.orchards === 0 && !f.atHelm;
+/**
+ * (2027-01-01: of fifteen beta players five left after 7 to 14 minutes with 840 gold and more, and no ship) The gold for her mend is there and
+ * to spare: the start's last steps give way to it, should they be left undone. And till she has sailed they are not asked again.
+ */
+const boatFirst = (f: Facts): boolean => (f.boat.repaired ? !sailed(f) : f.gold >= f.boat.cost * 2);
 const selling = (f: Facts): boolean => !!f.stall && f.stall.earning > 0;
 /** (Slice 04c) She has had a tree felled: this sitting, or the step taught before. */
 export const felled = (f: Facts): boolean => f.seen.has('felled') || f.taught.has('fell');
@@ -217,7 +221,7 @@ export const HALF_HOUR: readonly Step[] = [
     kind: 'do',
     goal: true,
     says: 'start',
-    when: (f) => stallUp(f) && !selling(f) && f.orchards === 0,
+    when: (f) => stallUp(f) && !selling(f) && f.orchards === 0 && !boatFirst(f),
     done: (f) => selling(f) || f.orchards > 0,
     // (Slice 04f) Derek, 2026-12-16: "the fact that you need to place the trees one square apart for it to count as an
     // orchard" was not said, and the Tree was not shown once the Nature tab was open. Said now; and every tree's square is
@@ -236,7 +240,7 @@ export const HALF_HOUR: readonly Step[] = [
     kind: 'do',
     goal: true,
     says: 'start',
-    when: (f) => f.chapter <= 3 && f.orchards > 0 && selling(f) && !f.boat.repaired && !f.atHelm && f.helps?.sells === false,
+    when: (f) => f.chapter <= 3 && f.orchards > 0 && selling(f) && !f.boat.repaired && !boatFirst(f) && !f.atHelm && f.helps?.sells === false,
     done: (f) => f.helps?.sells === true,
     text: (f) => start.line(f.blocks < 1 ? 'start.chop' : 'start.near'),
     point: (f) => [{ world: f.blocks < 1 ? 'tree' : 'near' }],
@@ -254,7 +258,10 @@ export const HALF_HOUR: readonly Step[] = [
     chapter: 3,
     kind: 'do',
     goal: true,
-    when: (f) => (f.chapter >= 3 || f.orchards > 0) && !f.boat.repaired && !f.atHelm,
+    says: 'start',
+    // (Spent below its price while this is up: it comes back with the gold.)
+    again: true,
+    when: (f) => (stallUp(f) || f.chapter >= 3) && f.gold >= f.boat.cost && !f.boat.repaired && !f.atHelm,
     done: (f) => f.boat.repaired,
     text: (f) => (f.gold >= f.boat.cost ? halfLines.line('half.mend', { gold: f.boat.cost }) : halfLines.line('half.mend-short', { gold: f.boat.cost, short: Math.ceil(f.boat.cost - f.gold) })),
     point: () => [{ over: '[data-ui="sea-repair"]' }, { world: 'wreck' }],
@@ -272,9 +279,9 @@ export const HALF_HOUR: readonly Step[] = [
     when: (f) => f.boat.repaired && !f.atHelm && f.yards === 0 && !sailed(f),
     done: sailed,
     text: () => sailLines.line('setsail.note'),
-    // (Sea 46) The hand taps on her hull from the moment she floats, "Take the helm" over it: no note to read.
+    // (Sea 46) The hand from the moment she floats, no note to read. (2027-01-01) On the big "Sail" over her (../../../life/lights/sea/start.ts).
     hand: () => sailLines.line('setsail.helm'),
-    point: () => [{ world: 'boat' }],
+    point: () => [{ over: '[data-ui="sea-sail"]' }, { world: 'boat' }],
   },
   {
     // (Home 32) Out, but home with nothing yet: the nearest thing worth sailing to, her boat pointed at. Then the dock and
