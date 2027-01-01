@@ -1000,5 +1000,8 @@
   "River town": "강변 마을",
   "Farming village": "농촌 마을",
   "Hill town": "언덕 마을",
-  "Garden town": "정원 마을"
+  "Garden town": "정원 마을",
+  "The picture is gone": "화면이 사라졌어요",
+  "Your computer stopped drawing the game. Reload to go on where you were.": "컴퓨터가 게임 그리기를 멈췄어요. 새로고침하면 하던 곳에서 이어집니다.",
+  "Reload": "새로고침"
 }
