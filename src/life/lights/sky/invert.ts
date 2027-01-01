@@ -1,28 +1,16 @@
-// Inverted pitch (2026-12-31, a beta player asked): with it on, W and the mouse pushed away drop a plane's nose, and S and the mouse
-// drawn back lift it, as a stick does. Kept in the browser; the menu's switch. Her planes and every missile and rocket she flies.
+// The hands on her planes, her missiles and her rockets, up and down (Derek, 2026-12-31: "just have inverted pitch on by default"): W and
+// the mouse pushed away drop the nose, S and the mouse drawn back lift it, as a stick does.
 
-const KEY = 'lc:invert-pitch';
-let on: boolean | null = null;
+/** Flights whose W was let go since they began. */
+const freed = new WeakSet<object>();
 
-export function invertedPitch(): boolean {
-  if (on === null) {
-    try {
-      on = localStorage.getItem(KEY) === '1';
-    } catch {
-      on = false;
-    }
+/** What the keys ask of this flight's nose, up positive. W held since before it began (at the helm, or to take off) asks nothing till it is let go: it would dive into the sea. */
+export function keysLift(flight: object, moveY: number): number {
+  if (!freed.has(flight)) {
+    if (moveY > 0.1) return 0;
+    freed.add(flight);
   }
-  return on;
+  return -moveY || 0;
 }
-
-export function setInvertedPitch(to: boolean): void {
-  on = to;
-  try {
-    localStorage.setItem(KEY, to ? '1' : '0');
-  } catch {
-    // (No storage: till the page is closed.)
-  }
-}
-
-/** A hand's up and down, the way she has it. */
-export const pitched = (v: number): number => (invertedPitch() ? -v : v);
+/** The mouse's movement up and down (pixels), as the flight takes it. */
+export const mouseLift = (dy: number): number => -dy || 0;

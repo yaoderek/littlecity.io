@@ -1294,7 +1294,6 @@ ui = createInterface({
   ...(oneWorld || lightsBoot ? { mapControls: true } : {}),
   ...(survey && lightsBoot ? { survey: true } : {}),
   visiting: () => visiting,
-  ...(lightsBoot ? { invert: { on: L!.invertedPitch, set: L!.setInvertedPitch } } : {}),
   ...(lightsBoot && autoQuality ? { graphics: { choice: () => graphicsChoice, now: () => graphicsNow, choose: chooseGraphics } } : {}),
   language: {
     current: currentLang,

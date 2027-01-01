@@ -258,7 +258,7 @@ function goodPlaces(st: State, kind: WaterKind): readonly Site[] {
     : kind === 'seafort' && home ? { x: home.x + home.dx * (home.n + 9), z: home.z + home.dz * (home.n + 9) }
     : kind === 'fishmarket' && home ? { x: home.x + home.dx * 2, z: home.z + home.dz * 2 }
     : { x: landing.fire.x + 0.5, z: landing.fire.z + 0.5 };
-  return (st.good = goodSites(kind, h, near));
+  return (st.good = goodSites(kind, h, near, kind === 'greatmarket' ? 4 : 2));
 }
 
 export default defineSystem<State>({

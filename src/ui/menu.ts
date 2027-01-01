@@ -71,8 +71,6 @@ export interface MenuActions {
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
   /** (Platform 36) Empire: how much of the picture is drawn. `now`: the level in use; `choose` takes hold at once. */
-  /** (Empire) Inverted pitch for what she flies. */
-  invert?: { on(): boolean; set(to: boolean): void };
   graphics?: { choice(): GraphicsChoice; now(): Graphics; choose(to: GraphicsChoice): void };
   /** A red dot on this row (src/ui/dots.ts): something in it not tried yet. Asked as the row is drawn. */
   dot?(row: string): boolean;
@@ -319,21 +317,6 @@ export function createMenu(actions: MenuActions): Menu {
             true,
           )
         : null;
-    const invertLabel = (on: boolean): string => (on ? t('Inverted pitch: on') : t('Inverted pitch: off'));
-    const invert = actions.invert
-      ? item(
-          'invert',
-          'wings',
-          invertLabel(actions.invert.on()),
-          () => {
-            const next = !actions.invert!.on();
-            actions.invert!.set(next);
-            invert!.querySelector('.lc-btn-label')!.textContent = invertLabel(next);
-            invert!.setAttribute('aria-label', invertLabel(next));
-          },
-          true,
-        )
-      : null;
     const statsLabel = (on: boolean): string => (on ? t('Town stats: on') : t('Town stats: off'));
     const stats =
       actions.stats && actions.setStats
@@ -399,7 +382,6 @@ export function createMenu(actions: MenuActions): Menu {
         ...(empire.copy ? [item('empire-copy', 'towns', t('Copy this island to Free build'), empire.copy)] : []),
         ...(empire.rename ? [item('empire-rename', 'paint', t('Rename this island'), empire.rename)] : []),
         ...tail,
-        ...(invert ? [invert] : []),
         ...(actions.graphics ? [item('graphics', 'graphics', graphicsLabel(), showGraphics, true)] : []),
         ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
         ...coffeeRows(),

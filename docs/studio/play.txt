@@ -3,9 +3,10 @@
 # The new sky
 town-first-shot | NEW: the day sky and its clouds | Move the mouse up to look out. Stay a few minutes: the evening turns violet and gold.
 # New in this version
+container-port | NEW: the container port is easy to place | Pick it and hold it anywhere near the shore: it jumps to a spot that works and turns itself.
+plane-glider | NEW: pull back to climb | S or the mouse back climbs, W dives. Planes, missiles and rockets.
 town | NEW: digging no longer lags | Dig a trench: the ground keeps up. Chop a tree, then build on its spot. Stalls cost 1, 2, 3 Blocks.
 missions-hunts | NEW: the mission pointer stays on the water | Press 1 to pick a mission and sail: the pin never climbs into the sky.
-container-port | NEW: the container port | Two container ships come and go, and 1,000 gold a minute lands on the quay.
 dry-dock | NEW: the dry dock builds container ships | Click the dry dock, press Build, and watch it float out.
 sea-fort | NEW: the sea fort shoots | Raiders sail in and it fires by itself.
 colossus-cove | NEW: hide from the Colossus in its cove | You can't: its hand comes in after you.

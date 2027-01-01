@@ -118,7 +118,12 @@ export function turnedWhole(cell: CellKey, rot: Dir4, world: World, terrain: Ter
 
 /** What her harbour is given, on its water. */
 function stampOnWater(kind: WaterKind, at: CellKey, world: World, terrain: Terrain, turn: Dir4 | null, harbour: Harbourside | null, none: (no: NoWorks, refusal?: string | null) => Stamp): Stamp {
-  const fit = harbour && fitAt(kind, keyX(at), keyZ(at), harbour, turn);
+  let fit = harbour && fitAt(kind, keyX(at), keyZ(at), harbour, turn);
+  // (2026-12-31) Turned a way it cannot stand here: it turns itself, rather than not stand at all.
+  if (harbour && turn !== null && (!fit || fit.no)) {
+    const any = fitAt(kind, keyX(at), keyZ(at), harbour);
+    if (any && !any.no) fit = any;
+  }
   if (!fit) return none('water');
   if (fit.no) return { ...none(fit.no), turn: fit.rot };
   const edits = fit.cells.map((cell, color): Edit => ({ type: 'placeBlock', cell, kind, color, rot: fit.rot, from: null }));

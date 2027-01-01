@@ -35,6 +35,12 @@ describe('where she holds it', () => {
   });
 });
 
+test('a container port held anywhere near the shore finds its place, in a bay that gives it one square to stand against too', () => {
+  for (const z of [16, 26, 38]) expect(fitAt('greatmarket', 40, z, shore())?.no, `held at ${z}`).toBeNull();
+  const rock: Harbourside = { ...shore([]), water: (x, z) => !(x === 40 && z === 30), land: (x, z) => x === 40 && z === 30 };
+  expect(fitAt('greatmarket', 40, 26, rock)?.no).toBeNull();
+});
+
 describe('the good places shown', () => {
   test('two, apart, off the pier’s way; none where there is no room', () => {
     for (const kind of KINDS) {

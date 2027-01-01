@@ -121,7 +121,6 @@ export interface InterfaceHost {
   language?: { current(): Lang; choose(lang: Lang): void };
   /** (Platform 36) Empire: the graphics level (./menu.ts). Without it, no menu entry. */
   graphics?: MenuActions['graphics'];
-  invert?: MenuActions['invert'];
   /** Added by Global Village (./forum-button.ts): what the game does for the forum. Without it, or with no VITE_FORUM_URL, no forum. */
   forum?: ForumAppHost;
   /**
@@ -652,7 +651,6 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     ...(host.language ? { language: host.language } : {}),
     ...(host.graphics ? { graphics: host.graphics } : {}),
-    ...(host.invert ? { invert: host.invert } : {}),
     ...(towns ? { myTowns: () => void towns.open() } : {}),
     shareLink: () => void share(),
     postcard: () => void postcard(),

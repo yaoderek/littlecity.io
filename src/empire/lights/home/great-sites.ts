@@ -36,8 +36,12 @@ export type NoSite = 'water' | 'shore' | 'taken' | 'ship' | 'dark' | 'open' | 'w
 const OFFING = 2;
 /** `side` columns clear of a pier's way on both sides, and `run` past its end. */
 const CLEAR = { side: 1, run: 4 } as const;
-/** How much of its back is on the shore at least (of its width). Over half, before 2026-12-31: on a shore of bays hardly any place did. */
+/** Squares of its back on the shore at least, as a share of its width. (A container port, 2026-12-31: one square will do, and it is pulled to the shore from far off.) */
 const BACKED = 0.4;
+/** How far from the pointer a place is looked for (columns). */
+const REACH: Partial<Record<WaterKind, number>> = { greatmarket: 14 };
+/** Water a container port leaves a pier's way: only what her ships need. */
+const PORT_CLEAR = { side: 0, run: 2 } as const;
 /** A good place leaves her ships more. */
 const ROOMY = { side: 4, run: 14 } as const;
 
@@ -52,7 +56,7 @@ function inWay(ways: readonly Way[], x: number, z: number, { side, run }: { side
 }
 
 /** Whether these squares do for it; null: they do. */
-export function judge(kind: WaterKind, cells: readonly CellKey[], rot: Dir4, h: Harbourside, clear: { side: number; run: number } = CLEAR): NoSite | null {
+export function judge(kind: WaterKind, cells: readonly CellKey[], rot: Dir4, h: Harbourside, clear: { side: number; run: number } = kind === 'greatmarket' ? PORT_CLEAR : CLEAR): NoSite | null {
   const { w } = WATER_SIZE[kind], [dx, dz] = DIR4[rot]!;
   for (const c of cells) if (!h.water(keyX(c), keyZ(c))) return 'water';
   if (kind === 'seafort') {
@@ -60,7 +64,7 @@ export function judge(kind: WaterKind, cells: readonly CellKey[], rot: Dir4, h: 
   } else {
     let on = 0;
     for (let i = 0; i < w; i++) if (h.land(keyX(cells[i]!) - dx, keyZ(cells[i]!) - dz)) on++;
-    if (on < Math.ceil(w * BACKED)) return 'shore';
+    if (on < (kind === 'greatmarket' ? 1 : Math.ceil(w * BACKED))) return 'shore';
   }
   for (const c of cells) if (!h.free(keyX(c), keyZ(c))) return h.why?.(keyX(c), keyZ(c)) ?? 'taken';
   for (const c of cells) if (inWay(h.ways, keyX(c), keyZ(c), clear)) return 'way';
@@ -79,7 +83,7 @@ const NEAR: Readonly<Record<NoSite, number>> = { water: 0, shore: 1, open: 1, ta
  * Where it stands with the pointer at column (px, pz): the place that does whose middle is nearest the pointer, within
  * `reach` columns; else the one under the pointer, with why not. `turn`: the way she turned it.
  */
-export function fitAt(kind: WaterKind, px: number, pz: number, h: Harbourside, turn: Dir4 | null = null, reach = 5): Fit | null {
+export function fitAt(kind: WaterKind, px: number, pz: number, h: Harbourside, turn: Dir4 | null = null, reach = REACH[kind] ?? 5): Fit | null {
   const { w, l } = WATER_SIZE[kind], tries: { first: CellKey; rot: Dir4; d: number }[] = [];
   const cx = px + 0.5, cz = pz + 0.5, far = Math.ceil(reach + Math.max(w, l) / 2) + 1;
   for (const rot of turn === null ? ([2, 1, 0, 3] as const) : [turn])

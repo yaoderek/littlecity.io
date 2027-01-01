@@ -27,7 +27,7 @@ import { blowAt, burstAt, downOn, type Down } from '../../lighthouses/fall/falls
 import { giantCells } from '../../wonders/colossus';
 import { RIDE, ROCKET, TUBE, TUBE_OUT, TUBE_ROCKET } from '../firework/tune';
 import { treeOn } from '../../wonders/world-tree/body';
-import { pitched } from '../../sky/invert';
+import { keysLift, mouseLift } from '../../sky/invert';
 import { createZoom, ZOOM } from '../../sky/zoom';
 import { cloudFor } from './ahead';
 import { flyOn, launched, noseOf, passing, until, type Air, type Flight, type Hull, type Touched } from './flight';
@@ -499,7 +499,7 @@ export function createPilot(host: PilotHost): Pilot {
         const wait = f.age > 0.9 ? until(f, air, 0.8) : Infinity;
         on.near = wait === Infinity ? 0 : 1 - wait / 0.8;
         pace += ((wait < PILOT.near ? ride.slow : 1) - pace) * Math.min(1, dt * 18);
-        const hands = { x: input.moveX, y: pitched(input.moveY), dx: input.dx, dy: pitched(input.dy), boost: !!input.boost };
+        const hands = { x: input.moveX, y: keysLift(f, input.moveY), dx: input.dx, dy: mouseLift(input.dy), boost: !!input.boost };
         const hit = flyOn(f, on.t < 0.25 ? NO_HANDS : hands, air, dt * pace);
         const shot = flak(on, dt * pace);
         on.close = passing(f, air);

@@ -28,7 +28,7 @@ import { bombOn, flyPlane, found, letGo, lifted, planeAt, setsDown, toward, turn
 import { Gunners, GUNNERY, type Gunner } from './guns';
 import { learns, lessonBomb, lessonFor, STEPS, type Lesson } from './lesson';
 import type { Back } from './planes.rules';
-import { pitched } from './invert';
+import { keysLift, mouseLift } from './invert';
 import { createZoom, ZOOM } from './zoom';
 import { alongStrip, offStrip, onStrip, STRIP, type Strip } from './strip';
 
@@ -482,7 +482,7 @@ export function createPlaneJob(host: SkyHost): PlaneJob {
           if (o.bombs === 0) o.bombs = p.how.bombs;
         }
         if (o.lesson) learns(o.lesson, p, o.lifts, dt);
-        const met = flyPlane(p, freed ? NO_HANDS : { x: input.moveX, y: pitched(input.moveY), dx: input.dx, dy: pitched(input.dy), boost: !!input.push }, air, dt);
+        const met = flyPlane(p, freed ? NO_HANDS : { x: input.moveX, y: keysLift(p, input.moveY), dx: input.dx, dy: mouseLift(input.dy), boost: !!input.push }, air, dt);
         const was = o.whole;
         flak(o, dt);
         if (input.space || (click && !p.how.guns)) drop(o);
