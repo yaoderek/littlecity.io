@@ -105,20 +105,33 @@ for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 li
 }
 // 3. A file of the game does not come, twice: the page fetches it again by itself, begins again, and the game opens. One that never
 // comes: she is told, with a button.
-{const c=await b.newContext({viewport:{width:1440,height:900}}),p=await c.newPage();await p.route('**/i/v0/e/**',r=>r.abort());
- const parts=JSON.parse(/var lcParts = (.*);\n/.exec(fs.readFileSync(path.join(D,'index.html'),'utf8'))[1]);
+{const parts=JSON.parse(/var lcParts = (.*);\n/.exec(fs.readFileSync(path.join(D,'index.html'),'utf8'))[1]);
  for(const file of [parts.main,parts.more.find((f)=>/lights-main/.test(f))]){
+  const c=await b.newContext({viewport:{width:1440,height:900}}),p=await c.newPage();await p.route('**/i/v0/e/**',r=>r.abort());
   let left=2;broken=(q)=>file.endsWith(q)&&left-->0;
   await p.goto(base+'/');await p.goto(base+'/empire/?opening=0');
   await p.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});
   assert.ok(left<=0,file+' was not asked for');log('came through without',file);
+  await c.close();
  }
- await c.close();
  const d=await b.newContext({viewport:{width:1440,height:900}}),q=await d.newPage();broken=(f)=>parts.main.endsWith(f);
  await q.goto(base+'/empire/');await q.waitForSelector('.lc-loading[data-state="failed"] button',{timeout:SLOW});
  await q.screenshot({path:shots+'/lost.png'});log('told:',(await q.innerText('.lc-loading')).replace(/\n/g,' | '));
  broken=()=>false;await q.click('.lc-loading button');await q.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});
  await d.close();
+}
+// 4. What she has is kept: a second visit opens with none of the game's files to be had from the site, and nothing outside /empire/ is the keeper's.
+{const c=await b.newContext({viewport:{width:1440,height:900}}),p=await c.newPage();
+ const up=()=>p.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});
+ await p.goto(base+'/empire/?opening=0');await up();
+ const all=JSON.parse(/var lcParts = (.*);\n/.exec(fs.readFileSync(path.join(D,'index.html'),'utf8'))[1]),need=[...all.preload,all.main,...all.more,...all.langs.en,all.world];
+ await p.waitForFunction((n)=>caches.open('empire:files').then(async(s)=>(await Promise.all(n.map((f)=>s.match(f)))).every(Boolean)),need,{timeout:SLOW,polling:1000});
+ const asked=[];broken=(f)=>/\/assets\//.test(f)&&asked.push(f)>0;
+ await p.reload();await up();await p.waitForFunction(()=>lcParts.spent().drawn!==null,null,{timeout:SLOW});
+ const late=asked.filter((f)=>need.some((n)=>n.endsWith(f)));
+ assert.deepEqual(late,[]);log('a second visit, no file to be had:',JSON.stringify(await p.evaluate(()=>lcParts.spent())),'others asked for',asked.length);
+ broken=()=>false;await p.goto(base+'/');assert.equal(await p.evaluate(()=>navigator.serviceWorker.controller),null);
+ await c.close();
 }
 await b.close();
 server.close();

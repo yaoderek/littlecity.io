@@ -48,6 +48,7 @@ import rounds from '@/life/lights/towns/rounds/rounds.rules';
 import stallLines from '@/life/lights/towns/stall/stall.lines';
 import stallRules, { HOME } from '@/life/lights/towns/stall/stall.rules';
 import { traderAt } from '@/life/lights/towns/towns.system';
+import { sees, step } from '@/app/journal';
 import { mapK } from '@/life/lights/view';
 import { seaLayer } from '@/life/page';
 import type { Empire } from '../api';
@@ -168,6 +169,7 @@ export function createMissions(o: MissionsOptions): Missions {
   function pick(id: string | null): void {
     // (Home 44) A hunt let go of: another comes after a while.
     const was = picks()?.id;
+    step(id === null ? `mission let go ${was ?? ''}` : `mission picked ${id}`);
     if (id === null && was?.startsWith(HUNT)) contentOf(o.empire(), hunts)?.drop(Number(was.split('-').at(-1)));
     picks()?.pick(id);
     held = null;
@@ -423,6 +425,8 @@ export function createMissions(o: MissionsOptions): Missions {
       const p = picks(), now = performance.now() / 1000;
       const { list, live, top, danger, ready } = read(p?.id ?? null);
       stand();
+      const areas = contentOf(o.empire(), areaRules), b = helm() ? boat() : null;
+      sees({ helm: helm(), map: mapK() > 0.05, area: (b && areas?.map?.list[areas.map.at(b.x, b.z)]?.id) || null, mission: p?.id ?? null });
       const at = helm(), fight = !!(o.stage && seaOf(o.stage)?.fighting);
       if (ready) {
         for (const r of list) {
@@ -440,6 +444,7 @@ export function createMissions(o: MissionsOptions): Missions {
           if (live.has(r.s.id)) continue;
           const mine = r.s.id === p?.id, end = endOf(r);
           if ('done' in end) {
+            step(`mission done ${r.s.id}`);
             card.leave(r.view, null);
             o.finished();
             if (mine) p?.pick(null);

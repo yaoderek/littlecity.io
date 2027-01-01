@@ -53,17 +53,22 @@
 //   empire_error        {message, at}: something in the page threw, or the graphics were lost; each once, three a page at most
 //   empire_crashed      {seconds, and how far she had come}: the page died while an empire was played (out of memory, mostly) and was
 //                       opened again in the same tab. Who shuts the tab instead is not counted: there are more than these.
+//   empire_journal      {part, from, to, steps, more, at, mission, area, idle, leaving, and how far she has come}: what she did, step by
+//                       step with the time of each (./journal.ts): at 1 and 3 minutes, with each playtime, and as she leaves (then
+//                       at: town | helm | map | film, mission and idle (s) say where she stopped). more: steps left out
+//   (building_earned is not sent there: a new empire's world has most kinds already, and each was told at the first house)
 //   playtime            every 5 minutes there, with how far she has come (minutes, gold, blocks, lights, won, ships, best,
 //                       sunk), and what is frequent counted into it: n_<event> for every other empire_* event the code tells
 //                       (n_bought, n_refused, n_gear_fitted, n_dock_card …). No $autocapture clicks.
 // While an empire is played every event also carries mode: empire (playMode); Free build's events are as they were.
 // Every event carries build, lang (the language the game is shown in, src/i18n), touch, and (for telling slow devices apart) gpu, cores and memory.
 // PostHog adds its own: $pageview, $pageleave, $web_vitals, clicks on the interface (autocapture), and session
-// replays (desktops only, and not slow ones, with the town in them).
+// replays (desktops only, and not slow ones, with the town in them; in an empire none, but ?replay=1 records its first ten minutes).
 //
 // A share link carries the whole town in the URL fragment (#t=...): it is cut from every URL sent.
 
 import { currentLang } from '@/i18n';
+import { sendJournal, startJournal, step } from './journal';
 import type { CaptureResult, PostHog } from 'posthog-js';
 import type { ShapePlan } from '@/resolve/plan';
 
@@ -80,6 +85,8 @@ const PING = 30;
 const EMPIRE_PING = 300;
 /** Of an empire's own events, those worth one each; every other is counted into the next playtime event (`n_<event>`). */
 const EMPIRE_OWN: ReadonlySet<string> = new Set(['empire_started', 'empire_left', 'empire_milestone', 'empire_ship_unlocked', 'empire_plane_built', 'empire_worker_given_up', 'empire_error', 'empire_crashed']);
+/** Seconds of an empire that ?replay=1 records. */
+const REPLAY = 600;
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
 const IDLE = 180;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000];
@@ -115,6 +122,7 @@ function remember(key: string, value: string): void {
 /** Sends an event (or queues it until PostHog has loaded). Does nothing when analytics is off. */
 export function track(event: string, props?: Props): void {
   if (!on) return;
+  if (mode === 'empire') step([event.replace(/^empire_/, ''), ...Object.values(props ?? {}).slice(0, 3)].join(' ').slice(0, 80));
   if (event.startsWith('empire_') && !EMPIRE_OWN.has(event)) return tally(`n_${event.slice(7)}`);
   if (ph) ph.capture(event, props);
   else queue.push([event, props]);
@@ -134,7 +142,9 @@ export function trackOnce(event: string, props?: Props): void {
 
 /** Counts something frequent into the next playtime event instead of sending it on its own. */
 export function tally(name: string, n = 1): void {
-  if (on) tallies.set(name, (tallies.get(name) ?? 0) + n);
+  if (!on) return;
+  tallies.set(name, (tallies.get(name) ?? 0) + n);
+  if (mode === 'empire' && !/^(n_|uses$)/.test(name)) step(name.replace(/^use_/, ''));
 }
 
 /** The way of playing, carried on every event from now on (called by the interface in Empire, and when it is left). */
@@ -214,7 +224,16 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
   if (asked !== 'on' && (automated || !import.meta.env.PROD)) return;
   on = true;
   opened = performance.now();
-  if (mode === 'empire') watchEmpire();
+  // (Off unless the address asks for it: what it costs a game is measured before anyone is given it.)
+  const replayed = new URLSearchParams(location.search).get('replay') === '1';
+  if (mode === 'empire') {
+    startJournal((p, leaving) => {
+      const props = { ...p, ...standsNow() };
+      if (ph) ph.capture('empire_journal', props, leaving ? { transport: 'sendBeacon' } : undefined);
+      else queue.push(['empire_journal', props]);
+    });
+    watchEmpire();
+  }
   startClock();
   const load = (): void => {
     import('posthog-js')
@@ -240,7 +259,7 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
           // PostHog drops browsers that look automated; a test that asked for analytics wants its events.
           opt_out_useragent_filter: asked === 'on',
           // (Nor in an empire: two pictures of its canvas a second, for hours, is memory it has not got.)
-          disable_session_recording: !desktop || slow || mode === 'empire',
+          disable_session_recording: !desktop || slow || (mode === 'empire' && !replayed),
           session_recording: {
             maskAllInputs: true,
             captureCanvas: { recordCanvas: true, canvasFps: 2, canvasQuality: '0.4' },
@@ -249,6 +268,7 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
         const nav = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
         posthog.register({ build: BUILD, lang: currentLang(), touch: !desktop, gpu: gpuName, cores: nav.hardwareConcurrency ?? 0, memory: nav.deviceMemory ?? 0 });
         ph = posthog;
+        if (mode === 'empire' && replayed) setTimeout(() => posthog.stopSessionRecording(), REPLAY * 1000);
         for (const [event, props] of queue.splice(0)) posthog.capture(event, props);
       })
       .catch(() => {
@@ -409,6 +429,7 @@ function ping(leaving: boolean): void {
   const props: Props = { seconds, ...running(), ...Object.fromEntries(tallies), ...(mode === 'empire' ? standing?.() : {}) };
   played = 0;
   tallies.clear();
+  if (mode === 'empire' && !leaving) sendJournal(false);
   // Leaving: a beacon, which the browser still sends after the page has gone.
   if (ph) ph.capture('playtime', props, leaving ? { transport: 'sendBeacon' } : undefined);
   else queue.push(['playtime', props]);
@@ -435,7 +456,7 @@ export function townShown(shape: ShapePlan, edited: boolean): void {
     if (seenRoles.has(role)) continue;
     seenRoles.add(role);
     newRoles = true;
-    if (edited) track('building_earned', { role, grown });
+    if (edited && mode !== 'empire') track('building_earned', { role, grown });
   }
   if (newRoles) remember(ROLES_KEY, [...seenRoles].join(','));
   const blocks = shape.world.blocks.size;
