@@ -74,7 +74,7 @@ import { qualityLevels, type Quality } from './quality';
 import { buildWithin, oldestFirst, REBUILD_BUDGET_MS, sameAnchors, sameKeys, stepWithin } from './rebuild-budget';
 import { paperOf, seasonFrame, seasonGrade } from './season';
 import { slice } from '@/core/slices';
-import { FrameShare, inSpare, workTill } from './frame-work';
+import { FrameShare, workTill } from './frame-work';
 import { PACK_PART, packSteps, VERTEX_BYTES, type Packed } from './pool';
 import { forgetBroken } from '@/gen/damage/damage';
 import { ballAt, sidesOf } from './cull';
@@ -3000,7 +3000,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const k = chunkKey(arriving.chunk);
         if (stepArrival(next, streamShare.budget(performance.now()))) toFollow.add(k);
       }
-      inSpare(stepTiles);
+      stepTiles();
       followNext();
       return;
     }
@@ -3064,7 +3064,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       if (!stepArrival(next, streamMs - (performance.now() - t0))) break;
       changed.push(k);
     }
-    inSpare(stepTiles);
+    stepTiles();
     if (!arriving && fitShare.budget() > 0) fitStill(performance.now());
     for (const k of changed) toFollow.add(k);
     followNext();
@@ -3915,7 +3915,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     drawSeen() {
       if (unseen.size === 0) return;
       const t0 = performance.now();
-      inSpare(drawSeen);
+      drawSeen();
       rebuildMs += performance.now() - t0;
       lastSpent = { ...spent };
     },
@@ -4725,7 +4725,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       stepFar();
       // (Platform 41) What broke is kept while it falls and is laid down, no longer.
       if (streaming && ++brokenIn % 900 === 0) forgetBroken();
-      inSpare(drawSeen);
+      drawSeen();
       updateWind(signals);
       if (slots.generation !== slotGeneration) {
         slotGeneration = slots.generation;

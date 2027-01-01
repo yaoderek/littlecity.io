@@ -14,10 +14,6 @@
 // and the time from each stage to the end, in the quicker of the last frames (those with nothing extra in them), is kept
 // back for what is still to come.
 
-//
-// (Fighting 57) What took the spare time is told apart (`inSpare`). Counted as the frame's own, it kept a slow machine slow: a battle always
-// has more of it waiting, so once a frame had taken two refreshes its ordinary work seemed to need them, and each was filled up to them again.
-
 import { slice } from '@/core/slices';
 
 /**
@@ -43,20 +39,6 @@ const from = new Float64Array(STAGES), past = Array.from({ length: STAGES }, () 
 const sorted = new Float64Array(PAST);
 let frames = 0;
 
-/** Milliseconds of this frame spent on what may wait, and how much of it when each stage began; how deep in it we are. */
-let extra = 0, deep = 0;
-const extraAt = new Float64Array(STAGES);
-/** Does a piece of the work that may wait: not what a frame ordinarily takes. */
-export function inSpare<T>(run: () => T): T {
-  const t = performance.now();
-  deep++;
-  try {
-    return run();
-  } finally {
-    if (--deep === 0) extra += performance.now() - t;
-  }
-}
-
 /** The frame has begun (main.ts, first thing in each animation frame). */
 export function frameBegins(now: number = performance.now()): void {
   began = now;
@@ -64,20 +46,17 @@ export function frameBegins(now: number = performance.now()): void {
   stage = 0;
   from.fill(NaN);
   from[0] = now;
-  extra = 0;
-  extraAt.fill(0);
 }
 
 /** The frame's next stage begins. */
 export function frameStage(next: Stage, now: number = performance.now()): void {
   stage = next;
   from[next] = now;
-  extraAt[next] = extra;
 }
 
 /** The frame's work is done. */
 export function frameEnds(now: number = performance.now()): void {
-  for (let s = 0; s < STAGES; s++) past[s]![frames % PAST] = now - from[s]! - (extra - extraAt[s]!);
+  for (let s = 0; s < STAGES; s++) past[s]![frames % PAST] = now - from[s]!;
   frames++;
   if (frames < PAST || frames % LOOKED_UP !== 0) return;
   for (let s = 0; s < STAGES; s++) {
