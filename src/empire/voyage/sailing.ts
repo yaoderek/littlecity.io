@@ -568,7 +568,8 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   const lean = leanOf(boat);
   lean.clock += dt;
   const asked = Math.max(-1, Math.min(1, steerIn));
-  const byKey = Math.abs(asked) > 0.3 && lean.clock >= lean.course;
+  // (Fighting 57: not a great ship, which swings where she is (`swings`): the slide laid her along the canal again each time she was half round.)
+  const byKey = Math.abs(asked) > 0.3 && lean.clock >= lean.course && (opts.hull?.[0] ?? 0) <= ENGINES.over;
   if (!byKey) lean.stuck = 0;
   const carried = byKey && lean.clock < lean.carry;
   const steer = carried ? 0 : asked;
@@ -691,7 +692,9 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
     for (const off of [25, -25, 50, -50]) {
       const [sx, sz] = directionOf(boat.heading + off);
       const tx = boat.x + sx * boat.speed * dt, tz = boat.z + sz * boat.speed * dt;
-      const th = (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), SLIDE.ease * dt)) % 360) + 360) % 360;
+      // (Fighting 57: a great ship being turned keeps the bow she has: her own helm was undone by this in a canal.)
+      const great = (opts.hull?.[0] ?? 0) > ENGINES.over && Math.abs(steer) > 0.3;
+      const th = great ? boat.heading : (((boat.heading + Math.sign(off) * Math.min(Math.abs(off), SLIDE.ease * dt)) % 360) + 360) % 360;
       if (!room.fits(tx, tz, th)) continue;
       boat.x = tx;
       boat.z = tz;
@@ -715,7 +718,13 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
       break;
     }
   }
-  if (!outward && boat.throttle !== 0 && Math.abs(boat.x - x0) + Math.abs(boat.z - z0) < 1e-6 && boat.heading === was && !((Math.abs(steer) <= 0.3 || boat.throttle < 0) && comeStraight(boat, room, dt, opts))) sidle(boat, room, dt, opts);
+  if (!outward && boat.throttle !== 0 && (opts.hull?.[0] ?? 0) >= SWING.long && Math.abs(boat.x - x0) + Math.abs(boat.z - z0) < 1e-6 && Math.abs(turnFrom(was, boat.heading)) < 1e-6) {
+    // (Held by the shore, not by a hull: bow on to one she rams, she does not go round it.)
+    const [fx, fz] = directionOf(boat.heading), by = Math.sign(boat.throttle) * 0.3;
+    const wedged = room.clear(boat.x + fx * by, boat.z + fz * by, boat.heading);
+    const free = Math.abs(steer) <= 0.3 || (boat.throttle < 0 && lean.astern <= 0);
+    if (wedged && !(free && comeStraight(boat, solid, room, dt, opts))) sidle(boat, room, dt, opts);
+  }
   tell();
   return told();
 }
@@ -725,35 +734,39 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
  * key turned her. Asked to turn so for `patience` seconds, she swings with her ends over its edges (`over` columns, her bow is that
  * fine there), never into another hull; lying so she may go anywhere that takes her no deeper.
  */
-const SWING = { long: 6, patience: 0.35, over: 0.9 } as const;
+const SWING = { long: 9, patience: 2.5, over: 0.9 } as const;
 function swings(boat: Boat, solid: Solid, room: Room, turned: number, dt: number, opts: StepOptions): boolean {
   const lean = leanOf(boat);
   if (!opts.hull || opts.hull[0] < SWING.long) return false;
   if (lean.clock - lean.tightAt > 1) lean.tight = 0;
   [lean.tight, lean.tightAt] = [lean.tight + dt, lean.clock];
   if (lean.tight < SWING.patience || !room.clear(boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, turned)) return false;
-  if (depthIn(solid, { x: boat.x, z: boat.z, heading: turned, long: opts.hull[0], beam: opts.hull[1] }) > SWING.over) return false;
+  if (overAt(boat, solid, turned, opts) > Math.max(SWING.over, overAt(boat, solid, boat.heading, opts))) return false;
   boat.heading = turned;
   return true;
 }
+
+const overAt = (boat: Boat, solid: Solid, heading: number, opts: StepOptions): number => depthIn(solid, { x: boat.x, z: boat.z, heading, long: opts.hull![0], beam: opts.hull![1] });
 
 /**
  * (Fighting 57) W or S held, and wedged askew she makes no way and is not turned: she comes round by herself, the side that
  * frees her soonest, till the way she is asked is open.
  */
-function comeStraight(boat: Boat, room: Room, dt: number, opts: StepOptions): boolean {
+function comeStraight(boat: Boat, solid: Solid, room: Room, dt: number, opts: StepOptions): boolean {
   if (!opts.hull) return false;
-  const by = Math.sign(boat.throttle) * 0.3;
+  const by = Math.sign(boat.throttle) * 0.3, most = Math.max(SWING.over, overAt(boat, solid, boat.heading, opts)) + 0.1;
+  const may = (h: number): boolean => room.clear(boat.x, boat.z, h) && hullFits(solid, boat.x, boat.z, h) && overAt(boat, solid, h, opts) <= most;
   let best = 0, least = Infinity;
   for (const side of [1, -1]) for (let a = 3; a < Math.min(least, 90); a += 3) {
     const h = boat.heading + side * a, [dx, dz] = directionOf(h);
-    if (!room.fits(boat.x, boat.z, h)) break;
+    if (!may(h)) break;
     if (room.fits(boat.x + dx * by, boat.z + dz * by, h)) [best, least] = [side, a];
   }
   if (!best) return false;
   const h = (((boat.heading + best * Math.min(least, SLIDE.ease * dt)) % 360) + 360) % 360;
-  if (room.fits(boat.x, boat.z, h)) boat.heading = h;
-  return boat.heading === h;
+  if (!may(h)) return false;
+  boat.heading = h;
+  return true;
 }
 
 /** (Fighting 57) Nor that: pinched between two corners, bow and stern, with open water beside her. She goes over to it, the side with more of it. */

@@ -1071,11 +1071,11 @@ export default defineRules<FleetBag, Fleet>({
       under.delete(key);
       const left = trail.length - 1 - at.i - at.back;
       if (left <= 0) return;
-      const to = trail.at(at.i + FILE.ahead), want = headingOf(to.x - o.x, to.z - o.z), turn = turnFrom(o.heading, want);
+      const to = trail.aim(o, at.i, water), want = headingOf(to.x - o.x, to.z - o.z), turn = turnFrom(o.heading, want);
       const h = (o.heading + Math.sign(turn) * Math.min(Math.abs(turn), turnOf(key) * dt) + 360) % 360;
       const go = Math.min(left, speedOf(key) * Math.max(0.15, Math.cos((Math.min(90, Math.abs(turnFrom(h, want))) * Math.PI) / 180)) * dt), held = fileHeld.get(key) ?? 0;
       // (Her ends over a corner only once it has held her: where the ship she follows has been there is water for her middle.)
-      const fits = (x: number, z: number, a: number): boolean => water(x, z) && (held > FILE.squeeze ? squeezed(key, o, x, z, a) : hullOk(key, o, x, z, a)) && (held > FILE.past || clearOfFoes(key, o, { x, z, heading: a }, held > FILE.squeeze)) && (held > FILE.through || clearOfOurs(key, o, { x, z, heading: a }));
+      const fits = (x: number, z: number, a: number): boolean => water(x, z) && (held > FILE.past || (held > FILE.squeeze ? squeezed(key, o, x, z, a) : hullOk(key, o, x, z, a))) && (held > FILE.past || clearOfFoes(key, o, { x, z, heading: a }, held > FILE.squeeze)) && (held > FILE.through || clearOfOurs(key, o, { x, z, heading: a }));
       for (const a of [h, o.heading]) for (const off of [0, 25, -25, 50, -50, 75, -75]) {
         const [dx, dz] = directionOf(want + off), x = o.x + dx * go, z = o.z + dz * go;
         if (!fits(x, z, a)) continue;

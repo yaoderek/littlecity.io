@@ -273,23 +273,28 @@ export function seenPatch(size: number, bytes: Uint8Array, field: Uint8Array, ch
   const w = wx1 - wx0, h = wz1 - wz0;
   const f = new Float32Array(w * h);
   for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) f[z * w + x] = seenShare(bytes[(z + wz0) * size + x + wx0] ?? 0);
-  // The same blur as mistField's (three box passes, the world's edge repeated), on the window only.
-  const r = SEEN_SOFT, n = 2 * r + 1;
+  // The same blur as mistField's (three box passes, the world's edge repeated), on the window only. (Fighting 57: down the
+  // columns a row at a time, every column's sum kept: an area coming clear round her took 11 to 17 ms of a frame, most of it
+  // reading one far cell after another.)
+  const r = SEEN_SOFT, n = 2 * r + 1, tmp = new Float32Array(w * h), acc = new Float64Array(w);
   for (let pass = 0; pass < 3; pass++) {
-    for (let axis = 0; axis < 2; axis++) {
-      const len = axis === 0 ? w : h, lines = axis === 0 ? h : w;
-      const line = new Float32Array(len), tmp = new Float32Array(len);
-      for (let l = 0; l < lines; l++) {
-        const at = (i: number): number => (axis === 0 ? l * w + i : i * w + l);
-        for (let i = 0; i < len; i++) line[i] = f[at(i)]!;
-        let acc = 0;
-        for (let i = -r; i <= r; i++) acc += line[i < 0 ? 0 : i >= len ? len - 1 : i]!;
-        for (let i = 0; i < len; i++) {
-          tmp[i] = acc / n;
-          const add = i + r + 1, drop = i - r;
-          acc += line[add >= len ? len - 1 : add]! - line[drop < 0 ? 0 : drop]!;
-        }
-        for (let i = 0; i < len; i++) f[at(i)] = tmp[i]!;
+    for (let z = 0; z < h; z++) {
+      const row = z * w, end = w - 1;
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += f[row + (i < 0 ? 0 : i >= w ? end : i)]!;
+      for (let i = 0; i < w; i++) {
+        tmp[row + i] = sum / n;
+        const add = i + r + 1, drop = i - r;
+        sum += f[row + (add >= w ? end : add)]! - f[row + (drop < 0 ? 0 : drop)]!;
+      }
+    }
+    acc.fill(0);
+    for (let i = -r; i <= r; i++) for (let x = 0, row = (i < 0 ? 0 : i >= h ? h - 1 : i) * w; x < w; x++) acc[x]! += tmp[row + x]!;
+    for (let z = 0; z < h; z++) {
+      const row = z * w, add = Math.min(h - 1, z + r + 1) * w, drop = Math.max(0, z - r) * w;
+      for (let x = 0; x < w; x++) {
+        f[row + x] = acc[x]! / n;
+        acc[x]! += tmp[add + x]! - tmp[drop + x]!;
       }
     }
   }

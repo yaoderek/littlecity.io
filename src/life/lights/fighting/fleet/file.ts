@@ -31,7 +31,7 @@ export const FILE = {
   squeeze: 1.5,
   /** And this long by another of hers: two in a hole in a wall held each other there for good. They go by each other. */
   through: 3,
-  /** And this long by a ship of theirs, bow to bow in a canal where neither's guns bear. */
+  /** And this long by a ship of theirs, bow to bow in a canal where neither's guns bear, or still by the corner: her middle keeps to water, no more. */
   past: 7,
 } as const;
 
@@ -72,18 +72,20 @@ export class Trail {
     }
     return best;
   }
-  /** `by`, and for a ship a little off it, the last place of it she can steer straight for over `water`. */
+  /** `by`, with open water between, and for a ship a little off it, the last place of it she can steer straight for over `water`. */
   from(p: Spot, water: (x: number, z: number) => boolean): number {
     const on = this.by(p);
-    if (on >= 0) return on;
+    if (on >= 0 && openTo(water, p, this.pts[on]!)) return on;
     for (let i = this.pts.length - 1; i >= 0; i--) {
-      const q = this.pts[i]!, d = hyp(q.x - p.x, q.z - p.z);
-      if (d > FILE.by) continue;
-      let open = true;
-      for (let k = 1; open && k <= d; k++) open = water(p.x + ((q.x - p.x) * k) / d, p.z + ((q.z - p.z) * k) / d);
-      if (open) return i;
+      const q = this.pts[i]!;
+      if (hyp(q.x - p.x, q.z - p.z) <= FILE.by && openTo(water, p, q)) return i;
     }
-    return -1;
+    return on;
+  }
+  /** Where a ship at `p`, whose place on it is `i`, steers for: `FILE.ahead` on, or as far on as there is open water straight to it (round the end of a wall, its near side first). */
+  aim(p: Spot, i: number, water: (x: number, z: number) => boolean): Spot {
+    for (let a: number = FILE.ahead; a > 0; a--) if (openTo(water, p, this.at(i + a))) return this.at(i + a);
+    return this.at(i);
   }
   /** Its place nearest `p`, however far. */
   nearest(p: Spot): Spot | null {
@@ -94,6 +96,12 @@ export class Trail {
     }
     return best;
   }
+}
+
+function openTo(water: (x: number, z: number) => boolean, p: Spot, q: Spot): boolean {
+  const d = hyp(q.x - p.x, q.z - p.z), n = Math.ceil(d * 2);
+  for (let k = 1; k <= n; k++) if (!water(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n)) return false;
+  return true;
 }
 
 const LINES = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)] as const);
