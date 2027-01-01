@@ -10,7 +10,7 @@
 //   with her   an unmoored ship within FLEET.join columns of the ship at the helm comes to her and sails in her line (a
 //              loose line abreast and astern of her, `stations`, FLEET.apart columns of water between hulls, at the
 //              slower of her pace and theirs; where a station lies over land she takes her wake), and fights with her;
-//              she keeps with her until she falls FLEET.leave behind. Not saved: on a reload, the next helm gathers again.
+//              she keeps with her however far she falls behind, and hurries to catch up (FLEET.hurry). Not saved: on a reload, the next helm gathers again.
 //   fighting on (Fighting 32, Derek 2026-12-25: "if you moor, the fight just seems to end … the fight should continue
 //              regardless") nobody at a helm and a fight on: her fleet has a lead of its own (`leadNow`: the ship she last
 //              had, else the strongest unmoored one near), sailed by her mate (../mate/mate.ts); the others keep with it
@@ -81,6 +81,8 @@ import { keptOut } from '../siege/siege.rules';
 
 /** (Platform 38) Bits of a way laid in one tick (keepoff.ts `layingWay`), and how far she may sail on from where one being laid begins (columns: her way is shifted by as much). */
 const BITS = 30, ADRIFT = 0.9;
+/** Columns round a place looked over for clear water to lay a ship on; how deep in a wall (columns) a ship loaded from a save is freed. */
+const CLEAR_BY = 18, WEDGED = 0.6;
 
 export const FLEET = {
   /**
@@ -131,7 +133,10 @@ export const FLEET = {
    * (Fighting 32; 44 and 60 before). Once with her she keeps with her until she is `leave` columns behind.
    */
   join: 55,
+  /** (2026-12-31, a beta player: "u can just lose ships if ur lead ship is too fast") Only as the lead is another ship, or is set down elsewhere: under way none is left. */
   leave: 75,
+  /** Columns from the lead at which a ship of her line begins to hurry, over how many more she hurries most, and by how much. */
+  hurry: { from: 16, over: 30, most: 0.7 },
 } as const;
 
 /**
@@ -317,6 +322,8 @@ export interface Fleet {
   readonly piers: readonly { x: number; z: number }[];
   /** Lays a ship out at (x, z) now, unmoored (a prepared scene, or the shell). */
   lay(ship: FleetShip, x: number, z: number, heading: number): boolean;
+  /** Lays her out on the open water nearest (x, z) that a ship could sail to from `from`, clear of walls, land and every hull. */
+  layClear(ship: FleetShip, x: number, z: number, heading: number, from: { x: number; z: number }): boolean;
   /**
    * (Sea 35) Moors a ship where she lies at (x, z, heading), at `pier` (home's or another of hers; left out: the
    * nearest of hers, else none named). She never moves by herself till her helm is taken or she is cast off.
@@ -619,7 +626,7 @@ export default defineRules<FleetBag, Fleet>({
     };
     const speedOf = (key: string): number => {
       const kind = (key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'))) as keyof typeof CRAFT;
-      return (CRAFT[kind]?.top ?? CRAFT.cog.top) * (ctx.craftPace?.(craftOfKey(key)) ?? 1);
+      return (CRAFT[kind]?.top ?? CRAFT.cog.top) * (ctx.craftPace?.(craftOfKey(key)) ?? 1) * (hurries.get(key) ?? 1);
     };
     const turnOf = (key: string): number => {
       const kind = (key === 'first' ? 'first' : key.slice(0, key.lastIndexOf('-'))) as keyof typeof CRAFT;
@@ -782,6 +789,10 @@ export default defineRules<FleetBag, Fleet>({
     const joined = new Set<string>();
     /** (Sea 39) Ships told to join from afar: with her however far they are, till they have come within FLEET.join. Not saved. */
     const called = new Set<string>();
+    /** How much faster than her own pace each ship lagging behind the lead sails now (1: her own). Not saved. */
+    const hurries = new Map<string, number>();
+    let freed = false;
+    let leadWas: { key: string | null; x: number; z: number } | null = null;
     /** She is at a helm: the unmoored ships near her are hers to lead (Sea 35: wherever she is, home too). */
     const leading = (): boolean => !!atHelmOf(ctx);
 
@@ -981,6 +992,28 @@ export default defineRules<FleetBag, Fleet>({
         if (f.armed && near(f, FLEET_FIGHT.engage) && d < bd) [best, bd] = [f, d];
       }
       return best;
+    }
+    /** The place nearest (x, z) where she lies clear of all that is built, of land and of every hull of hers; `from`: and could be sailed to from there. */
+    function clearBy(key: string, x: number, z: number, heading: number, from: { x: number; z: number } | null): { x: number; z: number; heading: number } | null {
+      if (!seaNow() || !solid) return null;
+      const f = from ? fieldTo(from.x, from.z, [{ x, z }]) : null, hk = helmKey();
+      const hulls = afloat().flatMap((k) => (k === key ? [] : k === hk && from ? [drawn(k, { ...from, heading })] : whereOf(k) ? [drawn(k, whereOf(k)!)] : []));
+      const spots: { x: number; z: number; d: number }[] = [{ x, z, d: 0 }];
+      for (let dz = -CLEAR_BY; dz <= CLEAR_BY; dz++)
+        for (let dx = -CLEAR_BY; dx <= CLEAR_BY; dx++) {
+          const sx = Math.floor(x) + dx + 0.5, sz = Math.floor(z) + dz + 0.5;
+          spots.push({ x: sx, z: sz, d: hyp(sx - x, sz - z) });
+        }
+      spots.sort((a, b) => a.d - b.d);
+      for (const p of spots) {
+        if (!water(p.x, p.z) || (f && stepsAt(f, p.x, p.z) < 0)) continue;
+        for (const turn of [0, 45, 90, 135]) {
+          const box = drawn(key, { x: p.x, z: p.z, heading: (heading + turn) % 360 });
+          // (Half a column round her, so that she can turn and get under way.)
+          if (depthIn(solid, { ...box, long: box.long + 1, beam: box.beam + 1 }) <= SOLID_TOL && hulls.every((m) => overlapOf(box, m) <= 0)) return { x: p.x, z: p.z, heading: box.heading };
+        }
+      }
+      return null;
     }
     /** Keeps her station: straight to it when near and clear, else by her way over water. */
     function keep(key: string, o: Out, st: { x: number; z: number; heading: number }, dt: number): void {
@@ -1473,6 +1506,14 @@ export default defineRules<FleetBag, Fleet>({
         bag.out[key] = { x, z, heading, order: null };
         return true;
       },
+      layClear(ship, x, z, heading, from) {
+        const key = keyOf(ship);
+        if (!key || !fin(x, z, heading)) return false;
+        const at = clearBy(key, x, z, heading, from) ?? { x: from.x, z: from.z, heading };
+        bag.out[key] = { ...at, order: null };
+        ways.delete(key);
+        return true;
+      },
       tie(ship, x, z, heading, pier) {
         const key = keyOf(ship);
         if (!key || !fin(x, z, heading)) return false;
@@ -1650,6 +1691,20 @@ export default defineRules<FleetBag, Fleet>({
           herWas = { x: her.x, z: her.z, t };
           if (!wake.length || hyp(wake[0]!.x - her.x, wake[0]!.z - her.z) >= 1) wake = [{ x: her.x, z: her.z }, ...wake.slice(0, 80)];
         } else herPace = 0;
+        // (2026-12-31) A ship of an older save set down inside a wall (raised beside one) is freed, once a load: she could not move.
+        if (!freed && seaNow() && solid) {
+          freed = true;
+          for (const k of ships) {
+            const o = bag.out[k];
+            if (!o || o.moored || k === hk || gone(k) || depthIn(solid, boxOf(k, o.x, o.z, o.heading)) <= WEDGED) continue;
+            const at = clearBy(k, o.x, o.z, o.heading, null);
+            if (at) {
+              Object.assign(o, at);
+              ways.delete(k);
+              changed = true;
+            }
+          }
+        }
         // Ships gone (sold, sunk, sent on a route) are out no more.
         for (const k of Object.keys(bag.out)) if (!ships.includes(k)) delete bag.out[k];
         // (Sea 35) The ship in her hand: unmoored, a record where she is (taken at home: from where she is drawn), so
@@ -1667,7 +1722,11 @@ export default defineRules<FleetBag, Fleet>({
           if (o?.order) o.order = null;
         }
         // (Sea 35) Who is with her: an unmoored ship within FLEET.join of her joins; one with her keeps with her till
-        // FLEET.leave behind. Moored ships, ships at home, and every ship while nobody is at a helm: nobody.
+        // the lead is another, or is set down elsewhere, FLEET.leave from her. Moored ships, ships at home, and every ship while
+        // nobody is at a helm: nobody.
+        const elsewhere = !her || !leadWas || leadWas.key !== first || hyp(her.x - leadWas.x, her.z - leadWas.z) > 12;
+        leadWas = her ? { key: first, x: her.x, z: her.z } : null;
+        hurries.clear();
         for (const key of ships) {
           const o = bag.out[key];
           if (!her || key === first || !o || o.moored || o.order?.kind === 'sail' || gone(key)) {
@@ -1677,7 +1736,9 @@ export default defineRules<FleetBag, Fleet>({
           const d = hyp(o.x - her.x, o.z - her.z);
           if (d <= FLEET.join) called.delete(key);
           if (d <= FLEET.join || called.has(key)) joined.add(key);
-          else if (d > FLEET.leave) joined.delete(key);
+          else if (d > FLEET.leave && elsewhere) joined.delete(key);
+          const { from, over, most } = FLEET.hurry;
+          if (joined.has(key) && d > from && o.order?.kind !== 'fire') hurries.set(key, 1 + most * Math.min(1, (d - from) / over));
         }
         const line = her ? stations(withHer().filter((k) => bag.out[k]!.order?.kind !== 'sail'), her) : new Map<string, { x: number; z: number; heading: number }>();
         for (const key of ships) {

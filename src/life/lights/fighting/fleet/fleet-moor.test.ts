@@ -202,6 +202,33 @@ describe('mooring and fleet command (Sea 35)', () => {
   });
 });
 
+describe('none is lost, none is walled in (2026-12-31)', () => {
+  test('a ship with a faster lead keeps with her however far she falls behind, and catches up', () => {
+    const w = fleetSea();
+    w.f.lay(2, 20.5, 60.5, 270);
+    const h = helm(w, COG1, 14, 60.5, 270, 5);
+    let far = 0;
+    w.run(32, (t) => {
+      h.tell(t);
+      far = Math.max(far, Math.hypot(view(w, 'cog-2').x - h.her.x, view(w, 'cog-2').z - h.her.z));
+    });
+    expect(far).toBeGreaterThan(FLEET.leave);
+    h.her.pace = 0;
+    w.run(90, h.tell);
+    expect(Math.hypot(view(w, 'cog-2').x - h.her.x, view(w, 'cog-2').z - h.her.z)).toBeLessThan(FLEET.hurry.from);
+  });
+
+  test('a ship raised beside a wall is set down in open water she can sail from; one an older save left inside it is freed', () => {
+    const wall = (x: number, z: number): boolean => x >= 100 && x < 112;
+    const w = fleetSea({ land: wall });
+    w.f.layClear(2, 103, 60.5, 270, { x: 97, z: 60.5 });
+    expect(view(w, 'cog-2').x).toBeLessThan(99);
+    w.f.lay(3, 105.5, 90.5, 270);
+    w.run(1);
+    expect(wall(view(w, 'cog-3').x - 1, 90) || wall(view(w, 'cog-3').x + 1, 90)).toBe(false);
+  });
+});
+
 describe('old saves (Sea 35)', () => {
   test('a ship going home in an old save lies at home; one on her way to another pier lies moored where she was; one out lies at sea', () => {
     const w = fleetSea();

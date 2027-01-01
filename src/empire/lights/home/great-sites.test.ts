@@ -26,6 +26,7 @@ describe('where she holds it', () => {
     expect(fitAt('seafort', 38, 29, shore(), null, 0.8)?.no).toMatch(/water|open/);
     expect(fitAt('drydock', 38, 26, shore([PIER], () => false))?.no).toBe('taken');
     expect(fitAt('drydock', 24, 26, shore(), 0, 1)?.no).toBe('way');
+    for (const why of ['ship', 'dark'] as const) expect(fitAt('greatmarket', 38, 26, { ...shore([PIER], () => false), why: () => why })?.no).toBe(why);
   });
   test('turned, it stands only that way', () => {
     expect(fitAt('drydock', 38, 26, shore(), 0)).toMatchObject({ no: null, rot: 0 });

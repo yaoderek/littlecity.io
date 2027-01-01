@@ -14,6 +14,8 @@ export default defineLines('great', {
     'great.no-shore': 'Goes with its back to the shore',
     'great.no-open': 'Stands off the shore, water all round',
     'great.no-taken': 'Something is there already',
+    'great.no-ship': 'A ship is lying there: move it first',
+    'great.no-dark': 'Too dark. Put a house nearer.',
     'great.no-way': 'Would block your ships’ way',
   },
   zh: {
@@ -28,6 +30,8 @@ export default defineLines('great', {
     'great.no-shore': '背面要靠着岸',
     'great.no-open': '要离岸，四面都是水',
     'great.no-taken': '那里已经有东西了',
+    'great.no-ship': '那里停着一艘船：先把它开走',
+    'great.no-dark': '太暗了。先在近一点的地方放房屋。',
     'great.no-way': '会挡住你的船',
   },
   es: {
@@ -42,6 +46,8 @@ export default defineLines('great', {
     'great.no-shore': 'Va de espaldas a la orilla',
     'great.no-open': 'Va lejos de la orilla, con agua alrededor',
     'great.no-taken': 'Ahí ya hay algo',
+    'great.no-ship': 'Ahí hay un barco: muévelo primero',
+    'great.no-dark': 'Demasiado oscuro. Pon una casa más cerca.',
     'great.no-way': 'Cerraría el paso a tus barcos',
   },
   fr: {
@@ -56,6 +62,8 @@ export default defineLines('great', {
     'great.no-shore': 'Se pose dos au rivage',
     'great.no-open': 'Se pose au large, de l’eau tout autour',
     'great.no-taken': 'Il y a déjà quelque chose ici',
+    'great.no-ship': 'Un navire est là : déplace-le d’abord',
+    'great.no-dark': 'Trop sombre. Pose une maison plus près.',
     'great.no-way': 'Barrerait la route à tes navires',
   },
   pt: {
@@ -70,6 +78,8 @@ export default defineLines('great', {
     'great.no-shore': 'Fica de costas para a margem',
     'great.no-open': 'Fica longe da margem, com água em volta',
     'great.no-taken': 'Já há algo ali',
+    'great.no-ship': 'Há um navio ali: mova-o primeiro',
+    'great.no-dark': 'Escuro demais. Coloque uma casa mais perto.',
     'great.no-way': 'Fecharia o caminho dos seus navios',
   },
   ja: {
@@ -84,6 +94,8 @@ export default defineLines('great', {
     'great.no-shore': '背を岸につけて置く',
     'great.no-open': '岸から離し、まわりをすべて水に',
     'great.no-taken': 'そこにはもう何かある',
+    'great.no-ship': '船が泊まっている。先に動かそう',
+    'great.no-dark': '暗すぎる。もっと近くに家を置こう。',
     'great.no-way': '船の通り道をふさいでしまう',
   },
   ko: {
@@ -98,6 +110,8 @@ export default defineLines('great', {
     'great.no-shore': '뒤쪽을 물가에 붙여요',
     'great.no-open': '물가에서 떨어져 사방이 물이어야 해요',
     'great.no-taken': '거기엔 이미 무언가 있어요',
+    'great.no-ship': '배가 있어요: 먼저 옮겨요',
+    'great.no-dark': '너무 어두워요. 더 가까이에 집을 놓으세요.',
     'great.no-way': '배가 다니는 길을 막아요',
   },
   de: {
@@ -112,6 +126,8 @@ export default defineLines('great', {
     'great.no-shore': 'Gehört mit dem Rücken ans Ufer',
     'great.no-open': 'Steht vor dem Ufer, ringsum Wasser',
     'great.no-taken': 'Da ist schon etwas',
+    'great.no-ship': 'Dort liegt ein Schiff: fahr es erst weg',
+    'great.no-dark': 'Zu dunkel. Stell ein Haus näher heran.',
     'great.no-way': 'Würde deinen Schiffen den Weg versperren',
   },
   tr: {
@@ -126,6 +142,8 @@ export default defineLines('great', {
     'great.no-shore': 'Arkası kıyıya dayanır',
     'great.no-open': 'Kıyıdan uzakta, dört yanı su olmalı',
     'great.no-taken': 'Orada zaten bir şey var',
+    'great.no-ship': 'Orada bir gemi var: önce onu çek',
+    'great.no-dark': 'Çok karanlık. Daha yakına bir ev koy.',
     'great.no-way': 'Gemilerinin yolunu keser',
   },
 });

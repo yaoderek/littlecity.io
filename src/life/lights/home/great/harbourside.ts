@@ -50,6 +50,7 @@ export function harboursideOf(stage: LifeStage, shape: ShapePlan): Harbourside |
     water: (x, z) => at(x, z) === 0,
     land: (x, z) => at(x, z) > 0,
     free: (x, z) => !columns.has(columnIndex(x, z)) && !floors.has(key(x, 0, z)) && show.lit(x, z) && !lies(x, z),
+    why: (x, z) => (columns.has(columnIndex(x, z)) || floors.has(key(x, 0, z)) ? null : !show.lit(x, z) ? 'dark' : lies(x, z) ? 'ship' : null),
     ways: waysOf(stage, shape),
   };
 }

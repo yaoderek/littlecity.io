@@ -24,16 +24,20 @@ export interface Harbourside {
   land(x: number, z: number): boolean;
   /** Nothing built there, no hull lying there, and in her light. */
   free(x: number, z: number): boolean;
+  /** Of a square that is not free: a hull lies there, or it is out of her light; null: something is built there. */
+  why?(x: number, z: number): 'ship' | 'dark' | null;
   ways: readonly Way[];
 }
 
-/** Why it does not stand there: 'water' not all on open water; 'shore' its back not on the shore; 'taken' something built or lying there, or out of her light; 'open' too near the shore (a fort); 'way' in the way of her ships. */
-export type NoSite = 'water' | 'shore' | 'taken' | 'open' | 'way';
+/** Why it does not stand there: 'water' not all on open water; 'shore' its back not on the shore; 'taken' something built there; 'ship' a hull lying there; 'dark' out of her light; 'open' too near the shore (a fort); 'way' in the way of her ships. */
+export type NoSite = 'water' | 'shore' | 'taken' | 'ship' | 'dark' | 'open' | 'way';
 
 /** Columns of open water a fort keeps between it and the shore. */
 const OFFING = 2;
 /** `side` columns clear of a pier's way on both sides, and `run` past its end. */
-const CLEAR = { side: 1, run: 6 } as const;
+const CLEAR = { side: 1, run: 4 } as const;
+/** How much of its back is on the shore at least (of its width). Over half, before 2026-12-31: on a shore of bays hardly any place did. */
+const BACKED = 0.4;
 /** A good place leaves her ships more. */
 const ROOMY = { side: 4, run: 14 } as const;
 
@@ -56,9 +60,9 @@ export function judge(kind: WaterKind, cells: readonly CellKey[], rot: Dir4, h: 
   } else {
     let on = 0;
     for (let i = 0; i < w; i++) if (h.land(keyX(cells[i]!) - dx, keyZ(cells[i]!) - dz)) on++;
-    if (on < Math.ceil(w * 0.55)) return 'shore';
+    if (on < Math.ceil(w * BACKED)) return 'shore';
   }
-  for (const c of cells) if (!h.free(keyX(c), keyZ(c))) return 'taken';
+  for (const c of cells) if (!h.free(keyX(c), keyZ(c))) return h.why?.(keyX(c), keyZ(c)) ?? 'taken';
   for (const c of cells) if (inWay(h.ways, keyX(c), keyZ(c), clear)) return 'way';
   return null;
 }
@@ -69,7 +73,7 @@ export interface Fit {
   no: NoSite | null;
 }
 /** How near a miss each reason is: the one said is of the place that came nearest to doing. */
-const NEAR: Readonly<Record<NoSite, number>> = { water: 0, shore: 1, open: 1, taken: 2, way: 3 };
+const NEAR: Readonly<Record<NoSite, number>> = { water: 0, shore: 1, open: 1, taken: 2, ship: 2, dark: 2, way: 3 };
 
 /**
  * Where it stands with the pointer at column (px, pz): the place that does whose middle is nearest the pointer, within

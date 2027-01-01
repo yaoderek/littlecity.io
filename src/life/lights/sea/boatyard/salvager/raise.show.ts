@@ -123,7 +123,7 @@ export default defineSystem<State>({
     for (const q of r.told) {
       if (st.seen.has(q)) continue;
       st.seen.add(q);
-      if (v) contentOf(e, fleet)?.lay(q.id, q.x, q.z, v.boat.heading);
+      if (v) contentOf(e, fleet)?.layClear(q.id, q.x, q.z, v.boat.heading, v.boat);
       splashAt(st.fx, st.stage, q.x, q.z, 2.4);
       for (let i = 0; i < 6; i++) splashAt(st.fx, st.stage, q.x + Math.cos(i * 1.05) * 2, q.z + Math.sin(i * 1.05) * 2, 0.9 + (i % 2) * 0.3);
       for (let i = 0; i < 3; i++) wakeRing(st.stage, q.x, q.z, 1 + i, 5 + i * 1.5, 1.8 + i * 0.4);
