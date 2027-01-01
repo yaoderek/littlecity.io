@@ -77,10 +77,11 @@ export function goesOn(o: GoesOnOptions) {
   e.tick(play * 1000, play);
   ships.slice(1).forEach((s, i) => void fl.lay(s.id, o.at.x - fx * 7 * (i + 1) + fz * (i % 2 ? 3 : -3), o.at.z - fz * 7 * (i + 1) - fx * (i % 2 ? 3 : -3), o.at.heading));
   if (o.deal) d.prepare(o.deal);
-  let byHand = false;
+  let byHand = false, sailed: ((dt: number) => void) | null = null;
   const step = (): void => {
     if (byHand) play1();
-    if (hand && !byHand) {
+    if (hand && sailed) sailed(DT);
+    else if (hand && !byHand) {
       Object.assign(boat, { throttle: helm.throttle });
       const hulls = foesOf(c).filter((f) => f.afloat && !f.passes && Math.hypot(f.x - boat.x, f.z - boat.z) < 14).map((f) => boxOfFoe(f));
       stepBoat(boat, helm.steer, { dirX: 1, dirZ: 0, strength: 0 } as never, (x, z) => !water(x, z), DT, { top: CRAFT[craft.kind].top * du.craftPace(craft), turn: CRAFT[craft.kind].turn, momentum: true, hull: drawnHullOf(craft.kind), hulls });
@@ -132,6 +133,10 @@ export function goesOn(o: GoesOnOptions) {
       byHand = true;
       pick = at;
       pilot = new Mate(boat.speed, 0.8);
+    },
+    /** From now on this sails her ship at the helm, a step at a time. */
+    by(sail: (dt: number) => void): void {
+      sailed = sail;
     },
     /** Moored at a pier where she lies. */
     tie(): void {

@@ -328,6 +328,8 @@ export interface VoyageHost {
    * the voyage last left her.
    */
   lies?(craft: true | number): { x: number; z: number; heading: number } | null;
+  /** (Fighting 57) This hull gives way to the ship at the helm (one of her fleet, with her): she is not held by it. Left out: none does. */
+  yields?(what: string): boolean;
   /**
    * (Sea 14) The other craft on the water now that the voyage does not keep (foes afloat, prizes, her ships as drawn,
    * a trader's cog, a raft), each its rectangle and `what` it is: `ship:<id>` for a ship of hers. Left out: none.
@@ -1077,7 +1079,7 @@ export function createVoyage(host: VoyageHost): Voyage {
       if (Math.abs(turnFrom(boat.heading, headingOf(l.x - boat.x, l.z - boat.z))) <= DINGHY.cone) top = DINGHY.run;
     }
     // (Sea 33) The chart's edge is a line no craft crosses outward.
-    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, limit: edgeAt, hull: hullOf(kind), hulls: v.hulls(), momentum: kind !== 'dinghy' && !course, engine: boatOf(kind)?.engine });
+    held = stepBoat(boat, steer, wind, solid, t, { top, turn: c.turn, limit: edgeAt, hull: hullOf(kind), hulls: host.yields ? v.hulls().filter((h) => !host.yields!(h.what)) : v.hulls(), momentum: kind !== 'dinghy' && !course, engine: boatOf(kind)?.engine });
     edge = edgeAt(boat.x, boat.z);
     if (kind === 'dinghy' && helm) {
       // Home once she has been away from it (taken at the pier, she is not home at once).

@@ -339,6 +339,8 @@ export function startSea(host: SeaHost): Sea {
       // (Fighting 19) A town's ship (her trader) is listed as its own hull below, not again as a foe.
       // (Fighting 24) Nor is what a ship sails over.
       if (!f.afloat || f.owner === 'town-ships' || f.owner === CALLERS || f.owner === ROVERS || f.passes) continue;
+      // (Fighting 57) A gun up on a wall ashore is no hull: the land it stands on keeps her off, where it is.
+      if (f.muzzle !== undefined && (host.height[Math.floor(f.x) + Math.floor(f.z) * Math.sqrt(host.height.length)] ?? 0) > 0) continue;
       foeSize.set(f.id, { r: f.r, ...(f.long ? { long: f.long } : {}), ...(f.beam ? { beam: f.beam } : {}) });
       box(`foe:${f.id}`, boxOfFoe(f));
     }
@@ -418,6 +420,7 @@ export function startSea(host: SeaHost): Sea {
   const voyage = createVoyage({
     // (Sea 43) Under water she passes beneath every hull.
     hulls: () => (contentOf(empire, diveRules)?.down ? [] : hullsNow()),
+    yields: (what) => (contentOf(empire, fleetRules)?.yields(what) ?? false),
     // (Sea 47) One of hers lying moored has another alongside when the pier is full.
     moored: (what) => {
       const at = contentOf(empire, fleetRules)?.ships().find((s) => (s.ship === 'first' ? 'first' : `ship:${s.ship}`) === what);

@@ -572,7 +572,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   if (!byKey) lean.stuck = 0;
   const carried = byKey && lean.clock < lean.carry;
   const steer = carried ? 0 : asked;
-  const x0 = boat.x, z0 = boat.z;
+  const x0 = boat.x, z0 = boat.z, was = boat.heading;
   // (Sea 14) Where she may lie this tick: land as ever, and every other hull near her.
   const room = roomOf(boat, solid, opts);
   const turn = -steer * rate * dt;
@@ -581,6 +581,7 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
   let shut = false;
   if ((room.fits(boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, boat.heading)) && room.clear(boat.x, boat.z, turned)) boat.heading = turned;
   else if (turn !== 0 && fendOff(boat, room, turned, dt)) lean.shore = lean.clock + 0.25;
+  else if (turn !== 0 && swings(boat, solid, room, turned, dt, opts)) lean.shore = lean.clock + 0.25;
   else shut = turn !== 0;
   if (shut && (Math.abs(boat.speed) < 0.3 || bowPinned(boat, room))) {
     // Her bow against a shore and no room to swing: she drops back a little, stern first, until she has.
@@ -714,8 +715,58 @@ function tick(boat: Boat, steerIn: number, wind: SeaWind, solid: Solid, dt: numb
       break;
     }
   }
+  if (!outward && boat.throttle !== 0 && Math.abs(boat.x - x0) + Math.abs(boat.z - z0) < 1e-6 && boat.heading === was && !((Math.abs(steer) <= 0.3 || boat.throttle < 0) && comeStraight(boat, room, dt, opts))) sidle(boat, room, dt, opts);
   tell();
   return told();
+}
+
+/**
+ * (Fighting 57) A great ship across a canal about as wide as she is long: her bow on one side of it, her stern on the other, and no
+ * key turned her. Asked to turn so for `patience` seconds, she swings with her ends over its edges (`over` columns, her bow is that
+ * fine there), never into another hull; lying so she may go anywhere that takes her no deeper.
+ */
+const SWING = { long: 6, patience: 0.35, over: 0.9 } as const;
+function swings(boat: Boat, solid: Solid, room: Room, turned: number, dt: number, opts: StepOptions): boolean {
+  const lean = leanOf(boat);
+  if (!opts.hull || opts.hull[0] < SWING.long) return false;
+  if (lean.clock - lean.tightAt > 1) lean.tight = 0;
+  [lean.tight, lean.tightAt] = [lean.tight + dt, lean.clock];
+  if (lean.tight < SWING.patience || !room.clear(boat.x, boat.z, turned) || !hullFits(solid, boat.x, boat.z, turned)) return false;
+  if (depthIn(solid, { x: boat.x, z: boat.z, heading: turned, long: opts.hull[0], beam: opts.hull[1] }) > SWING.over) return false;
+  boat.heading = turned;
+  return true;
+}
+
+/**
+ * (Fighting 57) W or S held, and wedged askew she makes no way and is not turned: she comes round by herself, the side that
+ * frees her soonest, till the way she is asked is open.
+ */
+function comeStraight(boat: Boat, room: Room, dt: number, opts: StepOptions): boolean {
+  if (!opts.hull) return false;
+  const by = Math.sign(boat.throttle) * 0.3;
+  let best = 0, least = Infinity;
+  for (const side of [1, -1]) for (let a = 3; a < Math.min(least, 90); a += 3) {
+    const h = boat.heading + side * a, [dx, dz] = directionOf(h);
+    if (!room.fits(boat.x, boat.z, h)) break;
+    if (room.fits(boat.x + dx * by, boat.z + dz * by, h)) [best, least] = [side, a];
+  }
+  if (!best) return false;
+  const h = (((boat.heading + best * Math.min(least, SLIDE.ease * dt)) % 360) + 360) % 360;
+  if (room.fits(boat.x, boat.z, h)) boat.heading = h;
+  return boat.heading === h;
+}
+
+/** (Fighting 57) Nor that: pinched between two corners, bow and stern, with open water beside her. She goes over to it, the side with more of it. */
+function sidle(boat: Boat, room: Room, dt: number, opts: StepOptions): void {
+  const lean = leanOf(boat), step = 2 * HELM.sternway * dt;
+  const wide = (side: number): number => clearAhead(room.solid, boat.x, boat.z, boat.heading + side * 90, 12);
+  const first = lean.clock < lean.until ? lean.side : wide(1) >= wide(-1) ? 1 : -1;
+  for (const side of [first, -first]) for (const a of boat.throttle > 0 ? [70, 90, 110] : [110, 90, 70]) {
+    const [sx, sz] = directionOf(boat.heading + side * a), x = boat.x + sx * step, z = boat.z + sz * step;
+    if ((opts.limit?.(x, z) ?? 0) >= 1 || !room.fits(x, z, boat.heading)) continue;
+    [boat.x, boat.z, lean.side, lean.until] = [x, z, side, lean.clock + 4];
+    return;
+  }
 }
 
 interface Lean {
@@ -731,11 +782,14 @@ interface Lean {
   /** (Sea 40) An ironclad's: seconds pinned bow on, and seconds of her engines astern still to run (`steamTick`). */
   pinned: number;
   astern: number;
+  /** (Fighting 57) Seconds her turn has been shut by what she lies between, and when last (`swings`). */
+  tight: number;
+  tightAt: number;
 }
 const leans = new WeakMap<Boat, Lean>();
 function leanOf(boat: Boat): Lean {
   let lean = leans.get(boat);
-  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0, pinned: 0, astern: 0 }));
+  if (!lean) leans.set(boat, (lean = { side: 0, until: 0, clock: 0, shore: 0, course: 0, stuck: 0, carry: 0, pinned: 0, astern: 0, tight: 0, tightAt: 0 }));
   return lean;
 }
 

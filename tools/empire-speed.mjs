@@ -248,6 +248,8 @@ try {
     const start = await page.evaluate(() => ({ done: window.__speed.done, nav: performance.getEntriesByType('navigation')[0]?.loadEventEnd ?? 0 }));
     if (flags['profile-after']) {
       // The first seconds after the loader went (the stream and the dressing coming in): where the long frames go.
+      // (Fighting 57) --profile-from n: from n seconds on instead, the world all there: what a long fight costs.
+      if (flags['profile-from']) await page.waitForTimeout(Number(flags['profile-from']) * 1000);
       const after = await ctx.newCDPSession(page);
       await after.send('Profiler.enable');
       await after.send('Profiler.setSamplingInterval', { interval: 200 });
