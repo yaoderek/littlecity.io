@@ -5,7 +5,7 @@
 //
 // It answers for /empire/assets/ only. The page itself always comes from the site, so a new build is always seen; the live game at /
 // is outside its scope; it has no hand in saves (they are not files). Whatever fails here, the browser fetches as if it were not there.
-/* global self, caches, clients, Response, URL, fetch, BUILD, KEEP, FILES */
+/* global self, clients, Response, URL, BUILD, KEEP, FILES */
 var STORE = 'empire:files', BUILDS = '/empire/builds.json';
 var ours = function (url) {
   var u = new URL(url);

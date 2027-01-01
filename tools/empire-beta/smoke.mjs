@@ -125,7 +125,8 @@ for (const [userAgent, touches] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 li
  const up=()=>p.waitForSelector('[data-ui="menu-button"]',{timeout:SLOW,state:'attached'});
  await p.goto(base+'/empire/?opening=0');await up();
  const all=JSON.parse(/var lcParts = (.*);\n/.exec(fs.readFileSync(path.join(D,'index.html'),'utf8'))[1]),need=[...all.preload,all.main,...all.more,...all.langs.en,all.world];
- await p.waitForFunction((n)=>caches.open('empire:files').then(async(s)=>(await Promise.all(n.map((f)=>s.match(f)))).every(Boolean)),need,{timeout:SLOW,polling:1000});
+ // (All the page has asked for so far, its styles and workers too.)
+ await p.waitForFunction(async(n)=>{const s=await caches.open('empire:files'),had=performance.getEntriesByType('resource').map((r)=>new URL(r.name).pathname).filter((f)=>f.startsWith('/empire/assets/'));return (await Promise.all([...n,...had].map((f)=>s.match(f)))).every(Boolean);},need,{timeout:SLOW,polling:1000});
  const asked=[];broken=(f)=>/\/assets\//.test(f)&&asked.push(f)>0;
  await p.reload();await up();await p.waitForFunction(()=>lcParts.spent().drawn!==null,null,{timeout:SLOW});
  const late=asked.filter((f)=>need.some((n)=>n.endsWith(f)));
