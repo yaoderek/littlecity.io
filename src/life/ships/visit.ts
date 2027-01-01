@@ -41,6 +41,7 @@
 // Pure of the clock: everything comes from `dt`, signals and seeded rand, so
 // the same town and clock give the same visits.
 
+import { inSpare } from '@/render/frame-work';
 import { CELL_H, columnIndex, key, keyY, MAP_DEFAULT, SEA_Y, SIZE_X, SIZE_Z, withScanBox } from '@/core/grid';
 import type { Mat4, Vec3 } from '@/core/mat4';
 import { rand } from '@/core/rand';
@@ -1485,11 +1486,11 @@ export function createHarbour(stage: LifeStage, seed: number): Harbour {
           if (c.outfit.next().done) coming = null;
         } else {
           started++;
-          const s = planned(c.ship, () => {
+          const s = inSpare(() => planned(c.ship, () => {
             let at = c.steps.next();
             while (!at.done && planning.room()) at = c.steps.next();
             return at;
-          });
+          }));
           if (s.done) {
             const v = s.value, came = mayBegin(c.ship, v);
             c.outfit = came ? outfit(c.ship, v) : null;

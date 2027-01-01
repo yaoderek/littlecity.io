@@ -13,7 +13,7 @@ import { fewer, fewerThanDesk } from '../quality';
 import { CELL_H, columnIndex, DIR4, inColumnBounds, key, keyX, keyY, keyZ, SEA_Y, type CellKey } from '@/core/grid';
 import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from '@/core/mat4';
 import { hash, rand } from '@/core/rand';
-import { workTill } from '@/render/frame-work';
+import { inSpare, workTill } from '@/render/frame-work';
 import { blastChunks, blastSteps, heapsOf, heapSteps, removedMesh, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, flightMatrix, landsAt, restMatrix, restsAt, type Chunk } from '@/gen/damage/debris';
 import { CRACK, pathOf, sectionAt } from '@/gen/damage/fall';
@@ -1209,7 +1209,7 @@ export default defineSystem<State>({
     }
 
     // ── chunks in the air ───────────────────────────────────────────────
-    stepSoon(st, dt);
+    inSpare(() => stepSoon(st, dt));
     for (const [id, f] of st.flights) {
       if (f.ending >= 0) {
         f.ending += dt;

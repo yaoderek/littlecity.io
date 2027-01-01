@@ -19,7 +19,7 @@
 // carry on from there. The raid walks them back to those places first.
 
 import { asleepAt, lifeSleeps } from '../focus';
-import { workTill } from '@/render/frame-work';
+import { inSpare, workTill } from '@/render/frame-work';
 import { defineSystem, type InstanceHandle, type LifeStage } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
 import { clothColors } from '@/parts/props/kit';
@@ -364,12 +364,14 @@ export default defineSystem<State>({
   update(state, dt, signals, ctx) {
     if (state.making) {
       const till = workTill('garrison', 3, 2);
-      while (state.making && performance.now() < till) {
-        const r = state.making.next();
-        if (!r.done) continue;
-        state.making = null;
-        settle(state, r.value);
-      }
+      inSpare(() => {
+        while (state.making && performance.now() < till) {
+          const r = state.making.next();
+          if (!r.done) continue;
+          state.making = null;
+          settle(state, r.value);
+        }
+      });
     }
     const crowd = crowdOf(ctx.stage);
     const crowded = (x: number, z: number, dx: number, dz: number): boolean => {

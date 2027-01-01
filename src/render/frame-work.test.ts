@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, WAIT_MAX, workTill } from './frame-work';
+import { FRAME_WORK_MS, FrameShare, forgetFrames, frameBegins, frameEnds, frameLeft, frameStage, inSpare, WAIT_MAX, workTill } from './frame-work';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -85,4 +85,25 @@ test('(Platform 38) with nothing left of the frame one worker goes on in each, a
   // With room they all go on, each no longer than its own.
   frameBegins(1000);
   expect(['fall', 'soon'].map((who) => workTill(who, 4, 3, 1000) - 1000)).toEqual([4, 4]);
+});
+
+test('(Fighting 57) a slow machine whose frames are always filled up with what may wait still knows what its own work takes', () => {
+  forgetFrames();
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  // Its own work 11 ms; held to two refreshes by what it is given each frame till the end of them.
+  let frame = 0;
+  for (let f = 0; f < 120; f++) {
+    const t = (now = f * 40);
+    frameBegins(now);
+    now += 3;
+    if (f < 60) inSpare(() => inSpare(() => (now += 17)));
+    else inSpare(() => (now += Math.max(0, frameLeft(now))));
+    frameStage(1, now);
+    now += 8;
+    frameEnds(now);
+    frame = now - t;
+  }
+  expect(frame).toBeLessThan(1000 / 60);
+  forgetFrames();
 });

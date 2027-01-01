@@ -102,7 +102,7 @@ import { browserLibrary } from './library';
 import { followsAnother, makeRoom } from './room';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
-import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage, workTill } from '@/render/frame-work';
+import { FrameShare, frameBegins, frameEnds, frameLeft, frameStage, inSpare, workTill } from '@/render/frame-work';
 import { currentLang, LANG_KEY, loadLanguage, pickLang, t, type Lang } from '@/i18n';
 import { festivalStyleFor, setFestivalStyle } from '@/style/festival-style';
 // The jobs over the empire being played (see syncJobs below).
@@ -924,7 +924,7 @@ mischief.connect({
   edit: (edits) => spreading(() => game.editAll(edits)),
   amend: (edits) => spreading(() => game.amend(edits)),
   // (Platform 37) In Empire what is done is done (design 6.6): no step of hers, and no undo takes it back.
-  ...(lightsBoot ? { ready: workedAhead, begin: () => undefined, end: () => undefined, abort: () => undefined, apply: lasts, edit: lasts } : {}),
+  ...(lightsBoot ? { ready: (edits: readonly Edit[]) => inSpare(() => workedAhead(edits)), begin: () => undefined, end: () => undefined, abort: () => undefined, apply: lasts, edit: lasts } : {}),
 });
 
 /** A different town: life and the signals start over with its seed; the held time of day carries across. */
@@ -1898,7 +1898,7 @@ function frame(now: number): void {
     // (Home 16) Not while the opening's film plays: the far world's shapes and the dressing of what lies under the mist
     // round her were a quarter of the film's every frame (and most of its garbage); they follow from the hand-over.
     dressMs = lightsBoot && loaderGoneAt > 0 ? dressShare.budget(dressFrom) : slice(DRESS_SLICE_MS);
-    ready = dressMs > 0 ? game.poll() : null;
+    ready = dressMs > 0 ? inSpare(() => game.poll()) : null;
     census('dress-poll');
     const took = performance.now() - dressFrom;
     // Empire (Perf owner): a dressing that took long to work out is handed to the view, life and the rules
@@ -1974,8 +1974,7 @@ function frame(now: number): void {
         h.life = null;
         untold = 0;
       };
-      if (h.settled) asSettled(step);
-      else step();
+      inSpare(() => (h.settled ? asSettled(step) : step()));
       if (h.life === null && !h.tell) afterHand = null;
       census('dress-life');
     } else {
@@ -2011,7 +2010,7 @@ function frame(now: number): void {
     if (lookMade < 0) looks = true;
     else {
       const from = performance.now(), ms = aheadShare.budget(from);
-      lookMade = ms > 0 && lightsRun.ahead(ms) ? -1 : lookMade + 1;
+      lookMade = ms > 0 && inSpare(() => lightsRun!.ahead(ms)) ? -1 : lookMade + 1;
       // (With what it asks for there, the look itself is 2 or 3 ms: in this frame if so much is left of its share, else the next.)
       looks = lookMade >= LOOK_AHEAD || (lookMade < 0 && performance.now() - from < ms - 2);
     }
@@ -2103,14 +2102,15 @@ function frame(now: number): void {
     // were told in no time, all in one frame, and then read it all in that one (20 to 25 ms after a house).
     const from = performance.now(), ms = lifeShare.budget(from);
     let owed = 0;
-    while (editLife && performance.now() - from + owed < ms) {
-      const step = editLife.next();
-      if (step.done) {
-        editLife = null;
-        untold = 0;
+    inSpare(() => {
+      while (editLife && performance.now() - from + owed < ms) {
+        const step = editLife.next();
+        if (step.done) {
+          editLife = null;
+          untold = 0;
+        } else owed += step.value;
       }
-      else owed += step.value;
-    }
+    });
   }
   census('focus');
   const lifeAt = performance.now();
