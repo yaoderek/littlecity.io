@@ -17,6 +17,7 @@
 // dressing, with the light mask; ticked every frame with the clock and the seconds played (`state.play`).
 
 import { hash } from '@/core/rand';
+import { restFoes } from '@/empire/lights/fighting/foes';
 import { landingFaults, layBeach } from '@/life/lights/beach';
 import { roofSpot } from '@/ui/lights/guide/spot';
 import { partPhases } from '@/life/signals';
@@ -844,7 +845,9 @@ export function runLights(boot: LightsBoot, world: World, shape: ShapePlan, tell
       play += Math.max(0, Math.min(0.25, real));
       // Towns (Stage 3): a town seen (by the boat, or from clear land) stands in its own light from now on.
       if (townsLit.size < towns.length) lightTowns();
+      restFoes(false);
       guarded('tick', () => empire.tick(now(), play));
+      restFoes(true);
       pack();
       if (changedSince && boot.keeps && !takenOver && !timer && now() - lastWrite > SAVE_EVERY) timer = setTimeout(write, 0);
     },

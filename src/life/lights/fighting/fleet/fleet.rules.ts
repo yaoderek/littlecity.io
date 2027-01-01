@@ -542,13 +542,19 @@ export default defineRules<FleetBag, Fleet>({
     const engaged = (key: string): boolean => {
       const o = bag.out[key], foe = o?.order?.kind === 'fire' ? o.order.foe : null;
       if (!o || !foe) return false;
-      const f = foeById(ctx, foe);
+      const f = moving ? foesNow().find((x) => x.id === foe) : foeById(ctx, foe);
       return !!f && hyp(f.x - o.x, f.z - o.z) <= FLEET_GUN.reach + furtherOf(craftOfKey(key).kind) + FLEET.room;
     };
     const roomIf = (a: string, b: string, h: HullBox): HullBox => (engaged(a) || engaged(b) ? roomy(h) : h);
+    /**
+     * (Fighting 57) While her ships are being moved, one tick's worth, no foe moves and no ship of hers comes or goes: both are listed once
+     * for it (every step a ship thinks of asked for them again, some hundreds a tick). Outside it they are asked for as ever.
+     */
+    let moving = false, foesThen: Foe[] | null = null, oursThen: string[] | null = null;
+    const foesNow = (): Foe[] => (moving ? (foesThen ??= foesOf(ctx)) : foesOf(ctx));
     /** (Fighting 06c) Every foe afloat near (x, z), its hull with FLEET.room round it. */
     const foeHulls = (x: number, z: number, within: number): HullBox[] =>
-      foesOf(ctx)
+      foesNow()
         .filter((f) => f.afloat && hyp(f.x - x, f.z - z) <= within)
         .map((f) => roomy({ x: f.x, z: f.z, heading: f.heading ?? 0, long: f.long ?? f.r * 2, beam: f.beam ?? (f.long ?? f.r * 2) / 3 }))
         .concat(wrecksOf(ctx).filter((w) => hyp(w.x - x, w.z - z) <= within).map((w) => roomy({ ...w })));
@@ -567,7 +573,7 @@ export default defineRules<FleetBag, Fleet>({
     /** (Fighting 27) Her hull at `to` no deeper in any foe's hull than at `o` (no room kept). */
     const clearOfFoes = (key: string, o: { x: number; z: number; heading: number }, to: { x: number; z: number; heading: number }, ships = false): boolean => {
       // (`ships`: not what stands on a wall, whose foot she is kept off as it is.)
-      const near = foesOf(ctx).filter((f) => f.afloat && !f.passes && !(ships && !water(f.x, f.z)) && hyp(f.x - to.x, f.z - to.z) < 14).map((f): HullBox => boxOfFoe(f)).concat(wrecksOf(ctx).filter((w) => hyp(w.x - to.x, w.z - to.z) < 20));
+      const near = foesNow().filter((f) => f.afloat && !f.passes && !(ships && !water(f.x, f.z)) && hyp(f.x - to.x, f.z - to.z) < 14).map((f): HullBox => boxOfFoe(f)).concat(wrecksOf(ctx).filter((w) => hyp(w.x - to.x, w.z - to.z) < 20));
       if (!near.length) return true;
       const now = drawn(key, o), next = drawn(key, to);
       return near.every((m) => overlapOf(next, m) <= overlapOf(now, m) + 1e-9);
@@ -588,7 +594,7 @@ export default defineRules<FleetBag, Fleet>({
       const now = wide(drawn(key, o)), next = wide(drawn(key, { x, z, heading: h }));
       const hulls: HullBox[] = [];
       // (A kraken's arm holds her where it lies.)
-      for (const f of foesOf(ctx)) if (f.afloat && !f.passes && f.owner !== 'kraken' && hyp(f.x - x, f.z - z) < 14) hulls.push(boxOfFoe(f));
+      for (const f of foesNow()) if (f.afloat && !f.passes && f.owner !== 'kraken' && hyp(f.x - x, f.z - z) < 14) hulls.push(boxOfFoe(f));
       for (const k2 of afloat()) {
         const p = k2 === key ? null : whereOf(k2);
         if (p && hyp(p.x - x, p.z - z) < 14) hulls.push(drawn(k2, p));
@@ -610,7 +616,8 @@ export default defineRules<FleetBag, Fleet>({
       return h ? craftKey(h.craft ?? { kind: 'first', ship: null }) : null;
     };
     /** Her ships afloat (the first boat mended and not sunk, every shipyard ship lying idle), by key, first boat first. */
-    const afloat = (): string[] => {
+    const afloat = (): readonly string[] => (moving ? (oursThen ??= afloatNow()) : afloatNow());
+    const afloatNow = (): string[] => {
       const out: string[] = [];
       if (s.boatRepaired && !gone('first') && !s.sea.sunk.some((h) => h.ship === null && h.kind === 'first')) out.push('first');
       for (const sh of [...s.ships].sort((a, b) => a.id - b.id)) if (sh.state === 'idle') out.push(craftKey({ kind: sh.kind, ship: sh.id }));
@@ -899,7 +906,7 @@ export default defineRules<FleetBag, Fleet>({
       seaNow();
       const from = { x: o.x, z: o.z, heading: o.heading }, now = drawn(key, from);
       const hulls: HullBox[] = [];
-      for (const g of foesOf(ctx)) if (g.afloat && !g.passes && hyp(g.x - o.x, g.z - o.z) < 30) hulls.push(boxOfFoe(g));
+      for (const g of foesNow()) if (g.afloat && !g.passes && hyp(g.x - o.x, g.z - o.z) < 30) hulls.push(boxOfFoe(g));
       for (const k2 of afloat()) {
         const p = k2 === key ? null : whereOf(k2);
         if (p && hyp(p.x - o.x, p.z - o.z) < 30) hulls.push(drawn(k2, p));
@@ -1715,7 +1722,7 @@ export default defineRules<FleetBag, Fleet>({
       all: () => afloat().filter((k) => k !== helmKey() && !gone(k)).length,
       sailTo(x, z) {
         if (!fin(x, z) || !water(x, z)) return 0;
-        return give(afloat(), (keys) => {
+        return give([...afloat()], (keys) => {
           const spots = spread(keys, x, z);
           const out = new Map<string, FleetOrder>();
           for (const [k, p] of spots ?? []) out.set(k, { kind: 'sail', x: p.x, z: p.z });
@@ -1741,11 +1748,12 @@ export default defineRules<FleetBag, Fleet>({
       tick(dt) {
         const t = s.played;
         let changed = false;
+        [moving, foesThen, oursThen] = [true, null, null];
         const ships = afloat();
         const hk = helmKey();
         // (Fighting 19) A town's ship is no foe of her fleet's unless she picks it (T): they fire on enemies by themselves.
         // (Fighting 46) Nor what keeps out of a siege.
-        const all = foesOf(ctx).filter((f) => f.afloat && ((enemy(f) && !keptOut(ctx, f)) || f.id === focus));
+        const all = foesNow().filter((f) => f.afloat && ((enemy(f) && !keptOut(ctx, f)) || f.id === focus));
         for (const f of all) {
           const w = foeWas.get(f.id);
           if (w && t > w.t) foeWas.set(f.id, { x: f.x, z: f.z, t, vx: (f.x - w.x) / (t - w.t), vz: (f.z - w.z) / (t - w.t) });
@@ -1959,6 +1967,7 @@ export default defineRules<FleetBag, Fleet>({
           }
         }
         // The balls come down.
+        moving = false;
         const flying: FleetBall[] = [];
         for (const b of balls) {
           if (b.lands > t + 1e-9) {
